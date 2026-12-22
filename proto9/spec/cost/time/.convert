@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+# This program converts elapsed seconds to money at a supplied hourly rate.
+import json
+import sys
+from decimal import Decimal, DecimalException, localcontext
+
+OK = 0
+CANNOT_ANSWER = 1
+INVALID = 2
+FORMAT = 'cost.time/v1'
+TARGET = 'cost.money/v1'
+RATE_FORMAT = 'cost.hourly/v1'
+SECONDS_PER_HOUR = 3600
+PLACES = 6
+MAX_ADJUSTED = 30
+
+
+def _reply(code, body):
+    print(json.dumps(body))
+    return code
+
+
+def _invalid(detail):
+    return _reply(INVALID, {'reason': 'invalid', 'detail': detail})
+
+
+def _reject_constant(name):
+    raise ValueError(f'{name} is not a JSON number')
+
+
+def _charge(sec, rate):
+    with localcontext() as ctx:
+        digits = len(sec.as_tuple().digits) + len(rate.as_tuple().digits)
+        ctx.prec = max(digits, sec.adjusted() + rate.adjusted() + PLACES + 3)
+        scaled = (sec * rate).scaleb(PLACES)
+        # Compare the exact remainder to half instead of rounding a repeating quotient first.
+        whole, remainder = divmod(scaled.copy_abs(), SECONDS_PER_HOUR)
+        twice = 2 * remainder
+        if twice > SECONDS_PER_HOUR or (twice == SECONDS_PER_HOUR and whole % 2):
+            whole += 1
+        return whole.scaleb(-PLACES).copy_sign(scaled)
+
+
+def main(argv):
+    if argv:
+        return _invalid('This program takes no arguments.')
+    try:
+        req = json.load(sys.stdin.buffer, parse_float=Decimal, parse_constant=_reject_constant)
+    except (OSError, ValueError, RecursionError, ArithmeticError):
+        return _invalid('Read one JSON request object on stdin.')
+    if not isinstance(req, dict):
+        return _invalid('The request must be an object.')
+    a = req.get('a')
+    if not isinstance(a, dict) or a.get('format') != FORMAT or not isinstance(a.get('value'), dict):
+        return _invalid(f'a must be a {FORMAT} stat.')
+    sec = a['value'].get('sec')
+    if sec is not None and type(sec) not in (int, Decimal):
+        return _invalid('a.value.sec must be a number or null.')
+    if sec is not None and abs(Decimal(sec).adjusted()) > MAX_ADJUSTED:
+        return _invalid(f'a.value.sec must have an adjusted decimal exponent between {-MAX_ADJUSTED} and {MAX_ADJUSTED}.')
+    target = req.get('to')
+    if not isinstance(target, str):
+        return _invalid('to must name a target format.')
+    if target != TARGET:
+        return _reply(CANNOT_ANSWER, {'reason': 'no_conversion', 'from': FORMAT, 'to': target})
+    inputs = req.get('inputs')
+    if not isinstance(inputs, dict):
+        return _invalid('inputs must be an object.')
+    if 'rate' not in inputs:
+        return _reply(CANNOT_ANSWER, {'reason': 'missing', 'missing': ['inputs.rate']})
+    rate = inputs['rate']
+    if not isinstance(rate, dict) or rate.get('format') != RATE_FORMAT or not isinstance(rate.get('value'), dict):
+        return _invalid(f'inputs.rate must be a {RATE_FORMAT} reading.')
+    amount, currency = rate['value'].get('amount'), rate['value'].get('currency')
+    if type(amount) not in (int, Decimal) or not isinstance(currency, str):
+        return _invalid('inputs.rate.value must have a numeric amount and a string currency.')
+    if abs(Decimal(amount).adjusted()) > MAX_ADJUSTED:
+        return _invalid(f'inputs.rate.value.amount must have an adjusted decimal exponent between {-MAX_ADJUSTED} and {MAX_ADJUSTED}.')
+    if sec is None:
+        return _reply(CANNOT_ANSWER, {'reason': 'missing', 'missing': ['a.value.sec']})
+    try:
+        result = _charge(Decimal(sec), Decimal(amount))
+    except DecimalException:
+        return _invalid('The converted amount is outside the supported decimal range.')
+    print(f'{{"format": "{TARGET}", "value": {{"amount": {result}, "currency": {json.dumps(currency)}}}}}')
+    return OK
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

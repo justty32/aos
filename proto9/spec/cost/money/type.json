@@ -1,0 +1,16 @@
+{
+  "format": "cost.money/v1",
+  "fields": {
+    "amount": {"kind": "counter", "decimal": 6},
+    "currency": {"kind": "label", "keep": true}
+  },
+  "compare": {"fields": ["amount"]},
+  "to": {
+    "cost.money/v1": {
+      "inputs": {
+        "currency": {"required": true},
+        "rate": {"required": true}
+      }
+    }
+  }
+}

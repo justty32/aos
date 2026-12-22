@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# This program exchanges money at a supplied currency rate.
+import json
+import sys
+from decimal import Decimal, DecimalException, ROUND_HALF_EVEN, localcontext
+
+OK = 0
+CANNOT_ANSWER = 1
+INVALID = 2
+FORMAT = 'cost.money/v1'
+PLACES = 6
+QUANTUM = Decimal('0.000001')
+MAX_ADJUSTED = 30
+
+
+def _reply(code, body):
+    print(json.dumps(body))
+    return code
+
+
+def _invalid(detail):
+    return _reply(INVALID, {'reason': 'invalid', 'detail': detail})
+
+
+def _reject_constant(name):
+    raise ValueError(f'{name} is not a JSON number')
+
+
+def _exchange(amount, rate):
+    with localcontext() as ctx:
+        # Leave room for the exact product and for padding or a carry at quantize.
+        digits = len(amount.as_tuple().digits) + len(rate.as_tuple().digits)
+        ctx.prec = max(digits, amount.adjusted() + rate.adjusted() + PLACES + 3)
+        return (amount * rate).quantize(QUANTUM, rounding=ROUND_HALF_EVEN)
+
+
+def main(argv):
+    if argv:
+        return _invalid('This program takes no arguments.')
+    try:
+        req = json.load(sys.stdin.buffer, parse_float=Decimal, parse_constant=_reject_constant)
+    except (OSError, ValueError, RecursionError, ArithmeticError):
+        return _invalid('Read one JSON request object on stdin.')
+    if not isinstance(req, dict):
+        return _invalid('The request must be an object.')
+    a = req.get('a')
+    if not isinstance(a, dict) or a.get('format') != FORMAT or not isinstance(a.get('value'), dict):
+        return _invalid(f'a must be a {FORMAT} stat.')
+    value = a['value']
+    amount, source_currency = value.get('amount'), value.get('currency')
+    if amount is not None and type(amount) not in (int, Decimal):
+        return _invalid('a.value.amount must be a number or null.')
+    if amount is not None and abs(Decimal(amount).adjusted()) > MAX_ADJUSTED:
+        return _invalid(f'a.value.amount must have an adjusted decimal exponent between {-MAX_ADJUSTED} and {MAX_ADJUSTED}.')
+    if source_currency is not None and not isinstance(source_currency, str):
+        return _invalid('a.value.currency must be a string or null.')
+    target = req.get('to')
+    if not isinstance(target, str):
+        return _invalid('to must name a target format.')
+    if target != FORMAT:
+        return _reply(CANNOT_ANSWER, {'reason': 'no_conversion', 'from': FORMAT, 'to': target})
+    inputs = req.get('inputs')
+    if not isinstance(inputs, dict):
+        return _invalid('inputs must be an object.')
+    missing = [f'inputs.{field}' for field in ('currency', 'rate') if field not in inputs]
+    if missing:
+        return _reply(CANNOT_ANSWER, {'reason': 'missing', 'missing': missing})
+    currency, rate = inputs['currency'], inputs['rate']
+    if not isinstance(currency, str) or not currency:
+        return _invalid('inputs.currency must be a non-empty string.')
+    if type(rate) not in (int, Decimal) or rate <= 0:
+        return _invalid('inputs.rate must be a number greater than zero.')
+    if abs(Decimal(rate).adjusted()) > MAX_ADJUSTED:
+        return _invalid(f'inputs.rate must have an adjusted decimal exponent between {-MAX_ADJUSTED} and {MAX_ADJUSTED}.')
+    missing = [f'a.value.{field}' for field in ('amount', 'currency') if value.get(field) is None]
+    if missing:
+        return _reply(CANNOT_ANSWER, {'reason': 'missing', 'missing': missing})
+    try:
+        result = _exchange(Decimal(amount), Decimal(rate))
+    except DecimalException:
+        return _invalid('The exchange amount is outside the supported decimal range.')
+    print(f'{{"format": "{FORMAT}", "value": {{"amount": {result}, "currency": {json.dumps(currency)}}}}}')
+    return OK
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

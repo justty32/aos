@@ -33,6 +33,7 @@ An object can report readings by answering `readings` with one JSON line on stdo
 - Cost between two moments is the difference between two answers. Subtract numeric readings; a nonnumeric reading defines how to compare two values.
 - Reported readings are unverified. A manager needing a reliable number measures it itself.
 - A program can supply a reading: run it without words, taking one number from stdout's last line. This covers costs that pass through no manager (reading time for text, the share of an account's quota used).
+- Typed readings, one format per word (`readings <format>`), are in aos-spec/cost/type stat.md.
 
 ## Where each cost is measured
 

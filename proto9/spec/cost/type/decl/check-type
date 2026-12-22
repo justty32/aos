@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+# This executable checks a cost type folder and its samples.
+import json
+import os
+import sys
+
+OK = 0
+FAIL = 1
+
+
+def report(heading, why=''):
+    if why:
+        print(f'{heading}: fail {" ".join(why.splitlines())}', flush=True)
+        return False
+    print(f'{heading}: pass', flush=True)
+    return True
+
+
+def stat_lib_dir():
+    folder = os.path.dirname(os.path.realpath(__file__))
+    while True:
+        base = os.path.join(folder, 'lib', 'base')
+        if os.path.isfile(os.path.join(base, 'aos_stat.py')):
+            return base
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return None
+        folder = parent
+
+
+def reject_constant(name):
+    raise ValueError(f'{name} is not a JSON value')
+
+
+def main(argv):
+    root = os.environ.get('AOS_OBJ')
+    if not root or not os.path.isdir(root):
+        report('The type folder', 'AOS_OBJ must name a folder')
+        return FAIL
+    if argv:
+        report('The type folder', 'this check takes no arguments')
+        return FAIL
+    base = stat_lib_dir()
+    if base is None:
+        report('The type folder', 'lib/base/aos_stat.py not found above this check')
+        return FAIL
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, base)
+    try:
+        import aos_stat
+    except (ImportError, OSError, SyntaxError) as exc:
+        report('The type folder', f'cannot import aos_stat: {exc}')
+        return FAIL
+
+    try:
+        bound = aos_stat.ops(root, timeout=1)
+    except aos_stat.OpError as exc:
+        report('type.json', exc.detail or exc.reason)
+        return FAIL
+    report('type.json')
+
+    bad_programs = []
+    for name in aos_stat.PROGRAMS:
+        path = os.path.join(root, name)
+        if os.path.lexists(path) and not (os.path.isfile(path) and os.access(path, os.X_OK)):
+            bad_programs.append(name)
+    problem = 'not executable: ' + ', '.join(bad_programs) if bad_programs else ''
+    passed = report('Programs and the wire', problem)
+
+    try:
+        with open(os.path.join(root, 'samples.json'), encoding='utf-8') as fh:
+            samples = json.load(fh, parse_constant=reject_constant)
+    except (OSError, ValueError, RecursionError) as exc:
+        report('samples.json', f'cannot read a JSON array: {exc}')
+        return FAIL
+    if not isinstance(samples, list):
+        report('samples.json', 'must be a JSON array')
+        return FAIL
+    report('samples.json')
+
+    for number, sample in enumerate(samples, 1):
+        heading = f'samples.json (sample {number})'
+        try:
+            why = aos_stat.run_sample(bound, sample)
+        except (aos_stat.Broken, aos_stat.OpError) as exc:
+            why = exc.detail or str(exc) or type(exc).__name__
+        passed = report(heading, why) and passed
+        if isinstance(sample, dict) and sample.get('op') == 'compare':
+            try:
+                why = aos_stat.scalar_law(bound, sample)
+            except (aos_stat.Broken, aos_stat.OpError) as exc:
+                why = exc.detail or str(exc) or type(exc).__name__
+            passed = report(f'Declared scalar and the scalar law (sample {number})', why) and passed
+    return OK if passed else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

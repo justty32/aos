@@ -11,7 +11,7 @@ Request, endpoint, exit code: see aos-spec/base/req; "Common exit codes", "Share
 A reading is a number measured at a moment: tokens used, calls made, bytes held. Cost is a later reading minus an earlier one.
 
 - Readings may measure anything: tokens, calls, seconds, bytes, requests for human attention.
-- Each cost keeps its own unit; do not combine costs into one number.
+- Each cost keeps its own unit; combine costs only through declared conversions with named inputs, and keep the raw readings.
 - The measuring manager names each reading.
 - Measure and enforce cost at the manager the call must pass through. Managers use only readings they can measure.
 

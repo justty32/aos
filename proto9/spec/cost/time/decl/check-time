@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+# This executable checks that a folder fits the time cost type.
+import json
+import os
+from pathlib import Path
+import sys
+
+OK = 0
+FAIL = 1
+FORMAT = 'cost.time/v1'
+SAMPLE_TIMEOUT = 1  # seconds per program in the sample check
+
+
+def _report(heading, why=''):
+    if why:
+        print(f'{heading}: fail {" ".join(why.splitlines())}', flush=True)
+    else:
+        print(f'{heading}: pass', flush=True)
+    return not why
+
+
+def _stat_lib_dir():
+    for parent in Path(os.path.realpath(__file__)).parents:
+        base = parent / 'lib' / 'base'
+        if (base / 'aos_stat.py').is_file():
+            return base
+    return None
+
+
+def _samples_problem(aos_stat, bound, spec):
+    try:
+        with open(os.path.join(spec, 'samples.json'), encoding='utf-8') as stream:
+            samples = json.load(stream)
+    except (OSError, ValueError, RecursionError) as exc:
+        return f'cannot read the spec samples: {exc}'
+    if not isinstance(samples, list):
+        return 'the spec samples must be a JSON array'
+    for index, sample in enumerate(samples, 1):
+        try:
+            why = aos_stat.run_sample(bound, sample)
+        except (aos_stat.Broken, aos_stat.OpError) as exc:
+            why = exc.detail or str(exc) or type(exc).__name__
+        if why:
+            return f'sample {index}: {why}'
+    return ''
+
+
+def main(argv):
+    if argv:
+        _report('Fields', 'this check takes no arguments')
+        return FAIL
+    base = _stat_lib_dir()
+    if base is None:
+        _report('Fields', 'lib/base/aos_stat.py not found above this check')
+        return FAIL
+    obj = os.environ.get('AOS_OBJ')
+    if not obj or not os.path.isdir(obj):
+        _report('Fields', 'AOS_OBJ must name a folder')
+        return FAIL
+    spec = os.environ.get('AOS_SPEC')
+    if not spec or not os.path.isdir(spec):
+        _report('Operation samples', 'AOS_SPEC must name the spec folder')
+        return FAIL
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(base))
+    try:
+        import aos_stat
+    except (ImportError, OSError, SyntaxError) as exc:
+        _report('Fields', f'cannot import aos_stat: {exc}')
+        return FAIL
+    try:
+        bound = aos_stat.ops(obj, timeout=SAMPLE_TIMEOUT)
+    except aos_stat.OpError as exc:
+        _report('Fields', exc.detail or exc.reason)
+        return FAIL
+    sec = bound.t['fields'].get('sec', {})
+    if bound.t['format'] != FORMAT:
+        _report('Fields', f'format must be {FORMAT}')
+        return FAIL
+    if sec.get('kind') != 'counter' or sec.get('unit') != 's':
+        _report('Fields', 'sec must be a counter with unit s')
+        return FAIL
+    _report('Fields')
+    samples_pass = _report('Operation samples', _samples_problem(aos_stat, bound, spec))
+    return OK if samples_pass else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

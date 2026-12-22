@@ -1,0 +1,123 @@
+[
+  {
+    "op": "add",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 0.1, "currency": "USD"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 0.2, "currency": "USD"}}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 0.3, "currency": "USD"}}
+  },
+  {
+    "op": "add",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "EUR"}}
+    },
+    "exit": 2,
+    "reply": {"reason": "invalid"}
+  },
+  {
+    "op": "sub",
+    "request": {
+      "earlier": {"format": "cost.money/v1", "value": {"amount": 0.1, "currency": "USD"}},
+      "later": {"format": "cost.money/v1", "value": {"amount": 0.3, "currency": "USD"}}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 0.2, "currency": "USD"}}
+  },
+  {
+    "op": "merge",
+    "request": {
+      "items": [
+        {"format": "cost.money/v1", "value": {"amount": 0.1, "currency": "USD"}},
+        {"format": "cost.money/v1", "value": {"amount": 0.2, "currency": "USD"}},
+        {"format": "cost.money/v1", "value": {"amount": 0.3, "currency": "USD"}}
+      ]
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 0.6, "currency": "USD"}}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 0.1000001, "currency": "USD"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 0.1000002, "currency": "USD"}}
+    },
+    "exit": 0,
+    "reply": {"order": "smaller"}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "EUR"}}
+    },
+    "exit": 0,
+    "reply": {"order": "incomparable"}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": null, "currency": "USD"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["a.value.amount"]}
+  },
+  {
+    "op": "scalar",
+    "request": {"a": {"format": "cost.money/v1", "value": {"amount": 12.345678, "currency": "USD"}}},
+    "exit": 0,
+    "reply": {"number": 12.345678, "unit": "USD"}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 10, "currency": "USD"}},
+      "to": "cost.money/v1",
+      "inputs": {"currency": "EUR", "rate": 0.9}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 9, "currency": "EUR"}}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD"}},
+      "to": "cost.money/v1",
+      "inputs": {"currency": "EUR", "rate": 0.0000015}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 0.000002, "currency": "EUR"}}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 10, "currency": "USD"}},
+      "to": "cost.money/v1",
+      "inputs": {"currency": "EUR"}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["inputs.rate"]}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 10, "currency": null}},
+      "to": "cost.money/v1",
+      "inputs": {"currency": "EUR", "rate": 0.9}
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["a.value.currency"]}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 10, "currency": "USD"}},
+      "to": "cost.time/v1"
+    },
+    "exit": 1,
+    "reply": {"reason": "no_conversion", "from": "cost.money/v1", "to": "cost.time/v1"}
+  }
+]

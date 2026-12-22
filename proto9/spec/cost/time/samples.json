@@ -1,0 +1,64 @@
+[
+  {
+    "op": "add",
+    "request": {
+      "a": {"format": "cost.time/v1", "value": {"sec": 1.5}},
+      "b": {"format": "cost.time/v1", "value": {"sec": 2}}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.time/v1", "value": {"sec": 3.5}}
+  },
+  {
+    "op": "sub",
+    "request": {
+      "earlier": {"format": "cost.time/v1", "value": {"sec": 2}},
+      "later": {"format": "cost.time/v1", "value": {"sec": 4.5}}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.time/v1", "value": {"sec": 2.5}}
+  },
+  {
+    "op": "compare",
+    "request": {
+      "a": {"format": "cost.time/v1", "value": {"sec": 60}},
+      "b": {"format": "cost.time/v1", "value": {"sec": 30}}
+    },
+    "exit": 0,
+    "reply": {"order": "bigger"}
+  },
+  {
+    "op": "scalar",
+    "request": {"a": {"format": "cost.time/v1", "value": {"sec": 2.5}}},
+    "exit": 0,
+    "reply": {"number": 2.5, "unit": "s"}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.time/v1", "value": {"sec": 5400}},
+      "to": "cost.money/v1",
+      "inputs": {"rate": {"format": "cost.hourly/v1", "value": {"amount": 30, "currency": "USD"}}}
+    },
+    "exit": 0,
+    "reply": {"format": "cost.money/v1", "value": {"amount": 45, "currency": "USD"}}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.time/v1", "value": {"sec": 5400}},
+      "to": "cost.money/v1"
+    },
+    "exit": 1,
+    "reply": {"reason": "missing", "missing": ["inputs.rate"]}
+  },
+  {
+    "op": "convert",
+    "request": {
+      "a": {"format": "cost.time/v1", "value": {"sec": 5400}},
+      "to": "cost.money/v1",
+      "inputs": {"rate": {"format": "cost.money/v1", "value": {"amount": 30, "currency": "USD"}}}
+    },
+    "exit": 2,
+    "reply": {"reason": "invalid"}
+  }
+]

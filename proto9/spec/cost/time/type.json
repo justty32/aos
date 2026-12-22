@@ -1,0 +1,15 @@
+{
+  "format": "cost.time/v1",
+  "fields": {
+    "sec": {"kind": "counter", "unit": "s"}
+  },
+  "compare": {"fields": ["sec"]},
+  "scalar": {"unit": "s", "sum": ["sec"]},
+  "to": {
+    "cost.money/v1": {
+      "inputs": {
+        "rate": {"format": "cost.hourly/v1", "required": true}
+      }
+    }
+  }
+}
