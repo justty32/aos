@@ -33,25 +33,5 @@
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
     ],
     "since": "2026-12-20"
-  },
-  "eca-kernel": {
-    "title": "eca-kernel：他 12-20 給了設計——eca kernel 寫在 eca 的 llm 那行（eca-llm --eca-kernel K），已做進 repo；剩活樹哪幾隻寫上 K，要他說",
-    "status": "open",
-    "what": [
-      "12-18 晚定大架構：eca-kernel 管一台電腦同時開的 CLI 數（例如 claude code 最多 5 個），eca-llm 起 CLI 前向它拿名額；12-19 線 eca-kernel-1219 做完第 1～7 步（kernel 本體、aos-eca-run、eca 這邊、規範、手冊），12-20 早換版進安裝，窗口在 root 底下起了 proc eca-kernel（claude 最多 5、mem 40 GB 只記），一度靠 ~/.zshrc 的 AOS_ECA_KERNEL 帶給整棵樹，他一問「爲啥root kernel要有aos eca kernel」就拿掉了。",
-      "12-20 他把 kernel 一族的整套計劃（res-kernel-1220）丟掉，自己給設計：「eca kernel這塊就很簡單，一個eca agent，他的llm那塊，就是跑eca-llm，呼叫方式跟普通的llm執行一樣，普通的llm執行，是往llm kernel那邊扔一個請求，而eca-llm則是往eca-kernel扔。」「eca-kernel 收到請求後想幹嘛就幹嘛，想怎麽做就怎麼做，一開始可以先做發名額。不用考慮那麼多，名額夠的話就返回退出碼0或OK，至於對方要不要遵守，是對方的事。」",
-      "線 eca-slot-1220 照做（85de59327）：要問哪隻 eca kernel 寫在 eca 的 llm 那行，eca-llm 自己的旗標 --eca-kernel <K>（照 --bin P、--a2a-wait S 的前例，新字只有這一個），aos-eca-run 收同一個；eca open、peek 的 slot 行也從那行讀；AOS_ECA_KERNEL 從程式、規範、手冊整個拿掉；那行沒寫的 eca 不問、不算。eca kernel 本身與拿不到名額時的行為沒改。",
-      "驗：新測試 eca-kernel-line 14 過（寫 K 被算、滿了 --nowait 退 75、沒寫不算、相對路徑退 2），proto9/test/run 101 過；手動驗 eca open 把名額交給窗格、close 後歸 0。45f76fe3b：eca-kernel-line 登記進 test/run，規範中文七頁跟上。",
-      "看到沒動的（eca kernel 原有）：--nowait 被拒那次也在帳本留一行；拒絕訊息 used 2, max 1 把被拒的那個也算進去。",
-      "12-21 公司：alt 起在 ~/aos/run/root/kernel/procs/eca-kernel（他說起在 root 底下），limits claude 10、agy 3；11 隻 claude eca 與 argon 的 llm 行加了 --eca-kernel（peer-manjaro 沒加）；已開的畫面要重開才計。",
-      "12-21 晚家機：換版後 limit claude 10、agy 3；argon、alt、main、llm-proxy 的 llm 行加 --eca-kernel ~/aos/run/kernel/procs/eca-kernel（已開的畫面要重開才計）。"
-    ],
-    "next": "換版後（next-reinstall 帶 85de59327）：活樹哪幾隻 eca 的 llm 那行要寫上 ~/aos/run/root/kernel/procs/eca-kernel，要他說；說了由窗口用 aos req X agent llm set … --eca-kernel K 加（那行沒寫的照舊不算）。",
-    "see": [
-      "[eca-slot-1220](../thinking/2026-12/20/eca-slot-1220/README.md)",
-      "[res-kernel-1220（他的設計在最上面，其餘作廢）](../thinking/2026-12/20/res-kernel-1220/README.md)",
-      "[eca-kernel 初版規劃 12-19](../thinking/2026-12/19/eca-kernel-1219/plan.md)"
-    ],
-    "since": "2026-12-18"
   }
 }
