@@ -25,3 +25,4 @@
 | [cost-step1-1222](cost-step1-1222/README.md) | cost-step1-1222：資源框架第 1 步做完：新規範 proto9/spec/cost/（成本型別約定、評估與宣稱、錢、時間、每小時費率）、小 lib proto9/lib/base/aos_stat.py、測試 test/misc/p-cost.sh；現有行為一行沒動。 |
 | [resource-futures-1222](resource-futures-1222/README.md) | resource-futures-1222：資源框架暢想未來，四題各一輪（你的注意力與理解、agent 會不會失敗與評分、多帳號多供應商本地模型的成本、agent 寫 C 的影響），fable、astra 各寫各回、argon 短審；八題他 12-22 全選推薦，不做計畫。 |
 | [agent-ops-1222](agent-ops-1222/README.md) | agent-ops-1222：agent 總覽（top）、看門狗、agent 複製（fork）三件一起調查，三方收斂成一份設計（三個各自獨立的一次性指令，kernel 只多幾個事實與旗標）與八步實作計畫，留三題給他裁，裁前不實作。 |
+| [user-web-1222](user-web-1222/README.md) | user-web-1222：做好 meweb：在 user 底下跑的小網頁 proc，aos-me 能做的事（看待答的題、回答、晚點、不問了、離開、回來、離開時間）在 Windows 瀏覽器開 http://127.0.0.1:7311/ 就能做，寫的是同一份狀態；attention 加 answer --once，舊頁面不會悄悄蓋掉已答的題。scratch 驗過，活樹沒動，上線步驟留給窗口。 |

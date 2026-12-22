@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+# meweb serves the user's attention page from a proc under their node.
+import errno
+import http.server
+from http import HTTPStatus as H
+import json
+import os
+import re
+import sys
+import threading
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+    _L = os.path.dirname(_L)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aos_path  # noqa: E402
+import aos_lib as L  # noqa: E402
+import proclib as P  # noqa: E402
+import userstate  # noqa: E402
+import meweb_page  # noqa: E402
+from attention_store import read_json  # noqa: E402
+
+OK, NOT_DONE, BAD_CALL = 0, 1, 2
+NODE_UNREACHABLE = (124, 125, 126, 127)  # timeout, no trailer, cannot connect, no target
+PORT = 7311
+MAX_PORT = 65535
+MAX_CONNECTIONS = 16
+MAX_BODY = 64 * 1024  # bytes
+CONN_IDLE = 15  # seconds
+CALL_TIMEOUT = 10  # seconds
+LEAVE_TIME = re.compile(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]')
+ASSETS = {'/': ('text/html', meweb_page.PAGE_HTML), '/app.js': ('text/javascript', meweb_page.APP_JS),
+          '/app.css': ('text/css', meweb_page.APP_CSS)}
+HELP = [('status', 'show the page URL, the node and whether actions are on'),
+        ('actions on|off', 'allow or refuse changes from the browser')]
+
+
+def butler_of(root):
+    """Return the configured butler root or the child proc butler; return None when there is none."""
+    c = read_json(os.path.join(root, 'attention', 'conf.json'), {})
+    c = c if isinstance(c, dict) else {}
+    if 'butler' in c:
+        b = c['butler']
+        return b if isinstance(b, str) and b.startswith('/') else None
+    near = os.path.join(root, 'kernel', 'procs', 'butler')
+    return near if os.path.isdir(near) else None
+
+
+def configured_port(src):
+    """Return the listener port from the environment or the source config; raise on bad settings."""
+    override = os.environ.get('AOS_MEWEB_PORT')
+    if override is not None:
+        try:
+            port = int(override)
+        except ValueError:
+            raise ValueError('AOS_MEWEB_PORT must be an integer from 0 to 65535') from None
+        label = 'AOS_MEWEB_PORT'
+    else:
+        path = os.path.join(src, 'meweb', 'conf.json')
+        try:
+            with open(path, encoding='utf-8') as f:
+                conf = json.load(f)
+        except FileNotFoundError:
+            conf = {}
+        if not isinstance(conf, dict):
+            raise ValueError(f'{path} must contain a JSON object')
+        port = conf.get('port', PORT)
+        label = f'{path}: port'
+    if type(port) is not int or not 0 <= port <= MAX_PORT:
+        raise ValueError(f'{label} must be an integer from 0 to {MAX_PORT}')
+    return port
+
+
+class ApiError(Exception):
+    """An expected API refusal with an HTTP status and a JSON reply."""
+
+    def __init__(self, status, error, **fields):
+        super().__init__(error)
+        self.status = status
+        self.body = dict(error=error, **fields)
+
+
+def refused(error, out=''):
+    return ApiError(H.BAD_REQUEST, error, ok=False, out=out)
+
+
+def no_node(out):
+    return ApiError(H.BAD_GATEWAY, 'node not answering', out=out)
+
+
+def text_field(body, name, default=None):
+    value = body.get(name, default)
+    if not isinstance(value, str):
+        raise refused(f'{name} must be a string')
+    try:
+        value.encode('utf-8')
+    except UnicodeError:
+        raise refused(f'{name} must be valid Unicode text') from None
+    return value
+
+
+def bool_field(body, name):
+    value = body.get(name, False)
+    if not isinstance(value, bool):
+        raise refused(f'{name} must be a boolean')
+    return value
+
+
+def item_id(value):
+    # IDs are arguments, never switches or extra words for the attention call.
+    if not isinstance(value, str) or not value or value.startswith('-') or not value.isprintable() or any(c.isspace() for c in value):
+        raise refused('give a valid item id')
+    return value
+
+
+def reject_constant(value):
+    raise ValueError('non-JSON number')
+
+
+def node_object(text):
+    try:
+        obj = json.loads(text, parse_constant=reject_constant)
+    except (ValueError, RecursionError):
+        raise ApiError(H.BAD_GATEWAY, 'invalid JSON from node', out=text) from None
+    if not isinstance(obj, dict):
+        raise ApiError(H.BAD_GATEWAY, 'invalid JSON from node', out=text)
+    return obj
+
+
+class Meweb(P.Proc):
+    DOMAIN = 'meweb'
+
+    def __init__(self, root, node, src):
+        super().__init__(root)
+        self.node, self.src = node, src
+        self.port_file = os.path.join(self.dir, 'port')
+        self.actions_file = os.path.join(self.dir, 'actions')
+        self.batch = None
+        self.next_lock = threading.Lock()
+
+    def up(self):
+        P.write_file(self.port_file, f'{self.port}\n')
+        threading.Thread(target=self.http.serve_forever, kwargs={'poll_interval': 0.2}, daemon=True).start()
+        self.log(f'up: http://127.0.0.1:{self.port}/ (node {self.node})')
+
+    def down(self):
+        self.http.shutdown()
+        try:
+            os.unlink(self.port_file)
+        except FileNotFoundError:
+            pass
+
+    def actions(self):
+        try:
+            with open(self.actions_file, encoding='utf-8') as f:
+                return f.read().strip() == 'on'
+        except FileNotFoundError:
+            return True
+
+    def dom(self, argv, stdin, out):
+        rc = L.help_at(argv, HELP, out, self.DOMAIN)
+        if rc is not None:
+            return rc
+        try:
+            if argv == ['status']:
+                actions = 'on' if self.actions() else 'off'
+                out.write(f'url http://127.0.0.1:{self.port}/\nnode {self.node}\nactions {actions}\n')
+                return OK
+            if len(argv) == 2 and argv[0] == 'actions' and argv[1] in ('on', 'off'):
+                with self.cv:
+                    P.write_file(self.actions_file, argv[1] + '\n')
+                return OK
+        except (OSError, UnicodeError) as e:
+            return P.reply(out, NOT_DONE, f'meweb: {e}')
+        if argv[:1] in (['status'], ['actions']):
+            raise L.UsageError('usage: meweb status | meweb actions on|off')
+        raise L.unknown_word(argv[0] if argv else '', HELP, self.DOMAIN)
+
+    def attention(self, argv, data=b''):
+        try:
+            rc, out = L.req_capture(self.node, ['attention'] + argv, data, timeout=CALL_TIMEOUT)
+        except OSError as e:
+            raise no_node(str(e)) from e
+        if rc in NODE_UNREACHABLE:
+            raise no_node(out)
+        return rc, out
+
+    def leave(self, butler, words):
+        return L.run_capture(os.path.join(aos_path.where('agent/butler'), 'leave_set'), words,
+                             env=dict(os.environ, AOS_AGENT_SELF=butler), timeout=CALL_TIMEOUT)
+
+    def view(self):
+        rc, out = self.attention(['ls', '-j'])
+        if rc != OK:
+            raise refused('attention refused the call', out)
+        asks, notes, opened = 0, 0, []
+        for line in out.split('\n'):
+            if not line.strip():
+                continue
+            item = node_object(line)
+            typ, state = item.get('type'), item.get('state')
+            if typ == 'ask' and state in ('shown', 'proxied'):
+                opened.append(item)
+            elif state == 'queued':
+                asks += typ == 'ask'
+                notes += typ == 'notify'
+        state = userstate.read(self.node)
+        butler = butler_of(self.node)
+        leave = None
+        if butler:
+            rc, out = self.leave(butler, [])
+            if rc == OK:
+                leave = out.rstrip('\n') or None
+        return {'node': self.node, 'actions': self.actions(),
+                'user_state': {k: state[k] for k in ('state', 'since', 'note')}, 'leave': leave, 'butler': bool(butler),
+                'open': opened, 'queued': {'asks': asks, 'notes': notes}, 'batch': self.batch}
+
+    def require_actions(self):
+        if not self.actions():
+            raise ApiError(H.FORBIDDEN, 'read-only')
+
+    def post(self, action, body):
+        if action == 'next':
+            more = bool_field(body, 'more')
+            with self.next_lock:
+                self.require_actions()
+                rc, out = self.attention(['next', '--via', 'web', '-j'] + (['--more'] if more else []))
+                if rc != OK:
+                    raise refused('attention refused the call', out)
+                self.batch = batch = node_object(out)
+            return {'ok': True, 'out': out, 'batch': batch}
+        if action == 'answer':
+            iid = item_id(body.get('id'))
+            text = text_field(body, 'text')
+            correct = bool_field(body, 'correct')
+            flags = [] if correct else ['--once']
+            rc, out = self.attention(['answer', '--via', 'web'] + flags + [iid], text.encode('utf-8'))
+            if rc == NOT_DONE and not correct:
+                got, doc = self.attention(['get', '-j', iid])
+                if got == OK:
+                    item = node_object(doc)
+                    if item.get('state') in ('answered', 'proxied'):
+                        raise ApiError(H.CONFLICT, 'answered', item=item)
+        elif action == 'recommended':
+            ids = body.get('ids')
+            if not isinstance(ids, list) or not ids:
+                raise refused('ids must be a non-empty list of item ids')
+            rc, out = self.attention(['answer', '--via', 'web', '--once', '--recommended'] + [item_id(i) for i in ids])
+        elif action in ('later', 'drop'):
+            argv = [action, item_id(body.get('id'))]
+            if action == 'drop':
+                why = text_field(body, 'why', '')
+                if why:
+                    argv.append(why)
+            rc, out = self.attention(argv)
+        elif action == 'state':
+            state = body.get('state')
+            if state not in ('afk', 'back'):
+                raise refused('state must be afk or back')
+            note = text_field(body, 'note', '')
+            with self.cv:
+                self.require_actions()
+                saved = userstate.write(self.node, state, note)
+            return {'ok': True, 'out': userstate.line(self.node, saved) + '\n'}
+        else:  # leave
+            word = text_field(body, 'time')
+            if word != 'clear' and not LEAVE_TIME.fullmatch(word):
+                raise refused('time must be HH:MM or clear')
+            butler = butler_of(self.node)
+            if not butler:
+                raise refused('this node has no butler')
+            rc, out = self.leave(butler, [word])
+            if rc != OK:
+                raise refused('leave_set refused the call', out)
+        if rc != OK:
+            raise refused('attention refused the call', out)
+        return {'ok': True, 'out': out}
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, port, proc):
+        self.proc = proc
+        self.slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        super().__init__(('127.0.0.1', port), Handler)
+
+    def process_request(self, request, address):
+        if not self.slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, address)
+        except (OSError, RuntimeError):
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, address):
+        try:
+            super().process_request_thread(request, address)
+        finally:
+            self.slots.release()
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    timeout = CONN_IDLE
+
+    def log_message(self, fmt, *args):
+        pass  # Requests and answers stay out of the proc log.
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'")
+        super().end_headers()
+
+    def send_data(self, status, mime, data):
+        try:
+            self.send_response(status)
+            self.send_header('Content-Type', f'{mime}; charset=utf-8')
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except OSError:
+            pass  # The tab closed before reading the reply.
+
+    def send_json(self, status, obj):
+        self.send_data(status, 'application/json', json.dumps(obj).encode('utf-8'))
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        port = self.server.server_address[1]
+        hosts = self.headers.get_all('Host')
+        if hosts not in ([f'127.0.0.1:{port}'], [f'localhost:{port}']):
+            self.send_json(H.FORBIDDEN, {'error': 'Host must be 127.0.0.1 or localhost with this port'})
+            return False
+        self.host = hosts[0]
+        return True
+
+    def body(self):
+        lengths = self.headers.get_all('Content-Length', [])
+        if self.headers.get('Transfer-Encoding') is not None or len(lengths) != 1:
+            raise refused('send one Content-Length and a JSON body')
+        length = lengths[0].strip()
+        if not length.isascii() or not length.isdecimal():
+            raise refused('Content-Length must be a number of bytes')
+        digits = length.lstrip('0') or '0'
+        if len(digits) > len(str(MAX_BODY)) or int(digits) > MAX_BODY:
+            raise ApiError(H.REQUEST_ENTITY_TOO_LARGE, 'JSON body exceeds 64 KB', ok=False, out='')
+        size = int(digits)
+        try:
+            raw = self.rfile.read(size)
+            if len(raw) != size:
+                raise ValueError('incomplete body')
+            body = json.loads(raw.decode('utf-8'), parse_constant=reject_constant)
+        except TimeoutError:
+            raise ApiError(H.REQUEST_TIMEOUT, 'request body timed out', ok=False, out='') from None
+        except (OSError, ValueError, RecursionError):
+            raise refused('body must be one JSON object') from None
+        if not isinstance(body, dict):
+            raise refused('body must be one JSON object')
+        return body
+
+    def do_OPTIONS(self):
+        self.send_json(H.FORBIDDEN, {'error': 'preflight is not allowed'})
+
+    def do_GET(self):
+        path = self.path.partition('?')[0]
+        if path in ASSETS:
+            mime, text = ASSETS[path]
+            self.send_data(H.OK, mime, text.encode('utf-8'))
+        elif path == '/api/view':
+            try:
+                self.send_json(H.OK, self.server.proc.view())
+            except ApiError as e:
+                self.send_json(e.status, e.body)
+            except (OSError, UnicodeError) as e:
+                self.send_json(H.INTERNAL_SERVER_ERROR, {'error': 'could not read the node view', 'out': str(e)})
+        else:
+            self.send_json(H.NOT_FOUND, {'error': 'unknown path'})
+
+    def do_POST(self):
+        try:
+            if self.headers.get_all('X-Aos-Me') != ['1']:
+                raise ApiError(H.FORBIDDEN, 'X-Aos-Me: 1 required', ok=False, out='')
+            if self.headers.get_all('Origin') not in (None, [f'http://{self.host}']):
+                raise ApiError(H.FORBIDDEN, 'Origin must match Host', ok=False, out='')
+            proc = self.server.proc
+            proc.require_actions()
+            path = self.path.partition('?')[0]
+            prefix, sep, action = path.rpartition('/')
+            if prefix != '/api' or not sep or action not in ('next', 'answer', 'recommended', 'later', 'drop', 'state', 'leave'):
+                raise ApiError(H.NOT_FOUND, 'unknown path', ok=False, out='')
+            body = self.body()
+            proc.require_actions()
+            self.send_json(H.OK, proc.post(action, body))
+        except ApiError as e:
+            self.send_json(e.status, e.body)
+        except (OSError, UnicodeError) as e:
+            self.send_json(H.BAD_REQUEST, {'ok': False, 'error': 'could not complete the action', 'out': str(e)})
+
+
+def main(argv):
+    if argv == [L.HELP]:
+        sys.stdout.write(L.help_text([L.source_row('meweb')]))
+        return OK
+    root, node, src = (os.environ.get(k, '') for k in (P.PROC_ENV, 'AOS_KERNEL', 'AOS_OBJ'))
+    if argv or not all(path.startswith('/') for path in (root, node, src)):
+        print('meweb: start this source folder with kernel exec (no arguments; AOS_PROC_SELF, AOS_KERNEL and AOS_OBJ required)', file=sys.stderr)
+        return BAD_CALL
+    try:
+        port = configured_port(src)
+        proc = Meweb(root, node, src)
+    except (OSError, ValueError, RecursionError) as e:
+        print(f'meweb: {e}', file=sys.stderr)
+        return BAD_CALL
+    try:
+        server = Server(port, proc)
+    except OSError as e:
+        why = f'port {port} is taken' if e.errno == errno.EADDRINUSE else f'cannot listen on port {port}: {e}'
+        print(f'meweb: {why}', file=sys.stderr)
+        return NOT_DONE
+    with server:
+        proc.http = server
+        proc.port = server.server_address[1]
+        try:
+            return proc.run()
+        except OSError as e:
+            proc.log(f'cannot serve: {e}')
+            return NOT_DONE
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

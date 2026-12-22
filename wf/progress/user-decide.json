@@ -17,7 +17,7 @@
     "title": "user 與執事這條線可能搬到 Windows；先要 Windows 能跑 agent（總管、wca）",
     "status": "open",
     "what": "他 12-18 說「搞不好以後user和執事這條線，會被我移動到windows這邊」。同日下午又想在 Windows kernel 底下掛一隻總管，接 WSL 這邊的指令，由它在 Windows 起 wca；問到 Windows kernel（C:\\code\\aos\\home，aos-boot 起得來）只有 kernel、還不能跑 agent，他說「好吧，那只能等下週了。wca也等下周吧」。要先有：Windows 跑得起 agent（fsm 與 eca）；win-mail pump 夠穩；翻譯員、attention、me 一起搬或分開；搬時要一個切換點。wca（webchats-maigpt/test）同日補了 new_mail hook、模型 GPT-6.1 Sol，但分頁在 0.3.10 重貼後仍不 poll，沒查完；第七審 #238 沒審。",
-    "next": "12-22 調查完（user-to-win-1222）：推薦只把他看的那一面做成網頁、user 線留 WSL（同一台電腦搬過去不會更穩，Windows 跑不了 eca、模型仍走 WSL）。等他裁 W1 搬要什麼、W2 Telegram 要不要上線、W3 登入要不要自動起樹。",
+    "next": "12-22 他選 W1「Windows 上有好用的介面」：user-web-1222 做好 meweb（user 底下的網頁 proc，Windows 瀏覽器開 http://127.0.0.1:7311/，做 aos-me 的事、寫同一份狀態）。等窗口重裝後照線 README 起（先只讀或直接開，M1）；W2 Telegram 不做；W3 登入自動起樹歸 comp-wsl。",
     "see": [
       "[win-root-1217](../thinking/2026-12/17/win-root-1217/README.md)",
       "[user-butler-1217](../thinking/2026-12/17/user-butler-1217/README.md)",

@@ -124,6 +124,7 @@ def answer_one(A, it, text, via=None):
 
 def answer(A, argv, stdin, out):
     p = L.AP('attention answer')
+    p.add_argument('--once', action='store_true')
     p.add_argument('--recommended', action='store_true')
     p.add_argument('--all', action='store_true')
     p.add_argument('--via')
@@ -143,6 +144,12 @@ def answer(A, argv, stdin, out):
         if bad:
             out.write(L.err_text(f'attention answer: {" ".join(bad)}: no such ask waiting (attention ls lists them); nothing answered'))
             return 1
+        if a.once:
+            answered = [it['id'] for it in its if it['state'] in ('answered', 'proxied')]
+            if answered:
+                out.write(L.err_text(f'attention answer --once: {" ".join(answered)} already answered '
+                                     '(attention get <id> shows the answer); nothing answered'))
+                return 1
     if a.recommended or a.all:
         none = [it['id'] for it in its if not it['doc'].get('recommend')]
         if none:

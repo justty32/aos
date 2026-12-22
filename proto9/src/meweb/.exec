@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs $AOS_HOME/lib/agent/attention/meweb for this source folder.
+: "${AOS_HOME:?is not set: export AOS_HOME=<the aos install> and run again}"
+d=$(cd "$(dirname "$0")" && pwd) || exit 126
+AOS_OBJ=$d AOS_OP=exec exec "$AOS_HOME/lib/agent/attention/meweb" "$@"

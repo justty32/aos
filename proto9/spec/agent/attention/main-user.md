@@ -21,9 +21,13 @@ How the batch is laid out for the user to read, and in which language, is the ca
 
 ## answer
 
-`U attention answer [--via <way>] <id> <words>` answers one ask; with no words after the id, the answer is stdin. `answer --recommended <id>...` answers each named ask with its recommended key. `answer --all` does so for every shown ask that has a recommendation and carries no mark of the butler's.
+`U attention answer [--once] [--via <way>] <id> <words>` answers one ask; with no words after the id, the answer is stdin.
+`answer [--once] --recommended <id>...` answers each named ask with its recommended key.
+`answer [--once] --all` does so for every shown ask that has a recommendation and carries no mark of the butler's.
 
 - Only an ask can be answered, in any open state; an answered one may be answered again (a correction).
+- `--once` refuses that: when a named ask is already answered or proxied, exit 1 and nothing is answered.
+  A page that may be stale sends it, and drops it only when the user says the answer is a correction.
 - The words are the user's own. attention adds nothing to them but the fixed confirm text of "How an answer travels".
 
 ## drop and later

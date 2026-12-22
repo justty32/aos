@@ -11,6 +11,8 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 | 入口 | 誰叫 | 做什麼 |
 |---|---|---|
 | `me` | 使用者（裝好是 `$AOS_HOME/bin/aos-me`） | `me ls`、`answer`、`drop`、`later`、`afk`、`back`（`bak`）、`mail send`、`leave`（使用者設定了何時會關機離開：`me leave HH:MM`、`me leave clear`、不給字是看；交給執事的 `leave_set`；執事是 `X/attention/conf.json` 的 `"butler"`，寫成 null 就是沒有執事、`me leave` 說一句退 1，沒寫就是 `X/kernel/procs/butler`）；其他字交給 `agent` |
+| `meweb` | 使用者節點的 `kernel exec` | 只在 `127.0.0.1` 提供網頁與 HTTP API；`meweb status` 看網址，`meweb actions` 切換能否從網頁操作 |
+| `meweb_page.py` | `meweb` 載入 | 網頁的 HTML、JavaScript 與 CSS |
 | `mail_to_user` | 帶著 attention 時掛在 `new_mail` 上的通知 hook（sh） | 把事件交回 `X attention forward mail` |
 | `talk_to_user` | 同上，掛在 `parked` 上 | 把事件交回 `X attention forward talk` |
 
