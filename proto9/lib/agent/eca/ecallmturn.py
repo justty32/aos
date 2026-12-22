@@ -34,11 +34,13 @@ def agy(exe, flags, root, opts, req, text):
     sid = E.read_session(root, 'agy') if root and not opts['fresh'] else ''
     text, recapped = _fork_prompt(root, sid, req, text)
     t0 = time.time()
-    rc, msg, keep, u = ecaagy.turn(exe, flags, root, sid, req.get('system') or '', text, E.cli_env())
+    rc, msg, keep, u, usage_rows = ecaagy.turn(exe, flags, root, sid, req.get('system') or '', text, E.cli_env(),
+                                               join=bool(root) and 'round' in req and not text.lstrip().startswith('/'))
     if root and keep and keep != sid and (not recapped or rc == 0):
         E.write_session(root, 'agy', keep)
-    if isinstance(u, dict):
-        keep_usage(root, {'usage': u}, round(time.time() - t0, 3), 'round' if 'round' in req else 'compact')
+    kind = 'round' if 'round' in req else 'compact'
+    for came, u_i in usage_rows:      # one usage.jsonl line per answer (ledger.md)
+        keep_usage(root, {'usage': u_i}, round((came or time.time()) - t0, 3), kind)
     if rc:
         return 1, msg
     if recapped:

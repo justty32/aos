@@ -55,10 +55,22 @@ The screen xxx still exists when the tmux server named xxx contains xxx.
 
 ## Joining a running turn
 
-- Only Claude Code with `AOS_AGENT_SELF`, only a round whose prompt does not start with `/`: `claude -p --input-format stream-json --output-format stream-json --verbose --replay-user-messages`, stdin kept open. Other calls run as before.
-- Each message on stdin is a user message with a uuid of its own and no `priority`. Taken in: its replay or its `command_lifecycle` `started`. Answered: in a result's `user_message_uuids`, or `command_lifecycle` `completed`. stdin closes once every message written is answered.
-- They meet in `X/eca/interject/`, made by the adapter when the turn starts. The agent offers `<id>.json` (`{"text", "from"}`); the adapter writes it to the CLI and writes `<id>.taken` when taken in; the agent then moves it into the round. Before closing stdin the adapter writes `closed` and looks once more. Files are renamed into place. The agent looks every 0.2 s and empties the folder before and after each call.
+- Claude Code: only with `AOS_AGENT_SELF`, only a round whose prompt does not start with `/`:
+  `claude -p --input-format stream-json --output-format stream-json --verbose --replay-user-messages`, stdin kept open. Other calls run as before.
+- Each message on stdin is a user message with a uuid of its own and no `priority`. Taken in: its replay or its `command_lifecycle` `started`.
+  Answered: in a result's `user_message_uuids`, or `command_lifecycle` `completed`. stdin closes once every message written is answered.
 - Several results: the reply's text is theirs in order, joined by a blank line.
+- agy (ACP): only with `AOS_AGENT_SELF`, only a round whose prompt does not start with `/`.
+  Send each offered sentence as one more `session/prompt` on the same session while the turn runs.
+  agy answers the preceding prompt at once (`stopReason` `end_turn`) and goes on answering both in the same run.
+- Taken in: when agy answers the preceding prompt, or when the sentence's own answer comes first. Only one sentence may be sent and not yet taken in. Answered: its own prompt's answer.
+  Done when every prompt sent is answered; write `closed` and look once more, as for Claude Code.
+- The reply is all the agent's text of the run in order. Add up every prompt's usage.
+  The call succeeds when the last prompt ends with `end_turn`. An error on any prompt: send `session/cancel` and fail the call.
+- Both CLIs use `X/eca/interject/`, made by the adapter when the turn starts. The agent offers `<id>.json` (`{"text", "from"}`).
+  The adapter sends it to the CLI and writes `<id>.taken` when taken in; the agent then moves it into the round.
+  Before closing stdin (Claude Code) or ending the run (agy), the adapter writes `closed` and looks once more.
+  Files are renamed into place. The agent looks every 0.2 s and empties the folder before and after each call.
 
 ## The CLI adapter's limit
 
@@ -67,6 +79,8 @@ The default limit of one call to the CLI adapter is 10800 seconds (three hours);
 ## usage.jsonl
 
 For Claude Code, the response containing usage is the JSON returned by `claude -p --output-format json`, or each `result` event of a stream-json turn; its answer text is `"result"`. In a turn with several results, `usage` counts since the previous result, `total_cost_usd` and `modelUsage` since the start.
+
+For agy, the response containing usage is each `session/prompt` answer of the call; a joined turn may give several (see ledger.md). The usage returned with the reply is their sum.
 
 ## usage returned by the adapter
 

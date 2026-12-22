@@ -1,4 +1,5 @@
 # ecaagy.py: eca-llm's agy path, one turn of the Antigravity CLI through its ACP server (`agy acp`, JSON-RPC on stdio).
+# Off-screen rounds can accept more prompts through ecaagyjoin.py ("Joining a running turn" in aos-spec/agent/eca and its impl).
 # The only way found to hand agy the agent's tools (aos-mcp as a client MCP server of the session; agy has no per-run
 # MCP flag) and a system text (the session's _meta systemPrompt append); the conversation goes on by session/resume <id>.
 # The system text goes with session/new and with every session/resume (agy 1.6.0: an append on resume replaces the
@@ -8,8 +9,10 @@
 # path (wslpath -w); given the Linux path it reads C:\home\... and says nothing. With an eca kernel in the line: behind aos-eca-run.
 import json
 import os
+import queue
 import subprocess
 import tempfile
+import threading
 
 import ecalib as E
 import ecallmslot as SL
@@ -68,38 +71,62 @@ class Acp:
         self.n = 0
         self.text = []
         self.usage = None
+        self.q = queue.Queue()
+        threading.Thread(target=self.pump, daemon=True).start()
+
+    def pump(self):
+        """Queue stdout messages in order and put None at the end of the stream."""
+        try:
+            with self.p.stdout as stream:
+                for line in stream:
+                    try:
+                        m = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(m, dict):
+                        self.q.put(m)
+        finally:
+            self.q.put(None)
 
     def send(self, obj):
         self.p.stdin.write(json.dumps(obj, ensure_ascii=False) + '\n')
         self.p.stdin.flush()
 
+    def request(self, method, params):
+        """Send a request and return its id without waiting for a reply."""
+        self.n += 1
+        self.send({'jsonrpc': '2.0', 'id': self.n, 'method': method, 'params': params})
+        return self.n
+
+    def handle(self, m):
+        """Return a response dict; handle requests and updates without returning a response."""
+        if 'id' in m and 'method' not in m:
+            return m
+        if m.get('method') == 'session/request_permission':
+            self.permit(m)
+        elif m.get('method') == 'session/update':
+            u = (m.get('params') or {}).get('update') or {}
+            if u.get('sessionUpdate') == 'agent_message_chunk':
+                c = u.get('content') or {}
+                if c.get('type') == 'text':
+                    self.text.append(c.get('text') or '')
+        elif 'id' in m and 'method' in m:      # a request we do not serve: say so, agy goes on
+            self.send({'jsonrpc': '2.0', 'id': m['id'], 'error': {'code': -32601, 'message': 'not supported'}})
+        return None
+
     def call(self, method, params):
         """-> the result dict; raises RuntimeError on an error answer or when agy ends first."""
-        self.n += 1
-        i = self.n
-        self.send({'jsonrpc': '2.0', 'id': i, 'method': method, 'params': params})
-        for line in self.p.stdout:
-            try:
-                m = json.loads(line)
-            except ValueError:
+        i = self.request(method, params)
+        while True:
+            m = self.q.get()
+            if m is None:
+                raise RuntimeError(f'agy acp ended during {method}')
+            response = self.handle(m)
+            if response is None or response.get('id') != i:
                 continue
-            if not isinstance(m, dict):
-                continue
-            if m.get('id') == i and 'method' not in m:
-                if 'error' in m:
-                    raise RuntimeError(f'{method}: {json.dumps(m["error"], ensure_ascii=False)[:500]}')
-                return m.get('result') or {}
-            if m.get('method') == 'session/request_permission':
-                self.permit(m)
-            elif m.get('method') == 'session/update':
-                u = (m.get('params') or {}).get('update') or {}
-                if u.get('sessionUpdate') == 'agent_message_chunk':
-                    c = u.get('content') or {}
-                    if c.get('type') == 'text':
-                        self.text.append(c.get('text') or '')
-            elif 'id' in m and 'method' in m:      # a request we do not serve: say so, agy goes on
-                self.send({'jsonrpc': '2.0', 'id': m['id'], 'error': {'code': -32601, 'message': 'not supported'}})
-        raise RuntimeError(f'agy acp ended during {method}')
+            if 'error' in response:
+                raise RuntimeError(f'{method}: {json.dumps(response["error"], ensure_ascii=False)[:500]}')
+            return response.get('result') or {}
 
     def permit(self, m):
         """When agy asks: every tool is let run once, the aos tools (aos-mcp) and agy's own (run_command, write_file, ...)
@@ -134,14 +161,15 @@ class Acp:
             self.err.close()
 
 
-def turn(exe, flags, root, sid, system, text, env):
-    """One turn. -> (rc, the answer text or the English reason, the session id to keep or '', usage dict or None).
+def turn(exe, flags, root, sid, system, text, env, join=False):
+    """One turn. -> (rc, answer or English reason, session id to keep or '', usage dict or None, usage rows).
+    Usage rows are (the time.time() it came, usage dict) in response order; None for a non-joined call.
     sid '' = a new session (its id is kept, when root); root '' = no tools, the session not kept."""
     model, rest = split_model(flags)
     try:
         a = Acp([exe, 'acp'] + rest, env)
     except OSError as e:
-        return 1, f'cannot run agy: {e}', '', None
+        return 1, f'cannot run agy: {e}', '', None, []
     try:
         a.call('initialize', {'protocolVersion': 1, 'clientCapabilities': {}})
         params = {'cwd': agy_cwd(os.getcwd(), exe), 'mcpServers': mcp_servers(root, exe)}
@@ -152,19 +180,24 @@ def turn(exe, flags, root, sid, system, text, env):
         else:
             sid = a.call('session/new', params).get('sessionId') or ''
             if not sid:
-                return 1, 'agy acp gave no session id', '', None
+                return 1, 'agy acp gave no session id', '', None, []
         if model:
             a.call('session/set_model', {'sessionId': sid, 'modelId': model})
-        r = a.call('session/prompt', {'sessionId': sid, 'prompt': [{'type': 'text', 'text': text}]})
+        if join and root:
+            from ecaagyjoin import join_prompt
+            stop, usage, usage_rows = join_prompt(a, sid, text, root)
+        else:
+            r = a.call('session/prompt', {'sessionId': sid, 'prompt': [{'type': 'text', 'text': text}]})
+            stop, usage = r.get('stopReason'), r.get('usage')
+            usage_rows = [(None, usage)] if isinstance(usage, dict) else []
     except (RuntimeError, OSError) as e:
         err = a.close()
         why = SL.refused(a.p.returncode, err)      # no slot at the eca kernel: agy never started
         if why:
-            return 1, why, '', None
+            return 1, why, '', None, []
         tail = ' | '.join([x for x in err.strip().splitlines() if x.strip()][-4:])[:800]
-        return 1, f'agy: {e}' + (f' ({tail})' if tail else ''), '', None
+        return 1, f'agy: {e}' + (f' ({tail})' if tail else ''), '', None, []
     a.close()
-    stop = r.get('stopReason')
     if stop not in ('end_turn', None):
-        return 1, f'agy stopped the turn: {stop}', sid if root else '', r.get('usage')
-    return 0, ''.join(a.text).strip(), sid if root else '', r.get('usage')
+        return 1, f'agy stopped the turn: {stop}', sid if root else '', usage, usage_rows
+    return 0, ''.join(a.text).strip(), sid if root else '', usage, usage_rows
