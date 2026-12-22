@@ -98,12 +98,13 @@ def own_pids(m):
     return 'ps' in m or m.get('fs', {}).get('rest', 'open') == 'hidden'
 
 
-def session_ways(places, env):
+def session_ways(places):
     """The session's way to ask systemd to run something outside (the user bus, the manager's private socket, a unix:path=
-    in DBUS_SESSION_BUS_ADDRESS) as [(path, is a folder)]: the ones that exist and that no place of the list names."""
+    in the kernel's own DBUS_SESSION_BUS_ADDRESS: the target's env may lack it) as [(path, is a folder)]: the ones that exist
+    and that no place of the list names."""
     run = f'/run/user/{os.getuid()}'
     ways = [(run + '/bus', False), (run + '/systemd', True)]
-    for part in env.get('DBUS_SESSION_BUS_ADDRESS', '').split(';'):
+    for part in os.environ.get('DBUS_SESSION_BUS_ADDRESS', '').split(';'):
         if part.startswith('unix:'):
             for kv in part[5:].split(','):
                 if kv.startswith('path=') and kv[5:].startswith('/'):
@@ -137,7 +138,7 @@ def command(m, places, cwd, program, tmp_fd, env):
     if ps and rest != 'hidden':      # "only its own"; hidden has it above
         a += ['--proc', '/proc']
     if rest == 'ro':      # a visible session bus runs commands outside (impl.md); an empty file or folder there, unless the list names it
-        for w, isdir in session_ways(places, env):
+        for w, isdir in session_ways(places):
             a += ['--tmpfs', w] if isdir else ['--ro-bind', '/dev/null', w]
     used, extra, covers = set(), [], []
     for n, (dst, kind, src) in sorted(enumerate(places), key=lambda e: (depth(e[1][0]), e[0])):

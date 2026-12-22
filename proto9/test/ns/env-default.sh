@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# env-default.sh: harness ns-env-default: a proc shut in by a list without "env" gets only the default names, not the kernel's whole env; a list with "env" gets only those.
+# env-default.sh: harness ns-env-default: a proc shut in by a list without "env" gets only the default names, not the kernel's whole env; a list with "env" gets only those; with rest "ro" a session bus outside /run/user is still covered.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init ns-env-default "$1" "$2"
@@ -14,13 +14,24 @@ SH
 chmod +x "$D/prog/.exec"
 echo '{"fs":{}}' > "$W/none.json"
 echo '{"fs":{},"env":["NS_ENV_SECRET"]}' > "$W/listed.json"
+echo '{"fs":{"rest":"ro"}}' > "$W/ro.json"
+mkdir -p "$D/bus"
+cat > "$D/bus/.exec" <<'SH'
+#!/bin/sh
+[ -S "$(cat "$AOS_KERNEL/../bus-path")" ] && echo bus=seen > "$AOS_PROC_SELF/env" || echo bus=covered > "$AOS_PROC_SELF/env"
+exec /bin/sleep 300
+SH
+chmod +x "$D/bus/.exec"
+echo "$W/bus.sock" > "$W/bus-path"
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$W/bus.sock"
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$W/bus.sock
 if ! out=$(NS_ENV_SECRET=s3cret LANG=C.UTF-8 LC_TIME=C AOS_ENV_PROBE=yes aos-boot "$R" 2>&1); then
   echo "FAIL boot"; echo "$out" | sed 's/^/  | /'; fail=1; echo "$NAME: 0 pass, 1 fail"; exit 1
 fi
 
-run_ns() {   # run_ns NAME LIST: print the environment captured by the proc
+run_ns() {   # run_ns NAME LIST [TARGET]: print the environment captured by the proc
   local file=$R/kernel/procs/$1/env i
-  aos req "$R" kernel exec --name "$1" --ns "$W/$2" "$D/prog" >/dev/null 2>&1 || return 1
+  aos req "$R" kernel exec --name "$1" --ns "$W/$2" "$D/${3:-prog}" >/dev/null 2>&1 || return 1
   for i in $(seq 50); do
     [ ! -s "$file" ] || break
     sleep 0.1
@@ -65,6 +76,7 @@ check dflt-keeps "$dflt" dflt_keeps
 check dflt-drops "$dflt" dflt_drops
 listed=$(run_ns listed listed.json)
 check listed-only "$listed" listed_only
-aos req "$R" kernel kill dflt >/dev/null 2>&1
-aos req "$R" kernel kill listed >/dev/null 2>&1
+bus=$(run_ns bus ro.json bus)
+check ro-covers-bus "$bus" grep -qx bus=covered
+for i in dflt listed bus; do aos req "$R" kernel kill "$i" >/dev/null 2>&1; done
 finish
