@@ -44,7 +44,7 @@ def fix_spans(en, zl):
         known = page.spans(en)
         best = None
         for i, line in page.specread.prose(zl):
-            for c in page.specread.CODE_RE.findall(line):
+            for c in page.span_list(line):
                 if c not in known:
                     r = difflib.SequenceMatcher(None, c, miss).ratio()
                     if r >= MIN_RATIO and (best is None or r > best[0]):
@@ -69,7 +69,7 @@ def repair(english, zh):
     """-> (the repaired page text, number of repairs)."""
     zl, a = fix_blocks(english.split('\n'), zh.split('\n'))
     zl, b = fix_spans(english.split('\n'), zl)
-    zl, c = fix_name(english, zl)
+    zl, c = fix_name(english.split('\n'), zl)
     return '\n'.join(zl), a + b + c
 
 

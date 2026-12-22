@@ -3,7 +3,7 @@
 import re
 
 CJK_START = re.compile('[\u4e00-\u9fff]')
-SPAN = re.compile(r'`[^`]*`')
+SPAN = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
 TARGET = re.compile(r'\]\([^)]*\)')
 ENGLISH = re.compile(r"[A-Za-z][A-Za-z'-]*(?:[ ,][A-Za-z][A-Za-z'-]*){3,}")
 BANNED = {'計時器': 'timer stays English', '日誌': 'log stays English', '程序': 'write 程式 or 行程'}

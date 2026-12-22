@@ -13,6 +13,8 @@ BEGIN, END = '<<<PAGE-BEGIN>>>', '<<<PAGE-END>>>'
 CAP = 80
 LIST_RE = re.compile(r'\s*[-*] ')
 QUOTED = re.compile(r'"([^"\n]+)"')
+# Inline code span (CommonMark): a run of N backticks up to the next run of exactly N.
+SPAN_RE = re.compile(r'(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)')
 SIMPLIFIED = set('这们个说时发对设为进过还应该样无务档执补顺览录线页图头运给读写转换错误队终调术网词让现见边启动关闭开间题点处话标签记语认证级别确')
 
 
@@ -40,7 +42,7 @@ def entries_for(english, hmap):
 
 
 def CODE_STRIP(line):
-    return specread.CODE_RE.sub('', line)
+    return SPAN_RE.sub('', line)
 
 
 def build_message(english, hmap, reasons=None):
@@ -89,8 +91,12 @@ def targets(lines):
     return [t for _, line in specread.prose(lines) for t in specread.LINK_RE.findall(CODE_STRIP(line))]
 
 
+def span_list(line):
+    return [m.group(0) for m in SPAN_RE.finditer(line)]
+
+
 def spans(lines):
-    return Counter(s for _, line in specread.prose(lines) for s in specread.CODE_RE.findall(line))
+    return Counter(s for _, line in specread.prose(lines) for s in span_list(line))
 
 
 def kinds(lines):
