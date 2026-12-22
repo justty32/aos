@@ -268,6 +268,7 @@ class KernelCalls:
     def c_rm(self, i, kill, out):
         """rm on an exec'd proc is refused ("rm does not delete exec-started procs" in aos-spec/proc/kernel) (its root lives here); rm --kill stops it and deletes its root. An added
         one: rm takes the link away; --kill asks it to ctl stop first."""
+        path = os.path.join(self.pdir, i)
         with self.lock:
             e = self.procs.get(i)
             if not e:
@@ -276,26 +277,54 @@ class KernelCalls:
                 return self.fail(out, f'{i} was started by this kernel and its root lives here ({os.path.join(self.pdir, i)}); '
                                       f'rm alone would leave it behind. Use "kernel rm --kill {i}" to stop it and delete '
                                       'its root (history and all).')
-            if e['kind'] == 'exec' and (e.get('popen') is None or e['status'] != 'running'):
-                old = self._old_process(i, e)
-                if old:
-                    return self.fail(out, f'{i} was not deleted: its process from before this kernel started is still alive ({old}); '
-                                          f'nothing changed. Stop that process first, then "kernel rm --kill {i}"')
-            self.procs.pop(i)
-        path = os.path.join(self.pdir, i)
-        rc, msg = 0, ''
-        if e['kind'] == 'add':
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
-            if kill:
-                rc, msg = self.stop_added(e)
-        else:
-            with self.lock:
+            if e['kind'] == 'add':
+                self.procs.pop(i)
+            else:
+                p = e.get('popen')
+                if p is None or e['status'] != 'running':
+                    old = self._old_process(i, e)
+                    return self._rm_instance(i, path, out, old=old)
                 e['ending'] = 'stopped'
                 e['why'] = 'kill'
-            self.terminate(e)
-            shutil.rmtree(path, ignore_errors=True)
+                e['busy'] = e.get('busy', 0) + 1  # keep rename from moving the root while terminate waits
+        if e['kind'] == 'exec':
+            try:
+                self.terminate(e)
+                with self.lock:
+                    if self.procs.get(i) is not e or e.get('popen') is not p:
+                        return self.fail(out, f'{i} changed while stopping; its instance was not deleted by this call')
+                    self.mark_ended(e, p, 'stopped')
+                    return self._rm_instance(i, path, out, stopped=True)
+            finally:
+                self.release(e)
+        rc, msg = 0, ''
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        if kill:
+            rc, msg = self.stop_added(e)
         self.save()
         return self.fail(out, f'{i} did not stop: {msg.strip()}') if rc else 0
+
+    def _rm_instance(self, i, path, out, old=None, stopped=False):
+        # Under self.lock, keep the entry until the instance has actually gone.
+        found = kernold.procs_under(path, (os.getpid(),))
+        if old or found:
+            if stopped:
+                self.save()
+            what = old or kernold.left_text(found)
+            change = 'stopped, but nothing deleted' if stopped else 'nothing changed'
+            return self.fail(out, f'{i} was not deleted: still alive under its root {path}: {what}; {change}. '
+                                  f'To end them: "kernel start {i}", then "kernel kill {i}" (a kernel there takes back '
+                                  f'its own), then "kernel rm --kill {i}" again')
+        try:
+            shutil.rmtree(path)
+        except OSError as exc:
+            if not isinstance(exc, FileNotFoundError) or os.path.lexists(path):
+                if stopped:
+                    self.save()
+                return self.fail(out, f'{i} was not deleted: cannot remove {path}: {exc}')
+        self.procs.pop(i)
+        self.save()
+        return 0

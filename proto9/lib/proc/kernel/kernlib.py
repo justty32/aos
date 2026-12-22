@@ -302,6 +302,11 @@ class Kernel(KernelCalls):
             os.unlink(os.path.join(root, 'state'))
         except OSError:
             pass
+        if is_kernel(root):
+            found = kernold.procs_under(root, (os.getpid(),))
+            if found:
+                self.log(f'{pid_} was a kernel and ended; still alive under its root: {kernold.left_text(found)}; '
+                         f'they are left running (start {pid_} again to take them back, or end them yourself)')
         with self.lock:
             if e.get('popen') is p:
                 ending = e.pop('ending', None)

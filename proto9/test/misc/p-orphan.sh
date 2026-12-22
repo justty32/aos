@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-orphan.sh checks that a restarted nested kernel takes back live procs, stops them, and refuses a second run while children remain.
+# p-orphan.sh checks orphan recovery and that a kernel root cannot be deleted while descendants remain alive.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init orphan "$1" "$2"
 W=$(realpath -m -- "$W") || exit 1
@@ -10,6 +10,10 @@ K1=$R/kernel/procs/k1
 LRP=$K1/kernel/procs/lr
 SH1=$K1/kernel/procs/sh1
 LRPID= KID= LRPID2= KID2= SHPID= SHKID=
+K3=$R/kernel/procs/k3
+K4=$K3/kernel/procs/k4
+LR4=$K4/kernel/procs/lr4
+K4PID= LR4PID= LR4KID=
 
 on_root() {   # on_root PID DIR
   [[ $1 =~ ^[1-9][0-9]*$ ]] &&
@@ -42,6 +46,8 @@ cleanup_root() {
 cleanup() {
   cleanup_root "$LRP" "$LRPID" "$KID" "$LRPID2" "$KID2"
   cleanup_root "$SH1" "$SHPID" "$SHKID"
+  cleanup_root "$LR4" "$LR4PID" "$LR4KID"
+  cleanup_root "$K4" "$K4PID"
   aos-shutdown "$R" >/dev/null 2>&1
 }
 trap cleanup EXIT
@@ -137,7 +143,7 @@ exec sleep 6
 SH
 chmod +x "$W/longrun" "$W/quick" "$W/short" >"$W/setup" 2>&1 || bad_setup targets
 
-aos-boot "$R" >"$W/setup" 2>&1 || bad_setup boot
+aos-boot --log log.txt "$R" >"$W/setup" 2>&1 || bad_setup boot
 aos req "$R" kernel exec --name k1 --log log.txt "$H/src/kernel" >"$W/setup" 2>&1 || bad_setup exec-k1
 wait_for test -S "$K1/kernel/.sock" || bad_setup k1-socket
 aos req "$K1" kernel exec --name lr --log log.txt "$W/longrun" >"$W/setup" 2>&1 || bad_setup exec-lr
@@ -231,6 +237,72 @@ count=$(count_on "$SH1")
 [[ $rc != 0 && $out = *'not started a second time'* && $count = 1 ]] && on_root "$SHKID" "$SH1"
 chk left-refuses "$?" "rc=$rc; live count=$count; stdout=$out"
 if on_root "$SHKID" "$SH1"; then kill -9 "$SHKID" 2>/dev/null; fi
+
+aos req "$R" kernel exec --name k3 --log log.txt "$H/src/kernel" >"$W/setup" 2>&1 || bad_setup exec-k3
+wait_for test -S "$K3/kernel/.sock" || bad_setup k3-socket
+aos req "$K3" kernel exec --name k4 --log log.txt "$H/src/kernel" >"$W/setup" 2>&1 || bad_setup exec-k4
+wait_for test -S "$K4/kernel/.sock" || bad_setup k4-socket
+K4PID=$(cat "$K4/kernel/pid" 2>"$W/setup") && on_root "$K4PID" "$K4" || bad_setup k4-pid
+aos req "$K4" kernel exec --name lr4 --log log.txt "$W/longrun" >"$W/setup" 2>&1 || bad_setup exec-lr4
+LR4PID=$(row_field "$K4" lr4 pid 2>"$W/setup") && [[ $LR4PID =~ ^[1-9][0-9]*$ ]] || bad_setup lr4-pid
+wait_for test -s "$LR4/kid" || bad_setup lr4-kid-file
+LR4KID=$(cat "$LR4/kid" 2>"$W/setup") && [[ $LR4KID =~ ^[1-9][0-9]*$ ]] || bad_setup lr4-kid-pid
+
+K3PID=$(cat "$K3/kernel/pid" 2>"$W/setup") && on_root "$K3PID" "$K3" || bad_setup k3-pid
+kill -9 "$K3PID" >"$W/setup" 2>&1 || bad_setup cut-k3
+wait_for stopped "$R" k3 || bad_setup k3-stopped
+wait_for grep -Fq 'k3 was a kernel and ended; still alive under its root' "$R/log.txt"
+chk above-logged "$?" "$(tail -n 12 "$R/log.txt")"
+
+out=$(timeout 35 aos req "$R" kernel rm --kill k3); rc=$?
+listing=$(aos req "$R" kernel ls); ls_rc=$?
+dir=no; [[ -d $K3 ]] && dir=yes
+on_root "$K4PID" "$K4"; k4_alive=$?
+[[ $rc = 1 && $out = *'was not deleted'* && $out = *'still alive'* && $dir = yes && $ls_rc = 0 && $k4_alive = 0 ]] && grep -Fxq k3 <<<"$listing"
+chk rm-refused-under "$?" "rc=$rc; directory=$dir; k4 identity rc=$k4_alive; ls rc=$ls_rc; ls=$listing; stdout=$out"
+
+out=$(timeout 35 aos req "$R" kernel kill k3); rc=$?
+on_root "$K4PID" "$K4"; k4_alive=$?
+[[ $rc = 1 && $out = *'is stopped already'* && $k4_alive = 0 ]]
+chk kill-stopped-unchanged "$?" "rc=$rc; k4 identity rc=$k4_alive; stdout=$out"
+
+timeout 15 aos req "$R" kernel start k3 >"$W/setup" 2>&1 || bad_setup start-k3
+wait_for test -S "$K3/kernel/.sock" || bad_setup restarted-k3-socket
+status=$(row_field "$K3" k4 status)
+pid=$(row_field "$K3" k4 pid)
+[[ $status = running && $pid = "$K4PID" ]]
+chk k4-taken-back "$?" "status=$status; pid=$pid (want $K4PID)"
+
+timeout 35 aos req "$R" kernel kill k3 >"$W/setup" 2>&1 || bad_setup clean-kill-k3
+nothing_under_k3() {
+  count=$(python3 -I -c '
+import os, sys
+
+root = b"AOS_PROC_SELF=" + os.fsencode(sys.argv[1])
+count = 0
+for name in os.listdir("/proc"):
+    if not name.isdecimal():
+        continue
+    try:
+        with open(f"/proc/{name}/stat", "rb") as f:
+            if f.read().rsplit(b")", 1)[1].split()[0] == b"Z":
+                continue
+        with open(f"/proc/{name}/environ", "rb") as f:
+            env = f.read().split(b"\0")
+    except (OSError, IndexError):
+        continue
+    if any(v == root or v.startswith(root + b"/") for v in env):
+        count += 1
+print(count)
+' "$K3") && [[ $count = 0 ]]
+}
+wait_for nothing_under_k3
+chk nothing-left "$?" "live count at or below k3=$count (want 0)"
+
+out=$(timeout 35 aos req "$R" kernel rm --kill k3); rc=$?
+exists=no; if [[ -e $K3 || -L $K3 ]]; then exists=yes; fi
+[[ $rc = 0 && $exists = no ]]
+chk rm-after-clean "$?" "rc=$rc; k3 root exists=$exists; stdout=$out"
 
 cleanup
 trap - EXIT

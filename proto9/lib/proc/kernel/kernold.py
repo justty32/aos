@@ -298,3 +298,9 @@ def holder(kdir):
         return False, pid
     finally:
         os.close(fd)
+
+
+def left_text(found, n=10):
+    """Format at most n live process identities, followed by the count of any omitted ones."""
+    text = ', '.join(f'pid {pid} ({env})' for pid, env in found[:n])
+    return text + (f', and {len(found) - n} more' if len(found) > n else '')

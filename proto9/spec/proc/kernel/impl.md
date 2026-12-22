@@ -25,6 +25,8 @@ The registry list keeps each proc's process `pid`, start time, and boot id from 
 
 The kernel can take back an old process when its pid, start time, and boot id match the registry and its env has `AOS_PROC_SELF` set to this endpoint. It opens a pidfd first, then checks the process identity. It watches and signals the process through that pidfd and signals its process group with `killpg` while it lives. A process known only by `P/.sock` is not taken back.
 
+To find what is still alive under an instance, the kernel uses the same process scan as `aos-shutdown`. It looks for live processes whose environment at start names the instance or a path below it in `AOS_PROC_SELF` or `AOS_KERNEL`.
+
 ## One kernel per endpoint
 
 - A kernel (the top one, one started by exec, or an agent carrying kernel) first locks `K/kernel/pid` with `flock` and writes its pid there, before it reads the registry list. The lock is not passed to the procs it starts.

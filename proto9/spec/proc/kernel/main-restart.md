@@ -14,6 +14,8 @@ After a proc started by exec stops, `X/kernel/procs/<proc id>` and its contents 
 
 To delete it, use `rm --kill <proc id>`; for a stopped proc, this only deletes the instance.
 
+`rm --kill` refuses while any process is still alive under the instance, for example a proc started by a kernel there that was cut off. The call returns a non-zero exit code and lists what is alive on stdout. Nothing is deleted, and the entry is kept, `stopped` if the call stopped it. To end the remaining processes, `start` the proc (a kernel there takes back its own procs), then `kill` it and call `rm --kill` again.
+
 ### Each proc's state
 
 The kernel records a state for each proc started by exec:

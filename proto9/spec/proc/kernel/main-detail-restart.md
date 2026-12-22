@@ -60,3 +60,4 @@ Starting procs still recorded as `running` as usual, as specified in the details
 - What starts it may also be an agent that carries the kernel domain (see the branch [as-kernel.md](as-kernel.md)).
 - What starts it opens and connects its log per `--log` (see the branch [log.md](log.md)); if no log is given, there is none, and the proc does not open its own.
 - When its own saving of the registry list is switched off (see the branch [registry.md](registry.md)), it does not know earlier procs when `start`ed or `wake`d by the level above, and none under it wake. The chain downward breaks there.
+- When a kernel under another ends without putting its procs to sleep, the kernel above writes one log line listing what is still alive under that instance. It does not kill them. Starting the lower kernel again lets it take back its own procs as described in "When the kernel stops and starts again".
