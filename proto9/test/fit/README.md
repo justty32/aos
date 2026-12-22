@@ -14,7 +14,7 @@ Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (sh
 `TIME` lines are not PASS/FAIL lines. `fit-test` prints `TIME cell <spec> <object> <s>` after each cell and includes boot+build timing in its final `TIME` line.
 
 Both boot one root at `<work>/<name>/r`, source the builders, and shut the root (and any pid given to `rec_pid`) down in a trap. `--real` also sources `tree-real-*.sh` (fixtures on the cheapest real model; `test/run` never passes it). `fit` takes `fit.sh <home> <work> [--real]`; `fit-test` takes `fit-test.sh <home> <work> [--real] [--spec Y]...` (see "Tests: `tests-*.tsv`").
-Specs crossed: every folder under `proto9/spec` with a decl file in one of the four places. A spec with no object listed to fit is a FAIL.
+Specs crossed: every folder under `proto9/spec` with a decl file or an executable check in one of the four places (aos-spec/base decl, "Places of decl files"). A spec with no object listed to fit is a FAIL.
 
 ## Builders: `tree-*.sh`
 
@@ -83,6 +83,7 @@ Each line's own files (the builder's first line says what it builds; `-`: none).
 | `tree-eca-kernel.sh` | `kinds-eca-kernel.tsv` | decl-eca-1220 | eca-kernel-held |
 | `tree-proc-portable.sh` | `kinds-proc-portable.tsv` | portable-1220 | agent-port, llm-port; the must-not-fit port-bad, port-bad-up, port-badkept; rows of proc/portable on every running proc |
 | - | `kinds-proc-updatable.tsv` | updatable-1220 | rows of proc/updatable on every running proc top that answers `src diff`, `src merge` (agents, kernels, llm kernels, eca kernels, webchat); harness `updatable-follow` changes them |
+| `tree-cost.sh` | `kinds-cost.tsv` | test-reg-1222 | cost-money, cost-time, cost-tokens: the installed cost type folders |
 
 ## Add a fixture object or a spec row
 

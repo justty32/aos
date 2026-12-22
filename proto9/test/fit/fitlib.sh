@@ -44,10 +44,47 @@ fit_tree_test() {   # fit_tree_test: only fit-test: source tree-test-*.sh (sorte
   local f; for f in "$FITDIR"/tree-test-*.sh; do [ -e "$f" ] && . "$f"; done
   TB=$(now)
 }
+fit_specs() {   # print the sorted, unique spec paths relative to SPEC, one per line
+  python3 -I -c '
+import os
+import stat
+import sys
+
+PLACES = ("decl", ".decl")
+
+
+def check_file(path, is_json):
+    try:
+        mode = os.stat(path).st_mode
+    except OSError:
+        return False
+    return stat.S_ISREG(mode) and (is_json or mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH))
+
+
+def has_check(place):
+    if check_file(place, False):
+        return True
+    # os.walk follows the place itself, but skips linked subfolders.
+    for folder, dirs, files in os.walk(place):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        if any(check_file(os.path.join(folder, f), f.endswith(".json")) for f in files if not f.startswith(".")):
+            return True
+    return False
+
+
+root = sys.argv[1]
+specs = set()
+for folder, dirs, _ in os.walk(root):
+    dirs[:] = [d for d in dirs if d not in PLACES]
+    if any(check_file(os.path.join(folder, p + ".json"), True) or has_check(os.path.join(folder, p)) for p in PLACES):
+        specs.add(os.path.relpath(folder, root))
+for spec in sorted(specs, key=os.fsencode):
+    print(spec)
+' "$SPEC"
+}
 fit_tables() {   # read every kinds-*.tsv into WANT[spec|obj], list the specs into SPECS; the table's own faults are FAILs
   local d f n l s o
-  while IFS= read -r d; do d=${d#"$SPEC"}; d=${d#/}; SPECS[${d:-.}]=1; done < <(find "$SPEC" -type f \( -name decl.json -o -name .decl.json \
-    -o -regex '.*/\.?decl/[^/.][^/]*\.json' \) -printf '%h\n' | sed -E 's#/\.?decl$##' | sort -u)
+  while IFS= read -r d; do SPECS[$d]=1; done < <(fit_specs)
   for f in "$FITDIR"/kinds-*.tsv; do
     n=0
     while IFS=$'\t' read -r s o; do
