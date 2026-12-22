@@ -77,6 +77,20 @@ print("ok")
 ' "$W/top.jsonl" 2>&1)
 chk json-rows '^ok$' "$json_check"
 
+cat >"$W/state.json" <<'JSON'
+{"format": "watch.state/1", "procs": {"a1": {"since": "x", "fails": 0, "starts": [1.0, 2.0]}, "b1": {"gave_up": true}, "c1": {"gave_up": true}, "k2": {"fails": 0}}}
+JSON
+table=$("$H/bin/aos-top" --watch "$W/state.json" "$R")
+chk watch-header 'WATCH$' "$(head -1 <<<"$table")"
+chk watch-restarts '^a1 .* 2 restarts$' "$table"
+chk watch-gave-up '^b1 .* gave_up$' "$table"
+chk watch-ok '^k2 .* ok$' "$table"
+chk watch-own-procs-only '^  c1 .* -$' "$table"
+chk watch-json '"watch": \{"gave_up": true\}' "$("$H/bin/aos-top" -j --watch "$W/state.json" "$R" | grep '"id": "b1"')"
+bad=$("$H/bin/aos-top" --watch "$W/nope.json" "$R" 2>"$W/watch.err")
+chk watch-bad-file-exit "^$OK$" "$?"
+chk watch-bad-file '^! .*nope.json: ' "$(cat "$W/watch.err")"
+
 silent=$(timeout 10 "$H/bin/aos-top" "$W/nope" 2>&1)
 chk silent-exit "^$NO_KERNEL$" "$?"
 chk silent-one-error '^1$' "$(printf '%s\n' "$silent" | grep -c '^! ')"

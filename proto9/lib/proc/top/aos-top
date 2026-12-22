@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # aos-top: prints a read-only view of the procs under a kernel, including their agent status, waits, and usage.
-# Usage: aos-top [-j] [-d DEPTH] [-q] [--attention U] [<kernel>]
+# Usage: aos-top [-j] [-d DEPTH] [-q] [--attention U] [--watch FILE] [<kernel>]
 # The kernel defaults to $AOS_KERNEL, or ~/aos/run/root if that is unset.
 # Not in any spec: a tool of this install, like install.
 import json
@@ -21,7 +21,8 @@ OK, NO_ANSWER, BAD_ARGS = 0, 1, 2
 WAIT = 5.0          # seconds per request
 GOAL_CHARS = 40
 HEADERS = ('ID', 'STATUS', 'AGENT', 'WAITS', 'GOAL', 'HELD', 'IN', 'OUT')
-USAGE = 'aos-top [-j] [-d DEPTH] [-q] [--attention U] [<kernel>]'
+USAGE = 'aos-top [-j] [-d DEPTH] [-q] [--attention U] [--watch FILE] [<kernel>]'
+WATCH_FORMAT = 'watch.state/1'
 
 
 def args(argv):
@@ -31,12 +32,13 @@ def args(argv):
     p.add_argument('-d', metavar='DEPTH', type=int, help='maximum depth (0 lists only the top kernel\'s procs)')
     p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue')
     p.add_argument('--attention', metavar='U', help='also read the open attention items at U')
+    p.add_argument('--watch', metavar='FILE', help='also show what aos-watch keeps in its state FILE about the kernel\'s own procs')
     p.add_argument('kernel', nargs='?', help='kernel endpoint (default: $AOS_KERNEL or ~/aos/run/root)')
     a = p.parse_args(argv)
     if a.d is not None and a.d < 0:
         raise UsageError('-d takes a non-negative depth')
-    if a.kernel == '' or a.attention == '':
-        raise UsageError('give a non-empty endpoint path')
+    if a.kernel == '' or a.attention == '' or a.watch == '':
+        raise UsageError('give a non-empty path')
     return p, a
 
 
@@ -79,7 +81,38 @@ def attention_waits(endpoint):
     return found
 
 
-def output_row(row, callers, items):
+def watch_state(path):
+    """The entries of an aos-watch state file, proc id -> entry; None when the file cannot be used (said on stderr)."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = json.load(f)
+        if not isinstance(doc, dict) or doc.get('format') != WATCH_FORMAT or not isinstance(doc.get('procs'), dict):
+            raise ValueError(f'not a {WATCH_FORMAT} file')
+    except (OSError, ValueError, RecursionError) as e:
+        print(f'! {path}: {getattr(e, "strerror", None) or e}', file=sys.stderr)
+        return None
+    return {i: e for i, e in doc['procs'].items() if isinstance(e, dict)}
+
+
+def watch_text(entry):
+    """What aos-watch last thought of the proc, the most pressing first."""
+    if entry is None:
+        return '-'
+    incident = entry.get('incident')
+    if entry.get('gave_up') is True:
+        return 'gave_up'
+    if isinstance(entry.get('pending'), dict):
+        return 'restarting'
+    if isinstance(incident, dict) and 'ended' not in incident:
+        return str(incident.get('what', '-'))
+    for key, word in (('fails', 'failed probes'), ('starts', 'restarts')):
+        n = len(entry[key]) if isinstance(entry.get(key), list) else entry.get(key)
+        if type(n) is int and n:
+            return f'{n} {word}'
+    return 'ok'
+
+
+def output_row(row, callers, items, watched=None):
     out = {k: v for k, v in row.items() if k not in ('notes', 'inbox')}
     out['waits'] = procview.row_waits(row)
     path = row['path']
@@ -89,6 +122,8 @@ def output_row(row, callers, items):
     out['spent'] = procview.row_spent(row)
     if 'inbox' in row:
         out['held'] = [{k: entry[k] for k in ('id', 'from') if k in entry} for entry in row['inbox']]
+    if watched is not None and row['depth'] == 0:      # a state file is about one kernel's own procs
+        out['watch'] = watched.get(row['id'])
     return out
 
 
@@ -101,7 +136,7 @@ def cells(row):
             str(len(row['held'])) if 'held' in row else '-', str(spent.get('in', '-')), str(spent.get('out', '-')))
 
 
-def show(rows, kernel, err, as_json):
+def show(rows, kernel, err, as_json, watching=False):
     # Keep diagnostic lines off JSON stdout.
     dest = sys.stderr if as_json else sys.stdout
     if err is not None:
@@ -113,6 +148,8 @@ def show(rows, kernel, err, as_json):
                 print(f'! {row["path"]}: {row["ls_error"]}', file=dest)
     elif rows or err is None:
         grid = [HEADERS] + [cells(row) for row in rows]
+        if watching:
+            grid = [line + (word,) for line, word in zip(grid, ['WATCH'] + [watch_text(row.get('watch')) for row in rows])]
         widths = [max(map(len, col)) for col in zip(*grid)]
         for i, line in enumerate(grid):
             print('  '.join(s.ljust(w) for s, w in zip(line, widths)).rstrip())
@@ -136,7 +173,8 @@ def main(argv):
     err = errs[0] if errs else None
     callers = queue_waits(kernel, rows) if a.q else set()
     items = attention_waits(a.attention) if a.attention else {}
-    show([output_row(row, callers, items) for row in rows], kernel, err, a.j)
+    watched = watch_state(a.watch) if a.watch else None
+    show([output_row(row, callers, items, watched) for row in rows], kernel, err, a.j, watched is not None)
     return OK if err is None else NO_ANSWER
 
 

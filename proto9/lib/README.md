@@ -25,6 +25,8 @@
 | `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用）；`procown.py`：proc 自己的清單（`OwnList`，llm kernel 用），`proclib.Proc` 的基底 |
 | `proc/hook/` | `prochook.py`：proc 自己領域的 hook（llm kernel、webchat 用） |
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |
+| `proc/top/`、`procview.py` | `aos-top`：一張表看 kernel 底下誰在跑、在等什麼、花了多少（`--watch` 加看門狗記的）；`procview` 是它跟 `aos-watch` 共用的讀法 |
+| `proc/watch/` | `aos-watch`：看門狗，跑一次就結束，照政策檔重起當掉或沒回應的 proc、寄信（`watchact.py`） |
 | [proc/ns/](proc/ns/README.md) | 關起來跑（`--ns`） |
 | [llm/](llm/README.md) | 出廠的 llm |
 | [llm/kernel/](llm/kernel/README.md) | llm kernel（自己一隻 proc，或帶在 agent 身上） |
