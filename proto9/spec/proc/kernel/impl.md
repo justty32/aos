@@ -21,7 +21,7 @@ Without `--name`, the proc id is the target's file name, with characters other t
 
 ## When the kernel stops and starts again
 
-The registry list keeps a `pid` for each running proc. The old process counts as alive when that pid is alive and its env has `AOS_PROC_SELF` set to this endpoint, or when `P/.sock` still accepts a connection. The kernel never kills it.
+The registry list keeps each proc's process `pid`, start time, and boot id from start until the kernel sees the process end, across every save, including after a restart while the old process may still live. The old process counts as alive when that pid is alive, matches the recorded start time if present, and has `AOS_PROC_SELF` set to this endpoint in its env, or when `P/.sock` still accepts a connection. A pid recorded under another boot id is dropped when the kernel starts. The kernel never kills the old process. The start time, boot id, and retained old pid are private to the registry; `ls` does not print them.
 
 ## One kernel per endpoint
 

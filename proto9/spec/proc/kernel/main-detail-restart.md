@@ -22,6 +22,7 @@ Before starting them as usual, first make sure the old process is gone:
 
 - If the old process at the same endpoint is still alive, do not start a second one or kill the old one. That start counts as failed: record `sleeping` and write one English sentence in the kernel's log.
 - Later `start` or `wake` calls fail the same way while the old process is alive: return a non-zero exit code and explain in English on stdout.
+- `kill` and `rm --kill` on that proc fail the same way while the old process is alive: return a non-zero exit code, change nothing (the proc keeps its state, its instance is not deleted), and say on stdout which old process is alive. `kill` on it would not stop it, and `rm --kill` would delete the instance of a live process.
 - How to check whether the old process is there is up to the implementation.
 
 When saving the registry list is switched off (see the branch [registry.md](registry.md)):

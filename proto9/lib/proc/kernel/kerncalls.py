@@ -7,6 +7,7 @@ import json, os, shutil
 import aos_lib as L
 from aos_req import find
 import kernexec
+import kernold
 import kernreg
 import kernrename
 
@@ -219,6 +220,10 @@ class KernelCalls:
         self.save()
         return 0
 
+    def _old_process(self, i, e):
+        # kernlib imports this mixin, so importing its PROC_ENV here would create a cycle.
+        return kernold.still_there(os.path.join(self.pdir, i), e.get('pid'), 'AOS_PROC_SELF', e.get('pid_start'))
+
     def c_kill(self, i, e, out, expected=None):
         """kill ("kill" in aos-spec/proc/kernel): nothing printed on success; afterwards the proc is kept, stopped ("Kept after stopping"). An added one is
         asked to ctl stop; its state is not recorded (someone else starts it, the kernel would not hear of it)."""
@@ -236,9 +241,14 @@ class KernelCalls:
             elif expected is not None and e['status'] != 'running':
                 why = f'{i} is {e["status"]}, not running'
             elif e['status'] == 'sleeping':      # no run to end: it is kept, stopped; the facts of its last run stay
-                e['status'] = 'stopped'
-                kernreg.stamp(e)
-                why = ''
+                old = self._old_process(i, e)
+                if old:
+                    why = (f'{i} is {e["status"]} here, but its process from before this kernel started is still alive ({old}): '
+                           'not killed, nothing changed; this kernel cannot stop a process it did not start')
+                else:
+                    e['status'] = 'stopped'
+                    kernreg.stamp(e)
+                    why = ''
             else:
                 e['ending'] = 'stopped'
                 e['why'] = 'kill'
@@ -266,6 +276,11 @@ class KernelCalls:
                 return self.fail(out, f'{i} was started by this kernel and its root lives here ({os.path.join(self.pdir, i)}); '
                                       f'rm alone would leave it behind. Use "kernel rm --kill {i}" to stop it and delete '
                                       'its root (history and all).')
+            if e['kind'] == 'exec' and (e.get('popen') is None or e['status'] != 'running'):
+                old = self._old_process(i, e)
+                if old:
+                    return self.fail(out, f'{i} was not deleted: its process from before this kernel started is still alive ({old}); '
+                                          f'nothing changed. Stop that process first, then "kernel rm --kill {i}"')
             self.procs.pop(i)
         path = os.path.join(self.pdir, i)
         rc, msg = 0, ''

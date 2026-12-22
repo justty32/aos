@@ -12,13 +12,23 @@ import stat
 import time
 
 
-def pid_on(pid, proc, env_name):
-    """pid is alive (not a zombie) and its env has env_name=proc (AOS_PROC_SELF: the kernel gave it that root)."""
+def boot_id():
+    """Read the current boot id, or return None if it cannot be read."""
+    try:
+        with open('/proc/sys/kernel/random/boot_id', encoding='ascii') as fh:
+            return fh.read().strip()
+    except (OSError, UnicodeError):
+        return None
+
+
+def pid_on(pid, proc, env_name, start=None):
+    """pid is alive (not a zombie), matches start time if given, and its env has env_name=proc."""
     if not pid:
         return False
     try:
         with open(f'/proc/{int(pid)}/stat') as fh:
-            if fh.read().rsplit(')', 1)[1].split()[0] == 'Z':
+            fields = fh.read().rsplit(')', 1)[1].split()
+            if fields[0] == 'Z' or (start is not None and fields[19] != start):
                 return False
         with open(f'/proc/{int(pid)}/environ', 'rb') as fh:
             return f'{env_name}={proc}'.encode() in fh.read().split(b'\0')
@@ -39,10 +49,10 @@ def sock_answers(path, timeout=1.0):
         s.close()
 
 
-def still_there(proc, pid, env_name):
+def still_there(proc, pid, env_name, start=None):
     """-> None when nothing of an earlier run is alive on the root proc; else a short English description of what is:
-    the pid kept in the registry (alive, its env says this root), or proc/.sock taking connections."""
-    if pid_on(pid, proc, env_name):
+    the pid kept in the registry (alive, matching start time if given, its env says this root), or proc/.sock taking connections."""
+    if pid_on(pid, proc, env_name, start):
         return f'pid {pid} is alive with {env_name}={proc}'
     sp = os.path.join(proc, '.sock')
     if os.path.exists(sp) and sock_answers(sp):
@@ -62,13 +72,13 @@ NOT_OURS = ('wl-copy', 'xclip', 'xsel')
 # aos-shutdown failing until the person happens to copy something else.
 
 
-def alive_under(proc, pid, env_name):
+def alive_under(proc, pid, env_name, start=None):
     """-> None when nothing is alive on the root proc or under it; else a short English description of
     one that is: still_there (the pid kept in the registry, proc/.sock taking connections), or any process of ours
     procs_under finds -- a proc that did not end cleanly, one a kernel at proc started (still alive after that kernel
     was cut off), their tools, an eca's CLI in a screen left behind. Only /proc entries we may read are looked at;
     zombies do not count."""
-    old = still_there(proc, pid, env_name)
+    old = still_there(proc, pid, env_name, start)
     if old:
         return old
     found = procs_under(proc, (os.getpid(),), first=True)

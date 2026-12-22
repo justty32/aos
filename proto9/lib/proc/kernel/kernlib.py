@@ -194,7 +194,7 @@ class Kernel(KernelCalls):
             sp = os.path.join(proc, '.sock')
             if os.path.islink(sp):     # nothing in its root is followed (kernold would connect)
                 return 1, f'cannot start {e["target"]}: ' + kernfd.refusal(sp, os.lstat(sp), 'a socket', os.readlink(sp))
-            old = kernold.still_there(proc, e.get('pid'), PROC_ENV)
+            old = kernold.still_there(proc, e.get('pid'), PROC_ENV, e.get('pid_start'))
             if old:     # never two on one root; the old one is not ours to kill ("The kernel dies before cleaning up" in aos-spec/proc/kernel)
                 return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
                            f'on {proc}; it stays {e["status"]} here (stop the old one, then "kernel start {pid_}")')
@@ -235,6 +235,9 @@ class Kernel(KernelCalls):
                 for fd in fds:
                     os.close(fd)
             e['popen'], e['status'], e['done'], e['root'] = p, 'running', threading.Event(), proc
+            e['pid'] = p.pid
+            e['pid_start'] = (L.proc_id(p.pid) or (None, None))[1]
+            e['boot_id'] = kernold.boot_id()
             kernreg.stamp(e)
             e.pop('ending', None)
             e.pop('ns', None)
@@ -272,6 +275,7 @@ class Kernel(KernelCalls):
                 e['exit'] = exit_fact(rc)
             return
         e['ended'] = p
+        e['pid'] = e['pid_start'] = e['boot_id'] = None
         e['status'] = status
         e['ran'] = e.get('since')
         e['by'] = e.pop('why', None) or 'self'

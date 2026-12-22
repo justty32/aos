@@ -7,6 +7,7 @@ import json, os
 from datetime import datetime, timedelta, timezone
 
 from aos_path import HomeUnset, home_fold, home_unfold      # kept paths are written $AOS_HOME/<rest> ("Kept paths" in aos-spec/proc/portable)
+import kernold
 
 KEPT = ('kind', 'target', 'cwd', 'status', 'log', 'since', 'exit', 'ran', 'by', 'staging')      # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
 PATHS = ('target', 'cwd')      # the kept keys that are paths: written $AOS_HOME/<rest> when they are under it, read back
@@ -91,6 +92,9 @@ def entry_why(i, e):
             return f'proc {json.dumps(i)}: "{key}" is not an array of absolute paths'
     if e.get('pid') is not None and (not isinstance(e['pid'], int) or isinstance(e['pid'], bool)):
         return f'proc {json.dumps(i)}: "pid" is neither a number nor null'
+    for key in ('pid_start', 'boot_id'):
+        if e.get(key) is not None and not isinstance(e[key], str):
+            return f'proc {json.dumps(i)}: "{key}" is neither a string nor null'
     return ''
 
 
@@ -148,13 +152,14 @@ def write_private(path, text):
 
 
 def save(k):
-    """The registry of kernel k (under k.lock). pid (ours): of one running now, so a kernel started again after a cut-off
-    can tell it is still alive; nsopt: its exec --ns files; ns: the list files its last start used; env: its --env."""
+    """The registry of kernel k (under k.lock). Retain the pid, start time and boot id across saves, even after a kernel restart.
+    The retained old pid, start time and boot id are private to the registry and not printed by ls.
+    nsopt: its exec --ns files; ns: the list files its last start used; env: its --env."""
     if not k.registry_on:      # the switch is off: nothing written
         return
     with k.lock:
         d = {i: dict({x: home_fold(e.get(x)) if x in PATHS else e.get(x) for x in KEPT},
-                     pid=e['popen'].pid if e.get('popen') is not None and e['status'] == 'running' else None,
+                     pid=e.get('pid'), pid_start=e.get('pid_start'), boot_id=e.get('boot_id'),
                      **{x: [home_fold(f) for f in e[x]] if isinstance(e[x], list) else e[x] for x in NS_KEYS if e.get(x)}, **({'env': e['env']} if e.get('env') else {}))
              for i, e in k.procs.items()}
         write_private(k.reg, json.dumps(d, indent=1))
@@ -169,8 +174,11 @@ def load(k):
               f'are not known (their roots in {k.pdir} are left as they are)')
         return
     d = read(k.dir)      # Unreadable: the kernel does not start, the file is left as it is
+    boot = kernold.boot_id()
     for i, e in d.items():
         e = dict(e, popen=None, done=None)
+        if boot is not None and isinstance(e.get('boot_id'), str) and e['boot_id'] != boot:
+            e['pid'] = e['pid_start'] = e['boot_id'] = None
         if e['kind'] == 'exec' and e['status'] == 'running':     # we ended without putting it to sleep (cut off)
             e['status'] = 'sleeping'       # "When the kernel stops and starts again" in aos-spec/proc/kernel: it starts again, with the sleeping ones
             k.log(f'{i} was running when this kernel was cut off: it starts again with the sleeping ones')
