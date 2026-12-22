@@ -67,7 +67,7 @@ For each proc it shuts in, the kernel installs these programs itself before ever
 - Count the same file only once.
 - If a list cannot be applied, follow "Not started when it cannot be done" in main. As in "target exits right after start" in aos-spec/proc/kernel, the proc does not count as started: give no proc id, omit it from `ls`, and keep no instance.
 - The cwd in "What fs always gives" in main is the `--cwd` path, or P if omitted.
-- A list's `env` controls the kernel's own env. Still give this proc the extra variables: `AOS_PROC_SELF`, `AOS_KERNEL`, and those from `--env`.
+- A list's `env` controls the kernel's own env; with no `env` in any list, only the default names of main-detail pass. Still give this proc the extra variables: `AOS_PROC_SELF`, `AOS_KERNEL`, and those from `--env`.
 - The kernel does not read lists in the target's source folder. The `exec` caller and kernel decide whether to shut it in, not the target.
 - `rename` does not change recorded `--ns` paths. If one points inside the old instance, the caller is responsible.
 - With registry list saving off, the kernel forgets this proc after restart, so there is no `--ns` to keep.

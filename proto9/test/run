@@ -15,7 +15,7 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('blueprint-link', 'base/blueprint-link.sh'), ('peer-link', 'base/peer-link.sh'), ('webchat-http', 'base/webchat-http.sh'),
              ('audit-tails', 'base/audit-tails.sh'), ('compact-hold', 'base/compact-hold.sh'), ('stub-view', 'base/stub-view.sh'),
              ('history-clear', 'base/history-clear.sh'), ('eca-clear', 'eca/clear.sh'),
-             ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh')]
+             ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh'), ('ns-env-default', 'ns/env-default.sh')]
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800
 

@@ -36,13 +36,26 @@ def lists_of(kdir, nsopt):
     return list(dict.fromkeys(([shared] if os.path.lexists(shared) else []) + list(nsopt or ())))
 
 
-def target_env(m, env):
-    """The env of a proc shut in: with "env" written, only the names listed of the kernel's own env (what the kernel
-    gives it in addition is put over this by the caller); without, env as it is."""
-    if 'env' not in m:
-        return dict(env)
-    return {n: env[n] for n in m['env'] if n in env}
+# No "env" in any list: what main-detail.md "env" passes by default (the usual login variables and aos's own), never the whole env.
+DEFAULT_ENV = ('PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANGUAGE', 'TERM', 'TZ')
+DEFAULT_ENV_WIN = ('SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE')
+DEFAULT_PREFIXES = ('LC_', 'AOS_')
 
+
+def target_env(m, env):
+    """The env of a proc shut in: with "env" written, only the names listed of the kernel's own env; without, only the
+    default names (DEFAULT_ENV, names starting with LC_ or AOS_). What the kernel gives it in addition is put over this
+    by the caller."""
+    if 'env' in m:
+        return {n: env[n] for n in m['env'] if n in env}
+    win = os.name == 'nt'
+    names = DEFAULT_ENV + (DEFAULT_ENV_WIN if win else ())
+    out = {}
+    for n, v in env.items():
+        key = n.upper() if win else n
+        if key in names or key.startswith(DEFAULT_PREFIXES):
+            out[n] = v
+    return out
 
 
 def plan(k, proc_id, e, cwd, m_target, make_env):

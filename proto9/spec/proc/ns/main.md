@@ -102,6 +102,7 @@ Past `mem`, the system refuses more memory or kills it. At the `cpu` limit, it s
 - Do not pass unlisted variables to the target.
 - Still pass extra variables supplied specifically for this proc, without listing them.
 - `[]`: pass none.
+- Without `env` in any list, pass only the default names in main-detail ("env: environment variables"), never the whole env.
 
 ## Rules
 

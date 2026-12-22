@@ -92,11 +92,12 @@
     "since": "2026-12-20"
   },
   "ns-blockers": {
-    "title": "沙盒三個擋路都修了、兩台都裝了（2 是 e1c1e3ec0，1、3 是 ada71a8f8）；剩 env 沒寫時整份環境帶進去，沙盒 kernel 排在 blueprint 之後",
+    "title": "沙盒三個擋路都修了、兩台都裝了（2 是 e1c1e3ec0，1、3 是 ada71a8f8）；env 沒寫時改給小預設（ns-env-1222，等換版）；沙盒 kernel 排在 blueprint 之後",
     "status": "open",
     "what": [
-      "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。三個擋路都修了：2 是 e1c1e3ec0；1（清單可列別隻的 sock，kernfd.py）與 3（rest: ro 底下再套 --ns，nsbwrap.py）是 ada71a8f8，測試 ns-sock、ns-nest-ro；都在 next-reinstall 等換版。",
-      "邊緣：env 沒設時整份環境（含金鑰）都傳進去（04:72-81）；只有整個藏起來的 fs 才算硬邊界（05:20-29）。",
+      "link-sandbox-1217「沙盒這塊都按推薦」：先修三個擋路，再沙盒 kernel，eca 最後。三個擋路都修了：2 是 e1c1e3ec0；1（清單可列別隻的 sock，kernfd.py）與 3（rest: ro 底下再套 --ns，nsbwrap.py）是 ada71a8f8，測試 ns-sock、ns-nest-ro；都已換版。",
+      "邊緣 env（04:72-81）12-22 修了（線 ns-env-1222）：沒寫 env 時只給 PATH、HOME、USER、LOGNAME、SHELL、LANG、LANGUAGE、TERM、TZ、LC_*、AOS_*（Windows 另加幾個），金鑰不再帶進去；測試 ns-env-default；等換版。Windows 那份在 aos-comp-wsl，要跟著改。",
+      "只有整個藏起來的 fs 才算硬邊界（05:20-29）。",
       "活樹已有一隻在沙盒裡：fsm spec-translator（bwrap＋systemd-run，128M、斷網）。"
     ],
     "next": "之後的沙盒 kernel 排在 blueprint 之後（他 12-20 的先後），且等 kernel 一族（已擱置）。",

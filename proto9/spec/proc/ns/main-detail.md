@@ -17,7 +17,7 @@ X is a proc's endpoint.
 
 - The list is a UTF-8 JSON object. `{}` also counts: shut in, with nothing controlled.
 - A list cannot reference another list. What starts it combines lists per "Merging".
-- Without `env`, environment variables follow the spec of what starts it.
+- Without `env`, pass only the default names per "env: environment variables" below.
 
 ## fs: which paths can be seen
 
@@ -81,7 +81,9 @@ The system and implementation determine what "not seen" looks like. All these co
 - Use a JSON array of names. Names contain only English letters, digits, and `_`, and cannot start with a digit. Invalid names follow "Not started when it cannot be done".
 - Write names in full; no wildcards.
 - A listed name absent from the env of what starts it has nothing to pass; this is not an error.
-- Variables such as `PATH` and `AOS_HOME` are passed only if listed.
+- With `env` written (even `[]`), only listed names pass; variables such as `PATH` and `AOS_HOME` are passed only if listed.
+- Default names, when no list writes `env`: `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `LANGUAGE`, `TERM`, `TZ`, every name starting with `LC_`, and every name starting with `AOS_`. On Windows also `SYSTEMROOT`, `WINDIR`, `COMSPEC`, `PATHEXT`, `TEMP`, `TMP`, `USERPROFILE`.
+- Nothing else passes by default: keys and tokens in the env of what starts it stay out unless listed (as sudo's env_reset and the env systemd gives a service).
 - Control only variables passed at start, not those the target sets later.
 - Every system supports this. Windows names are case-insensitive.
 
