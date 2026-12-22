@@ -28,3 +28,4 @@
 | [user-web-1222](user-web-1222/README.md) | user-web-1222：做好 meweb：在 user 底下跑的小網頁 proc，aos-me 能做的事（看待答的題、回答、晚點、不問了、離開、回來、離開時間）在 Windows 瀏覽器開 http://127.0.0.1:7311/ 就能做，寫的是同一份狀態；attention 加 answer --once，舊頁面不會悄悄蓋掉已答的題。scratch 驗過，活樹沒動，上線步驟留給窗口。 |
 | [peer-wake-1222](peer-wake-1222/README.md) | 港口的模型在暫存樹真的醒了四次、都做對了；活樹沒醒過是因為 12-17 後沒有定時的船載過信（手動 sync 不叫模型），不是額度或殼擋住。peer-setup 加 --eca-kernel、重跑沿用，活樹一趟的步驟留給窗口。 |
 | [cost-step2-1222](cost-step2-1222/README.md) | cost-step2-1222：資源框架第 2 步：LLM token 的成本型別 `llm.tokens/v1`、價格輸入格式 `llm.price/v1`、llm kernel 的新字 `llm readings <format>` 與帳列投影 llmkstat；現有回覆、帳、退出碼不變。 |
+| [newcomer-r6-1222](newcomer-r6-1222/README.md) | 新人第 10 站複查（釘活樹裝的 `6a1836288`、haiku 兩隻）：兩隻都從手冊找到 `spec/agent/decl/source.json`、都寫了 `agent/meta.json`，decl 8／8 合，跟新人自己的判斷一致；K23、K24 消了，沒有新卡點。 |
