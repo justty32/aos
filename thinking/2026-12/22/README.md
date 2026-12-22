@@ -11,4 +11,4 @@
 | [readme-fix-1222](readme-fix-1222/README.md) | 根 README 依新人第 1 站的發現改兩處（開頭直說三樣、概念先給英文連結），新人重跑全過。 |
 | [eca-sleep-1222](eca-sleep-1222/README.md) | 線 eca-sleep-1222 的入口：查了 eca-sleep 剩下的事，結論是補連結不是小修、要使用者先選，這裡列選項，程式沒改。 |
 | [spec-zh-fill-1222](spec-zh-fill-1222/README.md) | 補齊中文規範頁：spec-zh 的行內程式碼檢查改用 CommonMark 反引號配對，26 頁全產好、頂層 readme 手寫補上，210 頁全部現行；還沒做的工具問題三件列在裡面。 |
-| [reinstall-tidy-1222](reinstall-tidy-1222/README.md) | 線 reinstall-tidy-1222：對過兩台安裝與公司活樹（唯讀），「等換版」的程式兩台都裝了、公司該看的都過；進度刪五條、縮六條，剩的只有窗口的幾個活樹動作與他的裁決。 |
+| [reinstall-tidy-1222](reinstall-tidy-1222/README.md) | 線 reinstall-tidy-1222：對過兩台安裝與公司活樹（唯讀），「等換版」的程式兩台都裝了、公司該看的都過；進度刪五條（含 audit-tails：他 12-22 裁 abstract socket 選 A）、縮六條，剩的只有窗口的幾個活樹動作。 |

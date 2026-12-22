@@ -133,22 +133,6 @@
     ],
     "since": "2026-12-20"
   },
-  "audit-tails": {
-    "title": "alt 稽核修正後的尾巴：小尾巴 audit-tails2-1221 做完、兩台都裝了；剩 abstract socket 要不要擋待他裁",
-    "what": [
-      "他 12-20 裁：eca guard 擋模式下判斷不了的刪除維持放行。窗口照前例定：guard 預設仍是手動開（57a443255），src 不帶 guard/mode。",
-      "他 12-20 傍晚五個裁決已做（audit-tails-1220，等換版）。maigpt 分頁腳本帶 token 已在 aos-comp-wsl 做完。",
-      "audit-tails2-1221 做完（都在 proto9/，等換版）：timer 輸出只留最後 64 KiB（run_capture keep=，5ac6babf4）；aospath 自己的 .pyc（30 個入口先設旗標，edf8e5418）；ns-run 被 SIGKILL 時 setsid 子行程由看守收（17f7f5ef1）；hide 改名失效 N4（上層夾在箱子裡變掛載點，d319899c3）；mail decl 改查 door、不再把 .exec 當投遞（d639e7772）。",
-      "待他裁：abstract unix socket 要不要擋（線上照規範不動；選項 B 是 Landlock，核心 ≥ 6.12，公司 6.6 做不到），見 audit-tails2-1221/abstract-socket.md。",
-      "不改：webchat 內部仍記 3（他裁的）。"
-    ],
-    "see": [
-      "[top](../thinking/2026-12/20/alt-audit-1220/top.md)",
-      "[audit-tails-1220](../thinking/2026-12/20/audit-tails-1220/README.md)",
-      "[audit-tails2-1221](../thinking/2026-12/21/audit-tails2-1221/README.md)",
-      "[abstract socket](../thinking/2026-12/21/audit-tails2-1221/abstract-socket.md)"
-    ]
-  },
   "webchat-pageerr-1221": {
     "title": "MaiGPT 跳「請求出錯」：修正已裝、W 12-22 08:08 隨換版重起（gap 5 生效）；剩 W 與 test 帶 --log 重起、他載入 0.3.13",
     "status": "open",

@@ -1,4 +1,4 @@
-線 reinstall-tidy-1222：對過兩台安裝與公司活樹（唯讀），「等換版」的程式兩台都裝了、公司該看的都過；進度刪五條、縮六條，剩的只有窗口的幾個活樹動作與他的裁決。
+線 reinstall-tidy-1222：對過兩台安裝與公司活樹（唯讀），「等換版」的程式兩台都裝了、公司該看的都過；進度刪五條（含 audit-tails：他 12-22 裁 abstract socket 選 A）、縮六條，剩的只有窗口的幾個活樹動作。
 
 # reinstall-tidy-1222
 
@@ -21,7 +21,7 @@
 | `llm-iface-3` | 等換版 | 縮：只剩 proto9/README.md 的 src 清單補 fsm-image-gen、status-pictures 第 3 步可接 | `$AOS_HOME/lib/llm/openai-image-gen`、`src/fsm-image-gen` 在；lib/llm/README、handbook/source.md、docs/modules.md 已補 |
 | `aspect-build` | 「提示字沒實打，未驗證」 | 那句改成驗過 | `aos req …/llm-proxy/eca` 照舊退回並多一行「is the eca aspect of … aos req … eca」 |
 | `ns-blockers` | 1、3 等換版 | 標題拿掉等換版 | ada71a8f8 兩台都裝了；公司沒有用 --ns 的 proc，spec-translator 在家機 |
-| `audit-tails` | 小尾巴等換版 | 標題拿掉等換版，剩 abstract socket 待他裁 | audit-tails2-1221 五筆都在兩台安裝裡 |
+| `audit-tails` | 小尾巴等換版；abstract socket 待他裁 | 刪 | audit-tails2-1221 五筆都在兩台安裝裡；abstract socket 他 12-22 在 alt 畫面裁「abstract socket 選 A，結掉」（audit-tails2-1221/abstract-socket.md 的 A：不動，規範的界線照舊，只有 net:"off" 擋 abstract socket）；其他沒有還開著的 |
 | `webchat-pageerr-1221` | 等載入 0.3.13 與換版重起 W | 縮：W 已用新碼與 gap 5（08:08 隨換版重起）；剩 W、test 帶 --log 重起，與他載入 0.3.13 | `kernel ls` W、test 沒有 log 欄；conf.json gap 5；W status「offline / no tab has polled since W started」 |
 | `chores-live` | 等窗口換 | 縮：兩台都換好，剩跑一週看 | 公司 chores 的 target 是 `aos-private/chores-wsl`、三個鐘（morning 08:00、wrapup 16:30、scratch 7d）與 timer_failed hook mail-window 都在；家機 HANDOFF 記 12-21 晚換好 |
 
