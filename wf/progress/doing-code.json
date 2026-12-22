@@ -158,7 +158,7 @@
       "第二段：改 repo 檔走 handin.sh／takeback.py（複本進、檢查過出、wca 不 commit）。",
       "第三段：06ae3fa7d（hook 改 python3 -I）、f518db5a7（shell 在箱內再關一層、OOMPolicy=continue）；ns-shell 還沒登記進 test/run（agent-clear-1221 認領中）。"
     ],
-    "next": "第二段照 06-stage2 與 07-live；舊 test 備份 ~/aos/scratch/wca-test-bak-1222 留著，刪要他說。",
+    "next": "第二段歸 guanyu/ops：他在 ops 畫面指定公司專案的 repo 與檔時，ops 自己跑 handin／takeback（交出前查掉 IP、帳號、金鑰）；wca 不碰 aos repo。舊 test 備份 ~/aos/scratch/wca-test-bak-1222 留著，刪要他說。",
     "see": [
       "[wca-sandbox-1221](../thinking/2026-12/21/wca-sandbox-1221/README.md)"
     ],
