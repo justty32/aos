@@ -1,4 +1,4 @@
-# watchact.py: keeps watch state and carries out one pass of probes, guarded starts, and incident delivery.
+# watchact.py: keeps watch state, probes procs, and handles guarded restarts and incident delivery.
 """File and policy errors raise ValueError or OSError; failed deliveries are reported and returned to the caller."""
 import fcntl
 import json
@@ -12,10 +12,14 @@ from contextlib import contextmanager
 from datetime import datetime
 
 import aos_req
+import procview
 
 OK = 0
 TAKEN = 3
+TIMED_OUT = 124
+INCOMPLETE = 125
 WAIT = 5.0       # seconds per request or mail delivery
+KILL_WAIT = 30.0  # seconds for termination and the kernel's cleanup
 MAX_STARTS = 8   # start epochs retained per proc
 STATE_FORMAT = 'watch.state/1'
 TIMING = {'grace_sec': 60, 'probe_gap_sec': 30, 'probe_fails': 3, 'overdue_grace_sec': 60}
@@ -149,15 +153,34 @@ def utc_epoch(stamp):
         return None
 
 
-def _capture(endpoint, words, data=b''):
+def deadline_stamp(line):
+    """Return the deadline word on a round or compaction status line, or None when absent."""
+    if line.startswith('round:'):
+        _, sep, tail = line.rpartition(' deadline ')
+    elif line.startswith('compacting:'):
+        _, sep, tail = line.partition(' gives up at ')
+    else:
+        return None
+    words = tail.split(maxsplit=1)
+    return words[0] if sep and words else None
+
+
+def _capture(endpoint, words, data=b'', timeout=WAIT):
     try:
-        return aos_req.capture(endpoint, words, data=data, timeout=WAIT)
+        return aos_req.capture(endpoint, words, data=data, timeout=timeout)
+    except TimeoutError as e:
+        return TIMED_OUT, str(e)
     except (OSError, ValueError) as e:
         return None, str(e)
 
 
 def _why(code, text):
     return ' '.join(text.split()) or f'exit {code}'
+
+
+def _killed_run(row, since):
+    return (isinstance(since, str) and bool(since) and row is not None and row.get('status') == 'stopped'
+            and row.get('by') == 'kill' and row.get('ran') == since)
 
 
 class WatchPass:
@@ -204,39 +227,115 @@ class WatchPass:
         entry['starts'] = []
         return self._recover(proc_id, entry) if act else True
 
-    def _start(self, proc_id, row, entry):
-        starts = entry.setdefault('starts', [])
+    def pending_restart(self, row, entry, restart):
+        """Return the prior probe count if this stop matches a pending restart; discard other pending records."""
+        pending = entry.get('pending')
+        if (restart and entry.get('gave_up') is not True and isinstance(pending, dict) and pending.get('do') == 'restart'
+                and _killed_run(row, pending.get('since'))):
+            return entry.get('fails', 0)
+        entry.pop('pending', None)
+        return None
+
+    def _start_budget(self, entry):
+        starts = entry.get('starts', [])
         count = sum(0 <= self.at - start <= self.budget['window_sec'] for start in starts)
         if count >= self.budget['tries']:
-            entry['gave_up'] = True
-            return 'gave_up', 'start budget exhausted; start it by hand to clear the latch'
+            return 'gave_up'
         wait = self.budget['wait_sec']
         if starts and self.at - starts[-1] < wait[min(count, len(wait) - 1)]:
+            return 'wait'
+        return 'ready'
+
+    def _start(self, proc_id, row, entry):
+        budget = self._start_budget(entry)
+        if budget == 'gave_up':
+            entry['gave_up'] = True
+            return 'gave_up', 'start budget exhausted; start it by hand to clear the latch'
+        if budget == 'wait':
             return 'down', 'waiting for the restart delay'
         since = row.get('since')
         if not isinstance(since, str) or not since:
             return 'down', 'no since value; no start requested'
         code, _ = _capture(self.kernel, ['kernel', 'start', '--if-since', since, proc_id])
         if code == OK:
-            entry['starts'] = (starts + [self.at])[-MAX_STARTS:]
-            return 'down', 'requested a guarded start; the kernel accepted it'
+            entry['starts'] = (entry.get('starts', []) + [self.at])[-MAX_STARTS:]
+            return 'started', 'requested a guarded start; the kernel accepted it'
         return 'down', 'the guarded start did not succeed'
 
-    def act(self, proc_id, row, entry, verdict, detail):
-        """Apply the budget and deliver pending incidents; return the final verdict and whether delivery succeeded."""
+    def _paid_round(self, row):
+        path = os.path.join(row['path'], 'agent', 'status')
+        try:
+            with open(path, encoding='utf-8', opener=_open_regular) as status:
+                for line in status:
+                    stamp = deadline_stamp(line)
+                    until = utc_epoch(stamp)
+                    if until is not None and self.at - until < self.timing['overdue_grace_sec']:
+                        return f'not restarted: a round is running until {stamp}'
+        except FileNotFoundError:
+            pass
+        except (OSError, UnicodeError):
+            return 'not restarted: cannot read agent/status'
+        return ''
+
+    def _finish_restart(self, proc_id, row, entry, fails):
+        entry.pop('pending', None)
+        outcome, action = self._start(proc_id, row, entry)
+        if outcome == 'started':
+            entry['fails'] = 0
+            entry.pop('fail_at', None)
+            return 'unresponsive', f'restarted after {fails} failed probes'
+        return ('gave_up' if outcome == 'gave_up' else 'unresponsive'), action
+
+    def _restart(self, proc_id, row, entry, save):
+        # Leave the proc running while the budget delays its next start.
+        if self._start_budget(entry) == 'wait':
+            return 'unresponsive', 'not restarted: waiting for the restart delay'
+        since = row.get('since')
+        if not isinstance(since, str) or not since:
+            return 'unresponsive', 'not restarted: no since value'
+        guarded = self._paid_round(row)
+        if guarded:
+            return 'unresponsive', guarded
+        entry['pending'] = {'do': 'restart', 'since': since, 'at': self.at}
+        save()
+        code, text = _capture(self.kernel, ['kernel', 'kill', '--if-since', since, proc_id], timeout=KILL_WAIT)
+        if code != OK:
+            # The kernel can finish a kill after the request ends without a reply.
+            if code not in (TIMED_OUT, INCOMPLETE):
+                entry.pop('pending', None)
+            return 'unresponsive', f'not restarted: {_why(code, text)}'
+        rows, err = procview.ls(self.kernel, timeout=WAIT)
+        if err is not None:
+            return 'unresponsive', f'not restarted: cannot confirm the stop ({err})'
+        stopped = next((r for r in rows if r['id'] == proc_id), None)
+        if not _killed_run(stopped, since):
+            entry.pop('pending', None)
+            return 'unresponsive', 'not restarted: the stop no longer matches this run'
+        return self._finish_restart(proc_id, stopped, entry, entry.get('fails', 0))
+
+    def act(self, proc_id, row, entry, verdict, detail, restart, pending_fails, save):
+        """Act on the verdict and deliver incidents; return (verdict, detail, delivered). Save before killing."""
         action = 'no start requested'
-        if verdict == 'down':
-            verdict, action = self._start(proc_id, row, entry)
+        if pending_fails is not None:
+            verdict, action = self._finish_restart(proc_id, row, entry, pending_fails)
+            detail = action
+        elif verdict == 'unresponsive' and restart:
+            verdict, action = self._restart(proc_id, row, entry, save)
+            detail = action
+        elif verdict == 'down':
+            outcome, action = self._start(proc_id, row, entry)
+            if outcome == 'gave_up':
+                verdict, detail = 'gave_up', '-'
         if verdict in ('ok', 'left'):
-            return verdict, self._recover(proc_id, entry)
+            return verdict, detail, self._recover(proc_id, entry)
         inc = entry.get('incident')
         if verdict in TELL_ONLY and (inc is None or inc['what'] != verdict):
             inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
         if inc is not None and inc.get('told') is not True:
             if not self._tell(proc_id, inc['what'], inc['at'], detail if inc['what'] == verdict else '-', action):
-                return verdict, False
+                return verdict, detail, False
             inc['told'] = True
-        return verdict, True
+        return verdict, detail, True
 
     def _recover(self, proc_id, entry):
         inc = entry.pop('incident', None)

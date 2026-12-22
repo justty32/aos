@@ -167,7 +167,7 @@
       "緣起：12-21 換版後 tg 壞了要窗口發現才修；公司 Windows 開機後要把樹叫起來（aos-boot，見公司交接）；現在靠窗口巡、chores 的鐘，是手工版的 init／watchdog。",
       "歸類：aos-outcomes（later）裡的一項。"
     ],
-    "next": "aos-watch 第 4、5 步已交（報告、--act 重起掛掉的、三次後鎖住、寄信給窗口）。剩第 6 步（不回應的重起，要確認不在付費的一輪中）。上線：窗口換版後照線 README 寫政策檔（頂層 llm-proxy、llm-local、eca-kernel、peer-manjaro、user；repo-aos 底下 chores）並掛每分鐘的排程。",
+    "next": "aos-watch 第 4～6 步已交（報告；--act 重起掛掉的與不回應的，付費的一輪不砍；三次後鎖住；寄信給窗口）。程式部分做完。上線：窗口換版後照線 README 寫政策檔（頂層 llm-proxy、llm-local、eca-kernel、peer-manjaro、user；repo-aos 底下 chores）並掛每分鐘的排程。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"

@@ -243,4 +243,101 @@ table=$(act)
 verdict delivery-retry nope missing "$table"
 chk delivery-retry-told '^True$' "$(state_value nope told)"
 chk delivery-retry-letter '^1$' "$(mail_count nope)"
+
+proc_facts() {
+  timeout 2 aos req "$R" kernel ls -j | python3 -I -c '
+import json, sys
+proc, *keys = sys.argv[1:]
+for line in sys.stdin:
+    row = json.loads(line)
+    if row["id"] == proc:
+        print(*(row[key] for key in keys), sep="\t")
+        break
+else:
+    sys.exit(f"{proc}: missing from kernel ls -j")
+' "$@"
+}
+
+hung() {   # hung ID [notify]: launch the no-socket fixture and record its first since
+  S=$W/$1.state
+  python3 -I - "$1" "${2:-}" "$win" >"$W/act.json" 2>"$W/setup" <<'PY' || bad_setup hung-policy
+import json, sys
+proc, mode, recipient = sys.argv[1:]
+json.dump({"format": "watch.policy/1", "procs": {proc: {"unresponsive": mode} if mode else {}},
+           "notify": {"mail": recipient, "from": "aos-watch"},
+           "budget": {"wait_sec": [0, 0, 0]},
+           "timing": {"grace_sec": 0, "probe_gap_sec": 0, "probe_fails": 2, "overdue_grace_sec": 0}}, sys.stdout)
+PY
+  aos req "$R" kernel exec --name "$1" "$W/long" >"$W/setup" 2>&1 || bad_setup "exec-$1"
+  since=$(proc_facts "$1" since 2>"$W/setup") || bad_setup "since-$1"
+}
+
+same_run() {   # same_run NAME ID EXPECTED-SINCE
+  local got
+  got=$(proc_facts "$2" status since)
+  if [[ $got = running$'\t'"$3" ]]; then
+    chk "$1" '^same run$' 'same run'
+  else
+    chk "$1" '^same run$' "expected running since $3, got $got"
+  fi
+}
+
+restarted() {   # restarted NAME ID OLD-SINCE
+  local got
+  got=$(proc_facts "$2" status since)
+  if [[ $got = running$'\t'?* && $got != running$'\t'"$3" ]]; then
+    chk "$1" '^new run$' 'new run'
+  else
+    chk "$1" '^new run$' "old since $3, got $got"
+  fi
+}
+
+no_pending() {
+  python3 -I -c 'import json, sys; print("pending" not in json.load(sys.stdin)["procs"][sys.argv[1]])' "$1" <"$S"
+}
+
+hung h1
+table=$(act)
+verdict hung-first-probe h1 ok "$table"
+same_run hung-first-not-restarted h1 "$since"
+table=$(act)
+restarted hung-restarted h1 "$since"
+chk hung-starts '^1$' "$(state_value h1 starts)"
+chk hung-no-pending '^True$' "$(no_pending h1)"
+
+hung h2 notify
+table=$(act)
+table=$(act)
+verdict hung-notify h2 unresponsive "$table"
+same_run hung-notify-not-restarted h2 "$since"
+chk hung-notify-letter '^1$' "$(mail_count h2)"
+
+hung h3
+agent=$R/kernel/procs/h3/agent
+mkdir -p "$agent" >"$W/setup" 2>&1 || bad_setup paid-round-folder
+began=$(date -u -d '10 seconds ago' +%FT%TZ)
+due=$(date -u -d '600 seconds' +%FT%TZ)
+printf '%s\n' busy "round: m1 llm since $began step 1 deadline $due" >"$agent/status"
+table=$(act)
+table=$(act)
+verdict hung-paid-round h3 unresponsive "$table"
+same_run hung-paid-round-not-restarted h3 "$since"
+
+hung h4
+table=$(act)
+aos req "$R" kernel kill h4 >"$W/setup" 2>&1 || bad_setup manual-kill-h4
+aos req "$R" kernel start h4 >"$W/setup" 2>&1 || bad_setup manual-start-h4
+since=$(proc_facts h4 since 2>"$W/setup") || bad_setup since-manual-h4
+table=$(act)
+verdict hung-probe-reset h4 ok "$table"
+same_run hung-manual-run-kept h4 "$since"
+
+hung h5
+printf '{"format":"watch.state/1","procs":{"h5":{"pending":{"do":"restart","since":"%s","at":%s}}}}\n' "$since" "$(date +%s)" >"$S"
+aos req "$R" kernel kill h5 >"$W/setup" 2>&1 || bad_setup pending-kill-h5
+stopped=$(proc_facts h5 status by ran)
+chk pending-matches-kill '^yes$' "$(if [[ $stopped = stopped$'\t'kill$'\t'"$since" ]]; then echo yes; else printf '%s\n' "$stopped"; fi)"
+table=$(act)
+restarted pending-restarted h5 "$since"
+chk pending-cleared '^True$' "$(no_pending h5)"
 finish

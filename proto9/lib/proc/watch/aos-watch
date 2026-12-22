@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# aos-watch: reports a verdict for each proc listed in a kernel's watch policy.
+# aos-watch: reports verdicts and, with --act, can restart crashed or unresponsive procs listed in the policy.
 # Usage: aos-watch K POLICY [--state FILE] [--act] [-j]
-# Without --act it changes nothing; with --act it can restart crashed procs and deliver incident notices.
+# Without --act it changes nothing; with --act it can also deliver incident notices.
 # AOS_WATCH_NOW, when set, supplies the current time in epoch seconds.
 # Not in any spec: a tool of this install, like install.
 import json
@@ -26,13 +26,14 @@ OK, NEEDS_ATTENTION, BAD_ARGS = 0, 1, 2
 USAGE = 'aos-watch K POLICY [--state FILE] [--act] [-j]'
 POLICY_FORMAT = 'watch.policy/1'
 RESTART = ('on-failure', 'always')
+UNRESPONSIVE = ('restart', 'notify')
 
 
 def args(argv):
     p = AP('aos-watch', usage=USAGE, allow_abbrev=False)
     p.add_argument('-h', '--help', action='store_true', help='show this help')
     p.add_argument('--state', metavar='FILE', help='state file (default: POLICY.state.json)')
-    p.add_argument('--act', action='store_true', help='record probes, restart crashed procs, and send notices')
+    p.add_argument('--act', action='store_true', help='record probes, restart crashed or unresponsive procs, and send notices')
     p.add_argument('-j', action='store_true', help='print one JSON object per listed proc')
     p.add_argument('kernel', metavar='K', nargs='?', help='kernel endpoint')
     p.add_argument('policy', metavar='POLICY', nargs='?', help='policy file')
@@ -57,7 +58,10 @@ def policy(path):
         restart = settings.get('restart', RESTART[0])
         if restart not in RESTART:
             raise ValueError(f'{path}: restart for proc {proc_id!r} must be on-failure or always')
-        restarts[proc_id] = restart
+        unresponsive = settings.get('unresponsive', UNRESPONSIVE[0])
+        if unresponsive not in UNRESPONSIVE:
+            raise ValueError(f'{path}: unresponsive for proc {proc_id!r} must be restart or notify')
+        restarts[proc_id] = (restart, unresponsive == 'restart')
     return restarts, timing, budget, obj.get('notify')
 
 
@@ -72,17 +76,6 @@ def now():
     if not math.isfinite(t):
         raise UsageError('AOS_WATCH_NOW must be a finite number of epoch seconds')
     return t
-
-
-def deadline(line):
-    if line.startswith('round:'):
-        _, sep, tail = line.rpartition(' deadline ')
-    elif line.startswith('compacting:'):
-        _, sep, tail = line.partition(' gives up at ')
-    else:
-        return None
-    words = tail.split(maxsplit=1)
-    return watchact.utc_epoch(words[0]) if sep and words else None
 
 
 def verdict(row, restart, gave_up, at, grace, unresponsive):
@@ -100,7 +93,7 @@ def verdict(row, restart, gave_up, at, grace, unresponsive):
         return 'unresponsive', '-'
     lines = [row.get('agent', ''), *row.get('notes', ())]
     for line in lines:
-        until = deadline(line)
+        until = watchact.utc_epoch(watchact.deadline_stamp(line))
         if until is not None and at - until > grace:
             return 'overdue', line
     for prefix, result in (('waiting:', 'stalled'), ('parked:', 'parked')):
@@ -123,18 +116,21 @@ def run_pass(a, state_path):
     rows = {row['id']: row for row in walked}
     mail_put = os.path.join(_L, 'agent', 'mail', 'mail-put')
     watch = watchact.WatchPass(kernel, mail_put, timing, budget, notify, at)
+
+    def save():
+        watchact.write_state(state_path, state)
+
     rc = OK
     for proc_id in sorted(procs):
         row = rows.get(proc_id)
         entry = state['procs'].setdefault(proc_id, {})
+        restart, restart_unresponsive = procs[proc_id]
+        pending_fails = watch.pending_restart(row, entry, restart_unresponsive) if a.act else None
         delivered = watch.unlatch(proc_id, row, entry, a.act)
         unresponsive = watch.probe(row, entry)
-        result, detail = verdict(row, procs[proc_id], entry.get('gave_up') is True, at, timing['overdue_grace_sec'], unresponsive)
+        result, detail = verdict(row, restart, entry.get('gave_up') is True, at, timing['overdue_grace_sec'], unresponsive)
         if a.act:
-            before = result
-            result, told = watch.act(proc_id, row, entry, result, detail)
-            if before != result:
-                detail = '-'
+            result, detail, told = watch.act(proc_id, row, entry, result, detail, restart_unresponsive, pending_fails, save)
             delivered = delivered and told
         if result not in ('ok', 'left') or not delivered:
             rc = NEEDS_ATTENTION
@@ -146,7 +142,7 @@ def run_pass(a, state_path):
         else:
             print(f'{proc_id}\t{result}\t{detail}')
     if a.act:
-        watchact.write_state(state_path, state)
+        save()
     return rc
 
 
