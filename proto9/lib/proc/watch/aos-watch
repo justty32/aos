@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+# aos-watch: reports a verdict for each proc listed in a kernel's watch policy.
+# Usage: aos-watch K POLICY [--state FILE] [--act] [-j]
+# Without --act it changes nothing; with --act it can restart crashed procs and deliver incident notices.
+# AOS_WATCH_NOW, when set, supplies the current time in epoch seconds.
+# Not in any spec: a tool of this install, like install.
+import json
+import math
+import os
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+_L = HERE      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aos_path  # noqa: E402,F401
+from aos_args import AP, UsageError
+import procview
+sys.path.insert(0, HERE)
+import watchact
+
+OK, NEEDS_ATTENTION, BAD_ARGS = 0, 1, 2
+USAGE = 'aos-watch K POLICY [--state FILE] [--act] [-j]'
+POLICY_FORMAT = 'watch.policy/1'
+RESTART = ('on-failure', 'always')
+
+
+def args(argv):
+    p = AP('aos-watch', usage=USAGE, allow_abbrev=False)
+    p.add_argument('-h', '--help', action='store_true', help='show this help')
+    p.add_argument('--state', metavar='FILE', help='state file (default: POLICY.state.json)')
+    p.add_argument('--act', action='store_true', help='record probes, restart crashed procs, and send notices')
+    p.add_argument('-j', action='store_true', help='print one JSON object per listed proc')
+    p.add_argument('kernel', metavar='K', nargs='?', help='kernel endpoint')
+    p.add_argument('policy', metavar='POLICY', nargs='?', help='policy file')
+    a = p.parse_args(argv)
+    if not a.help and (not a.kernel or not a.policy or a.state == ''):
+        raise UsageError('give a kernel endpoint and policy file, and a non-empty file name for --state')
+    return p, a
+
+
+def policy(path):
+    obj = watchact.read_object(path)
+    if obj.get('format') != POLICY_FORMAT:
+        raise ValueError(f'{path}: expected format {POLICY_FORMAT}')
+    timing, budget = watchact.settings(path, obj)
+    procs = obj.get('procs')
+    if not isinstance(procs, dict):
+        raise ValueError(f'{path}: procs must be an object')
+    restarts = {}
+    for proc_id, settings in procs.items():
+        if not isinstance(settings, dict):
+            raise ValueError(f'{path}: expected an object for proc {proc_id!r}')
+        restart = settings.get('restart', RESTART[0])
+        if restart not in RESTART:
+            raise ValueError(f'{path}: restart for proc {proc_id!r} must be on-failure or always')
+        restarts[proc_id] = restart
+    return restarts, timing, budget, obj.get('notify')
+
+
+def now():
+    override = os.environ.get('AOS_WATCH_NOW')
+    if override is None:
+        return time.time()
+    try:
+        t = float(override)
+    except ValueError:
+        t = math.nan
+    if not math.isfinite(t):
+        raise UsageError('AOS_WATCH_NOW must be a finite number of epoch seconds')
+    return t
+
+
+def deadline(line):
+    if line.startswith('round:'):
+        _, sep, tail = line.rpartition(' deadline ')
+    elif line.startswith('compacting:'):
+        _, sep, tail = line.partition(' gives up at ')
+    else:
+        return None
+    words = tail.split(maxsplit=1)
+    return watchact.utc_epoch(words[0]) if sep and words else None
+
+
+def verdict(row, restart, gave_up, at, grace, unresponsive):
+    if gave_up:
+        return 'gave_up', '-'
+    if row is None:
+        return 'missing', '-'
+    if row.get('status') != 'running':
+        by, code = row.get('by'), row.get('exit')
+        failed = code is not None and code != 0
+        down = by == 'self' and (restart == 'always' or failed)
+        detail = f'by {row.get("by", "-")} exit {row.get("exit", "-")} ran {row.get("ran", "-")}'
+        return ('down' if down else 'left'), detail
+    if unresponsive:
+        return 'unresponsive', '-'
+    lines = [row.get('agent', ''), *row.get('notes', ())]
+    for line in lines:
+        until = deadline(line)
+        if until is not None and at - until > grace:
+            return 'overdue', line
+    for prefix, result in (('waiting:', 'stalled'), ('parked:', 'parked')):
+        for line in lines:
+            if line.startswith(prefix):
+                return result, line
+    return 'ok', '-'
+
+
+def run_pass(a, state_path):
+    procs, timing, budget, notify = policy(a.policy)
+    state = watchact.read_state(state_path)
+    at = now()
+    kernel = os.path.abspath(os.path.expanduser(a.kernel))
+    errs = []
+    walked = procview.walk(kernel, depth=0, errors=errs)
+    if errs:      # no listing: no verdict at all, rather than every listed proc "missing"
+        print(f'! {kernel}: {errs[0]}', file=sys.stderr)
+        return NEEDS_ATTENTION
+    rows = {row['id']: row for row in walked}
+    mail_put = os.path.join(_L, 'agent', 'mail', 'mail-put')
+    watch = watchact.WatchPass(kernel, mail_put, timing, budget, notify, at)
+    rc = OK
+    for proc_id in sorted(procs):
+        row = rows.get(proc_id)
+        entry = state['procs'].setdefault(proc_id, {})
+        delivered = watch.unlatch(proc_id, row, entry, a.act)
+        unresponsive = watch.probe(row, entry)
+        result, detail = verdict(row, procs[proc_id], entry.get('gave_up') is True, at, timing['overdue_grace_sec'], unresponsive)
+        if a.act:
+            before = result
+            result, told = watch.act(proc_id, row, entry, result, detail)
+            if before != result:
+                detail = '-'
+            delivered = delivered and told
+        if result not in ('ok', 'left') or not delivered:
+            rc = NEEDS_ATTENTION
+        if a.j:
+            out = {'id': proc_id, 'verdict': result, 'detail': detail}
+            if row is not None:
+                out.update({key: row[key] for key in ('since', 'status') if row.get(key) is not None})
+            print(json.dumps(out, ensure_ascii=False))
+        else:
+            print(f'{proc_id}\t{result}\t{detail}')
+    if a.act:
+        watchact.write_state(state_path, state)
+    return rc
+
+
+def main(argv):
+    try:
+        parser, a = args(argv)
+        if a.help:
+            parser.print_help()
+            return OK
+        state_path = a.state or a.policy + '.state.json'
+        with watchact.state_lock(state_path, a.act) as acquired:
+            return run_pass(a, state_path) if acquired else OK
+    except (UsageError, ValueError, OSError) as e:
+        msg = getattr(e, 'why', '') or str(e)
+        print(f'error: aos-watch: {" ".join(msg.splitlines())}', file=sys.stderr)
+        return BAD_ARGS
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

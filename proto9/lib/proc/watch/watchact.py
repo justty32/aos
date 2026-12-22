@@ -1,0 +1,279 @@
+# watchact.py: keeps watch state and carries out one pass of probes, guarded starts, and incident delivery.
+"""File and policy errors raise ValueError or OSError; failed deliveries are reported and returned to the caller."""
+import fcntl
+import json
+import math
+import os
+import re
+import stat
+import subprocess
+import tempfile
+from contextlib import contextmanager
+from datetime import datetime
+
+import aos_req
+
+OK = 0
+TAKEN = 3
+WAIT = 5.0       # seconds per request or mail delivery
+MAX_STARTS = 8   # start epochs retained per proc
+STATE_FORMAT = 'watch.state/1'
+TIMING = {'grace_sec': 60, 'probe_gap_sec': 30, 'probe_fails': 3, 'overdue_grace_sec': 60}
+BUDGET = {'tries': 3, 'window_sec': 600, 'wait_sec': [0, 30, 120]}
+TELL_ONLY = ('overdue', 'stalled', 'parked', 'unresponsive', 'missing', 'gave_up')
+STAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{3})?Z')
+
+
+def _open_regular(path, flags):
+    fd = os.open(path, flags | os.O_NONBLOCK)
+    try:
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            return fd
+        raise OSError('not a regular file')
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def read_object(path, missing_ok=False):
+    """Read a UTF-8 JSON object; return {} for an allowed missing file, else raise ValueError on failure."""
+    try:
+        with open(path, encoding='utf-8', opener=_open_regular) as f:
+            obj = json.load(f)
+    except FileNotFoundError as e:
+        if missing_ok:
+            return {}
+        raise ValueError(f'{path}: {e.strerror}') from e
+    except (OSError, ValueError, RecursionError) as e:
+        raise ValueError(f'{path}: {getattr(e, "strerror", None) or e}') from e
+    if not isinstance(obj, dict):
+        raise ValueError(f'{path}: expected a JSON object')
+    return obj
+
+
+def _finite(n):
+    return type(n) is int or (type(n) is float and math.isfinite(n))
+
+
+def _seconds(n):
+    return _finite(n) and n >= 0
+
+
+def settings(path, policy):
+    """Return checked timing and budget dictionaries merged with defaults; raise ValueError for invalid policy."""
+    timing, budget = policy.get('timing', {}), policy.get('budget', {})
+    if not isinstance(timing, dict) or not isinstance(budget, dict):
+        raise ValueError(f'{path}: timing and budget must be objects')
+    timing, budget = {**TIMING, **timing}, {**BUDGET, **budget}
+    for key in ('grace_sec', 'probe_gap_sec', 'overdue_grace_sec'):
+        if not _seconds(timing[key]):
+            raise ValueError(f'{path}: {key} must be a finite, non-negative number')
+    if type(timing['probe_fails']) is not int or timing['probe_fails'] < 1:
+        raise ValueError(f'{path}: probe_fails must be a positive integer')
+    tries = budget['tries']
+    if type(tries) is not int or not 0 <= tries <= MAX_STARTS:
+        raise ValueError(f'{path}: budget.tries must be an integer from 0 to {MAX_STARTS}')
+    wait = budget['wait_sec']
+    if not _seconds(budget['window_sec']) or not isinstance(wait, list) or not wait or not all(map(_seconds, wait)):
+        raise ValueError(f'{path}: budget needs a non-negative window_sec and a non-empty list of non-negative wait_sec')
+    return timing, budget
+
+
+@contextmanager
+def state_lock(path, act):
+    """Yield whether to proceed; acting acquires STATE.lock until exit, returning false if another pass holds it."""
+    if not act:
+        yield True
+        return
+    fd = os.open(path + '.lock', os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(f'{path}.lock: not a regular file')
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
+    finally:
+        os.close(fd)
+
+
+def read_state(path):
+    """Return the state object, or an empty state when absent; raise ValueError for unreadable or malformed state."""
+    data = read_object(path, missing_ok=True)
+    if data.get('format', STATE_FORMAT) != STATE_FORMAT:
+        raise ValueError(f'{path}: expected format {STATE_FORMAT}')
+    procs = data.setdefault('procs', {})
+    if not isinstance(procs, dict):
+        raise ValueError(f'{path}: procs must be an object')
+    for i, entry in procs.items():
+        if not isinstance(entry, dict):
+            raise ValueError(f'{path}: expected state object for proc {i!r}')
+        starts = entry.get('starts', [])
+        if not isinstance(starts, list) or not all(map(_finite, starts)):
+            raise ValueError(f'{path}: invalid start history for proc {i!r}')
+        if len(starts) > MAX_STARTS:
+            entry['starts'] = starts[-MAX_STARTS:]
+        fails = entry.get('fails', 0)
+        if type(fails) is not int or fails < 0 or ('fail_at' in entry and not _finite(entry['fail_at'])):
+            raise ValueError(f'{path}: invalid probe history for proc {i!r}')
+        inc = entry.get('incident')
+        if inc is not None and (not isinstance(inc, dict) or inc.get('what') not in TELL_ONLY or not _finite(inc.get('at'))):
+            raise ValueError(f'{path}: invalid incident for proc {i!r}')
+    data['format'] = STATE_FORMAT
+    return data
+
+
+def write_state(path, data):
+    """Replace the state file under its lock, or raise OSError if it cannot be written."""
+    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=os.path.dirname(os.path.abspath(path)), delete=False) as f:
+        tmp = f.name
+        try:
+            json.dump(data, f, ensure_ascii=True, indent=2)
+            f.write('\n')
+            f.close()
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+
+
+def utc_epoch(stamp):
+    """Convert a UTC timestamp with whole seconds or milliseconds to epoch seconds; None if invalid or absent."""
+    if not isinstance(stamp, str) or not STAMP.fullmatch(stamp):
+        return None
+    try:
+        return datetime.fromisoformat(stamp[:-1] + '+00:00').timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def _capture(endpoint, words, data=b''):
+    try:
+        return aos_req.capture(endpoint, words, data=data, timeout=WAIT)
+    except (OSError, ValueError) as e:
+        return None, str(e)
+
+
+def _why(code, text):
+    return ' '.join(text.split()) or f'exit {code}'
+
+
+class WatchPass:
+    """One pass for kernel K, with mutable state, checked settings and a fixed time in epoch seconds."""
+
+    def __init__(self, kernel, mail_put, timing, budget, notify, at):
+        self.kernel = kernel
+        self.mail_put = mail_put
+        self.timing = timing
+        self.budget = budget
+        self.notify = notify
+        self.at = at
+
+    def probe(self, row, entry):
+        """Update this proc's probe history in memory; return whether the current run is unresponsive."""
+        running = row is not None and row.get('status') == 'running'
+        since = row.get('since') if row is not None else None
+        if not running or since != entry.get('since'):
+            entry['fails'] = 0
+            entry.pop('fail_at', None)
+        if since is None:
+            entry.pop('since', None)
+        else:
+            entry['since'] = since
+        if not running:
+            return False
+        code, _ = _capture(row['path'], ['state'])
+        if code == OK:
+            entry['fails'] = 0
+            entry.pop('fail_at', None)
+            return False
+        last = entry.get('fail_at')
+        if last is None or self.at - last >= self.timing['probe_gap_sec']:
+            entry['fails'] = entry.get('fails', 0) + 1
+            entry['fail_at'] = self.at
+        began = utc_epoch(since)
+        return began is not None and self.at - began > self.timing['grace_sec'] and entry.get('fails', 0) >= self.timing['probe_fails']
+
+    def unlatch(self, proc_id, row, entry, act):
+        """Clear a latch when the proc runs again; on an acting pass return false if its recovery delivery failed."""
+        if entry.get('gave_up') is not True or row is None or row.get('status') != 'running':
+            return True
+        entry['gave_up'] = False
+        entry['starts'] = []
+        return self._recover(proc_id, entry) if act else True
+
+    def _start(self, proc_id, row, entry):
+        starts = entry.setdefault('starts', [])
+        count = sum(0 <= self.at - start <= self.budget['window_sec'] for start in starts)
+        if count >= self.budget['tries']:
+            entry['gave_up'] = True
+            return 'gave_up', 'start budget exhausted; start it by hand to clear the latch'
+        wait = self.budget['wait_sec']
+        if starts and self.at - starts[-1] < wait[min(count, len(wait) - 1)]:
+            return 'down', 'waiting for the restart delay'
+        since = row.get('since')
+        if not isinstance(since, str) or not since:
+            return 'down', 'no since value; no start requested'
+        code, _ = _capture(self.kernel, ['kernel', 'start', '--if-since', since, proc_id])
+        if code == OK:
+            entry['starts'] = (starts + [self.at])[-MAX_STARTS:]
+            return 'down', 'requested a guarded start; the kernel accepted it'
+        return 'down', 'the guarded start did not succeed'
+
+    def act(self, proc_id, row, entry, verdict, detail):
+        """Apply the budget and deliver pending incidents; return the final verdict and whether delivery succeeded."""
+        action = 'no start requested'
+        if verdict == 'down':
+            verdict, action = self._start(proc_id, row, entry)
+        if verdict in ('ok', 'left'):
+            return verdict, self._recover(proc_id, entry)
+        inc = entry.get('incident')
+        if verdict in TELL_ONLY and (inc is None or inc['what'] != verdict):
+            inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
+        if inc is not None and inc.get('told') is not True:
+            if not self._tell(proc_id, inc['what'], inc['at'], detail if inc['what'] == verdict else '-', action):
+                return verdict, False
+            inc['told'] = True
+        return verdict, True
+
+    def _recover(self, proc_id, entry):
+        inc = entry.pop('incident', None)
+        if inc is None or inc.get('told') is not True:
+            return True
+        return self._tell(proc_id, 'recovered', self.at, f'{inc["what"]} has ended', 'closed the incident')
+
+    def _tell(self, proc_id, what, at, detail, action):
+        title = f'aos-watch: {proc_id} {what}'
+        topic = f'watch:{proc_id}'
+        text = (f'Kernel {self.kernel}, proc {proc_id}: {what}. Detail: {" ".join(detail.split())}. '
+                f'Watch: {action}. To clear a latch, run "kernel start {proc_id}" by hand.')
+        notify = self.notify
+        if not isinstance(notify, dict) or not isinstance(notify.get('from'), str) or not notify['from']:
+            why = 'no notification destination and sender configured'
+        elif isinstance(notify.get('mail'), str) and notify['mail']:
+            root = notify['mail']
+            ms = math.floor(at) * 1000 + int((at % 1) * 1000)
+            letter = {'id': f'watch-{proc_id}-{ms}', 'from': notify['from'], 'to': root, 'title': title, 'topic': topic, 'text': text}
+            try:
+                p = subprocess.run([self.mail_put, root], input=json.dumps(letter).encode('utf-8'),
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=WAIT)
+            except subprocess.TimeoutExpired:
+                why = f'mail-put did not answer in {WAIT:g} s'
+            except (OSError, ValueError) as e:
+                why = str(e)
+            else:
+                if p.returncode == OK:
+                    return True
+                why = _why(p.returncode, p.stdout.decode('utf-8', 'replace'))
+        elif isinstance(notify.get('attention'), str) and notify['attention']:
+            words = ['attention', 'ask', '--from', notify['from'], '--kind', 'review', '--level', 'high', '--topic', topic]
+            code, out = _capture(notify['attention'], words, json.dumps({'title': title, 'text': text}).encode('utf-8'))
+            if code in (OK, TAKEN):
+                return True
+            why = _why(code, out)
+        else:
+            why = 'no notification destination configured'
+        print(f'! {proc_id} {what}: not told: {" ".join(why.split())}')
+        return False
