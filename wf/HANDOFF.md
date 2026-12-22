@@ -18,7 +18,7 @@
 - **換版**：活樹還是 6a1836288；今天交的都要換版才生效（aos-watch 要的 kernel 停止事實與 round:、aos-fork 含 eca 7b、eca-kernel readings、孤兒 proc 1～4 步、ecascreen 縫、agy 插話、claim 搬家）。前置：建 Windows pause 檔；**保險 session 先 `systemd-run --user --scope` 包一層**（今天活樹落進 alt 的 eca 名額 4 的 cgroup，見 dev-env/04）。換完重起 eca-kernel（挑沒名額被拿著時）、驗 `eca-kernel readings` 退 2。
 - **看門狗上線**：照 thinking/2026-12/22/watch-live-prep-1222/plan.md；他裁 D1 試跑沒問題直接 --act、D2 新開 ~/aos/watch/、D3 user 要自動重起、D4 六個服務。
 - ~/aos/mnt 還沒重掛（他的殼在裡面）。
-- **fit 有 29 個真的不過**：cost/concept/*、cost/type/value（rf-s123、rf-s4 新加的規範在 fit 交叉表沒登記好），test-flake-1222 量到的；派一條小線修。
+- fit 的 29 個 cost 不過已修（fit-cost-1222 85fc67eb8：kinds-cost.tsv 補概念列、tree-cost.sh 加 money stat 物件；fit 2500/0）。
 
 ### 今天交的（16:30 前；aos 下午 push 過一次，收工再推）
 - agent-ops 7b 5389f2189（eca 也能 fork，要 --recap）；cost-step3 c7e7bcf6b（eca.scope/v1、eca.load/v1、`readings`；sec 改成工時相加）；rf S1～S3 e0d29dcd6（base/form、base/ref、cost/concept）；rf S4 5ff92595b、7f7601cb0（spec/claim/ 頂層＋function、relation、risk、write；他准 traits.idempotent、write_mode）。
