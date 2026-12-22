@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>資源框架設計報告（草稿，等你選）</title>
+<meta name="claude:search" content="一份圖解的設計草稿：kernel 怎麼看資源，包括程式自己宣稱、別人評估、兩次讀數怎麼算差、kernel 怎麼靠介面接上，最後是四個待選的選項。以圖為主、細節摺疊，像一份設計提案。">
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;line-height:1.6;color:#1d1d1f;background:#fafaf7}
+main{max-width:680px;margin:0 auto;padding:12px 16px 48px}
+.draft{background:#fff4d6;border:1px solid #e0b84a;border-radius:8px;padding:10px 12px;font-weight:600}
+h1{font-size:1.4rem;margin:14px 0 6px}
+h2{font-size:1.15rem;margin:28px 0 6px;border-top:1px solid #ddd;padding-top:16px}
+h3{font-size:1.02rem;margin:4px 0 8px}
+.concl{font-size:1.05rem;font-weight:600;background:#eef4ff;border-left:4px solid #3a6fd8;padding:6px 10px;margin:8px 0}
+svg{display:block;max-width:100%;height:auto;margin:10px 0}
+svg text{font-family:inherit;font-size:14px;fill:#1d1d1f}
+svg .muted, .muted{fill:#777;color:#777}
+svg .box{fill:#fff;stroke:#3a6fd8;stroke-width:1.5}
+svg .arrow{stroke:#555;stroke-width:1.5;fill:none}
+svg .bad{stroke:#c62828;fill:#c62828;stroke-width:2}
+details{background:#fff;border:1px solid #ddd;border-radius:8px;padding:6px 10px;margin:8px 0}
+summary{cursor:pointer;color:#3a6fd8}
+.fork{background:#fff;border:1px solid #ccc;border-radius:10px;padding:10px 12px;margin:14px 0}
+.rec{display:inline-block;background:#2e7d32;color:#fff;border-radius:4px;padding:0 6px;font-size:.8rem;margin-right:4px}
+code{background:#f0f0f0;padding:0 3px;border-radius:3px}
+a{color:#3a6fd8}
+</style>
+</head>
+<body>
+<main>
+<p class="draft">設計草稿・等你選 A～D・還沒交、還沒實作</p>
+<h1>資源框架：讓程式說得清楚，讓 kernel 算得明白</h1>
+<p>2026-12-21・fable、astra、argon 合寫，sol7 審過。下面每節先看圖跟一句結論，細節都摺起來。<a href="#choices">直接看四個選項 →</a></p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs></svg>
+<section>
+  <h2>一、這套東西管什麼？</h2>
+  <p class="concl">草稿只提共用格式和計算工具，怎麼管仍由各 kernel 決定。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 188" width="100%" role="img" aria-label="宣稱、讀數與格式交給小工具庫，怎麼管由各 kernel 決定">
+    <g text-anchor="middle" font-size="14">
+      <rect class="box" x="8" y="8" width="108" height="48" />
+      <text x="62" y="28">宣稱</text>
+      <text class="muted" x="62" y="47">會用多少</text>
+      <rect class="box" x="126" y="8" width="108" height="48" />
+      <text x="180" y="28">讀數</text>
+      <text class="muted" x="180" y="47">用了多少</text>
+      <rect class="box" x="244" y="8" width="108" height="48" />
+      <text x="298" y="28">格式</text>
+      <text class="muted" x="298" y="47">怎麼算</text>
+      <line class="arrow" x1="62" y1="56" x2="130" y2="94" marker-end="url(#ah)" />
+      <line class="arrow" x1="180" y1="56" x2="180" y2="94" marker-end="url(#ah)" />
+      <line class="arrow" x1="298" y1="56" x2="230" y2="94" marker-end="url(#ah)" />
+      <rect class="box" x="104" y="94" width="152" height="32" />
+      <text x="180" y="115">小工具庫</text>
+      <line class="arrow" x1="180" y1="126" x2="180" y2="148" marker-end="url(#ah)" />
+      <rect class="box" x="92" y="148" width="176" height="32" />
+      <text x="180" y="169">kernel 自己決定</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>宣稱、讀數和格式都可單獨用；這套草稿不替你找物件、不強制採用，也不改現有的限額或執行規則。</p>
+  </details>
+</section>
+
+<section>
+  <h2>二、程式自己能說什麼？</h2>
+  <p class="concl">草稿把開跑前需要什麼、何時消耗多少、可能影響什麼分開寫。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 164" width="100%" role="img" aria-label="時間軸從啟動到結束，分開標示啟動、每秒、單次事件、整次和綜合估計，不可直接相加">
+    <g text-anchor="middle" font-size="14">
+      <rect class="box" x="8" y="8" width="68" height="32" />
+      <text x="42" y="29">啟動</text>
+      <line class="arrow" x1="76" y1="24" x2="100" y2="24" marker-end="url(#ah)" />
+      <rect class="box" x="100" y="8" width="68" height="32" />
+      <text x="134" y="29">運行</text>
+      <line class="arrow" x1="168" y1="24" x2="192" y2="24" marker-end="url(#ah)" />
+      <rect class="box" x="192" y="8" width="68" height="32" />
+      <text x="226" y="29">事件</text>
+      <line class="arrow" x1="260" y1="24" x2="284" y2="24" marker-end="url(#ah)" />
+      <rect class="box" x="284" y="8" width="68" height="32" />
+      <text x="318" y="29">結束</text>
+      <text class="muted" x="42" y="62">啟動消耗</text>
+      <text class="muted" x="134" y="62">每秒消耗</text>
+      <text class="muted" x="226" y="62">單次事件</text>
+      <path d="M8 78 V84 H352 V78" fill="none" stroke="currentColor" />
+      <text x="180" y="103">整次</text>
+      <path d="M8 112 V118 H352 V112" fill="none" stroke="currentColor" />
+      <text x="180" y="137">綜合估計</text>
+      <text class="muted" x="352" y="154" text-anchor="end">不可直接相加</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>開跑前要有網路，不等於會用掉多少流量；特性可參考函數六軸，不必照表填。沒寫不代表不用；確定會用但不知道用量，就寫 <code>null</code>，不當作零。各項可能重疊，不會自動加總。</p>
+  </details>
+</section>
+
+<section>
+  <h2>三、除了自己說，誰能評估？</h2>
+  <p class="concl">草稿把自己宣稱、看原始碼、實跑量測和請人打分各記一份，彼此不覆蓋。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" width="100%" role="img" aria-label="四種來源各有獨立評估單，都寫誰評、怎麼評、評誰">
+    <g text-anchor="middle" font-size="14">
+      <rect class="box" x="8" y="8" width="120" height="32" />
+      <text x="68" y="29">自己宣稱</text>
+      <line class="arrow" x1="128" y1="24" x2="156" y2="24" marker-end="url(#ah)" />
+      <rect class="box" x="156" y="8" width="196" height="32" />
+      <text x="254" y="29">評估單：誰、怎麼評、評誰</text>
+      <rect class="box" x="8" y="52" width="120" height="32" />
+      <text x="68" y="73">程式看原始碼</text>
+      <line class="arrow" x1="128" y1="68" x2="156" y2="68" marker-end="url(#ah)" />
+      <rect class="box" x="156" y="52" width="196" height="32" />
+      <text x="254" y="73">評估單：誰、怎麼評、評誰</text>
+      <rect class="box" x="8" y="96" width="120" height="32" />
+      <text x="68" y="117">實跑量測</text>
+      <line class="arrow" x1="128" y1="112" x2="156" y2="112" marker-end="url(#ah)" />
+      <rect class="box" x="156" y="96" width="196" height="32" />
+      <text x="254" y="117">評估單：誰、怎麼評、評誰</text>
+      <rect class="box" x="8" y="140" width="120" height="32" />
+      <text x="68" y="161">人打分</text>
+      <line class="arrow" x1="128" y1="156" x2="156" y2="156" marker-end="url(#ah)" />
+      <rect class="box" x="156" y="140" width="196" height="32" />
+      <text x="254" y="161">評估單：誰、怎麼評、評誰</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>量測本身也能當函數用：給它評估對象，它回傳評估單。人打「看不看得懂」的分數要有量尺；若由程式轉交，也記實際打分的人。外部評估由評估者或委託者保管，預估不記成實測用量。</p>
+  </details>
+</section>
+<!-- 資源框架草稿第四到六節，附 A～D 選項。 -->
+<section>
+  <h2>四、兩次讀數怎麼算？</h2>
+  <p class="concl">格式、對象相同，紀錄沒斷，才能照時間順序算差；不能比就不猜。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 166" width="100%" font-size="14px" role="img" aria-label="CPU 從 100 到 130 是用了 30；重設後的 80 不能比；記憶體從 80 到 60 是減少 20。">
+    <g text-anchor="middle">
+      <rect class="box" x="8" y="8" width="94" height="34" rx="5" />
+      <text x="55" y="30">CPU 100</text>
+      <line class="arrow" x1="108" y1="25" x2="136" y2="25" marker-end="url(#ah)" />
+      <rect class="box" x="144" y="8" width="102" height="34" rx="5" />
+      <text x="195" y="30">130</text>
+      <text x="301" y="30">用了 30</text>
+
+      <rect class="box" x="8" y="66" width="94" height="34" rx="5" />
+      <text x="55" y="88">CPU 100</text>
+      <text class="muted" x="122" y="63">重設</text>
+      <line class="arrow" x1="108" y1="83" x2="136" y2="83" marker-end="url(#ah)" />
+      <rect class="box" x="144" y="66" width="102" height="34" rx="5" />
+      <text x="195" y="88">80</text>
+      <text class="bad" x="267" y="88">×</text>
+      <text x="310" y="88">不能比</text>
+
+      <rect class="box" x="8" y="124" width="94" height="34" rx="5" />
+      <text x="55" y="146">記憶體 80</text>
+      <line class="arrow" x1="108" y1="141" x2="136" y2="141" marker-end="url(#ah)" />
+      <rect class="box" x="144" y="124" width="102" height="34" rx="5" />
+      <text x="195" y="146">60</text>
+      <text x="301" y="146">差 −20</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>格式可定義六種欄位：累計看增量，現值可算負差，峰值與最低值不做差，末值取後一次，標籤須相同。累計漏讀不是零；同一段內累計倒退，整對都不能比。</p>
+    <p>重設或刪掉已算過的帳都算斷，不能拿來跟舊讀數比；只搬檔不算斷。資源可自帶加減程式，只有明確要求運算才會執行，讀宣稱不會執行。</p>
+  </details>
+</section>
+
+<section>
+  <h2>五、kernel 怎麼接上？</h2>
+  <p class="concl">物件提供的格式和提供方式都對上 kernel 能管的介面就能用，不靠繼承。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 176" width="100%" font-size="14px" role="img" aria-label="物件與 kernel 的格式和方式都要相同：宣稱對宣稱、即時讀數對即時讀數。宣稱不能當即時讀數。">
+    <g text-anchor="middle">
+      <text x="63" y="20">物件提供</text>
+      <text x="297" y="20">kernel 能管</text>
+
+      <rect class="box" x="8" y="34" width="110" height="34" rx="5" />
+      <text x="63" y="56">宣稱</text>
+      <rect class="box" x="242" y="34" width="110" height="34" rx="5" />
+      <text x="297" y="56">宣稱</text>
+      <text class="muted" x="180" y="46">同格式</text>
+      <line class="arrow" x1="124" y1="55" x2="234" y2="55" marker-end="url(#ah)" />
+
+      <rect class="box" x="8" y="82" width="110" height="34" rx="5" />
+      <text x="63" y="104">即時讀數</text>
+      <rect class="box" x="242" y="82" width="110" height="34" rx="5" />
+      <text x="297" y="104">即時讀數</text>
+      <text class="muted" x="180" y="94">同格式</text>
+      <line class="arrow" x1="124" y1="103" x2="234" y2="103" marker-end="url(#ah)" />
+
+      <rect class="box" x="8" y="130" width="110" height="34" rx="5" />
+      <text x="63" y="152">宣稱</text>
+      <text class="bad" x="180" y="152">×</text>
+      <rect class="box" x="242" y="130" width="110" height="34" rx="5" />
+      <text x="297" y="152">即時讀數</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>外部量測的評估可代替宣稱，但不能代替即時讀數。接不上時怎麼辦，由 kernel 自己決定。</p>
+    <p>LLM 算用量、eca 看 CPU、attention 找人評估、trust 看證據。建議先加工具庫和格式，再逐步接檢查、讀數、宣稱與評估；不改舊帳和現行政策。</p>
+  </details>
+</section>
+
+<section id="choices">
+  <h2>六、四件事等你選</h2>
+  <p class="concl">以下是推薦，不是定案。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="100%" font-size="14px" role="group" aria-label="跳到 A 到 D 的選項">
+    <g text-anchor="middle">
+      <a href="#fork-A">
+        <rect class="box" x="8" y="8" width="164" height="40" rx="5" />
+        <text x="90" y="33" text-decoration="underline">A 檔名</text>
+      </a>
+      <a href="#fork-B">
+        <rect class="box" x="188" y="8" width="164" height="40" rx="5" />
+        <text x="270" y="33" text-decoration="underline">B 算法放哪</text>
+      </a>
+      <a href="#fork-C">
+        <rect class="box" x="8" y="64" width="164" height="40" rx="5" />
+        <text x="90" y="89" text-decoration="underline">C 怎麼問</text>
+      </a>
+      <a href="#fork-D">
+        <rect class="box" x="188" y="64" width="164" height="40" rx="5" />
+        <text x="270" y="89" text-decoration="underline">D 值能裝什麼</text>
+      </a>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>四輪討論後，合稿照 18 條改法修過，留了一條異議，沒再請另兩方確認全稿。A～C 各自的推薦項三方都接受；D 是審查時新增的。</p>
+  </details>
+</section>
+
+<div class="fork" id="fork-A">
+  <h3>A｜自己宣稱的檔案叫什麼？</h3>
+  <ul>
+    <li><code>cost.json</code> <span class="rec">推薦</span>（三方都接受）：沿用你的詞，但檔名只說消耗，沒提到前置條件和特性。</li>
+    <li><code>exec.json</code>：涵蓋執行說明，但容易被當成啟動設定。</li>
+    <li><code>profile.json</code>：名稱中性，但要多記一個名詞。</li>
+  </ul>
+  <p>三個選項都只適用於資料夾物件。</p>
+</div>
+
+<div class="fork" id="fork-B">
+  <h3>B｜資源自己的加減程式放哪？</h3>
+  <ul>
+    <li>放在格式資料夾 <span class="rec">推薦</span>（三方都接受）：同一份程式收兩個值，普通 JSON 也能算。</li>
+    <li>放在值身上：最貼近原本構想，值自己管算法，但要有自訂運算的值就得是物件。</li>
+  </ul>
+</div>
+
+<div class="fork" id="fork-C">
+  <h3>C｜跟程式要讀數時用哪個詞？</h3>
+  <ul>
+    <li><code>readings</code> <span class="rec">推薦</span>（三方都接受）：現有規格用過這個詞（不是這套回傳格式），也不易和 <code>aos stat</code> 混淆。</li>
+    <li><code>stat</code>：沿用你的詞，但看起來像另一個 <code>aos stat</code> 操作。</li>
+  </ul>
+</div>
+
+<div class="fork" id="fork-D">
+  <h3>D｜宣稱與 stat 能不能裝物件形式的值？</h3>
+  <ul>
+    <li>兩邊都可用普通 JSON 或物件值 <span class="rec">推薦</span>（審查新增）：宣稱也能裝 trust 證據；不執行自訂運算的讀者可跳過這種值。</li>
+    <li>宣稱限普通 JSON：讀者較簡單，物件值留給 stat 或宣稱以外的證據。</li>
+  </ul>
+</div>
+<p class="muted" style="margin-top:32px">來源：resource-framework-1221 的 design.md、adoption.md。推薦不是定案，等你裁；裁前不實作。</p>
+</main>
+</body>
+</html>

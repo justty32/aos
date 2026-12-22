@@ -1,0 +1,135 @@
+<!-- 資源框架草稿第四到六節，附 A～D 選項。 -->
+<section>
+  <h2>四、兩次讀數怎麼算？</h2>
+  <p class="concl">格式、對象相同，紀錄沒斷，才能照時間順序算差；不能比就不猜。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 166" width="100%" font-size="14px" role="img" aria-label="CPU 從 100 到 130 是用了 30；重設後的 80 不能比；記憶體從 80 到 60 是減少 20。">
+    <g text-anchor="middle">
+      <rect class="box" x="8" y="8" width="94" height="34" rx="5" />
+      <text x="55" y="30">CPU 100</text>
+      <line class="arrow" x1="108" y1="25" x2="136" y2="25" marker-end="url(#ah)" />
+      <rect class="box" x="144" y="8" width="102" height="34" rx="5" />
+      <text x="195" y="30">130</text>
+      <text x="301" y="30">用了 30</text>
+
+      <rect class="box" x="8" y="66" width="94" height="34" rx="5" />
+      <text x="55" y="88">CPU 100</text>
+      <text class="muted" x="122" y="63">重設</text>
+      <line class="arrow" x1="108" y1="83" x2="136" y2="83" marker-end="url(#ah)" />
+      <rect class="box" x="144" y="66" width="102" height="34" rx="5" />
+      <text x="195" y="88">80</text>
+      <text class="bad" x="267" y="88">×</text>
+      <text x="310" y="88">不能比</text>
+
+      <rect class="box" x="8" y="124" width="94" height="34" rx="5" />
+      <text x="55" y="146">記憶體 80</text>
+      <line class="arrow" x1="108" y1="141" x2="136" y2="141" marker-end="url(#ah)" />
+      <rect class="box" x="144" y="124" width="102" height="34" rx="5" />
+      <text x="195" y="146">60</text>
+      <text x="301" y="146">差 −20</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>格式可定義六種欄位：累計看增量，現值可算負差，峰值與最低值不做差，末值取後一次，標籤須相同。累計漏讀不是零；同一段內累計倒退，整對都不能比。</p>
+    <p>重設或刪掉已算過的帳都算斷，不能拿來跟舊讀數比；只搬檔不算斷。資源可自帶加減程式，只有明確要求運算才會執行，讀宣稱不會執行。</p>
+  </details>
+</section>
+
+<section>
+  <h2>五、kernel 怎麼接上？</h2>
+  <p class="concl">物件提供的格式和提供方式都對上 kernel 能管的介面就能用，不靠繼承。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 176" width="100%" font-size="14px" role="img" aria-label="物件與 kernel 的格式和方式都要相同：宣稱對宣稱、即時讀數對即時讀數。宣稱不能當即時讀數。">
+    <g text-anchor="middle">
+      <text x="63" y="20">物件提供</text>
+      <text x="297" y="20">kernel 能管</text>
+
+      <rect class="box" x="8" y="34" width="110" height="34" rx="5" />
+      <text x="63" y="56">宣稱</text>
+      <rect class="box" x="242" y="34" width="110" height="34" rx="5" />
+      <text x="297" y="56">宣稱</text>
+      <text class="muted" x="180" y="46">同格式</text>
+      <line class="arrow" x1="124" y1="55" x2="234" y2="55" marker-end="url(#ah)" />
+
+      <rect class="box" x="8" y="82" width="110" height="34" rx="5" />
+      <text x="63" y="104">即時讀數</text>
+      <rect class="box" x="242" y="82" width="110" height="34" rx="5" />
+      <text x="297" y="104">即時讀數</text>
+      <text class="muted" x="180" y="94">同格式</text>
+      <line class="arrow" x1="124" y1="103" x2="234" y2="103" marker-end="url(#ah)" />
+
+      <rect class="box" x="8" y="130" width="110" height="34" rx="5" />
+      <text x="63" y="152">宣稱</text>
+      <text class="bad" x="180" y="152">×</text>
+      <rect class="box" x="242" y="130" width="110" height="34" rx="5" />
+      <text x="297" y="152">即時讀數</text>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>外部量測的評估可代替宣稱，但不能代替即時讀數。接不上時怎麼辦，由 kernel 自己決定。</p>
+    <p>LLM 算用量、eca 看 CPU、attention 找人評估、trust 看證據。建議先加工具庫和格式，再逐步接檢查、讀數、宣稱與評估；不改舊帳和現行政策。</p>
+  </details>
+</section>
+
+<section id="choices">
+  <h2>六、四件事等你選</h2>
+  <p class="concl">以下是推薦，不是定案。</p>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" width="100%" font-size="14px" role="group" aria-label="跳到 A 到 D 的選項">
+    <g text-anchor="middle">
+      <a href="#fork-A">
+        <rect class="box" x="8" y="8" width="164" height="40" rx="5" />
+        <text x="90" y="33" text-decoration="underline">A 檔名</text>
+      </a>
+      <a href="#fork-B">
+        <rect class="box" x="188" y="8" width="164" height="40" rx="5" />
+        <text x="270" y="33" text-decoration="underline">B 算法放哪</text>
+      </a>
+      <a href="#fork-C">
+        <rect class="box" x="8" y="64" width="164" height="40" rx="5" />
+        <text x="90" y="89" text-decoration="underline">C 怎麼問</text>
+      </a>
+      <a href="#fork-D">
+        <rect class="box" x="188" y="64" width="164" height="40" rx="5" />
+        <text x="270" y="89" text-decoration="underline">D 值能裝什麼</text>
+      </a>
+    </g>
+  </svg>
+  <details>
+    <summary>細節</summary>
+    <p>四輪討論後，合稿照 18 條改法修過，留了一條異議，沒再請另兩方確認全稿。A～C 各自的推薦項三方都接受；D 是審查時新增的。</p>
+  </details>
+</section>
+
+<div class="fork" id="fork-A">
+  <h3>A｜自己宣稱的檔案叫什麼？</h3>
+  <ul>
+    <li><code>cost.json</code> <span class="rec">推薦</span>（三方都接受）：沿用你的詞，但檔名只說消耗，沒提到前置條件和特性。</li>
+    <li><code>exec.json</code>：涵蓋執行說明，但容易被當成啟動設定。</li>
+    <li><code>profile.json</code>：名稱中性，但要多記一個名詞。</li>
+  </ul>
+  <p>三個選項都只適用於資料夾物件。</p>
+</div>
+
+<div class="fork" id="fork-B">
+  <h3>B｜資源自己的加減程式放哪？</h3>
+  <ul>
+    <li>放在格式資料夾 <span class="rec">推薦</span>（三方都接受）：同一份程式收兩個值，普通 JSON 也能算。</li>
+    <li>放在值身上：最貼近原本構想，值自己管算法，但要有自訂運算的值就得是物件。</li>
+  </ul>
+</div>
+
+<div class="fork" id="fork-C">
+  <h3>C｜跟程式要讀數時用哪個詞？</h3>
+  <ul>
+    <li><code>readings</code> <span class="rec">推薦</span>（三方都接受）：現有規格用過這個詞（不是這套回傳格式），也不易和 <code>aos stat</code> 混淆。</li>
+    <li><code>stat</code>：沿用你的詞，但看起來像另一個 <code>aos stat</code> 操作。</li>
+  </ul>
+</div>
+
+<div class="fork" id="fork-D">
+  <h3>D｜宣稱與 stat 能不能裝物件形式的值？</h3>
+  <ul>
+    <li>兩邊都可用普通 JSON 或物件值 <span class="rec">推薦</span>（審查新增）：宣稱也能裝 trust 證據；不執行自訂運算的讀者可跳過這種值。</li>
+    <li>宣稱限普通 JSON：讀者較簡單，物件值留給 stat 或宣稱以外的證據。</li>
+  </ul>
+</div>
