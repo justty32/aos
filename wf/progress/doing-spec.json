@@ -64,9 +64,10 @@
     "now": "第 1 步已交（線 cost-step1-1222）：spec/cost/（type、claim、hourly、money、time）、lib aos_stat.py 與 aos_stat_claim.py、測試 p-cost.sh；現有行為不變。",
     "see": [
       "[資源框架](../thinking/2026-12/20/decl-trust-view-1220/資源框架.md)",
-      "[線](../thinking/2026-12/21/resource-framework-1221/README.md)"
+      "[線](../thinking/2026-12/21/resource-framework-1221/README.md)",
+      "[暢想未來與八題裁定](../thinking/2026-12/22/resource-futures-1222/README.md)"
     ],
     "since": "2026-12-20",
-    "next": "第 2 步（plan.md「Step 2」）：llm.tokens/v1 型別與 price 格式、llm kernel 的 readings <format>、llmkstat 投影；開工要他說。12-21 的夾仍不交。見 thinking/2026-12/22/cost-step1-1222/README.md「第 2 步要的」。"
+    "next": "第 2 步可以開工（plan.md「Step 2」：llm.tokens/v1 型別與 price 格式、llm kernel 的 readings <format>、llmkstat 投影），照 thinking/2026-12/22/resource-futures-1222/README.md「他裁的」八題（12-22 全選推薦）；跟第 2 步直接相關的是第 5 題：訂閱用量另列「走 API 會花多少」、不加進現金。12-21 的夾仍不交。另見 thinking/2026-12/22/cost-step1-1222/README.md「第 2 步要的」。"
   }
 }
