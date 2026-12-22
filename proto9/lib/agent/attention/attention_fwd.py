@@ -3,7 +3,8 @@
 # (mail_to_user, talk_to_user) call "attention forward mail|talk" with their event on stdin; the work is here, in the
 # agent's own process, where the mailbox is. A letter is never changed, moved or marked read here. With a butler named
 # in conf.json, a letter waits for the butler's note about it (found by the note's "re", never by its words) and comes
-# in by itself, marked unscreened, when the butler is not running or has not read its copy within the wait.
+# in by itself, marked unscreened, when the butler is not running or has not read its copy within the wait. No word of a
+# title is read: a letter is an open ask, except a receipt (a reply from the one a letter of ours went to), which is only counted.
 import json
 import os
 
@@ -13,9 +14,7 @@ import attention_queue as queue
 import attention_std as stdlib
 from attention_store import now, parse_ts, read_json, ts
 
-BY_HABIT = {'NEEDS-USER': ('ask', 'open'), 'BLOCKED': ('ask', 'open'), 'REQUEST': ('ask', 'do')}      # the rest: a note
 NOTE_TOPIC, COPY_TOPIC = 'butler', 'attention-in'
-RECEIPT = ('DONE', 'PROGRESS')      # habit words of a title: a reply that starts so is "got it"
 
 
 def conf(A):
@@ -93,8 +92,15 @@ def make(A, typ, kind, frm, doc, src, level='normal', **more):
     return it
 
 
+def is_receipt(A, l):
+    """A reply ("re") to a letter attention sent, from the one that letter went to (the asker of its item): "got it", not an ask."""
+    sent = A.store.state['sent'].get(str(l.get('re')))
+    it = A.store.get(sent) if sent else None
+    return it is not None and l.get('from') == queue.who(it)
+
+
 def letter_item(A, n, l, unscreened):
-    typ, kind = BY_HABIT.get(item.habit(l.get('title')), ('notify', None))
+    typ, kind = 'ask', 'open'      # nothing in the title is read: every letter passed on is an open ask
     doc = {'title': L.one_line(str(l.get('title') or ''), 200)}
     if isinstance(l.get('text'), str) and l['text'].strip():
         doc['text'] = l['text'].strip()
@@ -141,8 +147,7 @@ def note(A, n, l, c):
             if (x.get('src') or {}) == {'kind': 'mail', 'n': orig} and x['state'] == 'queued':
                 A.end(x, 'replaced')
     frm = (row.get('from') if row else None) or l.get('from') or 'unknown'
-    typ, kind = ('ask', 'decide') if what == 'decide' else ('ask', 'open') if what == 'high' else ('notify', None) if what else \
-        BY_HABIT.get(item.habit(title), ('notify', None))
+    typ, kind = ('ask', 'decide') if what == 'decide' else ('ask', 'open') if what == 'high' else ('notify', None)
     more = {'marks': [what]} if what in ('suspect', 'unsure') else {}
     tr = translated(A, c, orig, frm) if orig is not None else None
     it = make(A, typ, kind, frm, doc, {'kind': 'note', 'n': n, 'orig': orig}, 'high' if what == 'high' else 'normal', **more)
@@ -167,7 +172,7 @@ def mail(A, stdin, out):
         l = A.host.mail_letter(n)
         if l is None:
             continue
-        if str(l.get('re')) in A.store.state['sent'] and item.habit(l.get('title')) in RECEIPT:
+        if is_receipt(A, l):
             done[str(n)] = 'receipt'      # "got it" to a letter of ours: counted, not shown
             A.host.mail_seen(n)
             A.store.ledger('receipt', n=n, **{'from': l.get('from')})

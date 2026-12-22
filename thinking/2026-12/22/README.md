@@ -15,3 +15,4 @@
 | [install-en-1222](install-en-1222/README.md) | 安裝說明（proto9/install 的入口與 docs/01～03）改成英文首頁、中文移到 `*.zh-TW.md`，英文新人照著 README 點得到完整安裝步驟。 |
 | [spec-zh-tool-1222](spec-zh-tool-1222/README.md) | 線 spec-zh-tool-1222 的入口：修了 spec-zh 與規範檢查器的三個工具問題，check 與 gen 一致、sol 的用量照實記、行內程式碼的判斷只剩一份。 |
 | [pointer-sock-1222](pointer-sock-1222/README.md) | pointer-sock-1222：mail 認得 pointer file 的 `.sock`（Windows agent 用的）——mailput 與 mail-exec 直接經 TCP 把信交給對方，不再當「沒在跑」放進 spool；新測試 mail-pointer。 |
+| [title-word-rm-1222](title-word-rm-1222/README.md) | 信的標題不再靠開頭詞（DONE:、BLOCKED:、NEEDS-USER:、REQUEST、PROGRESS、FAILED:），程式不讀、文件不要求，attention 改用 `re` 與寄件人分收據。 |

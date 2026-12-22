@@ -20,12 +20,12 @@
 1. **切線**：按**獨立 repo** 或**明確列舉的檔案清單**切，**不按功能切**。**同一時間一個目錄只能有一條線持有寫入權**——兩條線寫同一處，先寫的一定被蓋掉。
 2. **登記領地**：在 [CLAIMS](CLAIMS.md)「現役」表加一列。**線只能追加自己那一格，不得改動既有內容**；收線移除與歷史整理歸調度者。落後於現實的領地表比沒有更危險。
 3. **寫交接書**：照 [TEMPLATE.handoff.md](../TEMPLATE.handoff.md)，最容易踩的六條見下一節。
-4. **啟動**：借現成通道——同機在線用 agent 工具內建的即時通道或子 agent（Claude Code 的 SendMessage、Agent），同一棵 aos 樹裡用 `mailbox_send`、樹外用 [inbox](../inbox.json) 寄 `REQUEST`；外部 CLI agent 的啟動、監看與收線七步見 [driving-cli-agents](driving-cli-agents.md)（通用做法；本專案的隊員是 Claude 子 agent（opus 帶 sonnet），見 [aos-teams](aos-teams.md)）。給整條線的目標與邊界，不逐步替它重算。
+4. **啟動**：借現成通道——同機在線用 agent 工具內建的即時通道或子 agent（Claude Code 的 SendMessage、Agent），同一棵 aos 樹裡用 `mailbox_send`、樹外用 [inbox](../inbox.json) 寄請求；外部 CLI agent 的啟動、監看與收線七步見 [driving-cli-agents](driving-cli-agents.md)（通用做法；本專案的隊員是 Claude 子 agent（opus 帶 sonnet），見 [aos-teams](aos-teams.md)）。給整條線的目標與邊界，不逐步替它重算。
 5. **監看**三個訊號，缺一不可：
 
    | 訊號 | 代表 |
    |------|------|
-   | inbox／子 agent 回報收到終局（標題開頭 DONE／BLOCKED／NEEDS-USER／FAILED） | 正常結束 |
+   | inbox／子 agent 回報收到終局（完成、卡住、要使用者裁、失敗之一，第一句寫明） | 正常結束 |
    | 對方 session 消失 | 崩潰或被殺 |
    | 輸出停滯、或停在批准提示 | 活著但卡住 |
 
@@ -50,7 +50,7 @@
 
 **任何一層上線第一件事都是在 [CLAIMS](CLAIMS.md) 登記自己那一格**或在交接書裡寫明領地（同機子 agent）——我是誰、對誰回報、領地在哪、答得出什麼、答不出什麼；沒聲明就開工，別人只能用猜的畫邊界。
 
-**資源協調集中在調度者**：子層不得自取鎖，需要就發 `NEEDS-USER` 給調度者（見 [resources](../resources.md)）。
+**資源協調集中在調度者**：子層不得自取鎖，需要就寫信請調度者決定（見 [resources](../resources.md)）。
 
 ## 多信任它、但收線對證據
 

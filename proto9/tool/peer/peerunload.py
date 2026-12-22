@@ -4,7 +4,7 @@ after every item, so a sync that dies part way starts again after the last one w
 arrive twice; its "id" and "from" tell). A bundle is deleted from the working copy only when every item is settled;
 its entry stays until the remote no longer has the file (peersync prunes it).
 
-An item is settled when the letter went in, was answered with a FAILED letter (nobody at that address, not an agent, a
+An item is settled when the letter went in, was answered with a failure letter (nobody at that address, not an agent, a
 bad letter), cannot even be answered, or may have gone in (unsure: never put again). It is not settled while the
 receiver is busy or full: it stays for the next sync."""
 import json
@@ -35,16 +35,16 @@ def _sender(trip, letter):
 
 
 def _bounce(trip, letter, sender, why):
-    """Answer a letter that cannot be delivered with a FAILED letter sent as the port. A letter this program wrote
+    """Answer a letter that cannot be delivered with a failure letter sent as the port. A letter this program wrote
     itself is not answered (two ports would answer each other for ever)."""
     env = peernode.envelope(letter, len(json.dumps(letter, ensure_ascii=False).encode('utf-8', 'replace')))
     if sender is None or letter.get('peer_note') is not None:
         trip.log(f'dropped a letter that cannot be delivered or answered ({why}): {env}')
         trip.count('dropped')
         return
-    trip.mail(sender, f'FAILED: not delivered to {peernode.plain(letter.get("to"))}: {why}',
+    trip.mail(sender, f'not delivered to {peernode.plain(letter.get("to"))}: {why}',
               f'The port could not deliver this letter:\n{env}\nwhy: {why}\n', re=letter.get('id'), note='bounce')
-    trip.log(f'answered FAILED ({why}): {env}')
+    trip.log(f'answered with a failure letter ({why}): {env}')
     trip.count('bounced')
 
 

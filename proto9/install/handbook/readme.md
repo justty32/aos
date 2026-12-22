@@ -36,7 +36,7 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 
 - agent: a running agent, you or another. Talk to it, pause and cancel, compacting, goals, its model and tools. `doc/handbook/agent.md`
 - agent-history: the conversation: list, change, clear. `doc/handbook/agent-history.md`
-- mail: letters between agents. Send, read, answer; the title habit words. `doc/handbook/mail.md`
+- mail: letters between agents. Send, read, answer. `doc/handbook/mail.md`
 - timer: run a program for an agent later or again and again. `doc/handbook/timer.md`
 - hook: run a program when something happens; the events. `doc/handbook/hook.md`
 - eca: an agent with a CLI screen. Open, close, look; what the CLI does itself. `doc/handbook/eca.md`

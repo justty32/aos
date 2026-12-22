@@ -76,7 +76,6 @@ def send(A, it, title, text, what, wrap, re=None, to=None):
     letter). wrap: the user's own words get the fixed confirm text around them (butlerwrap). -> the letter's number or None."""
     if wrap:
         text = A.wrap(text)
-    title = title if wrap else f'FAILED: {title}'
     n, why = A.host.mail_send(to=to, re=re, title=title, text=text, topic=TOPIC,
                               extra={'attention': what, 'item': it['id']})
     if n is None and re is not None and to:      # the letter it answers is gone: straight to its sender
@@ -210,9 +209,9 @@ def expire(A):
         was = it['state']
         A.end(it, 'expired')
         n += 1
-        if it['type'] == 'ask' and was != 'proxied':      # the asker was told 'proxied' already: no FAILED letter on top
+        if it['type'] == 'ask' and was != 'proxied':      # the asker was told 'proxied' already: no expiry letter on top
             if (it.get('src') or {}).get('kind') is None:
-                send(A, it, f'{it["id"]}: expired', f'Your ask {it["id"]} passed its --by ({it["by"]}) with no answer. '
+                send(A, it, f'ask {it["id"]} expired with no answer', f'Your ask {it["id"]} passed its --by ({it["by"]}) with no answer. '
                      + NOT_AUTH, 'expired', False, to=it['from'])
         else:
             A.store.state['missed'] = A.store.state.get('missed', 0) + 1

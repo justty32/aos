@@ -56,10 +56,17 @@ A.store.prune(30, 90)
 r(A.store.get('u1') is None and A.store.get('u3') is not None, 'prune takes the ended one, keeps the open one')
 # a broken standard.json
 open(os.path.join(A.folder, 'standard.json'), 'w').write('{"batch": {"asks": 3,},}')
-mail = {'from': '/x/sender', 'title': 'NEEDS-USER which one', 'text': 'pick', 're': None, 'topic': None}
+mail = {'from': '/x/sender', 'title': 'which one', 'text': 'pick', 're': None, 'topic': None}
 A.host.rows[7] = mail
 rc, o = call('forward', 'mail', stdin=json.dumps({'letters': [{'n': 7}]}).encode())
 r(rc == 0 and '7' in A.store.state['mail'], 'forward mail with a broken standard queues the letter')
+r(A.store.get(A.store.state['mail']['7'])['kind'] == 'open', 'a letter with any title becomes an open ask')
+A.store.state['sent']['30'] = 'u3'      # a letter attention sent for u3, whose asker is /x/asker
+A.host.rows[31] = {'from': '/x/asker', 'title': 'got it', 'text': '', 're': 30, 'topic': None}
+A.host.rows[32] = {'from': '/x/other', 'title': 'got it', 'text': '', 're': 30, 'topic': None}
+rc, o = call('forward', 'mail', stdin=json.dumps({'letters': [{'n': 31}, {'n': 32}]}).encode())
+r(A.store.state['mail'].get('31') == 'receipt', 'a reply from the asker to a letter attention sent is a receipt')
+r(A.store.state['mail'].get('32') not in (None, 'receipt'), 'a reply from someone else to a letter attention sent is shown as an ask')
 A.host.parked = {'m1'}
 rc, o = call('forward', 'talk', stdin=json.dumps({'ids': ['m1']}).encode())
 r(rc == 0 and any((x.get('src') or {}).get('kind') == 'talk' for x in A.store.all()), 'forward talk with a broken standard queues the round')

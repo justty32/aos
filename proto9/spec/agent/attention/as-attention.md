@@ -22,13 +22,7 @@ One-shot agents cannot carry it (they have no endpoint).
 
 While attention is carried, a notify hook `mail_to_user` is on `new_mail`. Every letter that arrives in X's mailbox becomes one item, so a letter does not get around the queue:
 
-The title word of a letter is the first word of its `"title"` (split at blanks), without one `:` at its end: `NEEDS-USER: merge?` has the title word `NEEDS-USER`. Letters have no status; this word is the habit senders keep instead.
-
-| The letter's title word | Becomes |
-|---|---|
-| `NEEDS-USER`, `BLOCKED` | an ask, kind `open` |
-| `REQUEST` | an ask, kind `do` |
-| anything else | a note |
+Every letter that arrives becomes an ask of kind `open`, except a receipt: a reply (its `re` names a letter attention sent) from the one that letter went to. A receipt is counted, marked read and not shown. Nothing in the title is read. A sender who wants an ask with options, a kind or a deadline calls `attention ask` (or the `user_ask` tool); to only tell the user something, `attention notify` (or `user_notify`).
 
 - The letter itself is not changed, moved or marked read. The item names its number, so the user can read the original in the mailbox.
 - A letter is never rejected: the sender did not call attention and cannot be answered with exit 2. What breaks the standard is marked on the item instead. A letter not in the user's language is shown as one line (who, which letter), never as its text.

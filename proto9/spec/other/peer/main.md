@@ -40,7 +40,7 @@ A stub is the folder `N/root/<path>` for one agent of M. It holds that agent's d
 A letter put in a stub is carried to M by the next `sync` that sends. There the port for this machine puts it into the mailbox of the agent the stub stands for, with its addresses rewritten for M.
 
 - `"id"`, `"re"`, `"topic"`, the text, and every other key cross unchanged. A reply therefore names the letter it answers.
-- `"from"` and `"reply_to"` must be agents of this machine or stubs of one of its ports. A letter with any other is not carried; the port answers it here with a failure letter (its title starts with `FAILED: `).
+- `"from"` and `"reply_to"` must be agents of this machine or stubs of one of its ports. A letter with any other is not carried; the port answers it here with a failure letter (its title says what was not delivered or carried, and why).
 - A letter that cannot be delivered on M is answered from there with a failure letter. See details.
 
 ## The attached program

@@ -57,7 +57,7 @@ sleep 5
 
 ## 通訊
 
-- 線的終局回報（DONE／BLOCKED／NEEDS-USER／FAILED）一定要回；跨資料夾、跨樹的回報怎麼寄見 [inbox.json](../inbox.json)。
+- 線的終局回報（完成、卡住、要使用者裁、失敗之一）一定要回；跨資料夾、跨樹的回報怎麼寄見 [inbox.json](../inbox.json)。
 - 要線檢查環境變數時，**只准回報「有／無」，禁止印值**：
 
   ```sh

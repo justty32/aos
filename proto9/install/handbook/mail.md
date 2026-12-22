@@ -9,7 +9,7 @@ Spec: `iface/agent/mail/readme.md`
 
 ## letter
 
-A letter is a JSON object. Only `id`, `from`, `to` and `title` are required; everything else is optional, and any key may be added with `-j` (except `id`, `from`, `at`, which `send` sets itself). There is no status field. A habit, nothing more: start the title with a word like `REQUEST:`, `DONE:`, `BLOCKED:`, `NEEDS-USER:` or `FAILED:` so the reader sees what kind it is at a glance.
+A letter is a JSON object. Only `id`, `from`, `to` and `title` are required; everything else is optional, and any key may be added with `-j` (except `id`, `from`, `at`, which `send` sets itself). There is no status field. Write the title as one sentence that says the point; no word is read from it. To ask the user, use `attention ask`; a letter to the user arrives as an open ask anyway.
 Spec: `iface/agent/mail/main/main.md#/Letters`
 
 ## topic
@@ -27,11 +27,11 @@ Spec: `iface/agent/mail/main/main.md#/Delivery`
 ## mail send
 
 - Write to another agent R:
-  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R 'REQUEST: the title'`
+  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R 'the title'`
 - Answer letter 3:
-  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --re 3 'DONE: the title'`
+  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --re 3 'tests pass'`
 - Mark the matter, and keep a copy:
-  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R --topic build --keep 'PROGRESS: half done'`
+  `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R --topic build --keep 'half done'`
 - Without a shell:
   the tool `mail_send`
 

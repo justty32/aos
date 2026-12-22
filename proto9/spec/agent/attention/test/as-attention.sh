@@ -22,20 +22,20 @@ expect 0 hooks
 [[ $out != *$'new_mail\tmail_to_user\t'* && $out != *$'parked\ttalk_to_user\t'* ]] || fail 'detach left an attention hook'
 wait "$client"; rc=$?; client=
 [[ $rc != 0 && $rc != 2 && $rc != 3 ]] || fail 'detach did not end a waiting listen'
-expect 0 send 'NEEDS-USER: Before attaching'
+expect 0 send 'Before attaching'
 expect 0 x ext add attention
 expect 0 a get -j "$saved"; [[ $out == "$saved_row" ]] || fail 'reattach changed the saved item'
 expect 0 hooks; [[ $out == "$before" ]] || fail 'reattach did not restore the hooks'
 expect 0 a rm "$saved"
 
-expect 0 send 'NEEDS-USER: Fixture question'; original=${out##*$'\n'}
-expect 0 send 'REQUEST: Fixture step'
-expect 0 send 'FYI: Fixture note'
+expect 0 send 'Fixture question'; original=${out##*$'\n'}
+expect 0 send 'Fixture step'
+expect 0 send 'Fixture note'
 for ((i=0; i<16; i++)); do reply_titles && break; sleep .05; done
 expect 0 a ls -j
-rows_test 'sorted((r["type"],r["kind"] or "-",r["doc"]["title"]) for r in d) == sorted([("ask","open","NEEDS-USER: Fixture question"),
-("ask","do","REQUEST: Fixture step"),("notify","-","FYI: Fixture note")])' <<< "$out" || fail 'letter habit or preexisting-mail behavior differs'
-q=$(python3 -c 'import json,sys; q,=(r for r in map(json.loads,sys.stdin) if r["kind"]=="open"); print(q["id"],q["src"]["n"])' <<< "$out") || fail 'item has no original letter number'
+rows_test 'sorted((r["type"],r["kind"] or "-",r["doc"]["title"]) for r in d) == sorted([("ask","open","Fixture question"),
+("ask","open","Fixture step"),("ask","open","Fixture note")])' <<< "$out" || fail 'a letter did not become an open ask, or old mail differs'
+q=$(python3 -c 'import json,sys; q,=(r for r in map(json.loads,sys.stdin) if r["doc"]["title"]=="Fixture question"); print(q["id"],q["src"]["n"])' <<< "$out") || fail 'item has no letter number'
 read -r ask n <<< "$q"
 expect 0 m "$AT2_U" ls --in --new -a -j
 expr='len(d)==4 and any(str(r["n"])==sys.argv[2] and str(r["id"])==sys.argv[3] and r["text"].strip()=="Fixture letter body." for r in d)'

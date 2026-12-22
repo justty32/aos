@@ -2,7 +2,7 @@
 """"Loading" in aos-spec/other/peer. gather() reads and does not delete: a letter leaves its stub only after the bundle
 holding it was pushed (peersync). Two kinds do leave at once, because no later sync could carry them either: a file
 that is not a letter (deleted, one line in the log), and a letter whose "from" or "reply_to" cannot be written for
-another machine (answered here with a FAILED letter, then deleted)."""
+another machine (answered here with a failure letter, then deleted)."""
 import os
 
 import peeraddr
@@ -15,7 +15,7 @@ def _unsendable(trip, rel, which, name, letter, size, why):
     env = peernode.envelope(letter, size)
     sender = letter.get('from')
     if isinstance(sender, str) and sender.startswith('/') and letter.get('peer_note') is None:
-        trip.mail(sender, f'FAILED: not carried to {trip.conf.peer}: {why}',
+        trip.mail(sender, f'not carried to {trip.conf.peer}: {why}',
                   f'The port did not load this letter:\n{env}\nwhy: {why}\n', re=letter.get('id'), note='bounce')
     trip.log(f'not loaded ({why}): {env}')
     trip.count('refused')

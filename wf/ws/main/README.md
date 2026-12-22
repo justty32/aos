@@ -15,7 +15,7 @@ Workstation of main, the window: takes the user's words, splits them into tasks 
 - fable plans architecture and leaves once the plan is written; opus leads a line; sonnet writes code; haiku collects data.
 - A brief names the files and sections to read (big files: `grep -n` first), what to change, how to verify; ≤4 KB.
 - One agent, one job; about 60 turns or 100K context: hand over to a new one.
-- Reports come back ≤4 KB, titled with a verdict and DONE / BLOCKED / NEEDS-USER.
+- Reports come back ≤4 KB, titled with a verdict sentence (done, blocked or needs the user).
 
 ## Tools
 

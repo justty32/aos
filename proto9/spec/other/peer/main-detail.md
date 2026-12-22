@@ -24,7 +24,7 @@ What the port on the receiving machine does with one letter of a bundle:
 | Case | What the port does | The port's agent |
 |---|---|---|
 | The receiver took it, or stored it while stopped | Settled | Not told |
-| Nobody at that address, not an agent, a letter that fails the checks of `put` | Settled; answered with a failure letter (title starting with `FAILED: `) to its `"from"`, sent as the port, `"re"` set to its id | Not told |
+| Nobody at that address, not an agent, a letter that fails the checks of `put` | Settled; answered with a failure letter (its title says what was not delivered or carried, and why) to its `"from"`, sent as the port, `"re"` set to its id | Not told |
 | The receiver is busy or its mailbox is full | Not settled: tried again by the next `sync`; the bundle stays in the hub | Told once after a set time |
 | Not sure whether it went in | Settled and never put again | Told: ask the receiver to look |
 | `"from"` is not an address of another machine | Settled and dropped: there is nobody to answer | Not told |

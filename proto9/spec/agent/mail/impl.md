@@ -21,8 +21,8 @@ The file is `$AOS_HOME/lib/agent/mail/mail_notify`. The shipped sources hold `S/
 - The rules are in `$AOS_MAIL_GATE_RULES`, else `<source>/agent/mail-gate.json`. No rules file, or one that cannot be read: every letter is `hold`.
 
 ```
-{"rules": [{"from": "*/recorder", "topic": "quotes", "do": "drop"},
-           {"title": "NEEDS-USER*", "do": "now"}, {"title": "BLOCKED*", "do": "now"}],
+{"rules": [{"from": "*/thinking-recorder", "topic": "quotes", "do": "drop"},
+           {"from": "*/argon", "do": "now"}, {"title": "*urgent*", "do": "now"}],
  "default": "hold", "hold_when_context_over": 150000}
 ```
 
