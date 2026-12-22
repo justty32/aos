@@ -63,6 +63,7 @@ aos req "$R" kernel exec --name a1 --cwd "$W/work" "$H/src/fsm-text" >"$W/setup"
 ready || bad_setup agent-status
 aos req "$A" agent tools add "$W/round-tool" >"$W/setup" 2>&1 || bad_setup tool-add
 aos req "$A" agent llm set "$W/round-model" >"$W/setup" 2>&1 || bad_setup llm-set
+printf '#!/bin/sh\nexit 0\n' >"$W/gate" && chmod +x "$W/gate" || bad_setup write-gate
 LLM_LIMIT=20
 TOOL_LIMIT=300
 aos req "$A" agent llm timeout "$LLM_LIMIT" >"$W/setup" 2>&1 || bad_setup llm-timeout
@@ -164,4 +165,13 @@ for which in first second; do
   fi
 done
 t no-round-after-answers 0 '' '' status_after_answers
+
+# A gate before the tool has a phase of its own; once it lets the tool through, the round is in the tool again.
+rm -f "$W/work/release-tool"
+aos req "$A" agent hook before_tool add -b --name gate "$W/gate" >"$W/setup" 2>&1 || bad_setup hook-add
+timeout 25 aos req "$A" agent ask --queue -t 23 'first ask' >"$W/gated" 2>&1 &
+gated=$!
+t gated-tool-phase 0 ok '' eval 'phase 6 "m[0-9]+" "tool round_tool" 4 "$TOOL_LIMIT" >/dev/null && echo ok'
+: >"$W/work/release-tool" || bad_setup release-gated-tool
+wait "$gated"
 finish

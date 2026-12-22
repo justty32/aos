@@ -112,6 +112,8 @@ class ToolsMixin:
         blocked, args2, orig = self.gate_tool(name, cid, args, True)
         if blocked is not None:
             return f'blocked: {blocked[1]}', False
+        if self.phase is not None and self.phase['phase'].startswith('hook '):      # a gate ran: from here on it is the tool, with the tool's limit
+            self.set_phase(f'tool {name}', TOOL_TIMEOUT)
         t0 = time.time()
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now, from our own env (not the tool's extra variables)
