@@ -54,19 +54,6 @@
     ],
     "since": "2026-12-20"
   },
-  "slogan-1220": {
-    "title": "招牌改成「基於unix哲學的，AI agent時代的奇異作業系統框架」：改進 AGENTS.md 第一行與手冊開頭",
-    "what": [
-      "他 12-20 晚：「招牌這句話，基本上我覺得可以直接說了：基於unix哲學的，AI agent時代的奇異作業系統框架。」取代「資料夾＝程式」。",
-      "12-21 他說「直接上」：AGENTS.md、proto9/README.md 已換（wca 寫初稿，alt 審）。"
-    ],
-    "next": "已完成（12-21）：AGENTS.md、proto9/README.md、手冊入口都換了。",
-    "see": [
-      "[decl-trust-view-1220](../thinking/2026-12/20/decl-trust-view-1220/README.md)"
-    ],
-    "since": "2026-12-20",
-    "status": "done"
-  },
   "resource-framework": {
     "title": "kernel 管資源的通用框架：cost 介面、stat 介面、介面的介面（stat 怎麼 add／sub），取代粗糙的舊 cost",
     "what": [
