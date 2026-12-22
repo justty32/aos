@@ -36,6 +36,8 @@ def running():
     try:
         aos_sock.connect(ASOCK).close()
         return True
+    except aos_sock.NoAnswer:      # it runs, too busy to say "ok" in time: not for the spool
+        return True
     except (OSError, aos_sock.NotOk):
         return False
 

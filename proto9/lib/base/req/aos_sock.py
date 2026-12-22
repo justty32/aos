@@ -13,6 +13,10 @@ class NotOk(Exception):
     """A pointer file's port did not say "ok" to the token: the caller's "incomplete reply" (125), not "cannot connect"."""
 
 
+class NoAnswer(NotOk):
+    """Someone took the connection at a pointer file's port and said nothing in time: most likely the agent itself, busy."""
+
+
 def unix_addr(path, op):
     """op(addr) for a unix socket path (bind or connect). An AF_UNIX path holds at most 107 bytes, and roots nest
     (K/kernel/procs/<id>/kernel/procs/<id>/...); a longer one goes through /proc/self/fd/<the folder's fd>/<name> (Linux).
@@ -105,7 +109,10 @@ def _hello(c, token):
             if not b:
                 break
             got += b
-    except (socket.timeout, OSError) as e:
+    except socket.timeout as e:
+        c.close()
+        raise NoAnswer(f'no "ok" within {TCP_WAIT} s after the token ({e})')
+    except OSError as e:
         c.close()
         raise NotOk(f'no "ok" within {TCP_WAIT} s after the token ({e})')
     if got != b'ok\n':

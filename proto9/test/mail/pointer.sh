@@ -24,6 +24,7 @@ r = mailput.put_to(sys.argv[1], sys.argv[2].encode()); print(r.rc, r.kind)' "$1"
 ls_n() { ls -A "$1" | wc -l | tr -d ' '; }
 fake live ok || exit 1
 fake no no || exit 1
+fake mute mute || exit 1
 printf 'tcp 127.0.0.1:1 tok123\n' > "$W/dead.ptr"      # port 1: nobody listens
 
 mkroot "$W/r1"; cp "$W/live.ptr" "$W/r1/agent/mail/door/.sock"
@@ -39,6 +40,10 @@ chk put-pointer-dead '^1$' "$(ls_n "$W/r2/agent/mail/door/spool")"
 mkroot "$W/r3"; cp "$W/no.ptr" "$W/r3/agent/mail/door/.sock"
 chk put-pointer-not-ok-rc '^0 ' "$(put "$W/r3")"
 chk put-pointer-not-ok '^1$' "$(ls_n "$W/r3/agent/mail/door/spool")"
+
+mkroot "$W/r5"; cp "$W/mute.ptr" "$W/r5/agent/mail/door/.sock"
+chk put-pointer-busy-rc '^126 not$' "$(put "$W/r5")"
+chk put-pointer-busy '^0$' "$(ls_n "$W/r5/agent/mail/door/spool")"
 
 mkroot "$W/r4"; echo 'just some text' > "$W/r4/agent/mail/door/.sock"
 chk put-plain-file-rc '^0 ' "$(put "$W/r4")"

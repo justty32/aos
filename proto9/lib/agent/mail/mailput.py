@@ -200,7 +200,8 @@ def hand(kfd, argv, raw, R):
 
 def hand_tcp(ptr, argv, raw, R):
     """As hand, over a pointer file's (port, token): TCP to 127.0.0.1, the token, "ok" within aos_sock.TCP_WAIT s. -> Put, or None
-    when it cannot connect or does not say "ok" (nothing of the letter was sent: the caller spools it)."""
+    when it cannot connect or says something else than "ok" (nothing of the letter was sent: the caller spools it). It says
+    nothing in time: busy, not in."""
     c = socket.socket(socket.AF_INET, socket.SOCK_STREAM | socket.SOCK_CLOEXEC)
     try:
         c.settimeout(aos_sock.TCP_WAIT)
@@ -210,6 +211,8 @@ def hand_tcp(ptr, argv, raw, R):
             return None
         try:
             aos_sock._hello(c, ptr[1])
+        except aos_sock.NoAnswer:      # it runs (a stopped one takes no connection): in the spool the letter would lie unread
+            return Put(126, busy(R, f'it did not let the letter in within {aos_sock.TCP_WAIT} s'), 'not')
         except aos_sock.NotOk:
             return None
         return _talk(c, argv, raw, R)
