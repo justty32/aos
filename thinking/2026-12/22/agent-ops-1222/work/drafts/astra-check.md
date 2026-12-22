@@ -1,0 +1,10 @@
+astra's round 3 check of design.md for agent-ops-1222 (saved by opus from its answer; astra has no write tool).
+
+- 必改 `design.md:63` — `NEW.forking` is already a registered stopped proc, visible in `ls` and startable before copying finishes. Rename is not publication protection. Stage outside the registry or have the kernel refuse startup until publication (D7).
+- 必改 `design.md:50` — A 5 s request timeout can expire during normal kernel termination (5 s, or 20 s for nested kernels). A successful kill followed by timeout leaves `by: kill`, permanently excluded from restart. Persist recovery intent before killing and reconcile the result on subsequent passes.
+- 必改 `design.md:49` — `start <id>` also starts sleeping procs. An operator can sleep or replace the proc between observation and action. Require conditional start against the observed stopped incarnation and end cause, including after watchdog kills.
+- 必改 `design.md:48` — Running entries have no end `by`, so `left` also matches every running proc. Restrict this verdict to non-running entries; evaluate running health separately.
+- 必改 `design.md:50` — Incorporate the accepted dissent into the actual verdict. Three failed probes cannot authorise a kill before the current step deadline. Recheck the step immediately before destructive action; launch identity alone does not detect a new round.
+- 必改 `design.md:52` — `gave_up` is latched until a successful response, but a stopped proc cannot respond without another start. Distinguish temporary budget exhaustion from permanent manual intervention; resume eligibility when the rolling window permits it.
+- 必改 `design.md:56` — Attention `notify` ends when shown, not on recovery. This contradicts D6's open incident. Use an `ask` with an explicit recovery withdrawal and define how human acknowledgment affects incident state.
+- 必改 `design.md:71` — Eca refuses `history summarize`; a saved summary alone also does not seed a fresh native CLI session. Specify separate FSM summary creation and Eca recap injection through the first native turn or a documented CLI adapter; refuse unsupported providers.

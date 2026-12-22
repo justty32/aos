@@ -24,3 +24,4 @@
 | [ns-env-1222](ns-env-1222/README.md) | 沙盒清單沒寫 `env` 時，不再把 kernel 整份環境（含金鑰）帶進箱子，只給一小份預設：登入常見的幾個加 aos 自己的 `AOS_*`。 |
 | [cost-step1-1222](cost-step1-1222/README.md) | cost-step1-1222：資源框架第 1 步做完：新規範 proto9/spec/cost/（成本型別約定、評估與宣稱、錢、時間、每小時費率）、小 lib proto9/lib/base/aos_stat.py、測試 test/misc/p-cost.sh；現有行為一行沒動。 |
 | [resource-futures-1222](resource-futures-1222/README.md) | resource-futures-1222：資源框架暢想未來，四題各一輪（你的注意力與理解、agent 會不會失敗與評分、多帳號多供應商本地模型的成本、agent 寫 C 的影響），fable、astra 各寫各回、argon 短審，留八題給你裁，不做計畫。 |
+| [agent-ops-1222](agent-ops-1222/README.md) | agent-ops-1222：agent 總覽（top）、看門狗、agent 複製（fork）三件一起調查，三方收斂成一份設計（三個各自獨立的一次性指令，kernel 只多幾個事實與旗標）與八步實作計畫，留三題給他裁，裁前不實作。 |

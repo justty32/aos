@@ -157,43 +157,46 @@
     "since": "2026-12-21"
   },
   "watchdog": {
-    "title": "待辦（未開工）：看門狗與開機——開機後把該起的起來，卡住或掛掉的自動偵測、重起，修不好才通知人；CP 值高",
-    "status": "todo",
+    "title": "設計完成、等他裁：看門狗（aos-watch）——只顧清單上的，掛掉重起、不回應確認不在付費輪中才重起，修不好通知一次；CP 值高",
+    "status": "等使用者",
     "since": "2026-12-21",
     "what": [
       "他 12-21 晚：「2/3.這兩個都是CP值很高的值得做的組件，放入待辦。」",
       "緣起：12-21 換版後 tg 壞了要窗口發現才修；公司 Windows 開機後要把樹叫起來（aos-boot，見公司交接）；現在靠窗口巡、chores 的鐘，是手工版的 init／watchdog。",
       "歸類：aos-outcomes（later）裡的一項。"
     ],
-    "next": "還沒開工；要開線先問他（開新工作要他說）。先查現有的：kernel 的 start／wake、chores 的 timer_failed hook、aos-boot 計畫。",
+    "next": "設計與計畫都好了（agent-ops-1222，三件一起）；等他裁 U1 看門狗修不好先告訴誰、U2 先顧哪些、U3 三個指令的名字，他說開工才照 plan.md 走正規實作（opus 帶、sol 寫、審、測、交件）。",
     "see": [
+      "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
     ]
   },
   "agent-fork": {
-    "title": "待辦（未開工）：fork——照一隻 agent 複製出另一隻，連同它學到的（不只設定）；CP 值高",
-    "status": "todo",
+    "title": "設計完成、等他裁：fork（aos-fork）——照一隻 agent 複製出另一隻，連同對話、摘要、自己加的工具（不只設定）；CP 值高",
+    "status": "等使用者",
     "since": "2026-12-21",
     "what": [
       "他 12-21 晚：「2/3.這兩個都是CP值很高的值得做的組件，放入待辦。」",
       "緣起：12-21 sol 是從 astra 複製來源夾改幾行做的，sol2、sol3 是同一夾 exec 三次；只複製了設定，記憶與學到的沒帶。對自我成長：一隻學會了就能分出去。",
       "歸類：aos-outcomes（later）裡的一項，接自我成長的 agent 框架。"
     ],
-    "next": "還沒開工；要開線先問他。先釐清 agent 夾裡哪些算「學到的」（記憶、技能、工具、提示）。",
+    "next": "設計與計畫都好了（agent-ops-1222，三件一起）；等他裁 U1 看門狗修不好先告訴誰、U2 先顧哪些、U3 三個指令的名字，他說開工才照 plan.md 走正規實作（opus 帶、sol 寫、審、測、交件）。",
     "see": [
+      "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
     ]
   },
   "agent-top": {
-    "title": "待辦（未開工）：agent 的 top／ps——一個畫面看所有 agent 誰在跑、在等誰、做到哪、花了多少；很重要、CP 值高",
-    "status": "todo",
+    "title": "設計完成、等他裁：agent 的 top（aos-top）——一個畫面看所有 agent 誰在跑、在等什麼、做到哪、花了多少；很重要、CP 值高",
+    "status": "等使用者",
     "since": "2026-12-21",
     "what": [
       "他 12-21 晚：「喔這太重要了，記下來，真的很值得做，CP值很高，納入待辦。」",
       "緣起：他要知道狀況得問窗口，窗口再翻 kernel ls、信箱、進度檔；資料大多已有，差湊到一處。算使用者那個主打（aos-outcomes）底下。"
     ],
-    "next": "還沒開工；要開線先問他。先列現有的來源：kernel ls、各 agent 的 status、mail、eca-kernel limit 與 llm 用量。",
+    "next": "設計與計畫都好了（agent-ops-1222，三件一起）；等他裁 U1 看門狗修不好先告訴誰、U2 先顧哪些、U3 三個指令的名字，他說開工才照 plan.md 走正規實作（opus 帶、sol 寫、審、測、交件）。",
     "see": [
+      "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
     ]
   }
