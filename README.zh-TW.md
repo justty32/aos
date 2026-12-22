@@ -6,11 +6,11 @@
 
 ## aos 是什麼
 
-aos 是一套承襲 Plan 9 精神的 agent 系統：kernel、agent 和工具都在同一棵檔案樹裡，靠讀取、寫入和執行來操作。這是一套工具包，讓你自己組 agent 框架。遵循相同介面的元件可以互換，規範沒寫的就是允許。安裝程式會在 `$AOS_HOME` 建立一棵檔案樹，裡面有指令、程式、現成的原始碼資料夾（`eca-claude`、`fsm-text`、`human`、`kernel` 和 `llm`）、給 agent 的手冊，以及規範。
+aos 是一套承襲 Plan 9 精神的 agent 系統：kernel、agent 和工具都在同一棵檔案樹裡，靠讀取、寫入和執行來操作。它由三個部分組成：概念、介面與規範，以及一套基礎實作。這是一套工具包，讓你自己組 agent 框架。遵循相同介面的元件可以互換，規範沒寫的就是允許。安裝程式會在 `$AOS_HOME` 建立一棵檔案樹，裡面有指令、程式、現成的原始碼資料夾（`eca-claude`、`fsm-text`、`human`、`kernel` 和 `llm`）、給 agent 的手冊，以及規範。
 
 ## 三個部分
 
-- **概念：** 先看[簡短概述](spec/concept.md)，再讀[物件、領域與介面](proto9/spec/base/main.md)。
+- **概念：** 先讀基礎規範裡的[物件、領域與介面](proto9/spec/base/main.md)（英文）；另有中文的[簡短概述](spec/concept.md)。
 - **介面與規範：** [英文正本規範](proto9/spec/readme.md)的「How to read」一節會告訴你從哪裡開始，[手冊](proto9/install/handbook/readme.md)則用一頁短文說明每一項（寫給 agent，人也讀得懂）。
 - **一套基礎實作：** 可以用[程式](proto9/lib/README.md)、[基礎工具包](proto9/tool/README.md)、[現成的原始碼資料夾](proto9/src/)和[安裝程式](proto9/install/README.md)作為起點。
 

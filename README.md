@@ -6,11 +6,11 @@ English | [繁體中文](README.zh-TW.md)
 
 ## What it is
 
-aos is an agent system in the spirit of Plan 9: kernels, agents and tools live in one file tree, and you drive them with read, write and exec. It's a toolkit for building your own agent framework. Parts that follow the same interfaces can be swapped, and what the specs do not say is allowed. The installer creates one tree at `$AOS_HOME` with commands, programs, ready-made source folders (`eca-claude`, `fsm-text`, `human`, `kernel`, and `llm`), the agents' handbook, and the specs.
+aos is an agent system in the spirit of Plan 9: kernels, agents and tools live in one file tree, and you drive them with read, write and exec. It has three parts: concepts, interfaces and specs, and a base implementation. It's a toolkit for building your own agent framework. Parts that follow the same interfaces can be swapped, and what the specs do not say is allowed. The installer creates one tree at `$AOS_HOME` with commands, programs, ready-made source folders (`eca-claude`, `fsm-text`, `human`, `kernel`, and `llm`), the agents' handbook, and the specs.
 
 ## Three parts
 
-- **Concepts:** Start with the [short overview in Chinese](spec/concept.md), then read about [objects, domains, and interfaces](proto9/spec/base/main.md).
+- **Concepts:** Read about [objects, domains, and interfaces](proto9/spec/base/main.md) in the base spec; a [short overview in Chinese](spec/concept.md) is also available.
 - **Interfaces and specs:** The [English master specs](proto9/spec/readme.md) have a "How to read" section to get you started, and the [handbook](proto9/install/handbook/readme.md) gives one short page per thing (written for agents, readable by people).
 - **A base implementation:** Use the [programs](proto9/lib/README.md), [base tool pack](proto9/tool/README.md), [ready-made source folders](proto9/src/), and [installer](proto9/install/README.md) as a starting point.
 
