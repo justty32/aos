@@ -98,4 +98,64 @@ chmod -x "$W/stuck"
 for n in 1 2 3; do act >/dev/null; done
 chk refused-start-gave-up $'^s2\tgave_up\t' "$(act)"
 chk refused-start-told-of '^gave_up$' "$(state s2 '(e.get("incident") or {}).get("what")')"
+
+# A recipient that hangs for some passes gets one letter, not one a pass; its letters are counted in the file the fake door writes.
+cat >"$W/door" <<'PY'
+#!/usr/bin/env python3
+# door ROOT: a mail door at ROOT that takes letters, saves them in ROOT/letters and answers only while ROOT/hang is absent.
+import os, socket, sys, threading, time
+root = sys.argv[1]
+sys.path.insert(0, os.environ['AOS_HOME'] + '/lib/base/req')
+import aos_wire
+s = socket.socket(socket.AF_UNIX)
+os.chdir(root + '/agent/mail/door')
+s.bind('.sock')
+s.listen(16)
+def serve(c):
+    got = b''
+    while b := c.recv(65536):
+        got += b
+    if b'"' in got:
+        with open(root + '/letters', 'ab') as f:
+            f.write(got.split(b'\n', 1)[1].strip() + b'\n')
+    while os.path.exists(root + '/hang'):
+        time.sleep(0.05)
+    try:
+        c.sendall(aos_wire.trailer(0))
+    except OSError:
+        pass
+    c.close()
+while True:
+    threading.Thread(target=serve, args=(s.accept()[0],), daemon=True).start()
+PY
+box=$W/box
+mkdir -p "$box/agent/mail/door/spool"
+touch "$box/hang"
+python3 "$W/door" "$box" >"$W/door.log" 2>&1 & door=$!
+trap 'kill "$door" 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
+for i in {1..50}; do [[ -S $box/agent/mail/door/.sock ]] && break; sleep 0.1; done
+letters() { grep -c "$1" "$box/letters"; }
+began=$(date +%s)
+policy gone "$box"
+table=$(AOS_WATCH_NOW=$began act)
+chk hang-not-told '^! gone missing: not told:' "$table"
+for n in 60 120; do AOS_WATCH_NOW=$((began + n)) act >/dev/null; done
+chk hang-one-letter '^1$' "$(letters 'gone missing')"
+rm "$box/hang"
+chk hang-sent-again '^gone'$'\t''missing' "$(AOS_WATCH_NOW=$((began + 700)) act)"
+chk hang-two-letters '^2$' "$(letters 'gone missing')"
+AOS_WATCH_NOW=$((began + 1400)) act >/dev/null
+chk told-once '^2$' "$(letters 'gone missing')"
+
+# "recovered" that could not be sent is sent by a later pass.
+aos req "$R" kernel exec --name gone "$W/long" >"$W/setup" 2>&1 || bad_setup exec-gone
+mkdir -p "$R/kernel/procs/gone/agent"
+sed -i 's/"grace_sec": 0/"grace_sec": 100000/' "$W/act.json"
+mv "$box/agent/mail" "$box/agent/away"
+chk recovered-not-sent '^! gone recovered: not told:' "$(act)"
+mv "$box/agent/away" "$box/agent/mail"
+act >/dev/null
+chk recovered-sent-later '^1$' "$(letters 'gone recovered')"
+act >/dev/null
+chk recovered-once '^1$' "$(letters 'gone recovered')"
 finish

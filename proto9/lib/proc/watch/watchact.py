@@ -18,7 +18,9 @@ OK = 0
 TAKEN = 3
 TIMED_OUT = 124
 INCOMPLETE = 125
-WAIT = 5.0       # seconds per request or mail delivery
+WAIT = 5.0       # seconds per request
+MAIL_WAIT = 30.0  # seconds for mail-put, which itself gives up after 25
+RESEND_WAIT = 600  # seconds before a notice that may have arrived is sent again
 KILL_WAIT = 30.0  # seconds for termination and the kernel's cleanup
 MAX_STARTS = 8   # start epochs retained per proc
 STATE_FORMAT = 'watch.state/1'
@@ -124,6 +126,8 @@ def read_state(path):
             raise ValueError(f'{path}: invalid probe history for proc {i!r}')
         inc = entry.get('incident')
         if inc is not None and (not isinstance(inc, dict) or inc.get('what') not in TELL_ONLY or not _finite(inc.get('at'))):
+            raise ValueError(f'{path}: invalid incident for proc {i!r}')
+        if inc is not None and not all(_finite(inc[key]) for key in ('ended', 'unsure_at') if key in inc):
             raise ValueError(f'{path}: invalid incident for proc {i!r}')
     data['format'] = STATE_FORMAT
     return data
@@ -333,21 +337,48 @@ class WatchPass:
         if verdict in ('ok', 'left'):
             return verdict, detail, self._recover(proc_id, entry)
         inc = entry.get('incident')
+        if inc is not None and 'ended' in inc:      # its recovery was never told, and now something is wrong again
+            del entry['incident']
+            inc = None
         if verdict in TELL_ONLY and (inc is None or inc['what'] != verdict):
             inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
         if inc is not None and inc.get('told') is not True:
-            if not self._tell(proc_id, inc['what'], inc['at'], detail if inc['what'] == verdict else '-', action):
+            if not self._deliver(proc_id, inc, inc['what'], inc['at'], detail if inc['what'] == verdict else '-', action):
                 return verdict, detail, False
             inc['told'] = True
         return verdict, detail, True
 
     def _recover(self, proc_id, entry):
-        inc = entry.pop('incident', None)
-        if inc is None or inc.get('told') is not True:
+        inc = entry.get('incident')
+        if inc is None:
             return True
-        return self._tell(proc_id, 'recovered', self.at, f'{inc["what"]} has ended', 'closed the incident')
+        if 'ended' not in inc:
+            if inc.get('told') is not True and 'unsure_at' not in inc:      # nobody was told that it began
+                del entry['incident']
+                return True
+            inc['ended'] = self.at
+            inc.pop('unsure_at', None)
+        # The incident stays until its recovery is told, so a letter that could not be sent is sent by a later pass.
+        if not self._deliver(proc_id, inc, 'recovered', inc['ended'], f'{inc["what"]} has ended', 'closed the incident'):
+            return False
+        del entry['incident']
+        return True
+
+    def _deliver(self, proc_id, inc, what, at, detail, action):
+        """Tell it once. A notice that may have arrived (no answer in time, or a broken-off one) is not sent again on every pass."""
+        last = inc.get('unsure_at')
+        if last is not None and 0 <= self.at - last < RESEND_WAIT:
+            print(f'! {proc_id} {what}: sent, but not known to have arrived; sent again {RESEND_WAIT} s after the last try')
+            return False
+        told, unsure = self._tell(proc_id, what, at, detail, action)
+        inc.pop('unsure_at', None)
+        if unsure:
+            inc['unsure_at'] = self.at
+        return told
 
     def _tell(self, proc_id, what, at, detail, action):
+        """-> (whether it was told, whether it may have arrived all the same)."""
+        unsure = False
         title = f'aos-watch: {proc_id} {what}'
         topic = f'watch:{proc_id}'
         text = (f'Kernel {self.kernel}, proc {proc_id}: {what}. Detail: {" ".join(detail.split())}. '
@@ -361,22 +392,24 @@ class WatchPass:
             letter = {'id': f'watch-{proc_id}-{ms}', 'from': notify['from'], 'to': root, 'title': title, 'topic': topic, 'text': text}
             try:
                 p = subprocess.run([self.mail_put, root], input=json.dumps(letter).encode('utf-8'),
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=WAIT)
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=MAIL_WAIT)
             except subprocess.TimeoutExpired:
-                why = f'mail-put did not answer in {WAIT:g} s'
+                why, unsure = f'mail-put did not answer in {MAIL_WAIT:g} s', True
             except (OSError, ValueError) as e:
                 why = str(e)
             else:
                 if p.returncode == OK:
-                    return True
+                    return True, False
+                unsure = p.returncode in (TIMED_OUT, INCOMPLETE)
                 why = _why(p.returncode, p.stdout.decode('utf-8', 'replace'))
         elif isinstance(notify.get('attention'), str) and notify['attention']:
             words = ['attention', 'ask', '--from', notify['from'], '--kind', 'review', '--level', 'high', '--topic', topic]
             code, out = _capture(notify['attention'], words, json.dumps({'title': title, 'text': text}).encode('utf-8'))
             if code in (OK, TAKEN):
-                return True
+                return True, False
+            unsure = code in (TIMED_OUT, INCOMPLETE)
             why = _why(code, out)
         else:
             why = 'no notification destination configured'
         print(f'! {proc_id} {what}: not told: {" ".join(why.split())}')
-        return False
+        return False, unsure
