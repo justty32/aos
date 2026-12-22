@@ -138,7 +138,8 @@
       "mail_send 寄到掛載路徑（~/aos/mnt/…）報 no mail door：錯誤加「可能是掛載入口，看 @real」或工具自己解開",
       "wca 提示寫清楚：MaiGPT 頁面自己的工具只碰網頁沙箱，aos-calls 才碰主機"
     ],
-    "notes": "thinking/2026-12/21/webchat-pageerr-1221/"
+    "notes": "thinking/2026-12/21/webchat-pageerr-1221/",
+    "next": "12-22 WSL 的 W、test、test-2 停了（他：以後 MaiGPT 給 Windows 用，WSL 要用再走 Edge）；W 帶 --log 不做了。Windows 的 W 若再見「請求出錯」再查。"
   },
   "wca-sandbox": {
     "title": "wca 關進沙盒：第一、三段 12-22 上活樹（test、test-2 都在箱子裡、帶 --log、有箱內 shell）；第二段（改 repo 檔走 handin／takeback）還沒上",
@@ -148,7 +149,7 @@
       "第二段：改 repo 檔走 handin.sh／takeback.py（複本進、檢查過出、wca 不 commit）。",
       "第三段：06ae3fa7d（hook 改 python3 -I）、f518db5a7（shell 在箱內再關一層、OOMPolicy=continue）；ns-shell 還沒登記進 test/run（agent-clear-1221 認領中）。"
     ],
-    "next": "第二段歸 guanyu/ops：他在 ops 畫面指定公司專案的 repo 與檔時，ops 自己跑 handin／takeback（交出前查掉 IP、帳號、金鑰）；wca 不碰 aos repo。舊 test 備份 ~/aos/scratch/wca-test-bak-1222 留著，刪要他說。",
+    "next": "WSL 的 test、test-2 12-22 隨 W 停了（實例與箱子設定都留著，kernel start 可回）；第二段歸 guanyu/ops。舊 test 備份 ~/aos/scratch/wca-test-bak-1222 留著，刪要他說。",
     "see": [
       "[wca-sandbox-1221](../thinking/2026-12/21/wca-sandbox-1221/README.md)"
     ],
