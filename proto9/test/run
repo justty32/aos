@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """run: the single test runner of proto9/test; runs every harness against an installed scratch home and prints failures plus counts."""
-import argparse, os, re, signal, subprocess, sys
+import argparse, os, re, shutil, signal, subprocess, sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 SCRATCH = os.path.expanduser('~/aos/scratch') + '/'
@@ -21,6 +21,7 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('history-clear', 'base/history-clear.sh'), ('eca-clear', 'eca/clear.sh'),
              ('eca-screen-seam', 'eca/screen-seam.sh'),
              ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh'), ('ns-env-default', 'ns/env-default.sh')]
+NEEDS_BWRAP = ('ns-exec-link', 'ns-sock', 'ns-nest-ro', 'ns-widen', 'ns-proc', 'ns-hide', 'ns-shell', 'ns-env-default')      # all of it is exec --ns
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800
 
@@ -81,6 +82,10 @@ def main():
     tp = tf = ts = 0
     for name, script in HARNESSES:
         if a.only and name not in a.only:
+            continue
+        if name in NEEDS_BWRAP and not shutil.which('bwrap', path=env['PATH']):
+            ts += 1
+            print('SKIP %s: needs bwrap (package bubblewrap)' % name)
             continue
         w = os.path.join(work, name)
         subprocess.run(['rm', '-rf', w], check=True)

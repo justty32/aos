@@ -48,6 +48,8 @@ start "$R" hum "$AOS_HOME/src/human"
 req "$R" kernel sleep a >/dev/null 2>&1 || die sleep-a "kernel sleep a failed"
 req "$R/kernel/procs/z" ctl stop >/dev/null 2>&1; waitfor 10 test ! -S "$R/kernel/procs/z/.sock"
 lsl() { req "$1" kernel ls -l | sort; }
+z_stopped() { lsl "$R" | grep -q "^z.stopped"; }      # its .sock goes a moment before the kernel marks it
+waitfor 10 z_stopped
 lsl "$R" > "$W/ls-top.1"; lsl "$R/kernel/procs/kk" > "$W/ls-kk.1"
 chk before-states sh -c 'grep -q "^a.sleeping" "$1" && grep -q "^z.stopped" "$1" && grep -q "^kk.running" "$1" && grep -q "^ua.running" "$2"' x "$W/ls-top.1" "$W/ls-kk.1"
 aos-shutdown "$R" >/dev/null 2>&1 || die shutdown-1 "aos-shutdown failed"

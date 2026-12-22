@@ -84,6 +84,10 @@ def run():
         p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, start_new_session=True)
     except FileNotFoundError:
         die("command not found: %s" % argv[0], 127)
+    except PermissionError as e:      # execvp says this also for a name found nowhere, when a PATH folder cannot be looked into
+        if "/" not in argv[0] and not any(os.path.exists(os.path.join(d, argv[0])) for d in env.get("PATH", os.defpath).split(":")):
+            die("command not found: %s" % argv[0], 127)
+        die("cannot start %s: %s" % (argv[0], e), 126)
     except (OSError, ValueError) as e:
         die("cannot start %s: %s" % (argv[0], e), 126)
 

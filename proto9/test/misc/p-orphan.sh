@@ -25,6 +25,13 @@ on_root() {   # on_root PID DIR
     tr '\0' '\n' 2>/dev/null <"/proc/$1/environ" | grep -Fxq -- "AOS_PROC_SELF=$2"
 }
 
+alive() {   # alive PID: there and not a zombie (kill -0 also finds one that a slow pid 1 has not reaped yet)
+  local line
+  line=$(cat "/proc/$1/stat" 2>/dev/null) || return 1
+  line=${line##*) }
+  [[ ${line%% *} != Z ]]
+}
+
 pids_on() {
   local d line state
   for d in /proc/[0-9]*; do
@@ -162,8 +169,8 @@ wait_for test -s "$LRP/kid" || bad_setup kid-file
 KID=$(cat "$LRP/kid" 2>"$W/setup") && [[ $KID =~ ^[1-9][0-9]*$ ]] || bad_setup kid-pid
 
 cut_k1
-kill -0 "$LRPID" 2>/dev/null; lr_alive=$?
-kill -0 "$KID" 2>/dev/null; kid_alive=$?
+alive "$LRPID"; lr_alive=$?
+alive "$KID"; kid_alive=$?
 count=$(count_on "$LRP")
 [[ $lr_alive = 0 && $kid_alive = 0 && $count = 2 ]]
 chk lr-alive-after-cut "$?" "kill -0: lr=$lr_alive kid=$kid_alive; live count=$count"
@@ -194,7 +201,7 @@ sleep 1
 LRPID2=$(row_field "$K1" lr pid 2>"$W/setup")
 KID2=$(cat "$LRP/kid" 2>"$W/setup")
 status=$(row_field "$K1" lr status)
-kill -0 "$LRPID" 2>/dev/null; lr_alive=$?
+alive "$LRPID"; lr_alive=$?
 [[ $status = running && $lr_alive != 0 && $LRPID2 != "$LRPID" && $KID2 != "$KID" ]] && on_root "$LRPID2" "$LRP" && on_root "$KID2" "$LRP"
 chk clean-restart "$?" "status=$status; old pid=$LRPID (kill -0=$lr_alive); new pid=$LRPID2; old kid=$KID; new kid=$KID2"
 count=$(count_on "$LRP")
@@ -209,7 +216,7 @@ pid=$(row_field "$K1" lr pid)
 chk taken-back-2 "$?" "status=$status; pid=$pid (want $LRPID2)"
 
 out=$(timeout 10 aos req "$K1" kernel kill lr); rc=$?
-kill -0 "$LRPID2" 2>/dev/null; lr_alive=$?
+alive "$LRPID2"; lr_alive=$?
 status=$(row_field "$K1" lr status)
 by=$(row_field "$K1" lr by)
 [[ $rc = 0 && -n $LRPID2 && $lr_alive != 0 && $status = stopped && $by = kill ]]
