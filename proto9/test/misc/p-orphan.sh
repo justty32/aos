@@ -409,6 +409,18 @@ pid=$(row_field "$K3" k4 pid)
 [[ $status = running && $pid = "$K4PID" ]]
 chk k4-taken-back "$?" "status=$status; pid=$pid (want $K4PID)"
 
+# A kernel taken back that is cut off again: what lives below it is its own procs, and starting it takes them back.
+kill -9 "$K4PID" >"$W/setup" 2>&1 || bad_setup cut-k4
+wait_for stopped "$K3" k4 || bad_setup k4-stopped
+on_root "$LR4PID" "$LR4" || bad_setup lr4-alive
+out=$(timeout 15 aos req "$K3" kernel start k4); rc=$?
+wait_for test -S "$K4/kernel/.sock"
+status=$(row_field "$K4" lr4 status)
+pid=$(row_field "$K4" lr4 pid)
+count=$(count_on "$LR4")
+[[ $rc = 0 && $status = running && $pid = "$LR4PID" && $count = 2 ]]
+chk k4-started-again "$?" "rc=$rc $out; lr4 status=$status; pid=$pid (want $LR4PID); live count=$count"
+
 timeout 35 aos req "$R" kernel kill k3 >"$W/setup" 2>&1 || bad_setup clean-kill-k3
 nothing_under_k3() {
   count=$(python3 -I -c '

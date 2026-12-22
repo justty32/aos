@@ -204,7 +204,7 @@ class Kernel(KernelCalls):
                 return 1, (f'{pid_} is still running from before this kernel started ({old}): not started a second time '
                            f'on {proc}; it stays {e["status"]} here (stop the old one, then "kernel start {pid_}")')
             if e.get('left'):
-                found = kernold.procs_under(proc, first=True)
+                found = kernold.procs_under(proc, first=True, lower=False)
                 if found:
                     return 1, (f'{pid_} is not started a second time on {proc}: pid {found[0][0]} ({found[0][1]}) '
                                f'of its earlier run is still alive there; it stays {e["status"]}')
@@ -313,7 +313,7 @@ class Kernel(KernelCalls):
                 ending = e.pop('ending', None)
                 adopted = getattr(p, 'adopted', False)
                 if adopted and ending is None:
-                    found = kernold.procs_under(root)
+                    found = kernold.procs_under(root, lower=False)
                     if found:
                         e['left'] = True
                         live = ', '.join(f'pid {pid} ({env})' for pid, env in found)

@@ -149,14 +149,16 @@ def alive_under(proc, pid, env_name, start=None):
     return f'pid {found[0][0]} is alive with {found[0][1]}' if found else None
 
 
-def procs_under(proc, skip=(), first=False):
+def procs_under(proc, skip=(), first=False, lower=True):
     """-> [(pid, "NAME=value")], sorted by pid: the processes of ours (not zombies, not in skip) the tree runs at proc
     or below it: their env, as they were started, has AOS_PROC_SELF or AOS_KERNEL there, or AOS_AGENT_SELF there with
     AOS_KERNEL (any) or AOS_TIMER beside it. AOS_AGENT_SELF alone is a person's shell (see ROOT_ENVS), not counted;
     nor is a clipboard helper (NOT_OURS).
     alive_under's look; aos-boot and aos-shutdown list them, skipping themselves and the processes above them. first:
-    stop at the first one found."""
+    stop at the first one found. lower False: without those on the roots under proc/kernel/procs/: when proc is a kernel
+    they are its procs, and it takes them back itself when it starts again."""
     at, below = proc.encode(), proc.encode() + b'/'
+    lower_env = b'AOS_PROC_SELF=' + below + b'kernel/procs/'
     found = []
     try:
         names = os.listdir('/proc')
@@ -175,6 +177,8 @@ def procs_under(proc, skip=(), first=False):
             with open(f'/proc/{n}/environ', 'rb') as fh:
                 env = fh.read().split(b'\0')
         except (OSError, ValueError, IndexError):
+            continue
+        if not lower and any(kv.startswith(lower_env) for kv in env):
             continue
         hit, agent, marked = None, None, False
         for kv in env:
