@@ -9,3 +9,4 @@
 | [newcomer-s1-1222](newcomer-s1-1222/README.md) | 新人第 1 站重跑新根 README（釘 `5770aa8e0`、一隻 haiku）：半過——講出規範與一套基礎實作，沒把「概念」當一樣組成講出來；看到中文連結但沒點。 |
 | [user-md-trim-1222](user-md-trim-1222/README.md) | user-md-trim-1222：把 wf/workflows/common/user.md 從 8181 位元組精簡到 7757（人看的文件上限 8192），規矩與帶規矩的原話一條不少，並照他 12-22「拿掉吧」改寫回報標題那條。 |
 | [readme-fix-1222](readme-fix-1222/README.md) | 根 README 依新人第 1 站的發現改兩處（開頭直說三樣、概念先給英文連結），新人重跑全過。 |
+| [eca-sleep-1222](eca-sleep-1222/README.md) | 線 eca-sleep-1222 的入口：查了 eca-sleep 剩下的事，結論是補連結不是小修、要使用者先選，這裡列選項，程式沒改。 |

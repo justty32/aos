@@ -7,7 +7,7 @@
       "4 eca-sleep 要被叫成 X/eca/bin/sleep 才生效，但沒有誰做這條連結、規範也沒寫；它是 p9-sleep-1214 四步計畫的第 2 步，其餘沒做。使用者 12-17「eca-sleep不急著做。」先放著。",
       "第 1、2、3、5、7 條已處理（24a8e48b2、50888afc6）；第 5 條剩的 tool/ 註解與 lualib 舊條號 12-20 small-fix-b-1220 換成節名。"
     ],
-    "next": "剩第 4 條（不急）。",
+    "next": "剩第 4 條：12-22 eca-sleep-1222 查過，補連結不是小修（第 1 步 pending: 沒做，接上會改行為），選項甲（做第 1、3 步）／乙（同甲但不拒長 sleep）／丙（刪掉 eca-sleep）／丁（照放），等使用者選，見 thinking/2026-12/22/eca-sleep-1222/README.md。",
     "see": [
       "[promote-1217](../thinking/2026-12/17/promote-1217/README.md)"
     ],
