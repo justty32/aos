@@ -11,6 +11,7 @@ from aos_path import home_unfold
 from aos_time import utc_iso
 from ecalib import FORK_RECAP
 from extdom import read_ext
+from extdomreg import KEYS as EXT_KEYS, meta_path, write_meta
 from timerclock import next_on_grid
 
 SAVE = os.path.join('agent', 'save.json')
@@ -120,6 +121,17 @@ def _parent_paths(doc, timers, parent, cwd):
     return sorted({p for p in _paths(words) if os.path.commonpath((root, os.path.realpath(p))) == root})
 
 
+def _registers(parent):
+    """-> {level: the parent's ext register there} for the levels whose list changed since its first start: the child is started from the
+    same source, which still has the first list."""
+    out = {}
+    for level in ('X', 'agent', 'eca'):
+        doc = _object(meta_path(parent, level), optional=True) or {}
+        if doc.get('ext-added') or doc.get('ext-deleted'):
+            out[level] = {k: doc[k] for k in EXT_KEYS if k in doc}
+    return out
+
+
 def prepare(parent, row, final, cwd=None, recap=None):
     """Read one listed parent's save and prepare child files and preview lines; raise ValueError or OSError on refusal."""
     from agent import Agent
@@ -163,6 +175,9 @@ def prepare(parent, row, final, cwd=None, recap=None):
     original = doc.get('original') or {}
     tools = _changes(doc.get('tools', {}), original.get('tools', {}))
     hooks = _changes(_hooks(doc), _hooks(original))
+    registers = _registers(parent)
+    exts = [('' if level == 'X' else level + ' ') + sign + str(name) for level, doc in registers.items()
+            for sign, key in (('+', 'ext-added'), ('-', 'ext-deleted')) for name in doc.get(key) or () if (name in doc.get('ext', ())) == (sign == '+')]
     paths = _parent_paths(child, timers, parent, cwd if cwd is not None else row.get('cwd'))
     preview = [
         'copy: ' + ', '.join(k for k in child if k not in RESET and k != 'forked'),
@@ -172,11 +187,12 @@ def prepare(parent, row, final, cwd=None, recap=None):
         'timers kept: ' + (', '.join(t['name'] for t in (timers or {}).get('timers', ())) or 'none'),
         'tools differing from original: ' + (', '.join(tools) or 'none'),
         'hooks differing from original: ' + (', '.join(hooks) or 'none'),
+        'ext differing from original: ' + (', '.join(exts) or 'none'),
         'paths into parent: ' + (', '.join(paths) or 'none'),
     ]
     if eca:
         preview.append('eca: claude memory copied, session not copied')
-    return child, media, timers, eca_recap, preview
+    return child, media, timers, eca_recap, registers, preview
 
 
 def _skip_memory_files(path, names):
@@ -184,7 +200,7 @@ def _skip_memory_files(path, names):
             or os.path.islink(os.path.join(path, name))]
 
 
-def write_child(stage, child, media, timers, parent, eca_recap):
+def write_child(stage, child, media, timers, parent, eca_recap, registers):
     """Write prepared files in the kernel's staging directory; raise OSError without publishing it on failure."""
     if not os.path.isdir(stage) or os.path.islink(stage):
         raise OSError(f'{stage}: staging instance is not a directory')
@@ -207,4 +223,6 @@ def write_child(stage, child, media, timers, parent, eca_recap):
             if os.path.realpath(source) != os.path.join(os.path.realpath(parent), CLAUDE_MEMORY):
                 raise OSError(f'{source}: Claude memory folder is reached through a link')
             shutil.copytree(source, os.path.join(stage, CLAUDE_MEMORY), ignore=_skip_memory_files)
+    for level, doc in registers.items():
+        write_meta(meta_path(stage, level), doc)
     write_json(os.path.join(stage, SAVE), child, ensure_ascii=True)

@@ -393,4 +393,16 @@ t eca-open-keeps-recap 0 '' '' open_refused
 aos req "$P/eca-open" eca close >/dev/null 2>&1
 setup clear-eca-open aos req "$P/eca-open" agent clear
 t eca-clear-drops-recap 0 '' '' test ! -e "$P/eca-open/eca/fork-recap.txt"
+
+# What was added to or taken off the parent's ext lists after its first start goes to the child.
+setup exec-changed k exec --name changed --cwd "$W/work" "$H/src/fsm-text"
+setup changed-ready ready "$P/changed"
+setup changed-ext-add aos req "$P/changed" ext add kernel
+setup changed-ext-rm aos req "$P/changed" agent ext rm goal
+exts() { aos req "$1" ext ls && aos req "$1" agent ext ls; }
+ext_preview() { fork changed changed-child | grep '^ext differing'; }
+t ext-preview 0 'ext differing from original: +kernel, agent -goal' '' ext_preview
+setup fork-changed fork changed changed-child --apply --start
+setup changed-child-ready ready "$P/changed-child"
+t ext-lists-kept 0 "$(exts "$P/changed" 2>&1)" '' exts "$P/changed-child"
 finish

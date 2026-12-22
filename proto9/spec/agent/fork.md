@@ -24,7 +24,7 @@ Treat the parent as eca if its source declares `eca` or its instance's `meta.jso
 
 ## Preview
 
-Without `--apply`, write nothing and return exit code 0. Print one line per fact: what would be copied, what would be reset, the history entry and media file counts, the timers kept, the tools and hooks that differ from `original`, and paths that point into the parent's instance.
+Without `--apply`, write nothing and return exit code 0. Print one line per fact: what would be copied, what would be reset, the history entry and media file counts, the timers kept, the tools, hooks, and ext names that differ from the originals, and paths that point into the parent's instance.
 
 For an eca parent, also print these lines:
 
@@ -47,11 +47,12 @@ With `--start`, ask K for `kernel start NEW` after the rename. A failed start is
 |---|---|
 | System and history | Copy `system` and `history`, including summaries, unless `--recap` replaces the history. |
 | Model and settings | Copy `llm`, `llm_timeout`, `tools`, `descs`, `hooks`, `original`, and saved extension keys except those reset below. |
+| Ext lists | If exts were added or removed since the parent's first start, copy the parent's list in the instance (see "The list in the instance" in aos-spec/base/ext) at the endpoint, `agent`, and `eca` levels. |
 | Cwd | Copy `cwd_set` unless `--cwd DIR` is given. With that flag, drop `cwd_set` so the kernel's cwd takes effect. |
 | Message numbering | Copy `n` so new message ids continue from the saved counter. |
 | Usage and messages | Reset `usage` as for a fresh agent. Set `groups`, `inbox`, `known`, `answers`, and `heard` to empty. |
 | Goal, mail, and log | Do not copy the goal, mailbox, or log. |
-| Other files | Under `agent/`, write only `save.json` and the media and timer files described here. |
+| Other files | Under `agent/`, write only `save.json`, the ext list, and the media and timer files described here. |
 
 Reset `usage` to `{"last": null, "calls": 0, "known": 0, "in": 0, "out": 0}`. In `agent/save.json`, record `"forked": {"from": "<ID>", "at": "<UTC time>"}`. The `at` value is the fork time in ISO format. Keep this record across saves and restarts.
 
