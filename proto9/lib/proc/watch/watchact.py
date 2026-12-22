@@ -228,11 +228,13 @@ class WatchPass:
         return self._recover(proc_id, entry) if act else True
 
     def pending_restart(self, row, entry, restart):
-        """Return the prior probe count if this stop matches a pending restart; discard other pending records."""
+        """Return the prior probe count if this stop matches a pending restart; discard other pending records.
+
+        The record stays until a start succeeds or the budget is spent, so a refused start is not taken for someone's own stop."""
         pending = entry.get('pending')
         if (restart and entry.get('gave_up') is not True and isinstance(pending, dict) and pending.get('do') == 'restart'
                 and _killed_run(row, pending.get('since'))):
-            return entry.get('fails', 0)
+            return pending.get('fails', 0)
         entry.pop('pending', None)
         return None
 
@@ -279,8 +281,9 @@ class WatchPass:
         return ''
 
     def _finish_restart(self, proc_id, row, entry, fails):
-        entry.pop('pending', None)
         outcome, action = self._start(proc_id, row, entry)
+        if outcome in ('started', 'gave_up'):
+            entry.pop('pending', None)
         if outcome == 'started':
             entry['fails'] = 0
             entry.pop('fail_at', None)
@@ -297,7 +300,7 @@ class WatchPass:
         guarded = self._paid_round(row)
         if guarded:
             return 'unresponsive', guarded
-        entry['pending'] = {'do': 'restart', 'since': since, 'at': self.at}
+        entry['pending'] = {'do': 'restart', 'since': since, 'at': self.at, 'fails': entry.get('fails', 0)}
         save()
         code, text = _capture(self.kernel, ['kernel', 'kill', '--if-since', since, proc_id], timeout=KILL_WAIT)
         if code != OK:

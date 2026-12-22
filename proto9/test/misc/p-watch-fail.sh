@@ -73,4 +73,29 @@ chk dies-at-once-gave-up $'^d1\tgave_up\t' "$(act)"
 chk dies-at-once-told-of '^gave_up$' "$(state d1 '(e.get("incident") or {}).get("what")')"
 act >/dev/null
 chk dies-at-once-runs '^4$' "$(awk 'END {print NR}' "$R/kernel/procs/d1/runs")"
+
+# A restart whose start is refused after the kill is tried again, not taken for a stop someone asked for.
+cp "$W/long" "$W/stuck"
+aos req "$R" kernel exec --name s1 "$W/stuck" >"$W/setup" 2>&1 || bad_setup exec-s1
+policy s1
+sleep 0.1
+chmod -x "$W/stuck"
+table=$(act)
+chk refused-start $'^s1\tunresponsive\tthe guarded start did not succeed' "$table"
+[[ $(fact s1 status)/$(fact s1 by) = stopped/kill ]] || bad_setup s1-killed
+chk refused-start-again $'^s1\tunresponsive\t' "$(act)"
+chk refused-start-pending '^True$' "$(state s1 '"pending" in e')"
+chmod +x "$W/stuck"
+chk refused-start-restarted $'^s1\tunresponsive\trestarted after 1 failed' "$(act)"
+chk refused-start-runs '^running$' "$(fact s1 status)"
+chk refused-start-done '^False$' "$(state s1 '"pending" in e')"
+
+# The same, never startable again: the budget ends it and says so.
+aos req "$R" kernel exec --name s2 "$W/stuck" >"$W/setup" 2>&1 || bad_setup exec-s2
+policy s2
+sleep 0.1
+chmod -x "$W/stuck"
+for n in 1 2 3; do act >/dev/null; done
+chk refused-start-gave-up $'^s2\tgave_up\t' "$(act)"
+chk refused-start-told-of '^gave_up$' "$(state s2 '(e.get("incident") or {}).get("what")')"
 finish
