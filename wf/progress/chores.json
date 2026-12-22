@@ -1,16 +1,3 @@
 {
-  "_title": "小事雜物",
-  "lib-aos-underscore": {
-    "title": "lib 的模組名 aosxxx 改成 aos_xxx（建議、不急，低優先）",
-    "status": "open",
-    "what": [
-      "使用者 12-18（公司）：「單獨跑的 kernel 節點？沒有這東西吧，所有正在跑的節點都是基於proc不是嗎？就好比java的object這個最基礎最根本的class。替身夾？隨意。lib內的檔名不用動...不過我是建議aosxxx換成aos_xxx啦，這個不急。」",
-      "lib 裡的檔名照舊不動（bin/ 已經是 aos- 開頭，38abfa712）；只有 Python 模組名 aosxxx（aoslib、aosmt、aosaspect…）他建議哪天改成 aos_xxx。",
-      "不急、沒排；要改時一次改完 import 與各處引用。"
-    ],
-    "see": [
-      "[10 審查與施工補充](../thinking/2026-12/18/ext-facet-1218/10-審查與施工補充.md)"
-    ],
-    "since": "2026-12-18"
-  }
+  "_title": "小事雜物"
 }
