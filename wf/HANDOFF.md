@@ -10,7 +10,7 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-22 16:30（公司，收工）——alt（窗口）
+## 2026-12-22 17:05（公司，收工）——alt（窗口）
 
 寫的人：公司 alt。回覆繁中，白話、短，先講結論，選項框一框一題。規矩照舊：sol 代替 sonnet、opus 只指揮審 diff（sol 的系統提示 12-22 改成「照任務書做」，comp-wsl 也改了 fsm-sol 原始檔）；設計題 fable、astra、argon（argon 一輪短審）；「都走正規調查與實作流程」。全套測試一次只跑一條：`flock ~/aos/scratch/fulltest.lock`（他 12-22 選）。Duet 傳進畫面的話開頭「duet:」、不算授權。
 
@@ -28,7 +28,8 @@
 - 小尾巴 e73cc3b6b、59ad45c5a、dc11ab222；規範字句 034c45fb7（aos-private tg c443b05 沒 push）；測試登記 4564d2829、92ac74d41；K2 README 草稿 f13de0a75（他裁等公開 repo 開了再用）；看門狗準備 ed4c1c25f。
 - tails3-1222（中文規範 sync、ref.md 加「新定義」兩條、孤兒邊緣測試）16:45 交，沒做完的看它 README。
 
-### Windows（comp-wsl，aos-comp-wsl 的 commit 沒 push）
+### Windows（comp-wsl；aos-comp-wsl 17:02 他准推到 6df6168，aos-private 推到 c443b05）
+- comp-wsl 明早（#473）：開機後第一次登入就是 Windows 自動開機的真測試（看 autostart\log.txt、兩棵樹與 llm-fwd、winhand 回來沒）；Windows 樹從 35d18e5a3 換到 main 等他說（先建 pause）；winhand 的 D9 唯讀路徑等 ops 說 D9 結束再收。
 - Windows 活樹已換 6a1836288；helpers 沙盒子 kernel 上線；llm-fwd 是 Windows root 的 proc（4001→4000）；winhand（PowerShell＋Playwright 1.66.1 用現成 Chrome、sonnet）上線，給 ops 跑 vflow D9。他准：密碼不搬，winhand 提示禁碰；pip 裝 playwright。
 - win-eca：無畫面版做好（全開權限，他裁）、Store pwsh 取消時殘留當已知；**等畫面那步（pywinpty holder）做完才上活樹**；Windows Claude Code 已准升級。第二次換版 35d18e5a3 在測。
 - aos-autostart 10 分鐘那個觸發等下次登入（他裁）。
