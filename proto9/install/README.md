@@ -30,8 +30,8 @@ Everything is copied, so it still runs if you remove the repo after installing. 
 | [docs/01-tree-and-run](docs/01-tree-and-run.md) | What gets installed, starting and stopping |
 | [docs/02-model](docs/02-model.md) | Connect a model first (the shipped llm is fake) |
 | [docs/03-update-and-faq](docs/03-update-and-faq.md) | Updating, FAQ |
-| [docs/04-files-and-texts](docs/04-files-and-texts.md) | Files in this folder and rules for editing these texts (in Chinese) |
-| [docs/05-eca-kernel](docs/05-eca-kernel.md) | Starting the eca kernel (in Chinese) |
+| [docs/04-files-and-texts](docs/04-files-and-texts.md) | Files in this folder and rules for editing these texts |
+| [docs/05-eca-kernel](docs/05-eca-kernel.md) | Starting the eca kernel |
 
 <a id="先接一個模型出廠的-llm-是假的"></a>
 The one-line update command is in [docs/03-update-and-faq](docs/03-update-and-faq.md).

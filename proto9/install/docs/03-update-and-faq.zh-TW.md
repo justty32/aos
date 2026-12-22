@@ -2,7 +2,7 @@
 
 [English](03-update-and-faq.md) | 繁體中文
 
-← [入口](../README.zh-TW.md)｜涵蓋：換版、常見問題｜上一份 [02-model](02-model.zh-TW.md)｜下一份 [04-files-and-texts](04-files-and-texts.md)
+← [入口](../README.zh-TW.md)｜涵蓋：換版、常見問題｜上一份 [02-model](02-model.zh-TW.md)｜下一份 [04-files-and-texts](04-files-and-texts.zh-TW.md)
 
 ## 換版
 

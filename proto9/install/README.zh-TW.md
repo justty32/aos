@@ -30,8 +30,8 @@ export AOS_HOME=~/aos/home PATH=~/aos/home/bin:$PATH   # 寫進殼設定，安�
 | [docs/01-tree-and-run](docs/01-tree-and-run.zh-TW.md) | 裝出什麼、起停 |
 | [docs/02-model](docs/02-model.zh-TW.md) | 先接一個模型（出廠的 llm 是假的） |
 | [docs/03-update-and-faq](docs/03-update-and-faq.zh-TW.md) | 換版、常見問題 |
-| [docs/04-files-and-texts](docs/04-files-and-texts.md) | 這夾的檔、改這幾份字的規矩 |
-| [docs/05-eca-kernel](docs/05-eca-kernel.md) | 起 eca kernel |
+| [docs/04-files-and-texts](docs/04-files-and-texts.zh-TW.md) | 這夾的檔、改這幾份字的規矩 |
+| [docs/05-eca-kernel](docs/05-eca-kernel.zh-TW.md) | 起 eca kernel |
 
 <a id="先接一個模型出廠的-llm-是假的"></a>
 換版那一行在 [docs/03-update-and-faq](docs/03-update-and-faq.zh-TW.md)。

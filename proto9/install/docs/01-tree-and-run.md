@@ -9,7 +9,7 @@ English | [繁體中文](01-tree-and-run.zh-TW.md)
 ```
 bin/   aos aos-kernel aos-boot aos-shutdown aos-mount aos-unmount aos-mcp aos-eca-llm aos-eca-usage aos-eca-kernel aos-eca-run aos-llm-kernel aos-webchat aos-webchat-llm aos-layout-check aos-me aos-peer-setup
 lib/   Programs: base/, proc/, llm/, webchat/, agent/ (domains as specified, proto9/lib unchanged), aostool/, p9ft/, peer/ (port programs and eca-peer template, see proto9/tool/peer/README.md)
-src/   eca-claude (eca for Claude Code), fsm-text (fsm without a shell, uses the llm kernel), fsm-image (like fsm-text, with the image extension and model name `smart-and-can-see-image`), fsm-image-gen (like fsm-image, with model name `smart-and-can-draw-image`, can draw images), human (you act as an agent), kernel, eca-kernel (eca kernel, one per computer, see [05](05-eca-kernel.md) (in Chinese)), llm (llm kernel, fake model only, see "Connect a model first" in [02](02-model.md))
+src/   eca-claude (eca for Claude Code), fsm-text (fsm without a shell, uses the llm kernel), fsm-image (like fsm-text, with the image extension and model name `smart-and-can-see-image`), fsm-image-gen (like fsm-image, with model name `smart-and-can-draw-image`, can draw images), human (you act as an agent), kernel, eca-kernel (eca kernel, one per computer, see [05](05-eca-kernel.md)), llm (llm kernel, fake model only, see "Connect a model first" in [02](02-model.md))
 tool/  base/ (ten base tools), demo/
 doc/   handbook/ (reference for agents, start at handbook/readme.md), agent.md (relative link to handbook/readme.md), installed-from
 iface/ Full specs (proto9/spec unchanged, start at iface/readme.md)
