@@ -2,10 +2,16 @@
 cost/type	cost-money
 cost/type	cost-time
 cost/type	cost-tokens
+cost/type	cost-eca-scope
+cost/type	cost-eca-load
 cost/money	cost-money
 cost/time	cost-time
 llm/costs/tokens	cost-tokens
+agent/eca/kernel/costs/scope	cost-eca-scope
+agent/eca/kernel/costs/load	cost-eca-load
 # each type folder is itself a spec folder, so it also fits spec
 spec	cost-money
 spec	cost-time
 spec	cost-tokens
+spec	cost-eca-scope
+spec	cost-eca-load

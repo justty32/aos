@@ -50,7 +50,7 @@
       "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」",
       "他 12-21 選項框核准兩個名字：讀參數用 var('name')、destroy 對不在的印 not there（照 4bfb9fc81 已做的）。"
     ],
-    "next": "test/run 空出來（agent-clear-1221 交了）後登記 blueprint-cli、blueprint-tree（兩行在線 README 第 6 點）；窗口問他兩個字（var()、not there）；換版後可試建一隊臨時節點、做一件真任務、拆掉（token-cost-1219 小步走第 3 步）。",
+    "next": "blueprint-cli、blueprint-tree 已登記進 test/run（test-reg-1222）；窗口問他兩個字（var()、not there）；換版後可試建一隊臨時節點、做一件真任務、拆掉（token-cost-1219 小步走第 3 步）。",
     "see": [
       "[blueprint-gaps-1221](../thinking/2026-12/21/blueprint-gaps-1221/README.md)",
       "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
