@@ -35,6 +35,8 @@
 
 ### 其他
 - **Duet 夜班**（他 16:5x：關機時它照跑、一天 75 美元、「是我們自己的帳號，所以可以隨意用」，要善用）：已寄 #468（~/aos/scratch/alt-1222/duet-night.md）四件：乾淨機器跑全套測試、新人從零裝起（含藍圖）、審今天的 commit、繼承放哪的第二意見；長的放 aos-hub duet/reports/2026-12-22/、短的寄信；不推 justty32/aos。明早先收它的信。以後收工前照這樣排夜班。
+- **fable 的 fsm 已拿掉**（16:58 他說，kernel rm --kill；走 claude API 燒了 137 美元）；以後要 fable 就開 eca 或用 Task 子 agent（model fable），設計三方改成 fable（eca/Task）、astra、argon。
+- Duet 的 Claude API 金鑰：他要我放進 aos-hub `secret/duet/anthropic-api-key`（6326e0c，七天到期約 12-29），已寄 #470 告訴 Duet 路徑。
 - Duet：港口 ~/aos/peer/duet 已架（peer-duet，每 30 分）；ops 用的是 ~/.claude 那個 Duet，港口接的是 ~/.claude-alt 的。
 - rf-talk：同時、收拾、出錯、流程、新定義都談完（筆記 17449180b、0b3a98f4d）；「繼承只能加、收緊」還沒地方放（跟介面版號一起規劃）。
 - 東元合約先放著（要 Gmail 登入）。
