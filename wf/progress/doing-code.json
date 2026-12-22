@@ -64,7 +64,7 @@
     "since": "2026-12-20"
   },
   "newcomer-round1": {
-    "title": "新人從零裝起（點子 4）：第 10 站 12-22 在活樹版 6a1836288 複查過，K23、K24 消了（兩隻 haiku 都從手冊找到 spec/agent/decl/source.json、都寫了 agent/meta.json、decl 8/8 合）；只剩 K2",
+    "title": "新人從零裝起（點子 4）：第 10 站 12-22 在活樹版 6a1836288 複查過，K23、K24 消了（兩隻 haiku 都從手冊找到 spec/agent/decl/source.json、都寫了 agent/meta.json、decl 8/8 合）；只剩 K2：草稿 12-22 交了（thinking/2026-12/22/readme-k2-1222），他裁等公開的乾淨 repo 開了再用",
     "status": "open",
     "what": [
       "第一輪（c2710b86d、兩隻 sonnet）：都走到第 6 站；擋住 K1（信任框）、K7（不知道 ext add kernel）。修法見 newcomer-fix-1220。",
