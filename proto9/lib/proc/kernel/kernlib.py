@@ -20,6 +20,7 @@ from kernexec import NOT_RUN, exec_of
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # "exec", "AOS_KERNEL" in aos-spec/proc/kernel
 KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: kill waits 5 s after SIGTERM before SIGKILL
 KERNEL_WAIT = 20       # "kill lets it stop itself first" in aos-spec/proc/kernel/impl: a proc that is a kernel too (PROC/kernel/ is there) first puts its own to sleep, 5 s each
+BOX_WAIT = 3           # a shut-in proc taken back that ended: what was in its box is killed with it; wait at most 3 s for the last of it to be gone
 TAIL = 20              # "target exits right after start" in aos-spec/proc/kernel: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
 
 
@@ -125,14 +126,18 @@ class Kernel(KernelCalls):
         for i in ids:
             if self.closed or (stop is not None and stop.is_set()):      # "Once it starts stopping, it accepts no new calls" in aos-spec/proc/main: the rest stay sleeping
                 break
-            e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel rename may have come first)
-            if not e:
-                continue
-            try:
-                rc, msg = self.launch(i, ('sleeping',))
-            finally:
-                self.release(e)
-            self.log(f'{i} woken' if rc == 0 else f'{i} did not wake: {L.one_line(msg)}')
+            self.wake_one(i)
+
+    def wake_one(self, i):
+        """Start the proc i if it is still sleeping, and say in the log how that went."""
+        e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel rename may have come first)
+        if not e:
+            return
+        try:
+            rc, msg = self.launch(i, ('sleeping',))
+        finally:
+            self.release(e)
+        self.log(f'{i} woken' if rc == 0 else f'{i} did not wake: {L.one_line(msg)}')
 
     def shutdown(self, extra_servers=()):
         """Stop taking calls (let the replies being sent end, at most 1 s), then put every proc we run to sleep (SIGTERM,
@@ -308,6 +313,11 @@ class Kernel(KernelCalls):
             if found:
                 self.log(f'{pid_} was a kernel and ended; still alive under its root: {kernold.left_text(found)}; '
                          f'they are left running (start {pid_} again to take them back, or end them yourself)')
+        again = False
+        if getattr(p, 'adopted', False) and e.get('ns'):
+            until = time.time() + BOX_WAIT
+            while kernold.procs_under(root, first=True, lower=False) and time.time() < until:
+                time.sleep(0.05)
         with self.lock:
             if e.get('popen') is p:
                 ending = e.pop('ending', None)
@@ -318,12 +328,16 @@ class Kernel(KernelCalls):
                         e['left'] = True
                         live = ', '.join(f'pid {pid} ({env})' for pid, env in found)
                         self.log(f'{pid_} ended, but these are still alive on its root: {live}: it is not started again while they live')
+                    elif e.get('ns') and not self.closed:      # ns-run ends a shut-in proc because its kernel is gone, not by itself
+                        ending, again = 'sleeping', True
                 self.mark_ended(e, p, ending or 'stopped')
                 how = 'exit unknown (taken back from an earlier run)' if adopted else f'exit {p.returncode}'
                 self.log(f'{pid_} ended ({how}), now {e["status"]}' +
                          (f'; took away {len(gone)} call entr{"y" if len(gone) == 1 else "ies"} it left' if gone else ''))
         self.save()
         done.set()
+        if again:
+            self.wake_one(pid_)
 
     def terminate(self, e):
         """SIGTERM to its process group ("kill lets it stop itself first" in aos-spec/proc/kernel) (it stops by itself and answers its calls in flight), at most

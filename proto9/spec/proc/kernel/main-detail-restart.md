@@ -20,6 +20,8 @@ When the kernel restarts, it takes back a proc still recorded as `running` if it
 
 When a proc taken back ends on its own, the kernel cleans up as usual and records `stopped` with `by` set to `self`. It leaves out `exit` because it cannot read the exit code of a process it did not start. If other processes are still alive on the instance after it ends, the kernel lists them in its log, and `start` and `wake` fail while they live. Procs under that instance do not count when it is itself a kernel: `start` works, and it takes them back (see "A kernel under a kernel").
 
+An implementation may end a proc shut in when its kernel is gone (ours does). When the restarted kernel still finds such a proc alive, it is about to end: once it has, the kernel starts it again as usual instead of recording `stopped`.
+
 A proc still recorded as `running` whose old process is gone starts as usual with the `sleeping` ones. Before starting a proc, first make sure the old process is gone. If the kernel finds an old process alive but cannot take it back (for example, it knows it only by `P/.sock`), these rules apply:
 
 - If the old process at the same endpoint is still alive, do not start a second one or kill the old one. That start counts as failed: record `sleeping` and write one English sentence in the kernel's log.
