@@ -31,3 +31,4 @@
 | [newcomer-r6-1222](newcomer-r6-1222/README.md) | 新人第 10 站複查（釘活樹裝的 `6a1836288`、haiku 兩隻）：兩隻都從手冊找到 `spec/agent/decl/source.json`、都寫了 `agent/meta.json`，decl 8／8 合，跟新人自己的判斷一致；K23、K24 消了，沒有新卡點。 |
 | [rf-talk-1222](rf-talk-1222/README.md) | rf-talk-1222：和他聊資源框架往上的一層：型別是概念的顯現、概念和型別都用 spec 與 decl 做、不能量化的交給 agent 或人比、風險怎麼看；只記裁定與提案，沒有改程式或規範。 |
 | [rf-plan-1222](rf-plan-1222/README.md) | rf-plan-1222：把他 12-22 跟 rf-talk 談的（概念與型別、可附帶與可展開、比不了往上交、ask_agent、風險、函數、變數、引用）對照 proto9 現況，三方收斂成十步計畫；只調查與規劃，沒改程式與規範，他當天裁了三題。 |
+| [readme-k2-1222](readme-k2-1222/README.md) | 新人 K2：寫了公開 repo 用的英文 README 草稿與中文摘要，根 README 沒換，何時採用等他定。 |
