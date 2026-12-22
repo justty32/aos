@@ -174,4 +174,18 @@ gated=$!
 t gated-tool-phase 0 ok '' eval 'phase 6 "m[0-9]+" "tool round_tool" 4 "$TOOL_LIMIT" >/dev/null && echo ok'
 : >"$W/work/release-tool" || bad_setup release-gated-tool
 wait "$gated"
+
+# A reply with none of the fields of a reply is not an empty answer.
+cat >"$W/no-text" <<'SH' && chmod +x "$W/no-text" || bad_setup write-no-text
+#!/bin/sh
+cat >/dev/null
+echo '{"te***t": "hello"}'
+SH
+aos req "$A" agent llm set "$W/no-text" >"$W/setup" 2>&1 || bad_setup llm-no-text
+no_text() {
+  local out rc
+  out=$(timeout 10 aos req "$A" agent ask --queue -t 5 'third ask' 2>&1); rc=$?
+  [[ $rc != 0 && $out = *'llm reply is not'* ]] || { printf 'exit %s: %s\n' "$rc" "$out"; return 1; }
+}
+t reply-without-text-fails 0 '' '' no_text
 finish

@@ -44,4 +44,5 @@ Agents, tools, and hooks using L as specified cannot access keys. Programs under
 ### Masking keys
 
 - In output that is JSON, also look inside each string and object key as it reads once decoded: an escape such as `\u0031` must not hide a key. If one holds a key, write the JSON again with that string masked. Leave other output as it is.
+- An object key that is one of the llm reply's own field names (`text`, `calls`, `usage`, and so on) stays as it is, also when a short key is part of it: the name is public, and without it the reply cannot be read.
 - A key found in JSON outside every string: inside a number, that number becomes a masked string, so the JSON stays valid; anywhere else, the whole output becomes one placeholder line. Whether output is JSON is judged on the text as it came.

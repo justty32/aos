@@ -36,6 +36,21 @@ def check_flat_escaped():
            'neither the key nor its escaped form in the text', repr(out[:200]))
 
 
+def check_short_key():
+    """A key as short as "x" is masked in what the model says, not in the names of the reply's fields."""
+    import json
+    reply = json.dumps({'text': 'exit x', 'calls': [{'id': 'x1', 'name': 'box', 'args': {'x': 1, 'text': 'x'}}], 'usage': {'in': 3, 'out': 4}})
+    out = oaicli.mask(reply, 'x')
+    want = {'text': 'e***it ***', 'calls': [{'id': '***1', 'name': 'bo***', 'args': {'***': 1, 'text': '***'}}], 'usage': {'in': 3, 'out': 4}}
+    try:
+        got = json.loads(out)
+    except ValueError:
+        got = out
+    report('short-key-keeps-names', got == want, repr(want), repr(got))
+    out = oaicli.mask('{"text": "t", "error": "text key"}', 'text')
+    report('name-as-value-masked', out == '{"text": "t", "error": "*** key"}', 'the field name kept, the value masked', out)
+
+
 def check_flat_ascii():
     out = oaicli.body_text(body(''), KEY)
     report('flat-ascii-kept', '***' in out and 'bad key' in out and KEY not in out and ESC not in out,
@@ -123,7 +138,7 @@ def check_stuck():
            f'sealed-returned={sealed} call_hook={r!r} hook-ran={ran}')
 
 
-for fn in (check_flat_escaped, check_flat_ascii, check_second, check_stuck):
+for fn in (check_flat_escaped, check_flat_ascii, check_short_key, check_second, check_stuck):
     try:
         fn()
     except Exception as e:

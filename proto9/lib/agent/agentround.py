@@ -183,7 +183,7 @@ class RoundMixin:
                 except ValueError:
                     pass
                 # "Extra keys in the llm reply" in aos-spec/agent: keys the agent does not know are left alone (not an error)
-                if not isinstance(reply, dict) or not isinstance(reply.get('text', ''), str) \
+                if not isinstance(reply, dict) or not any(k in reply for k in ('text', 'calls', 'media')) or not isinstance(reply.get('text', ''), str) \
                         or not isinstance(reply.get('calls') or [], list):
                     reply, out = None, f'llm reply is not {{"text", "calls"}} JSON: {out.strip()[:200]}'
             if reply is None:

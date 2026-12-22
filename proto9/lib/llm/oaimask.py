@@ -13,6 +13,11 @@ try:
 except re.error:
     STR_RE = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*(?:"|\\?\Z)', re.S)
 TOK_RE = re.compile(STR_RE.pattern + r'|-?[0-9][-+.0-9eE]*', re.S)      # a string, or a number outside them
+# The names of the reply's own fields ("stdout" in aos-spec/llm, "Five extra usage keys" in aos-spec/agent/tokens, media): the same in
+# every reply, so nothing is hidden by masking them, and without them the reply cannot be read (a key file holding just "x").
+NAMES = ('text', 'calls', 'id', 'name', 'args', 'usage', 'in', 'out', 'cached', 'cache_read', 'cache_write', 'fresh', 'turns', 'ctx', 'media',
+         'path', 'mime')
+NAME_RE = re.compile(r'"(?:%s)"(?=[ \t\r\n]*:)' % '|'.join(NAMES))
 DEEP = json.dumps('(reply not shown: too deeply nested to mask its key)')
 BROKE = json.dumps('(reply not shown: its key stood outside its strings, where *** would break the JSON)')
 
@@ -40,7 +45,7 @@ def mask(s, key):
     saying so). Text that is not JSON gets the plain replace. A text too deeply nested for the reader is looked at the
     same way (a hit outside its strings left after its numbers: that one line too); an escape in it that is not in a
     string that decodes leaves nothing of it going out (one line saying so): never a hidden key. (A key holds no
-    blank, " or \\: key_bad in oaicli.)"""
+    blank, " or \\: key_bad in oaicli.) The reply's own field names (NAMES) are left as they are."""
     if '\\' not in s and key not in s:     # no escape: each string decodes to what stands, and the key is not there
         return s
     ok = is_json(s)
@@ -50,6 +55,8 @@ def mask(s, key):
 
     def one(m):
         t = m.group(0)
+        if ok and NAME_RE.match(s, m.start()):
+            return t
         if '\\' not in t:
             return t.replace(key, '***')
         try:
@@ -68,11 +75,11 @@ def mask(s, key):
     out = STR_RE.sub(one, s)
     if ok is None and (bad or '\\' in STR_RE.sub('', s)):     # an escape outside the strings, or in one that does
         return DEEP                                            # not decode, could hide the key: not shown
-    if key in out:          # outside the strings now: in a number it becomes a string; anything else, BROKE
+    if key in NAME_RE.sub('', out):          # outside the strings now: in a number it becomes a string; anything else, BROKE
         def num(m):
             t = m.group(0)
             return t if t[0] == '"' or key not in t else json.dumps(t.replace(key, '***'))
         out = TOK_RE.sub(num, out)
-        if key in out:      # JSON, or too deep to tell (then it may be): *** there could break it, so none of it
+        if key in NAME_RE.sub('', out):      # JSON, or too deep to tell (then it may be): *** there could break it, so none of it
             return BROKE
     return out
