@@ -23,6 +23,17 @@ cp -r $AOS_HOME/src/llm L
 {"models": [{"name": "smart-good", "about": "…", "openai": {"url": "https://<主機>/v1/chat/completions", "model": "<上游的真名>"}, "key_file": "<金鑰檔>"}], "presets": []}
 ```
 
-金鑰檔只能自己讀（`chmod 600 <金鑰檔>`），別人讀得到就不用（甲、乙都一樣）；甲的 `agent llm set` 不查，第一次 `agent ask` 才查、退 3。`agent llm set` 成功時不印字（退 0）；用 `aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 60 "Say OK in one word."` 問一句，驗接上沒。
+還沒有模型？用假模型看它答一句（`fsm-text` 要的是 `smart-good`，假的沒有這個名字）：
+
+```sh
+aos req ~/aos/run/root kernel exec --name llm $AOS_HOME/src/llm
+aos req ~/aos/run/root kernel exec --name f1 --cwd <工作夾> $AOS_HOME/src/fsm-text
+aos req ~/aos/run/root/kernel/procs/f1 agent llm set $AOS_HOME/bin/aos req ~/aos/run/root/kernel/procs/llm llm call --model fake
+aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 20 hello   # 印出 echo: hello
+```
+
+`agent llm set` 只改那一隻。之後新起的（包括它底下的）還是用原始碼夾寫的 llm：各自設一次，或像乙那樣用 `--env AOS_LLM_KERNEL=<它的根>` 起。
+
+金鑰檔只能自己讀（`chmod 600 <金鑰檔>`），別人讀得到就不用（甲、乙都一樣）；端點不用金鑰就別給 `--key-file`，檔裡寫什麼，答案裡的那個字都會被遮成 `***`；甲的 `agent llm set` 不查，第一次 `agent ask` 才查、退 3。`agent llm set` 成功時不印字（退 0）；用 `aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 60 "Say OK in one word."` 問一句，驗接上沒。
 
 乙抄的 `L/.exec` 是讀 `AOS_HOME` 的小程式（不是連結），L 放哪都行、安裝搬了也照跑；`llm models` 對一次名字；`fsm-image` 要 `smart-and-can-see-image` 加 `"media": ["image"]`；`fsm-image-gen` 要 `smart-and-can-draw-image` 加 `"media": ["image"]` 與 `"media_out": ["image"]`（規範 `llm/kernel/impl/main.md`）。

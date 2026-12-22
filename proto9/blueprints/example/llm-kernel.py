@@ -5,7 +5,8 @@ WORK = var('work')                  # the work folder (must be there): aos-bluep
 H = '$AOS_HOME'
 
 blueprint({
-    # The shipped src/llm has only the fake model; for a real one make your own (proto9/install/README.md).
+    # The shipped src/llm has only the model "fake", so text and image start but every ask fails with: unknown model "smart-good".
+    # Put your own llm folder here first (B in proto9/install/docs/02-model.md).
     'llm': proc(H + '/src/llm'),
     'text': proc(H + '/src/fsm-text', cwd=WORK, env_set={'AOS_LLM_KERNEL': ref('llm')}),
     'image': proc(H + '/src/fsm-image', cwd=WORK, env_set={'AOS_LLM_KERNEL': ref('llm')}),

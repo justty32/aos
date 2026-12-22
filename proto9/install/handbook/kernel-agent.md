@@ -1,4 +1,4 @@
-How to start an agent under you, give it work, and stop it: the steps in order, with the spec rule behind each.
+How to start an agent under you, give it work, and stop it: the steps in order, with the spec rule behind each. In your own shell (you are not an agent), write that agent's root in place of `$AOS_AGENT_SELF`.
 
 # steps
 

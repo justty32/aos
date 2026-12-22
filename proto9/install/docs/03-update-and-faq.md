@@ -20,6 +20,7 @@ Then run `wf/tools/waiting-reinstall` to list progress entries marked `等換版
 
 - **Does eca ask for permission?** No: `agent/llm` has `--dangerously-skip-permissions`. If you do not want that, use `aos req X agent llm set …` to change the flags.
 - **Stuck the first time you open the screen?** Claude Code is asking whether you trust the folder. Attach and answer once; until then, messages from outside cannot get through.
+- **`exec --ns` says bwrap is missing?** Shutting a proc in (`--ns`) needs bubblewrap: install your system's `bubblewrap` package. Nothing else needs it.
 - **Where is the log?** Logging is off by default. Use `kernel exec --log log.txt …` (or `aos-boot --log log.txt R` at the top level) to write to its own `log.txt`.
 - **Agents did not come back after a restart?** The registry `K/kernel/registry.json` is on by default. To turn it off, put `{"registry": "off"}` in `K/kernel/conf.json`. When it is off, agents are not woken.
 - **Use another Claude account?** Run `aos req R kernel exec --name alt --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt $AOS_HOME/src/kernel`, then start eca under alt.

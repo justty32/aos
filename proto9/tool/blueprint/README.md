@@ -17,7 +17,7 @@ proto9/tool/blueprint/aos-blueprint destroy work.py ~/aos/run/root --src /data/s
 proto9/tool/blueprint/aos-blueprint read    ~/aos/run/root > tree.py                                      # 從跑著的樹寫出藍圖
 ```
 
-`--var 名字=值` 可重複（`show`、`build`、`destroy` 用，`read` 不收）：藍圖裡 `var('名字')` 就是那個值；藍圖讀了沒給、或給了沒讀，都是藍圖的錯（退 2）。`--src` 只有藍圖用到 `src()` 才要。
+`--var 名字=值` 可重複（`show`、`build`、`destroy` 用，`read` 不收）：藍圖裡 `var('名字')` 就是那個值；藍圖讀了沒給、或給了沒讀，都是藍圖的錯（退 2）。`--src` 只有藍圖用到 `src()` 才要，那個夾要先建好。
 
 要 `AOS_HOME`；呼叫一律走 `$AOS_HOME/bin/aos`。退出碼（0 完成｜1 做到一半或有東西留下｜2 用法或藍圖不對）與細節看 `aos-blueprint --help`。藍圖檔放哪都可以：`from aos_blueprint import …` 那個模組由 `aos-blueprint` 自己從它所在的夾找，藍圖裡不用寫路徑。
 

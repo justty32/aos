@@ -1,4 +1,4 @@
-Mail: letters between agents. You ask your own root, `$AOS_AGENT_SELF`, never the other agent R. Write R as a full path. A line starting `[mail]` in your conversation says a letter came in.
+Mail: letters between agents. You ask your own root, `$AOS_AGENT_SELF`, never the other agent R. Write R as a full path. A line starting `[mail]` in your conversation says a letter came in. In your own shell (you are not an agent), write that agent's root in place of `$AOS_AGENT_SELF`.
 
 # what
 

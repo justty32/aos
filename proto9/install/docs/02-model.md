@@ -23,6 +23,17 @@ cp -r $AOS_HOME/src/llm L
 {"models": [{"name": "smart-good", "about": "…", "openai": {"url": "https://<host>/v1/chat/completions", "model": "<upstream-model-name>"}, "key_file": "<key-file>"}], "presets": []}
 ```
 
-Only you may read the key file (`chmod 600 <key-file>`). If anyone else can read it, it will not be used (in both A and B). In A, `agent llm set` does not check; the first `agent ask` checks and exits 3 if the check fails. `agent llm set` prints nothing on success (exit 0). Run `aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 60 "Say OK in one word."` to ask something and check the connection.
+No model yet? To see one answer from the fake one (`fsm-text` asks for `smart-good`, which it does not have):
+
+```sh
+aos req ~/aos/run/root kernel exec --name llm $AOS_HOME/src/llm
+aos req ~/aos/run/root kernel exec --name f1 --cwd <workdir> $AOS_HOME/src/fsm-text
+aos req ~/aos/run/root/kernel/procs/f1 agent llm set $AOS_HOME/bin/aos req ~/aos/run/root/kernel/procs/llm llm call --model fake
+aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 20 hello   # prints: echo: hello
+```
+
+`agent llm set` changes that one agent. Agents you start later, also under it, begin with the llm of their source folder: set each one, or start them with `--env AOS_LLM_KERNEL=<its-root>` as in B.
+
+Only you may read the key file (`chmod 600 <key-file>`). If anyone else can read it, it will not be used (in both A and B). If the endpoint needs no key, leave out `--key-file`: whatever the file holds is masked as `***` in every answer. In A, `agent llm set` does not check; the first `agent ask` checks and exits 3 if the check fails. `agent llm set` prints nothing on success (exit 0). Run `aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 60 "Say OK in one word."` to ask something and check the connection.
 
 The `L/.exec` copied in B is a small program that reads `AOS_HOME`, not a link. You can put L anywhere, and it still works if the installation moves. Check the names with `llm models`. `fsm-image` needs `smart-and-can-see-image` with `"media": ["image"]`; `fsm-image-gen` needs `smart-and-can-draw-image` with `"media": ["image"]` and `"media_out": ["image"]` (spec: `llm/kernel/impl/main.md`).

@@ -37,6 +37,7 @@ aos-shutdown ~/aos/run/root
 | 路徑 | 內容 |
 | --- | --- |
 | `proto9/` | 目前開發的版本：`spec/`、`lib/`、`src/`、`tool/`、`install/`、`test/`、`example/` 和 `blueprints/`。 |
+| `proto9/tool/blueprint/` | `aos-blueprint`：把一整棵樹寫成一支 Python 短腳本，再看、建、拿掉。不安裝，從 repo 跑（`proto9/tool/blueprint/aos-blueprint --help`）。 |
 | `spec/` | 不屬於任何一版原型的概念。 |
 | `proto8/` | 上一版原型，已停止更新。 |
 | `thinking/` | 中文討論紀錄。 |

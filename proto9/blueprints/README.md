@@ -12,7 +12,7 @@
 |---|---|
 | [example/minimal.py](example/minimal.py) | 一個 kernel、一隻 eca-claude |
 | [example/team.py](example/team.py) | 一個工作夾一隊：一隻 eca 當窗口（帶 kernel）、兩隻 fsm，其中一隻用自己的原始碼夾（`src()`）、帶一個目標（`goal=`）；另一隻起來後收到窗口 `main` 寄的一封信（`mail=`） |
-| [example/llm-kernel.py](example/llm-kernel.py) | 一個 llm kernel，加用它的兩隻 fsm |
+| [example/llm-kernel.py](example/llm-kernel.py) | 一個 llm kernel，加用它的兩隻 fsm。照出廠的樣子起得來但答不出話（`src/llm` 只有 `fake`），先換上自己的 llm 夾 |
 
 三份都從 `var('work')` 拿工作夾（要在的夾）：跑的時候給 `--var work=<夾>`，不用改檔。
 

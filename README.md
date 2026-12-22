@@ -37,6 +37,7 @@ The shipped `llm` is a stub that only echoes your input. To use `eca-claude`, in
 | Path | What's there |
 | --- | --- |
 | `proto9/` | Current work: `spec/`, `lib/`, `src/`, `tool/`, `install/`, `test/`, `example/`, and `blueprints/`. |
+| `proto9/tool/blueprint/` | `aos-blueprint`: write a whole tree as one short Python script, then show, build or remove it. Not installed: run it from the repo (`proto9/tool/blueprint/aos-blueprint --help`); its other pages are in Chinese. |
 | `spec/` | Concepts that don't belong to any one prototype. |
 | `proto8/` | The previous prototype, frozen. |
 | `thinking/` | Discussion notes in Chinese. |

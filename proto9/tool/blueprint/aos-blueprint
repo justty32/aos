@@ -17,7 +17,7 @@
          anything else is kept and reported (differs); sends no goal or mail, never touches <root>. Each line: done | not there | differs
   read   print a blueprint of the running tree under <root> (stdout)
   <root>      the root of a running top kernel (aos-boot <root>)
-  --src       where the blueprint's own source folders (src()) are written: <folder>/<name>; no default; once
+  --src       where the blueprint's own source folders (src()) are written: <folder>/<name>; the folder must be there; no default; once
   --var       name=value (split at the first =; the value is the next word, even one starting with -): what var('name') gives
               in the blueprint file; repeatable, each name once; a var read and not given, or given and not read, is a problem
   options     are read left to right; any other word starting with - is a mistake; read takes neither --src nor --var
