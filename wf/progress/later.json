@@ -41,7 +41,7 @@
     "since": "2026-12-16"
   },
   "blueprint-gaps": {
-    "title": "藍圖（點子 10）：拆除、任務參數、接線、測試已做（blueprint-gaps-1221）；剩兩個字待他點頭、讀回綁定、沒在全新電腦走過",
+    "title": "藍圖（點子 10）：拆除、任務參數、接線、測試已做（blueprint-gaps-1221），兩個字他 12-21 核准；剩讀回綁定、沒在全新電腦走過",
     "status": "open",
     "what": [
       "已做（blueprint-gaps-1221）：`aos-blueprint destroy`、`--var name=value`＋藍圖裡的 `var()`、`proc(mail=, goal=)`、`src(timers=)`、新起 proc 等它答了才送；harness blueprint-cli、blueprint-tree。",
@@ -50,7 +50,7 @@
       "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」",
       "他 12-21 選項框核准兩個名字：讀參數用 var('name')、destroy 對不在的印 not there（照 4bfb9fc81 已做的）。"
     ],
-    "next": "blueprint-cli、blueprint-tree 已登記進 test/run（test-reg-1222）；窗口問他兩個字（var()、not there）；換版後可試建一隊臨時節點、做一件真任務、拆掉（token-cost-1219 小步走第 3 步）。",
+    "next": "blueprint-cli、blueprint-tree 已登記進 test/run（test-reg-1222）；換版後可試建一隊臨時節點、做一件真任務、拆掉（token-cost-1219 小步走第 3 步）。",
     "see": [
       "[blueprint-gaps-1221](../thinking/2026-12/21/blueprint-gaps-1221/README.md)",
       "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
