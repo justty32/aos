@@ -40,11 +40,11 @@ if argv == [L.HELP] or argv[:1] in (['-h'], ['--help']):      # "help" in aos-sp
 if not as_source and argv:
     option = argv[0] if argv[0] != '--log' else argv[2] if len(argv) == 3 else ''
     if option.startswith('-'):
-        print(f'error: kernel: unknown option {option} (kernel --help; a K starting with "-" is given as ./{option})', file=sys.stderr)
+        print(f'error: kernel: unknown option {option} (kernel --help; a K starting with "-" is given as ./{option})')
         sys.exit(2)
 if len(sys.argv) == 1 and SELF.startswith('/'):
     K, started = os.path.normpath(SELF), True
-elif len(sys.argv) in (2, 4) and not as_source and (len(sys.argv) == 2 or sys.argv[1] == '--log'):
+elif len(sys.argv) in (2, 4) and not as_source and (len(sys.argv) == 4) == (sys.argv[1] == '--log') and sys.argv[-1]:
     K, started = os.path.abspath(sys.argv[-1]), False
     if len(sys.argv) == 4:
         LOGNAME = sys.argv[2]

@@ -10,8 +10,8 @@
   <root>  a folder outside AOS_HOME: not there yet (made, with the folders above it that are not there either, like
           mkdir -p), empty, or a kernel root (has kernel/ in it). Anything else is refused. Not given:
           $HOME/aos/run/root (~/aos/run/root), which must be there already (not made: give it to have it made).
-  --log   one file name in <root> (e.g. log.txt): the kernel writes its log there; without it, no log. Not kept: give it
-          each time.
+  --log   one file name in <root> (e.g. log.txt), not starting with "-": the kernel writes its log there; without it,
+          no log. Not kept: give it each time.
   env     AOS_HOME (required): the install this aos-boot is part of. The kernel gets this shell's env, without
           AOS_PROC_SELF, AOS_KERNEL, AOS_MT_BUSY, AOS_OBJ, AOS_OP, AOS_AGENT_SELF, AOS_HOOK_EVENT, and with
           $AOS_HOME/bin first on PATH. HOME: where the default root is.
@@ -112,6 +112,8 @@ def main(argv):
         if len(argv) < 2:
             die('--log takes a file name (usage: aos-boot [--log <name>] [<root>])', 2)
         log, argv = argv[1], argv[2:]
+        if log.startswith('-'):      # an option taken as the name would start a root nobody asked for
+            die(f'--log takes a file name, not {log} (usage: aos-boot [--log <name>] [<root>])', 2)
     if len(argv) > 1 or argv and (argv[0].startswith('-') or not argv[0]):
         die('usage: aos-boot [--log <name>] [<root>]   (aos-boot --help)', 2)
     home, rhome = home_check()
