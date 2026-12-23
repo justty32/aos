@@ -1,0 +1,24 @@
+`llm-setup` 做哪五步、重跑會怎樣、返回碼與它不做的事。
+
+← [README](../README.md)
+
+## 五步
+
+| 步 | 做什麼 | 已經做過時 |
+|---|---|---|
+| 1 | 在 `--under` 的 kernel 底下起 `--name`（預設在 `--root` 起 `llm-proxy`）：`$AOS_HOME/src/eca-claude`，cwd 是 `--repo`，log 在 `X/log` | 說「there already」跳過；X 在但沒在跑（stopped、sleeping）就停下、回 1，印怎麼起它 |
+| 2 | 建連結 `X/llm/conf.json` → `--conf`。名單要在、要讀得成 JSON，不然停在這步、回 1（第 1 步起的 X 留著） | 同一條連結：跳過。是別的連結或檔：照說、不動、回 1（要換就自己刪掉再跑；llm 在 `ext rm`／`add llm` 時才重讀名單） |
+| 3 | `aos req X ext add llm`，接著問 `X llm models` 一次 | `ext ls` 已經有 llm：跳過。失敗就停、回 1，前面的留著 |
+| 4 | 有 `--window`：把 `"window"` 寫進 `X/llm/window.json`，其他鍵照留 | 一樣就跳過；不一樣就換，印原本的。沒給 `--window`：檔不動，說它有沒有窗口（沒有就什麼都不寄，只進 log 與告訴 X） |
+| 5 | 印出還要人做的：每隻要走這條線的 fsm 換哪一行 llm（寫真的路徑：`'$AOS_HOME/bin/aos' req <X> llm call <preset>`（不用 `--from`：agent 在 stdin 裡自己報名））、`agent llm timeout 600`、這條線有哪些 preset、提示草稿在哪 | 每次都印 |
+
+重跑：每一步先看做過沒有，所以可以一直重跑。X 已經在就**不重起它**，對話、信、帳都不碰。起的時候給過 `--under`、`--name`，重跑要照給；沒給對（那裡沒有 X 的夾，而樹裡往下一兩層別的 proc 的 `llm/conf.json` 已經連到同一個 `--conf`）就回 2、什麼都不做，並印該給哪兩個。公司那台已經全部架好（現在是 `llms/api-proxy`），用同樣的選項（含 `--under`、`--name`）重跑只會一路跳過、印出第 5 步。
+
+返回碼：0 架好；1 某一步失敗（英文說哪一步、為什麼），前面做好的留著；2 用法不對（含上面那種會起出第二個 X 的），什麼都沒做。輸出都在 stdout、英文。
+
+## 不做的
+
+- 不開、不關 litellm；不叫模型。
+- 不往 `--repo` 寫任何東西：名單、hook、提示都是 X 自己放在它的 repo。
+- 不改任何 fsm 的 llm 行，只印出來（那一步要使用者在座）；也不改 X 自己的 llm 行與系統提示。
+- 不寫 `$AOS_HOME`。
