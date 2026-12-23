@@ -24,3 +24,4 @@
 | [watch-agents-1223](watch-agents-1223/README.md) | watch-agents-1223：看門狗可以只寄信、不重起了（政策檔寫 `"restart": "never"`），給 ops、comp-wsl、alt 這種幹活的 agent 用；政策檔草稿好了，等下次換版後由 alt 放上去。 |
 | [srv-self-1223](srv-self-1223/README.md) | srv-self-1223：讓服務起來時自己掛門牌（`kernel/srv/<角色>`）、停了收走，由它的 kernel 代辦，kill -9 也收得掉。 |
 | [me-fix-1223](me-fix-1223/README.md) | me-fix-1223：me 和 hu 查出來的七個錯都重現過、都修好了；最要緊的是 me answer、me drop 沒送到卻說成功。合不合併沒動，等他裁。 |
+| [me-merge-1223](me-merge-1223/README.md) | me-merge-1223：把 hu 併進 me，只打 me 一個指令；計畫寫好了，還在做。 |
