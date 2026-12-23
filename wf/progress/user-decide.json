@@ -37,5 +37,17 @@
     "see": [
       "[direction-1223](../thinking/2026-12/23/direction-1223/README.md)"
     ]
+  },
+  "me-hu-1223": {
+    "title": "[等使用者] me 和 hu 可以合一半：給人打的只留 me；五題等他裁，要修的錯不用等裁",
+    "status": "open",
+    "since": "2026-12-23",
+    "what": [
+      "他 12-23：「派一條正規調查線，去幫我想想me和hu這兩個指令是否可以合併」。三方都選「me 在前、兩套機制留在底下」，也都說先修錯；其餘四題沒有共識。"
+    ],
+    "next": "他看 桌面 aos-待裁/me-hu-1223.html 後裁五題。修錯（me answer、drop 沒送到也說成功等，見 agreed.md）還沒派，也還沒重現過。",
+    "see": [
+      "[me-hu-1223](../thinking/2026-12/23/me-hu-1223/README.md)"
+    ]
   }
 }
