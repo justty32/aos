@@ -1,1 +1,1 @@
-$AOS_HOME/lib/agent/eca/eca-llm claude --tools "" --strict-mcp-config --model sonnet
+$AOS_HOME/lib/agent/eca/eca-llm claude --tools "" --strict-mcp-config --model claude-sonnet-5-6
