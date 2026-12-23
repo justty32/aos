@@ -26,7 +26,7 @@
 69ba356ac、84e90d895（@srv 要重掛 ~/aos/mnt 才看得到）。~/aos/mnt 現在還是舊 p9ft 在供應：他的殼離開後 aos-unmount ~/aos/mnt; aos-mount ~/aos/run ~/aos/mnt。
 
 ### 剩的
-- csv-decider-1223 有一題等他：`./csv-decider show`。
+- csv-decider-1223：12-23 晚家機重跑，加三句規則的與舊版平手（各 10/12），問過他，他說「先放著」，不再提。
 - alt 信 #44（alt-audit-1220 停在週額度，彙整沒寫）只是告知。alt 週額度 04:00 恢復。
 - 公司明早換版是 alt 的事（見 alt 那邊的交接）。
 - 進度 home-regroup 已 done、留著當紀錄；next-reinstall 的家機抽看已被今晚換版蓋過。
