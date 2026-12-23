@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # aos-watch: reports verdicts and, with --act, can restart crashed or unresponsive procs listed in the policy.
 # Usage: aos-watch K POLICY [--state FILE] [--act] [-j]
+# A proc is down when it ended by itself with a non-zero exit, a signal, or no known exit (a run its kernel took back after a
+# restart; "ctl stop" on such a run looks the same; "kernel kill" and "kernel sleep" of a running proc do not). "restart": "always" adds exit 0.
 # Without --act it changes nothing; with --act it can also deliver incident notices.
 # AOS_WATCH_NOW, when set, supplies the current time in epoch seconds.
 # Not in any spec: a tool of this install, like install.
@@ -84,9 +86,9 @@ def verdict(row, restart, gave_up, at, grace, unresponsive):
     if row is None:
         return 'missing', '-'
     if row.get('status') != 'running':
-        by, code = row.get('by'), row.get('exit')
-        failed = code is not None and code != 0
-        down = by == 'self' and (restart == 'always' or failed)
+        # No exit: a run the kernel took back after a restart, so how it ended is unknown; that counts as a crash.
+        failed = row.get('exit') != 0
+        down = row.get('by') == 'self' and (restart == 'always' or failed)
         detail = f'by {row.get("by", "-")} exit {row.get("exit", "-")} ran {row.get("ran", "-")}'
         return ('down' if down else 'left'), detail
     if unresponsive:
