@@ -22,3 +22,11 @@ R21, R22, R23 and R24 are older than today, but this watchdog runs on the live t
 ## aos-refs (138b8f9c4)
 
 - **R30** `wf/tools/aos-refs`, `root_for`. `--root ""` (an unset variable) counts as not given, so the default root is taken: the live tree, and with `--do` its llm lines are changed. Traced. Not fixed: tree-tools-1223 is still working on this tool. Suggested: refuse an empty value of `--root`.
+
+## Second pass
+
+R24, R25, R28, R29 fixed in ad0dd6087; R26, R27 by code-tails-1223 in 78a495e29; R30 by tree-tools-1223 in 5a035ffea. The "Not fixed" notes above are from the first pass.
+
+- R25: verdict `not_woken`. Grace runs from the first pass that sees it, not from the row's `since`. A listed proc made with `exec --stopped` and never started looks the same in `ls -j`, so it gets the letter too.
+- R28: any state file that cannot be read counts, also one without read permission. A second damage overwrites the first `.bad`.
+- 78a495e29 read cold: no defect found.

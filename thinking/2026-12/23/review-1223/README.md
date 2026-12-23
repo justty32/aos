@@ -1,4 +1,4 @@
-review-1223：把 12-23 交的程式重新審一遍（沒看過的人來看）：找到 30 個問題，修了 23 個；最重的是忘了給名字的 `aos-kernel --log`、`aos-boot --log --help` 仍會起 kernel（後者起的是活樹的根），和看門狗寫不了狀態檔時會無限重起。
+review-1223：把 12-23 交的程式重新審一遍（沒看過的人來看）：找到 30 個問題，全修完（三個由別的線修）；最重的是忘了給名字的 `aos-kernel --log`、`aos-boot --log --help` 仍會起 kernel（後者起的是活樹的根），和看門狗寫不了狀態檔時會無限重起。
 
 # review-1223
 
@@ -31,15 +31,15 @@ review-1223：把 12-23 交的程式重新審一遍（沒看過的人來看）�
 | R21 | `watchact.py:270` | 狀態檔寫不進去時，額度永遠不會滿，每分鐘重起一次 | 重 | 修了，43356db9a |
 | R22 | `watchact.py:303` | 額度用完後又卡住的 proc，被砍掉就不再起來 | 重 | 修了，43356db9a |
 | R23 | `watchact.py:220` | 時鐘往回跳，掛掉的 proc 沒人起、也沒有信 | 中 | 修了，43356db9a |
-| R24 | `watchact.py:375` | 信寄不到這句話印在 stdout，cron 把它丟掉 | 重 | 沒修，`p-watch.sh` 被 agent-ops-1222 的舊 claim 占著 |
-| R25 | `aos-watch:88` | kernel 重起後叫不醒的 proc，看門狗當成沒事 | 重 | 要他定，見下 |
-| R26 | `kernreg.py:12` | kernel 被硬砍兩次後，會在還活著的舊行程旁邊再起一隻 | 中 | 沒修，code-tails-1223 正在改這檔 |
-| R27 | `aos-top:152` | 停著的 proc 在 WATCH 欄寫 ok | 中 | 沒修，要一起改的 `aos-watch` 由 code-tails-1223 占著 |
-| R28 | `watchact.py:108` | 狀態檔壞了，那個 kernel 整個沒人看，只有 log 知道 | 中 | 留著 |
-| R29 | `p-watch.sh:208` | 機器忙時會偶爾不過 | 輕 | 沒修，同 R24 |
-| R30 | `aos-refs` | `--root ""` 當成沒給，`--do` 會改到活樹 | 中 | 沒修，tree-tools-1223 還在做 |
+| R24 | `watchact.py:375` | 信寄不到這句話印在 stdout，cron 把它丟掉 | 重 | 修了，ad0dd6087 |
+| R25 | `aos-watch:88` | kernel 重起後叫不醒的 proc，看門狗當成沒事 | 重 | 修了（他裁「甲：只寄信」），ad0dd6087 |
+| R26 | `kernreg.py:12` | kernel 被硬砍兩次後，會在還活著的舊行程旁邊再起一隻 | 中 | code-tails-1223 修了，78a495e29 |
+| R27 | `aos-top:152` | 停著的 proc 在 WATCH 欄寫 ok | 中 | code-tails-1223 修了，78a495e29 |
+| R28 | `watchact.py:108` | 狀態檔壞了，那個 kernel 整個沒人看，只有 log 知道 | 中 | 修了，ad0dd6087 |
+| R29 | `p-watch.sh:208` | 機器忙時會偶爾不過 | 輕 | 修了，ad0dd6087 |
+| R30 | `aos-refs` | `--root ""` 當成沒給，`--do` 會改到活樹 | 中 | tree-tools-1223 修了，5a035ffea |
 
-沒修的都把改法寫在 findings-watch.md。
+同類的 11 列（空字串、「-」開頭的字被當成根或名字）：修完 9 列、1 列修一半（`eca-usage` 沒修），7eb38b974；留下的與原因在 findings.md。測試因 stdin 不結束而卡住：b578c0dd3。
 
 ## 驗過什麼
 
@@ -51,15 +51,18 @@ review-1223：把 12-23 交的程式重新審一遍（沒看過的人來看）�
 | p-llm-setup（新的） | 10 過 | 6 項不過 |
 | peer-setup-kernel | 18 過 | 5 項不過 |
 | p-top | 51 過 | 5 項不過 |
-| p-watch-fail | 32 過 | 6 項不過 |
+| p-watch-fail | 32 過；第二輪 109 過 | 6 項；第二輪 47 項不過 |
+| p-watch | 62 過 | 4 項不過 |
+| p-empty-words（新的） | 19 過 | 16 項不過 |
+| p-harness-stdin（新的） | 1 過 | 1 項不過 |
 | test_spec_zh_call（新的） | 7 過 | 沒跑 |
 
 另跑 peer-link 5、kernel-race 11、p-watch 59、p-watch-taken 17，都過。整套沒跑（要交給 duet）；`aos-peer-setup`、`llm-setup` 的測試用假的請求，修完沒有在真的樹上架過一次。
 
-## 要他定的
+## 定了的
 
-1. **`aos req ""` 要不要擋？** 空字串現在當成目前的夾，所以殼裡變數沒設時，`aos req "$X" ctl stop` 會停掉你站著的那隻 proc。擋在 `aos_req.find` 一處，`aos-fork`、`eca-usage`、`webchat-llm` 大多一起好；代價是有人真的用 `""` 指目前的夾就得改寫 `.`。建議擋。
-2. **`aos write --append f` 這種不認得的選項要不要拒絕？** 現在不吭聲丟掉、把 `f` 整個蓋掉。建議拒絕（退 2）；代價是現在亂帶選項也能跑的腳本會停下來。
-3. **listed 的 proc 在 kernel 重起後叫不醒，看門狗要怎麼做？**（R25）現在不起、不寄信，最可能發生在剛換版後。
-   - 甲：等過寬限時間就寄信，不自己起。建議這個：叫不醒通常是檔不見或設定壞了，再起也一樣。
-   - 乙：照當掉處理，起到額度用完再寄信；會多試幾次，信晚一點到。
+沒有要他定的了。原本三題：
+
+1. `aos req ""` 退 2，要指目前的夾就寫 `.`：照慣例定。
+2. `aos write` 不認得的選項退 2、不寫：照慣例定。
+3. 重起後叫不醒的 proc（R25）：他 12-23 裁「甲：只寄信」。

@@ -41,7 +41,7 @@ Line numbers are of commit 43a9bcaac unless said, before the fixes. "Ran": repro
 - **R19** `test/misc/p-top.sh`, `queue-old-no-note` checked only that stderr is empty, so it passed when the old kernel was never read. Fixed: a slot wait is checked at the old place, and with the new one stopped.
 - **R20** `:58-70`. Queue callers were compared as text with the paths under `<kernel>` as typed, so a symlinked `<kernel>` showed no slot waits. Older than today. Traced. Fixed: compared by real path.
 
-## The same class elsewhere (listed, not fixed)
+## The same class elsewhere
 
 64 programs in lib and tool were read, plus the `.exec` files. None takes a bare `--help` as a root. What is left:
 
@@ -58,6 +58,11 @@ Line numbers are of commit 43a9bcaac unless said, before the fixes. "Ran": repro
 | `tool/quotes/lib/aos_quotes/store.py:23` | `quotes --root "" append` | writes to the repo's own quotes |
 | `lib/agent/butler/mail_copy:32` | `/butler --help` | `--help` becomes the topic |
 | `lib/base/aos_log.py:107` (`log_name_why`) | `kernel exec --log --help ...`, `aos-kernel --log --help K` | a log file named `--help`; the spec allows the name |
+
+Second pass: all fixed in 7eb38b974 (test: `p-empty-words.sh`, spec tests `cmd-main.sh`, `cmd-req.sh`), except:
+
+- `eca-usage ""`: eca-bg-fix-1223 held `lib/agent/eca` at the time. Fix: refuse an empty X before `os.path.abspath`.
+- `me afk --help`, `hu afk --help` (`userstate.py`): the word is a free note, kept as given by the spec, not a root or a name; me-hu-1223 is redesigning both commands.
 
 ## Left as they are
 
