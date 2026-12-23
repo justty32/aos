@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-# human-llm: the "llm" of an agent that a human runs (no model): --mode ack answers every round at once with a fixed line;
+# human-llm: the "llm" of an agent that a human runs (no model): --mode ack answers a round at once with a fixed line;
 # --mode park leaves the round on a desk and parks it (exit 3) until the human writes an answer (see hu).
 """Usage: human-llm --mode ack|park [--desk DIR] [--model human]
 
 Called by the agent ("stdin", "stdout", "Exit code" in aos-spec/llm): stdin {"system", "history", "tools", "round": [{"id", "text", "from"?}, ...]}.
 ack : prints {"text": "Automatic acknowledgement from a human agent, not an answer. ..."} (the call is complete; a reply, if any, comes by mail) and exits 0.
+      Except a round left from park mode: one with its answer on the desk gets that answer, and one with a message on
+      the desk is treated as in park. With no desk to look at, every round gets the fixed line.
 park: the round's key is its ids joined with "+". If DESK/answer/<key> is there, prints it as the reply (and moves
       it to DESK/done/); otherwise writes DESK/pending/<key>.json (the round, with each "from") and exits 3
       (taken, no answer yet: the agent parks the round, "Park when the llm returns 3" in aos-spec/agent/park). The human answers with hu, which writes
@@ -14,6 +16,7 @@ DESK defaults to $AOS_AGENT_SELF/human-desk (the agent gives the llm AOS_AGENT_S
 import json, os, sys, time
 
 sys.dont_write_bytecode = True      # nothing is cached into the home ("Programs do not write into it" in aos-spec/base/home)
+import humandesk  # noqa: E402  (next to this file, like llmhelp)
 import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
 
 ACK = ('Automatic acknowledgement from a human agent, not an answer. This call is complete; nothing more will come back here. '
@@ -30,9 +33,19 @@ def value(args, flag):
     return args[i + 1]
 
 
+def key_of(rnd):
+    return '+'.join(str(r.get('id')) for r in rnd) or 'none'
+
+
+def from_park(desk, rnd):
+    """True when round rnd was on the desk before: its answer is there, or an entry with a message of it, waiting or in done/."""
+    return (os.path.exists(os.path.join(desk, 'answer', key_of(rnd)))
+            or any(humandesk.on_desk(desk, str(r.get('id'))) for r in rnd))
+
+
 def main():
     args = sys.argv[1:]
-    if llmhelp.answer(args, [('--mode ack|park', 'ack answers every round at once with a fixed line; park waits on the desk and returns 3 (default ack)'),
+    if llmhelp.answer(args, [('--mode ack|park', 'ack answers a round at once with a fixed line; park waits on the desk and returns 3 (default ack)'),
                              ('--desk <folder>', 'the desk for park (default $AOS_AGENT_SELF/human-desk)'),
                              ('--model human', 'the only model name it knows; it may be left out')],
                       ('--model', '--mode', '--desk')):      # "help" in aos-spec/llm/main: nothing read, nothing run
@@ -58,19 +71,18 @@ def main():
         print('human-llm: stdin is not a JSON object (the agent gives {"system", "history", "tools", "round"}); '
               'human-llm --help says how it is called')
         return 2
-    if mode == 'ack':
-        print(json.dumps({'text': ACK}))
-        return 0
-    if mode != 'park':
+    if mode not in ('ack', 'park'):
         print(f'human-llm: unknown mode {mode!r} (ack or park)')
         return 2
+    me = os.environ.get('AOS_AGENT_SELF')
+    desk = desk or (os.path.join(me, 'human-desk') if me else None)
+    if mode == 'ack' and not (desk and from_park(desk, rnd)):
+        print(json.dumps({'text': ACK}))
+        return 0
     if not desk:
-        me = os.environ.get('AOS_AGENT_SELF')
-        if not me:
-            print('human-llm: no --desk and no AOS_AGENT_SELF')
-            return 1
-        desk = os.path.join(me, 'human-desk')
-    key = '+'.join(str(r.get('id')) for r in rnd) or 'none'
+        print('human-llm: no --desk and no AOS_AGENT_SELF')
+        return 1
+    key = key_of(rnd)
     ans = os.path.join(desk, 'answer', key)
     if os.path.exists(ans):
         with open(ans, encoding='utf-8') as f:

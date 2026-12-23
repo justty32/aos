@@ -50,6 +50,23 @@ got=$(timeout 15 aos req "$HP" agent listen "$id" 2>&1)
 chk answer-comes-back '^42$' "$got"
 nchk answer-not-ack 'not an answer' "$got"
 
+# a round parked before the switch to ack: a bare retry keeps it parked, and its answer still arrives
+out=$(aos req "$HP" agent ask -t 10 --from "$BP" later 2>&1); rc=$?
+chk kept-rc '^3$' "$rc"
+id=$(printf '%s\n' "$out" | tail -1)
+hu mode ack >/dev/null 2>&1 || die mode-ack-parked "hu mode ack failed"
+out=$(aos req "$HP" agent ctl retry "$id" 2>&1) || die retry "$out"
+sleep 1
+for i in $(seq 100); do st=$(aos req "$HP" agent status 2>&1); printf '%s' "$st" | grep -Eq "^parked: .*$id" && break; sleep 0.1; done
+chk kept-parked "^parked: .*$id" "$st"
+got=$(timeout 3 aos req "$HP" agent listen "$id" 2>&1)
+nchk kept-listen-nothing '.' "$got"
+hu answer "$id" 43 >/dev/null 2>&1; rc=$?
+chk kept-answer-rc '^0$' "$rc"
+got=$(timeout 15 aos req "$HP" agent listen "$id" 2>&1)
+chk kept-answer-comes-back '^43$' "$got"
+nchk kept-answer-not-ack 'not an answer' "$got"
+
 # back to ack: the fixed line again
 hu mode ack >/dev/null 2>&1 || die mode-ack "hu mode ack failed"
 out=$(aos req "$HP" agent ask -t 10 --from "$BP" again 2>&1); rc=$?
