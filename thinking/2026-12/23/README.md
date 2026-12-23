@@ -13,3 +13,4 @@
 | [rulings-1223](rulings-1223/README.md) | rulings-1223：把他 12-23「六題都甲」落實到規範、程式與測試（第 2 題看門狗歸 code-tails-1223）。 |
 | [code-tails-1223](code-tails-1223/README.md) | code-tails-1223：程式尾巴收完：看門狗把不知道怎麼結束的 proc 當成掛了重起（他 12-23 裁），aos-top 的 WATCH 欄看得到每個 kernel 的；剩兩題要他定（ctl stop 分不出來、cgroup 做不做）。 |
 | [me-hu-1223](me-hu-1223/README.md) | me-hu-1223：正規調查 me 和 hu 這兩個指令能不能合併；第 1 段收料做完，兩個指令在帶 attention 的節點上已經有四處重疊，三方草稿進行中。 |
+| [eca-bg-1223](eca-bg-1223/README.md) | ops 今天早上兩段時間叫不到（約 68 分鐘與 6 分鐘），是因為它在「沒有畫面」的那種一輪裡開了背景工作：Claude Code 要等背景工作結束才退出，而 aos 要等它退出才算這一輪結束；10:05 的第二次失敗是誤報，信其實都讀到了。 |
