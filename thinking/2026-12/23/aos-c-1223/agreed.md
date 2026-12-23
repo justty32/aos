@@ -11,7 +11,7 @@ What fable, astra and argon agree on after stages 2 and 3 of aos-c-1223, what th
 3. **A translator is a callable thing behind a claim**: what it takes, returns, may touch and may spend, and by which exam it is judged. It starts as one agent and may become a program or a tree; the claim stays. Children share the parent's allowance.
 4. **The text states interfaces and limits, not the solution.** fable gave up the list of destination files: it handed away the only judgement the agent had.
 5. **First subject:** `proto9/tool/blueprint` in this repo. Two jobs: a small one (`parse(argv)` out of the entry), then a split of `aos_blueprint.py` (89% of the size cap).
-6. **A control beside the split:** a plain `ast` mover plus a cut chosen by a person. Without it nobody can say the agent earned its place.
+6. **A control beside the split:** a plain `ast` mover plus a cut chosen by hand (by the line's leader, not by him). Without it nobody can say the agent earned its place.
 7. **Honest about 761.** The Python job is not the real thing yet: it gives a program `aos exec` can start, not an aos tree. So **the tree comes second**, before any rate or growth work, or the plan turns into a refactoring tool.
 8. **Growth only on measured evidence**, compared on paired cases with the exam and the claim unchanged; too few runs means no change.
 9. **Tree to text is a plain program for the facts**; an agent may turn it into prose. Trees are compared, never texts. The promise is about recorded structure, not about words, intent or behaviour; everything left out is listed.
