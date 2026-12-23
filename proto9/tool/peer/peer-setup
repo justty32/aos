@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # peer-setup: set up one port on this machine: its agent (an eca from eca-peer/), the link in the folder of ports, N/peer, the timer peer-clock.
 """usage: peer-setup <machine> --self <name> --root <root> --ports <folder> --repo <hub> [--window <endpoint>]
-                  [--every <time>] [--no-timer] [--env NAME=VALUE]... [--eca-kernel <K>]
-  Sets up the port that stands for <machine> on this machine, under the top kernel of <root>. Every step is skipped
-  when it is done already, so it can be run again (then it also gives the running agent the source's llm line and
+                  [--every <time>] [--no-timer] [--env NAME=VALUE]... [--eca-kernel <K>] [--under <kernel>] [--name <proc>]
+  Sets up the port that stands for <machine> on this machine, its agent under the top kernel of <root> unless --under
+  says another. Every step is skipped when it is done already, so it can be run again (then it also gives the running agent the source's llm line and
   system text again). It starts one agent and makes no sync: the first trip is  aos exec <ports>/<machine>/peer sync.
   <machine>  the other machine's name          --self    this machine's name (letters, digits, "_", ".", "-")
   --root     this machine's root, a running top kernel (absolute path)
@@ -14,13 +14,18 @@
   --eca-kernel <K>  the eca kernel's root (absolute path); on a rerun without this option, keep the running agent's K
   --env      one more environment variable for the agent, as `kernel exec --env` takes it (say, the CLI's own
              CLAUDE_CONFIG_DIR=<folder>, to choose the account its model runs on); only used when the agent is started
+  --under    the kernel the agent is started under (default: --root): the root, or a running kernel below it, written as
+             its real path <root>/kernel/procs/a[/kernel/procs/b...] (absolute)
+  --name     the agent's proc name under that kernel (default: peer-<machine>). A rerun of a port made with --under or
+             --name must give the same ones
   env        AOS_HOME (required, an absolute path without blanks): the install the port runs from; nothing is written
              there. Everything the port runs is taken from it, whichever copy of this program is run: the template
              $AOS_HOME/lib/peer/eca-peer, and the install's programs: the agent's source and N/peer hold small
              programs that run them through $AOS_HOME (and a meta.json mapping), no link into the install; an old
              link there is made a small program again and it says so (the installed peer must be there and
              executable first)
-  exit       0 set up | 1 a step failed, said in English; the steps before it stay (also: a .exec, tool or hook of
+  exit       0 set up | 1 a step failed, said in English; the steps before it stay (also: <ports>/<machine> is there and
+             is not a link to the agent asked for, or the --under kernel is not running: nothing changed; a .exec, tool or hook of
              the source, or N/peer/.exec, is there and is a folder: it is left as it is) | 2 bad use, nothing done"""
 import json
 import os
@@ -202,33 +207,49 @@ def build_source(home, o, say=print):
 
 
 def start_agent(home, o, src, say):
-    """Start the port's agent under the root's top kernel unless a proc of that name is there. -> True when started."""
-    name = f'peer-{o["machine"]}'
-    rows = [x.split('\t') for x in must(home, ['req', o['root'], 'kernel', 'ls', '-l']).splitlines()]
+    """Start the port's agent under the kernel o['under'] unless a proc of its name is there. -> True when started."""
+    under, name = o['under'], o['name']
+    rows = [x.split('\t') for x in must(home, ['req', under, 'kernel', 'ls', '-l']).splitlines()]
     row = [r for r in rows if r and r[0] == name]
     if row:
         if len(row[0]) < 3 or row[0][2] != src:
-            raise Stop(f'{o["root"]} already has a proc named {name} that was not started from {src}: nothing changed')
+            raise Stop(f'{under} already has a proc named {name} that was not started from {src}: nothing changed')
         if row[0][1] != 'running':      # the steps after this one are requests to it: nobody would answer
             raise Stop(f'agent {name} is there but not running ({row[0][1]}); start it, then run this again: '
-                       f'{os.path.join(home, "bin", "aos")} req {o["root"]} kernel start {name}')
+                       f'{os.path.join(home, "bin", "aos")} req {under} kernel start {name}')
         say(f'agent {name}: there already ({row[0][1]})')
         return False
     work = os.path.join(o['ports'], '.work', o['machine'])
     os.makedirs(work, exist_ok=True)
     more = [w for e in o['env'] for w in ('--env', e)]
-    must(home, ['req', o['root'], 'kernel', 'exec', '--name', name, '--cwd', work] + more + [src])
+    must(home, ['req', under, 'kernel', 'exec', '--name', name, '--cwd', work] + more + [src])
     say(f'agent {name}: started from {src}, working in {work}')
     return True
 
 
-def link_port(o, node, say):
-    if os.path.islink(o['addr']) and os.readlink(o['addr']) == node:
+def link_there(o):
+    """-> True when <ports>/<machine> is the link to the agent's node, False when nothing is there; else raises Stop,
+    which says what to give when it links to another place in the root's tree."""
+    addr, node = o['addr'], o['node']
+    if not os.path.lexists(addr):
+        return False
+    hint = ''
+    if os.path.islink(addr):
+        to = os.readlink(addr)
+        if to == node:
+            return True
+        rel = peeraddr.rel_of(o['root'], to)
+        if rel:
+            above, _, name = rel.rpartition('/')
+            hint = f'; it links to {to}: for the port that is there, give --under {peeraddr.real_of(o["root"], above)} --name {name}'
+    raise Stop(f'{addr} is there and is not a link to {node}: nothing changed{hint}')
+
+
+def link_port(o, say):
+    if link_there(o):
         return say(f'link {o["addr"]}: there already')
-    if os.path.lexists(o['addr']):
-        raise Stop(f'{o["addr"]} is there and is not a link to {node}: nothing changed')
-    os.symlink(node, o['addr'])
-    say(f'link {o["addr"]} -> {node}')
+    os.symlink(o['node'], o['addr'])
+    say(f'link {o["addr"]} -> {o["node"]}')
 
 
 def peer_folder(home, o, node, say):
@@ -270,13 +291,13 @@ def timer(home, o, node, say):
 def options(argv):
     """-> the options, or raises ValueError(why)."""
     o = {'machine': '', 'self': '', 'root': '', 'ports': '', 'repo': '', 'window': '', 'every': '30m', 'timer': True,
-         'env': [], 'eca-kernel': None}
+         'env': [], 'eca-kernel': None, 'under': None, 'name': None}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == '--no-timer':
             o['timer'] = False
-        elif a in ('--self', '--root', '--ports', '--repo', '--window', '--every', '--env', '--eca-kernel'):
+        elif a in ('--self', '--root', '--ports', '--repo', '--window', '--every', '--env', '--eca-kernel', '--under', '--name'):
             if i + 1 >= len(argv):
                 raise ValueError(f'{a} needs a value')
             i += 1
@@ -297,12 +318,19 @@ def options(argv):
     paths = ['root', 'ports']
     if o['window']:
         paths.append('window')
-    if o['eca-kernel'] is not None:
-        paths.append('eca-kernel')
+    paths += [k for k in ('eca-kernel', 'under') if o[k] is not None]
     for k in paths:
         if not o[k].startswith('/') or o[k] != os.path.normpath(o[k]):
             raise ValueError(f'--{k} must be an absolute path without "..", "." or a trailing "/"')
     o['addr'] = os.path.join(o['ports'], o['machine'])
+    o['under'] = o['root'] if o['under'] is None else o['under']
+    o['name'] = f'peer-{o["machine"]}' if o['name'] is None else o['name']
+    if not peeraddr.name_ok(o['name']) or o['name'] == peeraddr.OWN:
+        raise ValueError(f'--name (default peer-<machine>) must be a proc name: 1 to 64 letters, digits, "_", ".", "-", '
+                         f'not starting with "." or "-", and not "{peeraddr.OWN}" (it is {json.dumps(o["name"])})')
+    o['node'] = os.path.join(o['under'], *peeraddr.BETWEEN, o['name'])
+    if peeraddr.rel_of(o['root'], o['node']) is None:
+        raise ValueError(f'--under must be --root or a kernel/procs/<name> chain below it (it is {o["under"]})')
     return o
 
 
@@ -338,7 +366,13 @@ def main(argv):
         rc, out = aos(home, ['req', o['root'], 'state'])
         if rc != 0 or out != 'running':
             raise Stop(f'{o["root"]} does not answer "state" with running ({out or rc}): start it with aos-boot first')
-        node = os.path.join(o['root'], *peeraddr.BETWEEN, f'peer-{o["machine"]}')
+        link_there(o)      # a port made elsewhere: stop before anything is written or started
+        if o['under'] != o['root']:
+            rc, out = aos(home, ['req', o['under'], 'state'])
+            if rc != 0 or out != 'running':
+                raise Stop(f'{o["under"]} does not answer "state" with running ({out or rc}): nothing changed; it is a proc '
+                           'started from $AOS_HOME/src/kernel under its parent kernel, make it or start it first')
+        node = o['node']
         if os.path.isdir(node):
             o['eca-kernel'] = pick_kernel(home, node, o['eca-kernel'], say)
         os.makedirs(o['ports'], exist_ok=True)
@@ -346,7 +380,7 @@ def main(argv):
         say(f'source {src}: put together')
         if not start_agent(home, o, src, say):
             instance_like_source(home, o, node, src, say)
-        link_port(o, node, say)
+        link_port(o, say)
         peer_folder(home, o, node, say)
         if o['timer']:
             timer(home, o, node, say)

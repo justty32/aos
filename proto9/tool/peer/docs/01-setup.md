@@ -14,10 +14,12 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 
 `--eca-kernel <K>` 指定 eca kernel 的根（絕對路徑）；重跑時不給這個選項，就沿用正在跑的 agent 的 llm 行裡的 K。
 
+`--under <kernel>`（預設 `--root`）指定 agent 起在哪個 kernel 底下：根，或根底下正在跑的 kernel（真實路徑）；`--name <proc>`（預設 `peer-<機器名>`）是它的 proc 名。例如再加 `--under ~/aos/run/root/kernel/procs/peer --name comp-duet`。用它們架的港口，重跑要給一樣的兩個；不然它什麼都還沒起就停（退 1），印出該給哪兩個。
+
 它做五件事，都不寫進 `$AOS_HOME`；用到的檔都從 `$AOS_HOME/lib/peer/` 拿（跑 repo 裡那支 `peer-setup` 也一樣），不連進 repo，做出來的夾也不含連進安裝的連結：
 
 1. 在 `<放港口的夾>/.src/eca-peer-<機器名>` 組出那隻 eca 的原始碼夾：安裝裡 `lib/peer/eca-peer/` 的檔，加上跑安裝程式的小程式（`.exec` 一支小程式加 `meta.json` 的 mapping，四支信與時間的工具、`mail_notify` 各一支小程式；都經 `$AOS_HOME` 找到安裝裡的檔，不是連結）。
-2. 在根的 kernel 底下起 `peer-<機器名>`（工作夾 `<放港口的夾>/.work/<機器名>`）。`--env NAME=VALUE` 會交給 `kernel exec`，例如選 CLI 用哪個帳號。
+2. 在根的 kernel 底下起 `peer-<機器名>`（`--under`、`--name` 可改，見上；工作夾 `<放港口的夾>/.work/<機器名>`）。`--env NAME=VALUE` 會交給 `kernel exec`，例如選 CLI 用哪個帳號。
 3. 建連結 `<放港口的夾>/<機器名>`。
 4. 建 `N/peer`（`.exec` 是跑 `$AOS_HOME/lib/peer/peer` 的小程式加 `meta.json` 的 mapping，沒有連結；原本是舊的連結就換成小程式、說出來；`.exec` 若是夾，原樣留著、說出來、退 1；`conf.json`）與 `N/root`。已經有的 `conf.json` 不改。
 5. 加定時器 `peer-clock`（預設 30 分鐘，`--every` 改，`--no-timer` 不加）。

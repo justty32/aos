@@ -14,7 +14,7 @@ The hub is a private git repo named `aos-hub`, branch `main`. A port pushes with
 
 ## Port
 
-The port's agent is named `peer-<M>` in the tree. Any agent serves: the program needs only its say, its `mail send`, and its timer. `N` is the address `<folder of ports>/<M>`, a link to that agent's endpoint; the folder of ports is beside the tree, outside `$AOS_HOME`.
+The port's agent is named `peer-<M>` under the root's top kernel unless the setup is told another kernel or name; `root` in `conf.json` is still the tree's root. Any agent serves: the program needs only its say, its `mail send`, and its timer. `N` is the address `<folder of ports>/<M>`, a link to that agent's endpoint; the folder of ports is beside the tree, outside `$AOS_HOME`.
 
 Our port's agent is an eca: a Claude Code CLI on a small model, a new conversation each round, with its mail tools and a shell. `aos-peer-setup` sets a port up from the files in
 `$AOS_HOME/lib/peer/eca-peer`: it puts the agent's source together in `<folder of ports>/.src/eca-peer-<M>`, starts the agent, and makes the link, `N/peer`, and the
