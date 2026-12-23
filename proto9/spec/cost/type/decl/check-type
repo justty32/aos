@@ -51,9 +51,10 @@ def main(argv):
     except (ImportError, OSError, SyntaxError) as exc:
         report('The type folder', f'cannot import aos_stat: {exc}')
         return FAIL
+    aos_stat.exit_on_term()
 
     try:
-        bound = aos_stat.ops(root, timeout=1)
+        bound = aos_stat.ops(root)
     except aos_stat.OpError as exc:
         report('type.json', exc.detail or exc.reason)
         return FAIL

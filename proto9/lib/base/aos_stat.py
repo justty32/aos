@@ -293,11 +293,13 @@ def _run(bound, op, path, request):
         with subprocess.Popen([path], stdin=pipe, stdout=pipe, stderr=pipe, cwd=bound.dir, start_new_session=True) as proc:
             try:
                 stdout, _ = proc.communicate(data, timeout=bound.timeout)
-            except subprocess.TimeoutExpired as exc:
+            except BaseException as exc:  # the program has its own session: nothing else would end it
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass  # The group already exited.
+                if not isinstance(exc, subprocess.TimeoutExpired):
+                    raise
                 proc.communicate()
                 raise Broken(f'{name}: timed out after {bound.timeout} seconds') from exc
         code = proc.returncode
@@ -380,6 +382,13 @@ class Bound:
 def ops(type_dir, timeout=_TIMEOUT):
     """Bind type_dir with a timeout in seconds; return Bound or raise OpError invalid."""
     return Bound(type_dir, timeout)
+
+
+def exit_on_term():
+    """Make SIGTERM raise SystemExit(128 + SIGTERM), so that a running program's group is killed on the way out."""
+    def leave(num, frame):
+        raise SystemExit(128 + num)
+    signal.signal(signal.SIGTERM, leave)
 
 
 def _sample_request(sample):

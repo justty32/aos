@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 OK, FAIL = 0, 1
-SAMPLE_TIMEOUT = 1  # seconds per operation program
 
 
 def _problem(argv):
@@ -30,8 +29,9 @@ def _problem(argv):
         import aos_stat_fit
     except (ImportError, OSError, SyntaxError) as exc:
         return f'cannot import the cost check modules: {exc}'
+    aos_stat.exit_on_term()
     try:
-        bound = aos_stat.ops(obj, timeout=SAMPLE_TIMEOUT)
+        bound = aos_stat.ops(obj)
     except aos_stat.OpError as exc:
         return f'{exc.reason}: {exc.detail}' if exc.detail else exc.reason
     samples, problem = aos_stat_fit.read_samples(obj)

@@ -31,3 +31,5 @@ A program is broken if it is not executable, exceeds the timeout, writes anythin
 On exit 0, the expected and actual replies must be equal as JSON values, with numbers compared by value. On exit 1 or 2, every key in the expected reply must have the same value in the actual reply. The actual reply may have more keys, such as `detail`.
 
 Check the scalar law for each compare sample that answers `smaller` or `bigger`. Skip the law check if either scalar is `unsupported` or `missing`, or if the units differ.
+
+The check gives each program the same default timeout, but the check as a whole still has a time limit (see "Time limit" in aos-spec/base/decl), so samples must finish within it.

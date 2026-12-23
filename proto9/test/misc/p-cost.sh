@@ -362,4 +362,39 @@ for kind in money time; do
   fit "$kind fits its own spec" 0 "$C/$kind" "$C/$kind" "decl/check-$kind"
 done
 fit 'wrong expected sample fails cost/type' 1 "$W/wrong-sample" "$C/type" decl/check-type
+
+# A type whose one sample calls its .add once, with the given shell body.
+program_type() {
+  mkdir -p "$W/$1"
+  printf '%s\n' '{"format":"test.cost/v1","fields":{"count":{"kind":"counter"}}}' > "$W/$1/type.json"
+  printf '%s\n' '[{"op":"add","request":{"a":{"format":"test.cost/v1","value":{}},"b":{"format":"test.cost/v1","value":{}}},' \
+    '"exit":0,"reply":{"format":"test.cost/v1","value":{}}}]' > "$W/$1/samples.json"
+  printf '#!/bin/sh\n# Add fixture for the cost harness.\n%s\n' "$2" > "$W/$1/.add"
+  chmod 755 "$W/$1/.add"
+}
+program_type slow-add 'cat >/dev/null; sleep 1.3; echo '\''{"format":"test.cost/v1","value":{}}'\'''
+fit 'a program taking 1.3 s passes cost/type' 0 "$W/slow-add" "$C/type" decl/check-type
+program_type hung-add 'echo $$ > pid; exec sleep 30'
+# The default 5 s is longer than the runner's limit for the whole check, so the runner ends the check.
+out=$(timeout 20s "$DECL_CHECK" "$W/hung-add" --spec "$C/type" 2>&1)
+rc=$?
+if [ "$rc" = 1 ] && [[ "$out" == *$'fail\tdecl/check-type\ttimeout 2000ms\t'* ]]; then
+  pass=$((pass+1)); printf 'PASS %s\n' 'a hung program fails cost/type'
+else
+  fail=$((fail+1)); printf 'FAIL %s\n  | exit %s\n' 'a hung program fails cost/type' "$rc"
+  printf '%s\n' "$out" | sed 's/^/  | /'
+fi
+pid=$(cat "$W/hung-add/pid" 2>/dev/null)
+left=$pid
+for _ in {1..30}; do
+  state=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null)
+  if [ -z "$state" ] || [ "${state:0:1}" = Z ]; then left=; break; fi
+  sleep 0.1
+done
+if [ -n "$pid" ] && [ -z "$left" ]; then
+  pass=$((pass+1)); printf 'PASS %s\n' 'no process of the hung program is left'
+else
+  fail=$((fail+1)); printf 'FAIL %s\n  | pid %s\n' 'no process of the hung program is left' "${pid:-not written}"
+  [ -n "$left" ] && kill -KILL "$left"
+fi
 finish

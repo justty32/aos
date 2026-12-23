@@ -8,7 +8,6 @@ import sys
 OK = 0
 FAIL = 1
 FORMAT = 'cost.time/v1'
-SAMPLE_TIMEOUT = 1  # seconds per program in the sample check
 
 
 def _report(heading, why=''):
@@ -68,8 +67,9 @@ def main(argv):
     except (ImportError, OSError, SyntaxError) as exc:
         _report('Fields', f'cannot import aos_stat: {exc}')
         return FAIL
+    aos_stat.exit_on_term()
     try:
-        bound = aos_stat.ops(obj, timeout=SAMPLE_TIMEOUT)
+        bound = aos_stat.ops(obj)
     except aos_stat.OpError as exc:
         _report('Fields', exc.detail or exc.reason)
         return FAIL
