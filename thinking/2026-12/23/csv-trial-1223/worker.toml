@@ -1,0 +1,7 @@
+# The one file to tune: what the worker agent is, and what it is told.
+source = "$AOS_HOME/src/fsm-text"
+model = "luna"            # luna | haiku | fake
+tools = []                # e.g. ["$AOS_HOME/tool/base/shell"]
+task = """
+in.csv is a list of orders. Write out.csv with one row per customer, columns: email,customer,orders,total. Sort by email.
+"""

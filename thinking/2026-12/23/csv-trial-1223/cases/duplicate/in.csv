@@ -1,0 +1,13 @@
+order_id,date,customer,email,type,amount
+2001,2026-04-01,Amy Chen,amy@x.com,order,10.00
+2002,2026-04-01,Bob Tan,Bob@X.com,order,22.40
+2003,2026-04-02,Cara Diaz,cara@x.com,order,5.00
+2004,2026-04-02,amy chen,AMY@X.COM,order,15.50
+2005,2026-04-03,Robert Tan,"bob@x.com ",order,7.60
+2006,2026-04-04,A. Chen," Amy@x.com",order,4.25
+2007,2026-04-05,Cara D.,Cara@X.com,order,19.99
+2007,2026-04-05,Cara D.,Cara@X.com,order,19.99
+2008,2026-04-06,Dev Patel,dev@x.com,order,42.00
+2009,2026-04-07,Bobby Tan," BOB@x.com ",order,1.00
+2010,2026-04-08,Amy C.,amy@x.com,order,0.25
+2011,2026-04-09,Devendra Patel,Dev@x.com,order,8.00

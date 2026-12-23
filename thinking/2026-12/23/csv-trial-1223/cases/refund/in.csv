@@ -1,0 +1,25 @@
+order_id,date,customer,email,type,amount
+3001,2026-05-01,Ann Ko,ann@x.com,order,50.00
+3002,2026-05-01,Ben Ruiz,Ben@x.com,order,20.00
+3003,2026-05-02,Cy Moss,cy@x.com,order,35.45
+3001,2026-05-03,Ann Ko,ann@x.com,refund,12.50
+3004,2026-05-04,Di Fox,di@x.com,order,80.00
+3005,2026-05-04,Ann K.,ANN@x.com,order,9.90
+3002,2026-05-05,Ben Ruiz,ben@x.com,refund,20.00
+3006,2026-05-06,Cy Moss,cy@x.com,order,15.30
+2990,2026-05-06,Eve Lund,eve@x.com,refund,18.00
+3007,2026-05-07,Di Fox,di@x.com,order,17.85
+3005,2026-05-04,Ann K.,ANN@x.com,order,9.90
+3008,2026-05-08,Ben R.,ben@x.com,order,44.15
+3004,2026-05-08,Di Fox,Di@X.com,refund,30.10
+3009,2026-05-09,Eve Lund,eve@x.com,order,6.00
+3010,2026-05-10,Ann Ko," ann@x.com",order,21.35
+3003,2026-05-10,Cy Moss,cy@x.com,refund,5.25
+3011,2026-05-11,Di F.,di@x.com,order,3.40
+3010,2026-05-12,Ann Ko,ann@x.com,refund,1.35
+3003,2026-05-10,Cy Moss,cy@x.com,refund,5.25
+3012,2026-05-13,Cy M.,CY@x.com,order,60.70
+3013,2026-05-13,Ben Ruiz,ben@x.com,order,7.25
+2985,2026-05-14,Flo Ito,flo@x.com,refund,11.20
+3014,2026-05-15,Ann Ko,ann@x.com,order,0.75
+3015,2026-05-16,Di Fox,di@x.com,order,12.60

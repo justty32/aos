@@ -1,0 +1,19 @@
+order_id,date,customer,email,type,amount
+4001,2026-06-01,"Ng, Mei",mei@x.com,order,25.00
+4002,2026-06-01,Omar Haddad,OMAR@x.com,order,60.00
+4003,2026-06-02,"Pia ""PJ"" Jensen",pia@x.com,order,14.30
+4004,2026-06-02,Quinn Reed,quinn@x.com,order,9.00
+4005,2026-06-03,"Ng, M.",Mei@X.com,order,11.45
+4002,2026-06-03,Omar H.,omar@x.com,refund,60.00
+4006,2026-06-04,Rosa Vidal," rosa@x.com ",order,33.33
+4004,2026-06-04,Quinn Reed,quinn@x.com,refund,12.00
+4007,2026-06-05,PJ Jensen,PIA@X.COM,order,5.70
+4006,2026-06-04,Rosa Vidal," rosa@x.com ",order,33.33
+4008,2026-06-06,"Sato, Ken ""K""",ken@x.com,order,100.00
+4001,2026-06-07,mei ng,mei@x.com,refund,5.00
+4009,2026-06-08,Omar Haddad,omar@x.com,order,18.75
+4008,2026-06-09,"Sato, Ken ""K""",Ken@x.com,refund,40.50
+4008,2026-06-09,"Sato, Ken ""K""",Ken@x.com,refund,40.50
+4010,2026-06-10,Rosa V.,ROSA@x.com,order,6.67
+3999,2026-06-11,Tom Becker,tom@x.com,refund,7.25
+4011,2026-06-12,"Ng, Mei",mei@x.com,order,0.10

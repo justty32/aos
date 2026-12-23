@@ -1,0 +1,11 @@
+{"limit": 8,
+ "models": [
+  {"name": "fake", "about": "FAKE, not a real model: no network, it only answers echo: <your words>", "llm": ["$AOS_HOME/lib/llm/fake-llm"], "flags": [], "media": ["image"]},
+  {"name": "luna", "about": "ChatGPT subscription, luna family: light and quick, for chores; --effort low|medium|high|xhigh",
+   "openai": {"url": "http://127.0.0.1:4000/v1/chat/completions", "model": "chatgpt-gpt-luna"},
+   "flags": ["effort"], "efforts": ["low", "medium", "high", "xhigh"], "timeout": 590},
+  {"name": "haiku", "about": "Anthropic API key (Console credit), haiku family: light and quick, for chores; --effort low|medium|high|xhigh|max",
+   "openai": {"url": "http://127.0.0.1:4000/v1/chat/completions", "model": "anthropic-haiku"},
+   "flags": ["effort"], "efforts": ["low", "medium", "high", "xhigh", "max"], "media": ["image"], "timeout": 590}
+ ],
+ "presets": []}

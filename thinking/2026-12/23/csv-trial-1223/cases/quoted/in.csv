@@ -1,0 +1,9 @@
+order_id,date,customer,email,type,amount
+1001,2026-03-01,"Chen, Amy",amy@x.com,order,12.50
+1002,2026-03-01,"Bob ""Bobby"" Tan",bob@x.com,order,30.00
+1003,2026-03-02,"Dana Lee, PhD",dana@x.com,order,8.25
+1004,2026-03-03,"Chen, Amy",amy@x.com,order,7.50
+1005,2026-03-04,"O'Neil, Sam ""The Hat""",sam@x.com,order,100.00
+1006,2026-03-05,"Bob ""Bobby"" Tan",bob@x.com,order,15.75
+1007,2026-03-06,"Wu, Li",li@x.com,order,0.99
+1008,2026-03-07,"Chen, Amy",amy@x.com,order,20.00
