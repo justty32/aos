@@ -173,12 +173,12 @@ queued() {   # queued EK REGEX: wait until the first line of that eca kernel's q
   done
   return "$NO_KERNEL"
 }
-# One slot: a sleep holds it, then a second caller, named as a1, waits. "pi" is only the slot's label; no CLI is run.
-hold() {   # hold EK
+# One slot: a sleep holds it, then a second caller, named as a1 (or CALLER), waits. "pi" is only the slot's label; no CLI is run.
+hold() {   # hold EK [CALLER]
   echo '[{"cost": "running", "cli": "pi", "who": "all", "per": "now", "max": 1, "then": "wait"}]' >"$1/eca-kernel/limits.json"
   AOS_AGENT_SELF= aos-eca-run --eca-kernel "$1" pi -- sleep 60 >/dev/null 2>&1 & BG=$!
   queued "$1" '^running 1' || bad_setup slot-held
-  AOS_AGENT_SELF=$A aos-eca-run --eca-kernel "$1" pi -- true >/dev/null 2>&1 & BG="$! $BG"
+  AOS_AGENT_SELF=${2:-$A} aos-eca-run --eca-kernel "$1" pi -- true >/dev/null 2>&1 & BG="$! $BG"
   queued "$1" 'waiting 1' || bad_setup slot-waiting
 }
 release() {   # release EK
@@ -219,6 +219,17 @@ ln -s "$R" "$W/link"
 top_q "$W/link"
 chk queue-symlink-slot-wait "$slot" "$(a1_row)"
 release "$NK"
+
+# A sub-kernel has no links: -q there reads the top root's. The waiting caller is a row of that sub-kernel.
+hold "$NK" "$NK"
+top_q "$R/kernel/procs/llms"
+chk queue-sub-kernel-no-note '^$' "$(cat "$W/q.err")"
+chk queue-sub-kernel-slot-wait "$slot" "$(grep '"id": "eca-kernel"' "$W/q.jsonl")"
+release "$NK"
+
+"$H/bin/aos-top" -q "$W/made-up" >/dev/null 2>"$W/q.err"
+chk queue-no-tree-one-line '^1$' "$(grep -c '' "$W/q.err")"
+chk queue-no-tree-note "^! $W/made-up: -q found no eca-kernel: the top root above .* has no kernel/ folder" "$(cat "$W/q.err")"
 
 ln -sfn ../procs/eca-kernel "$link"
 hold "$OTHER"
