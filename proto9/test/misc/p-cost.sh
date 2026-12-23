@@ -280,6 +280,20 @@ def test_hubs():
     check('time .convert rejects 1e900000 seconds', (INVALID, 'invalid'), program_reply, cost / 'time' / '.convert', time_request)
 
 
+def test_enum():
+    money = S.ops(H / 'spec' / 'cost' / 'money')
+    plain = stat(MONEY, amount=1, currency='USD')
+    api = stat(MONEY, amount=1, currency='USD', basis='api')
+    for name, basis in (('cash', 'cash'), ('null', None)):
+        bad = stat(MONEY, amount=1, currency='USD', basis=basis)
+        for op, args in (('add', (bad, bad)), ('merge', ([bad],)), ('compare', (bad, bad))):
+            expect_error(f'money {op} refuses basis {name}', INVALID, 'invalid', getattr(money, op), *args, label='basis must be absent or one of "api"')
+    check('money accepts an absent basis', 'equal', money.compare, plain, plain)
+    check('money accepts basis api', 'equal', money.compare, api, api)
+    for name, field in (('on a number field', {'kind': 'counter', 'enum': ['a']}), ('with an empty list', {'kind': 'label', 'enum': []})):
+        expect_error(f'enum {name} is refused', INVALID, 'invalid', S.check_type, {'format': FORMAT, 'fields': {'x': field}}, label='enum')
+
+
 def test_claims():
     first, second = {'count': None}, {'count': 4}
     assessment = {'cost': {'event': {'z': {FORMAT: first}, 'a': {FORMAT: second}, 'other': {MONEY: {'amount': 2}}}, 'run': {FORMAT: {'count': 5}}}}
@@ -307,6 +321,7 @@ def main(argv):
     test_continuity(bound.t, bound)
     test_dispatch(folder, bound)
     test_hubs()
+    test_enum()
     test_claims()
     return OK
 

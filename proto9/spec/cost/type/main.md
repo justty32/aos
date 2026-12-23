@@ -15,7 +15,7 @@ A type's `readme.md` says what one unit means and how it is counted. `type.json`
 `type.json` is a JSON object. Only these top-level keys are allowed:
 
 - `format` (required): a name matching `^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+/v[0-9]+$`.
-- `fields` (required): a non-empty object mapping field names to field declarations. Each declaration has a `kind` from Kinds and may have a string `unit`. Only a label may have `"keep": true`. Only a number field may have `decimal`, an integer from 0 to 18.
+- `fields` (required): a non-empty object mapping field names to field declarations. Each declaration has a `kind` from Kinds and may have a string `unit`. Only a label may have `"keep": true`. Only a number field may have `decimal`, an integer from 0 to 18. Only a label may have `enum`, a non-empty list of distinct strings.
 - `compare`: `{"fields": [...]}`, a list of non-label field names.
 - `scalar`: `{"unit": "...", "sum": [...]}`, with a string `unit` and a list of non-label field names in `sum`.
 - `inputs`: an object mapping operations (`add`, `sub`, `merge`, `compare`, `scalar`, `convert`) to objects mapping input names to input declarations.
@@ -61,7 +61,7 @@ Kinds give the rules for `sub`, `add`, and `merge`. Each rule returns one stat. 
 
 ### Labels
 
-A label is a string or `null`. In the kind rules, unequal labels make the operation `invalid`, with `detail` naming the label. An absent label and a present label are unequal, even if the present label is `null`. A `keep` label cannot be dropped when merging by labels.
+A label is a string or `null`. In the kind rules, unequal labels make the operation `invalid`, with `detail` naming the label. An absent label and a present label are unequal, even if the present label is `null`. A `keep` label cannot be dropped when merging by labels. A label with `enum` may be absent; a present value outside the list, `null` included, is `invalid`.
 
 ### Null and absent
 

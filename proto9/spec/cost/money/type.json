@@ -3,7 +3,7 @@
   "fields": {
     "amount": {"kind": "counter", "decimal": 6},
     "currency": {"kind": "label", "keep": true},
-    "basis": {"kind": "label", "keep": true}
+    "basis": {"kind": "label", "keep": true, "enum": ["api"]}
   },
   "compare": {"fields": ["amount"]},
   "to": {

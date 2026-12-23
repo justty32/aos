@@ -27,6 +27,15 @@
     "reply": {"reason": "invalid"}
   },
   {
+    "op": "add",
+    "request": {
+      "a": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD", "basis": "cash"}},
+      "b": {"format": "cost.money/v1", "value": {"amount": 1, "currency": "USD", "basis": "cash"}}
+    },
+    "exit": 2,
+    "reply": {"reason": "invalid"}
+  },
+  {
     "op": "sub",
     "request": {
       "earlier": {"format": "cost.money/v1", "value": {"amount": 0.1, "currency": "USD"}},

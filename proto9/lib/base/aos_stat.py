@@ -7,160 +7,33 @@ import re
 import signal
 import subprocess
 
-KINDS = ('counter', 'gauge', 'peak', 'last', 'floor', 'label')
-OPS = ('add', 'sub', 'merge', 'compare', 'scalar', 'convert')
+from aos_stat_type import INVALID, OK, OPS, REASONS, UNANSWERED, Broken, OpError, has_keys, invalid, is_format, is_number, load, read_json
+from aos_stat_type import KINDS, check_type  # noqa: F401 (callers use them as aos_stat.X)
+
 ORDERS = ('smaller', 'equal', 'bigger', 'incomparable')
 PROGRAMS = tuple('.' + op for op in OPS)
 
-_OK, _UNANSWERED, _INVALID = 0, 1, 2
-_REASONS = {_UNANSWERED: ('missing', 'unsupported', 'no_conversion'), _INVALID: ('invalid',)}
-_FORMAT = re.compile(r'[a-z][a-z0-9_]*(\.[a-z0-9_]+)+/v[0-9]+')
 _AT = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{3})?Z')
 _ARGS = {'add': ('a', 'b'), 'sub': ('earlier', 'later'), 'merge': ('items',),
          'compare': ('a', 'b'), 'scalar': ('a',), 'convert': ('a', 'to')}
 _ABSENT = object()
-_INF = float('inf')
 _TIMEOUT = 5  # seconds
-
-
-class OpError(Exception):
-    """An operation refusal with a reason and optional missing paths, formats and detail."""
-
-    def __init__(self, reason, missing=None, frm=None, to=None, detail=None):
-        super().__init__(detail or reason)
-        self.reason = reason
-        self.missing = list(missing) if missing is not None else []
-        self.frm = frm
-        self.to = to
-        self.detail = detail
-        self.code = _INVALID if reason == 'invalid' else _UNANSWERED
-
-    def reply(self):
-        """Return the refusal as JSON, omitting unset keys and an empty missing list."""
-        reply = {'reason': self.reason}
-        if self.missing:
-            reply['missing'] = self.missing
-        for key, value in (('from', self.frm), ('to', self.to), ('detail', self.detail)):
-            if value is not None:
-                reply[key] = value
-        return reply
-
-
-class Broken(Exception):
-    """A cost-type program failed to give a protocol reply; detail explains why."""
-
-    def __init__(self, detail):
-        super().__init__(detail)
-        self.detail = detail
-
-
-def _invalid(detail):
-    raise OpError('invalid', detail=detail)
-
-
-def _keys(obj, required, optional=()):
-    return isinstance(obj, dict) and set(required) <= obj.keys() <= set(required) | set(optional)
-
-
-def _format(name):
-    return isinstance(name, str) and _FORMAT.fullmatch(name) is not None
-
-
-def _number(value):
-    return type(value) is int or (type(value) is float and -_INF < value < _INF)
-
-
-def _input_decls(decls, path):
-    if not isinstance(decls, dict):
-        _invalid(f'{path} must be an object')
-    for name, decl in decls.items():
-        if not (isinstance(name, str) and _keys(decl, ('required',), ('format',))
-                and type(decl['required']) is bool and isinstance(decl.get('format', ''), str)):
-            _invalid(f'{path}.{name} needs boolean required and may have a string format')
-
-
-def check_type(t):
-    """Validate descriptor t; return None or raise OpError invalid."""
-    if not _keys(t, ('format', 'fields'), ('compare', 'scalar', 'inputs', 'to')):
-        _invalid('type.json needs format and fields and allows only compare, scalar, inputs and to besides them')
-    if not _format(t['format']):
-        _invalid('format must be a dotted name followed by /v and a version number')
-    fields = t['fields']
-    if not isinstance(fields, dict) or not fields:
-        _invalid('fields must be a non-empty object')
-    for name, field in fields.items():
-        if not (isinstance(name, str) and _keys(field, ('kind',), ('unit', 'keep', 'decimal'))
-                and field['kind'] in KINDS):
-            _invalid(f'fields.{name} needs a valid kind and allows only unit, keep and decimal besides it')
-        label = field['kind'] == 'label'
-        if not isinstance(field.get('unit', ''), str):
-            _invalid(f'fields.{name}.unit must be a string')
-        if 'keep' in field and not (label and field['keep'] is True):
-            _invalid(f'fields.{name}.keep is allowed only as true on a label')
-        if 'decimal' in field and not (not label and type(field['decimal']) is int and 0 <= field['decimal'] <= 18):
-            _invalid(f'fields.{name}.decimal needs an integer in 0..18 on a non-label field')
-    for op, names in (('compare', ('fields',)), ('scalar', ('sum', 'unit'))):
-        if op not in t:
-            continue
-        rule, key = t[op], names[0]
-        if not _keys(rule, names) or not isinstance(rule.get('unit', ''), str):
-            _invalid(f'{op} must declare {", ".join(names)}; unit, if required, is a string')
-        if not isinstance(rule[key], list) or any(
-            not isinstance(name, str) or name not in fields or fields[name]['kind'] == 'label' for name in rule[key]
-        ):
-            _invalid(f'{op}.{key} must list non-label fields')
-    for key in ('inputs', 'to'):
-        if not isinstance(t.get(key, {}), dict):
-            _invalid(f'{key} must be an object')
-    for op, decls in t.get('inputs', {}).items():
-        if op not in OPS:
-            _invalid(f'inputs.{op} is not a cost operation')
-        _input_decls(decls, f'inputs.{op}')
-    for target, rule in t.get('to', {}).items():
-        if not _format(target) or not _keys(rule, (), ('inputs',)):
-            _invalid(f'to.{target} must name a target format and allow only inputs')
-        _input_decls(rule.get('inputs', {}), f'to.{target}.inputs')
-
-
-def _read_float(text):
-    value = float(text)
-    if not _number(value):
-        raise ValueError('number is out of range')
-    return value
-
-
-def _reject_constant(text):
-    raise ValueError(f'{text} is not a JSON number')
-
-
-def _read_json(text):
-    return json.loads(text, parse_float=_read_float, parse_constant=_reject_constant)
-
-
-def load(type_dir):
-    """Read and return validated type.json from type_dir, or raise OpError invalid."""
-    path = os.path.join(type_dir, 'type.json')
-    try:
-        with open(path, encoding='utf-8') as stream:
-            t = _read_json(stream.read())
-    except (OSError, ValueError, RecursionError) as exc:
-        raise OpError('invalid', detail=f'{path}: cannot read JSON ({exc})') from exc
-    check_type(t)
-    return t
 
 
 def check(t, stat):
     """Check a stat against validated descriptor t; return None or raise OpError invalid."""
     if not isinstance(stat, dict) or stat.get('format') != t['format']:
-        _invalid(f'stat must have format {t["format"]}')
+        invalid(f'stat must have format {t["format"]}')
     value = stat.get('value')
     if not isinstance(value, dict):
-        _invalid('stat.value must be an object')
+        invalid('stat.value must be an object')
     for name, field in t['fields'].items():
         entry = value.get(name)
         label = field['kind'] == 'label'
-        if entry is not None and not (isinstance(entry, str) if label else _number(entry)):
-            _invalid(f'stat.value.{name} must be a {"string" if label else "number"} or null')
+        if entry is not None and not (isinstance(entry, str) if label else is_number(entry)):
+            invalid(f'stat.value.{name} must be a {"string" if label else "number"} or null')
+        if 'enum' in field and name in value and entry not in field['enum']:
+            invalid(f'stat.value.{name} must be absent or one of {", ".join(map(json.dumps, field["enum"]))}')
 
 
 def _decimal(value):
@@ -193,8 +66,8 @@ def _arithmetic(op, values, places, path):
                 result = float(_calculate(op, values).quantize(decimal.Decimal(f'1e-{places}')))
     except (OverflowError, decimal.DecimalException) as exc:
         raise OpError('invalid', detail=f'{path}: result is out of range') from exc
-    if not _number(result):
-        _invalid(f'{path}: result is not a finite number')
+    if not is_number(result):
+        invalid(f'{path}: result is not a finite number')
     return result
 
 
@@ -209,7 +82,7 @@ def _combine(t, op, items):
             continue
         if kind == 'label':
             if any(entry != entries[0] for entry in entries[1:]):
-                _invalid(f'label {name} must be equal in all operands')
+                invalid(f'label {name} must be equal in all operands')
             value[name] = entries[0]
         elif any(entry is _ABSENT or entry is None for entry in entries):
             value[name] = None
@@ -221,9 +94,9 @@ def _combine(t, op, items):
 
 def _check_items(t, items, allow_empty=False):
     if not isinstance(items, list):
-        _invalid('items must be an array of stats')
+        invalid('items must be an array of stats')
     if not items and not allow_empty:
-        _invalid('merge needs at least one stat')
+        invalid('merge needs at least one stat')
     for item in items:
         check(t, item)
 
@@ -253,11 +126,11 @@ def merge_by(t, items, by):
     _check_items(t, items, allow_empty=True)
     labels = {name for name, field in t['fields'].items() if field['kind'] == 'label'}
     if not isinstance(by, (list, tuple)) or any(not isinstance(name, str) or name not in labels for name in by):
-        _invalid('by must list label fields')
+        invalid('by must list label fields')
     drop = labels.difference(by)
     for name, field in t['fields'].items():
         if name in drop and field.get('keep'):
-            _invalid(f'label {name} must be kept in by')
+            invalid(f'label {name} must be kept in by')
     groups = {}
     for item in items:
         value = item['value']
@@ -270,7 +143,7 @@ def merge_by(t, items, by):
 def _check_inputs(t, op, inputs, target=None):
     inputs = {} if inputs is None else inputs
     if not isinstance(inputs, dict):
-        _invalid('inputs must be an object')
+        invalid('inputs must be an object')
     decls = list(t.get('inputs', {}).get(op, {}).items())
     if op == 'convert':
         decls += list(t['to'][target].get('inputs', {}).items())
@@ -280,9 +153,9 @@ def _check_inputs(t, op, inputs, target=None):
     for name, decl in decls:
         if 'format' in decl and name in inputs:
             reading = inputs[name]
-            if not (_keys(reading, ('format', 'value')) and reading['format'] == decl['format']
+            if not (has_keys(reading, ('format', 'value')) and reading['format'] == decl['format']
                     and isinstance(reading['value'], dict)):
-                _invalid(f'inputs.{name} must have format {decl["format"]} and an object value')
+                invalid(f'inputs.{name} must have format {decl["format"]} and an object value')
     return inputs
 
 
@@ -346,10 +219,10 @@ def _at_key(at):
 def diff(t, earlier, later, sub_fn=None):
     """Return a diff via sub or sub_fn, None on a continuity break, or raise an operand or sub failure."""
     for snap in (earlier, later):
-        if not (isinstance(snap, dict) and _format(snap.get('format')) and isinstance(snap.get('value'), dict)):
-            _invalid('snapshots need a format and an object value')
+        if not (isinstance(snap, dict) and is_format(snap.get('format')) and isinstance(snap.get('value'), dict)):
+            invalid('snapshots need a format and an object value')
         if not all(isinstance(snap.get(k), str) for k in ('series', 'epoch', 'at')) or not _AT.fullmatch(snap['at']):
-            _invalid('snapshots need string series and epoch and a UTC at time')
+            invalid('snapshots need string series and epoch and a UTC at time')
     if earlier['format'] != later['format']:
         return None
     for snap in (earlier, later):
@@ -376,7 +249,7 @@ def diff(t, earlier, later, sub_fn=None):
 
 
 def _refuse(name, code, reply):
-    if not (_keys(reply, ('reason',), ('missing', 'from', 'to', 'detail')) and reply['reason'] in _REASONS[code]
+    if not (has_keys(reply, ('reason',), ('missing', 'from', 'to', 'detail')) and reply['reason'] in REASONS[code]
             and all(isinstance(reply.get(key, ''), str) for key in ('from', 'to', 'detail'))):
         raise Broken(f'{name}: invalid refusal reply for exit {code}')
     missing = reply.get('missing', [])
@@ -388,22 +261,22 @@ def _refuse(name, code, reply):
 def _program_reply(t, op, target, code, reply, name):
     if not isinstance(reply, dict):
         raise Broken(f'{name}: stdout must be one JSON object')
-    if code != _OK:
+    if code != OK:
         _refuse(name, code, reply)
     if op == 'compare':
-        if _keys(reply, ('order',)) and reply['order'] in ORDERS:
+        if has_keys(reply, ('order',)) and reply['order'] in ORDERS:
             return reply['order']
     elif op == 'scalar':
-        if _keys(reply, ('number', 'unit')) and _number(reply['number']) and isinstance(reply['unit'], str):
+        if has_keys(reply, ('number', 'unit')) and is_number(reply['number']) and isinstance(reply['unit'], str):
             return reply
-    elif (_keys(reply, ('format', 'value')) and reply['format'] == (target if op == 'convert' else t['format'])
+    elif (has_keys(reply, ('format', 'value')) and reply['format'] == (target if op == 'convert' else t['format'])
           and isinstance(reply['value'], dict)):
         if reply['format'] == t['format']:
             try:
                 check(t, reply)
             except OpError as exc:
                 raise Broken(f'{name}: {exc.detail}') from exc
-        elif any(v is not None and not isinstance(v, str) and not _number(v) for v in reply['value'].values()):
+        elif any(v is not None and not isinstance(v, str) and not is_number(v) for v in reply['value'].values()):
             raise Broken(f'{name}: converted fields must be strings, numbers or null')
         return reply
     raise Broken(f'{name}: invalid success reply for {op}')
@@ -430,10 +303,10 @@ def _run(bound, op, path, request):
         code = proc.returncode
     except (OSError, ValueError) as exc:
         raise Broken(f'{name}: cannot run program ({exc})') from exc
-    if code != _OK and code not in _REASONS:
+    if code != OK and code not in REASONS:
         raise Broken(f'{name}: unexpected exit {code}')
     try:
-        reply = _read_json(stdout.decode('utf-8'))
+        reply = read_json(stdout.decode('utf-8'))
     except (ValueError, RecursionError) as exc:
         raise Broken(f'{name}: stdout is not one JSON object ({exc})') from exc
     return _program_reply(bound.t, op, request.get('to'), code, reply, name)
@@ -456,7 +329,7 @@ class Bound:
             a, target = operands
             check(t, a)
             if not isinstance(target, str):
-                _invalid('to must be a format string')
+                invalid('to must be a format string')
             if target not in t.get('to', {}):
                 raise OpError('no_conversion', frm=t['format'], to=target)
         else:
@@ -510,13 +383,13 @@ def ops(type_dir, timeout=_TIMEOUT):
 
 
 def _sample_request(sample):
-    if not _keys(sample, ('op', 'request', 'exit', 'reply'), ('note',)) or sample['op'] not in OPS:
-        _invalid('sample must name an operation, request, exit and reply')
+    if not has_keys(sample, ('op', 'request', 'exit', 'reply'), ('note',)) or sample['op'] not in OPS:
+        invalid('sample must name an operation, request, exit and reply')
     op, request, code, reply = (sample[k] for k in ('op', 'request', 'exit', 'reply'))
-    if type(code) is not int or code not in (_OK, _UNANSWERED, _INVALID) or not isinstance(reply, dict):
-        _invalid('sample needs exit 0, 1 or 2 and an object reply')
-    if not _keys(request, _ARGS[op], ('inputs',)):
-        _invalid(f'{op} request needs {", ".join(_ARGS[op])} and may include inputs')
+    if type(code) is not int or code not in (OK, UNANSWERED, INVALID) or not isinstance(reply, dict):
+        invalid('sample needs exit 0, 1 or 2 and an object reply')
+    if not has_keys(request, _ARGS[op], ('inputs',)):
+        invalid(f'{op} request needs {", ".join(_ARGS[op])} and may include inputs')
     return op, request
 
 
@@ -540,7 +413,7 @@ def run_sample(bound, sample):
         reply = getattr(bound, op)(**request)
         if op == 'compare':
             reply = {'order': reply}
-        code = _OK
+        code = OK
     except OpError as exc:
         code, reply = exc.code, exc.reply()
     except Broken as exc:
@@ -548,7 +421,7 @@ def run_sample(bound, sample):
     if code != sample['exit']:
         return f'{op}: expected exit {sample["exit"]}, got {code}'
     expected = sample['reply']
-    actual = reply if code == _OK else {k: reply[k] for k in expected if k in reply}
+    actual = reply if code == OK else {k: reply[k] for k in expected if k in reply}
     return '' if _json_equal(expected, actual) else f'{op}: expected {expected!r}, got {reply!r}'
 
 
