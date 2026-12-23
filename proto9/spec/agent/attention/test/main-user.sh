@@ -50,8 +50,9 @@ head,tail=map(str.strip,pathlib.Path(sys.argv[1]).read_text().split("\n---\n"))
 rows=list(map(json.loads,sys.stdin))
 assert head and tail
 for r,s in zip(rows,sys.argv[2:]):
-    text=r["text"].strip()
+    text,_,more=r["text"].strip().rpartition("\n\n")
     assert text.startswith(head) and text.endswith(tail) and text[len(head):-len(tail)].strip()==s, r
+    assert "attention ask" in more and "user_ask" in more, r
 ' "$AT2_HOME/lib/agent/butler/confirm.txt" "$words" 'Fixture correction.' <<< "$out" || fail 'answer words missing between fixed confirm text'
 
 rec='"options":[{"key":"a","text":"Pick a","then":"First"},{"key":"b","text":"Pick b","then":"Second"}],"recommend":"b"'
@@ -67,5 +68,5 @@ state_is "$unseen" queued
 expect 0 a drop "$unseen" 'Not this time.'
 expect 1 a listen -t .12 "$unseen"; [[ ${out%%$'\n'*} == "$AT2_DROPPED: Not this time." ]] || fail 'listen lost drop reason'
 expect 0 m "$AT2_PEER" ls --in --topic attention -a -j
-expr='sum(r["attention"]=="dropped" and r["item"]==sys.argv[2] and "Not this time." in r["text"] for r in d)==1'
+expr='sum(r["attention"]=="dropped" and r["item"]==sys.argv[2] and "Not this time." in r["text"] and "user_ask" not in r["text"] for r in d)==1'
 rows_test "$expr" "$unseen" <<< "$out" || fail 'drop notice missing'

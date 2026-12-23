@@ -24,6 +24,7 @@ A letter to U is copied to B by a hook outside attention (a notify hook on `new_
 | Reads the copy and writes nothing | The letter is not queued: B judged it not for the user. It stays in the mailbox |
 | Has not read the copy when the wait ends, or is not running | The original becomes the item, marked `unscreened` |
 
+- A reply that becomes a notice (see "Letters are passed on" in [as-attention.md](as-attention.md)) does not wait, also when it comes from B: it is queued at once, is not marked `unscreened`, and stays when B writes nothing. A note B writes about its copy takes the notice's place while the notice is still queued; after that the note is an item of its own.
 - A letter from B with `topic` `butler` whose `re` matches no copy is a note of B's own and becomes an item of its own.
 - A letter from anybody else that calls itself a note (`topic` `butler`) is an ordinary letter: it waits for B like any other.
 - A note's title may begin with a mark that says what it is; the standard's `note_marks` maps each mark to one of: `decide` (an ask), `high` (an urgent ask), `note` (a note), `suspect`, `unsure` (kept as marks on the item). A note with no known mark is a note.

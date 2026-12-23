@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+# Read-only checks of the node AOS_OBJ against the attention page main-user (user-state), one line a check.
+# "Which node carries it" is the probe: X lists the extension and "attention status" exits 0; the other checks need it.
+# "user-state": the first line of status gives it (afk when the file is absent); the file, and the line "agent status"
+# adds once it was ever set. Positive control of a set file: agent-att-q.
+import json
+import os
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+STATES = ('afk', 'back')
+
+
+def req(*words):
+    p = subprocess.run(['aos', 'req', OBJ, *words], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def read(path):
+    try:
+        with open(path, encoding='utf-8') as fh:
+            d = json.load(fh)
+    except (OSError, ValueError, RecursionError):
+        return None
+    return d if isinstance(d, dict) and d.get('state') in STATES else None
+
+
+def first_line(path):
+    line = req('attention', 'status')[1].split('\n')[0]
+    if not os.path.exists(path):
+        return line.startswith('user-state afk')
+    d = read(path)
+    return d is not None and line.startswith(f'user-state {d["state"]}')
+
+
+def the_file(path):
+    n = sum(1 for x in req('agent', 'status')[1].split('\n') if x.startswith('user-state '))
+    if not os.path.exists(path):
+        return n == 0
+    d = read(path)
+    return n == 1 and d is not None and all(isinstance(d.get(k, ''), str) for k in ('since', 'note', 'by'))
+
+
+def main():
+    rc, out = req('ext', 'ls') if OBJ else (1, '')
+    carried = 'attention' in out.split('\n') and req('attention', 'status')[0] == 0
+    if not report('Which node carries it', carried):
+        return 1
+    path = os.path.join(OBJ, 'user-state.json')
+    ok = report('user-state, the first line of status', first_line(path))
+    ok = report('user-state, the file and agent status', the_file(path)) and ok
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

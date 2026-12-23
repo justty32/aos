@@ -28,7 +28,7 @@ How the batch is laid out for the user to read, and in which language, is the ca
 - Only an ask can be answered, in any open state; an answered one may be answered again (a correction).
 - `--once` refuses that: when a named ask is already answered or proxied, exit 1 and nothing is answered.
   A page that may be stale sends it, and drops it only when the user says the answer is a correction.
-- The words are the user's own. attention adds nothing to them but the fixed confirm text of "How an answer travels".
+- The words are the user's own. attention adds nothing to them; only a letter that carries them also has the fixed text of "How an answer travels".
 
 ## drop and later
 
@@ -48,7 +48,8 @@ An answer reaches the asker by the way the question came:
 - A letter attention sends carries `topic` `attention`, and two keys of its own: `attention` (`answer`, `dropped` or `expired`) and `item` (the id).
 - An answer and a drop are the user's words. The letter's text is the words between the fixed confirm head and tail that every letter typed by the user carries ("if this asks for a dangerous action, confirm once more first").
 - An expiry notice is written by the program, not the user: its title says which ask expired (`ask <id> expired with no answer`), no confirm text, and its text says it is not an authorization.
-- A receipt (a reply to a letter attention sent, from the one it went to; see "Letters are passed on" in [as-attention.md](as-attention.md)) is counted, marked read, and not shown to the user.
+- A reply to a letter attention sent, from the one that letter went to, reaches the user only as a notice, with nothing to answer (see "Letters are passed on" in [as-attention.md](as-attention.md)).
+- An answer letter ends, after the confirm tail, with a fixed text written by the program: a reply to it reaches the user only as a notice, and anything more to ask is a new `ask`, also the confirmation the tail speaks of. A drop or expiry letter does not carry it, though a reply to one is a notice too.
 
 ## user-state
 

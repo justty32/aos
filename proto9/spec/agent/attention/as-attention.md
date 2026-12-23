@@ -22,12 +22,12 @@ One-shot agents cannot carry it (they have no endpoint).
 
 While attention is carried, a notify hook `mail_to_user` is on `new_mail`. Every letter that arrives in X's mailbox becomes one item, so a letter does not get around the queue:
 
-Every letter that arrives becomes an ask of kind `open`, except a receipt: a reply (its `re` names a letter attention sent) from the one that letter went to. A receipt is counted, marked read and not shown. Nothing in the title is read. A sender who wants an ask with options, a kind or a deadline calls `attention ask` (or the `user_ask` tool); to only tell the user something, `attention notify` (or `user_notify`).
+Every letter that arrives becomes an ask of kind `open`, except a reply to a letter attention sent: its `re` names that letter, and it comes from the one that letter went to. Such a reply becomes a notice: a `notify` of level `normal`, which the user sees and does not answer. Nothing in the title or the text is read, so a question in such a reply is shown as a notice too. A sender who wants an answer calls `attention ask` (or the `user_ask` tool), also to ask further about an answer; to only tell the user something, `attention notify` (or `user_notify`).
 
-- The letter itself is not changed, moved or marked read. The item names its number, so the user can read the original in the mailbox.
+- Passing a letter on does not change, move or mark it read. The item names its number, so the user can read the original in the mailbox.
 - A letter is never rejected: the sender did not call attention and cannot be answered with exit 2. What breaks the standard is marked on the item instead. A letter not in the user's language is shown as one line (who, which letter), never as its text.
-- The item counts on the sender's account like one sent with `ask`.
-- Answering the item replies to the letter and marks it read (see "How an answer travels" in main-user).
+- The item counts on the sender's account like one sent with `ask`, or with `notify` for a notice.
+- Answering the item replies to the letter and marks it read (see "How an answer travels" in main-user). The letter behind a notice is marked read when the notice is shown; one that expires unseen leaves its letter unread.
 - Letters already in the mailbox when attention is put on stay as they are: only letters arriving after that are passed on.
 
 ## Spoken rounds are passed on

@@ -1,10 +1,10 @@
 # attention_fwd.py: what reaches the user by the old ways, turned into items: letters, spoken rounds, and the butler's notes about them.
 # "Letters are passed on", "Spoken rounds are passed on", "With a butler" in aos-spec/agent/attention. The two hooks
 # (mail_to_user, talk_to_user) call "attention forward mail|talk" with their event on stdin; the work is here, in the
-# agent's own process, where the mailbox is. A letter is never changed, moved or marked read here. With a butler named
+# agent's own process, where the mailbox is. A letter is never changed or moved here, nor marked read when it comes in. With a butler named
 # in conf.json, a letter waits for the butler's note about it (found by the note's "re", never by its words) and comes
 # in by itself, marked unscreened, when the butler is not running or has not read its copy within the wait. No word of a
-# title is read: a letter is an open ask, except a receipt (a reply from the one a letter of ours went to), which is only counted.
+# title or text is read: a letter is an open ask, except a reply to a letter of ours from the one it went to, which is a notice (notify).
 import json
 import os
 
@@ -92,15 +92,18 @@ def make(A, typ, kind, frm, doc, src, level='normal', **more):
     return it
 
 
-def is_receipt(A, l):
-    """A reply ("re") to a letter attention sent, from the one that letter went to (the asker of its item): "got it", not an ask."""
+def is_reply(A, l):
+    """A reply ("re") to a letter attention sent, from the one that letter went to: a notice for the user, not an ask."""
     sent = A.store.state['sent'].get(str(l.get('re')))
     it = A.store.get(sent) if sent else None
-    return it is not None and l.get('from') == queue.who(it)
+    if it is None:
+        return False
+    passed_on = (it.get('src') or {}).get('kind') in ('mail', 'note')      # answered to who(it); an ask's letters go to its "from"
+    return l.get('from') == (queue.who(it) if passed_on else it.get('from'))
 
 
-def letter_item(A, n, l, unscreened):
-    typ, kind = 'ask', 'open'      # nothing in the title is read: every letter passed on is an open ask
+def letter_item(A, n, l, unscreened, notice=False):
+    typ, kind = ('notify', None) if notice else ('ask', 'open')      # nothing in the title is read
     doc = {'title': L.one_line(str(l.get('title') or ''), 200)}
     if isinstance(l.get('text'), str) and l['text'].strip():
         doc['text'] = l['text'].strip()
@@ -172,10 +175,8 @@ def mail(A, stdin, out):
         l = A.host.mail_letter(n)
         if l is None:
             continue
-        if is_receipt(A, l):
-            done[str(n)] = 'receipt'      # "got it" to a letter of ours: counted, not shown
-            A.host.mail_seen(n)
-            A.store.ledger('receipt', n=n, **{'from': l.get('from')})
+        if is_reply(A, l):      # first: queued at once, butler or not; the letter is read when the notice is shown
+            done[str(n)] = letter_item(A, n, l, False, notice=True)['id']
         elif c['butler'] and l.get('from') == c['butler'] and l.get('topic') == NOTE_TOPIC:
             done[str(n)] = note(A, n, l, c)
         elif c['butler'] and running(c['butler']) and l.get('from') != c['butler']:
@@ -274,7 +275,9 @@ def sweep(A):
             it.update(state='answered', answer={'at': ts(), 'text': None, 'via': 'hu'}, ended=ts())
             A.store.put(it)
             A.store.ledger('answer', id=it['id'], kind=it.get('kind'), via='hu')
-        if src.get('kind') == 'mail' and it['state'] == 'queued' and A.host.mail_read(src['n']):
+        if src.get('kind') == 'mail' and it['state'] == 'queued' and not it.get('letter_read') and A.host.mail_read(src['n']):
             it.update(state='shown', shown={'at': ts(), 'via': 'mailbox'})
+            if it['type'] == 'notify':      # done; "letter_read" keeps a later "later" from being undone by the next sweep
+                it.update(ended=ts(), letter_read=True)
             A.store.put(it)
     A.store.save_state()

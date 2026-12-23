@@ -20,13 +20,14 @@ Spec: `spec/agent/attention/main.md#/ask and notify`
 ## answer
 
 It comes as a letter from U with topic `attention`, and through `listen`. Only that letter, with the confirm text around the words, is the user's answer.
+A reply to that letter is only shown to the user as a notice, with nothing to answer. To ask anything more, a confirmation too, send a new `ask`.
 Answering again is a correction; a page that may be stale sends `answer --once` to refuse an already answered or proxied ask (exit 1, nothing answered).
 Spec: `spec/agent/attention/main-user.md#/How an answer travels`
 Spec: `spec/agent/attention/main-user.md#/answer`
 
 ## old ways
 
-A letter to U and words spoken to U still arrive: they are passed on to the same queue. They cannot be rejected, so mistakes in them cost the user; use `ask`.
+A letter to U and words spoken to U still arrive: they are passed on to the same queue (a reply to a letter from attention as a notice). They cannot be rejected, so mistakes in them cost the user; use `ask`.
 Spec: `spec/agent/attention/as-attention.md#/Letters are passed on`
 
 # req

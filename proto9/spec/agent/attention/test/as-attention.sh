@@ -47,6 +47,20 @@ expect 0 m "$AT2_PEER" ls --in --topic attention -a -j
 expr='len(d)==1 and str(d[0]["re"])==sys.argv[2] and d[0]["item"]==sys.argv[3] and d[0]["attention"]=="answer"'
 rows_test "$expr" "$original" "$ask" <<< "$out" || fail 'answer was not a reply'
 
+answer_n=$(python3 -c 'import json,sys; print(json.loads(sys.stdin.readline())["n"])' <<< "$out") || fail 'answer has no number'
+expect 0 m "$AT2_PEER" send --re "$answer_n" 'Fixture: and what about b?' <<< 'Fixture follow-up.'
+expr='[(r["type"],r["level"]) for r in d if r["doc"]["title"]=="Fixture: and what about b?"] == [("notify","normal")]'
+for ((i=0; i<16; i++)); do a ls -j | rows_test "$expr" 2>/dev/null && break; sleep .05; done
+expect 0 a ls -j
+rows_test "$expr" <<< "$out" || fail 'a reply to the answer did not become a notice'
+reply_n=$(python3 -c 'import json,sys
+print(next(r["src"]["n"] for r in map(json.loads,sys.stdin) if r["type"]=="notify"))' <<< "$out") || fail 'notice has no letter number'
+expect 0 m "$AT2_U" ls --in --new -a -j
+rows_test 'any(str(r["n"])==sys.argv[2] for r in d)' "$reply_n" <<< "$out" || fail 'the reply was read before its notice was shown'
+expect 0 a next --via "$tag" -j
+expect 0 m "$AT2_U" ls --in -a -j
+rows_test 'any(str(r["n"])==sys.argv[2] and r["seen"] is True for r in d)' "$reply_n" <<< "$out" || fail 'shown notice left its letter unread'
+
 expect 0 a ls --state all -j; before=$out
 expect 0 tool user_ask <<< '{"item":{"title":"Tool fixture question"},"check":true}'; first=${out%%$'\n'*}
 expect 0 a ls --state all -j; [[ $out == "$before" ]] || fail 'tool check queued an item'

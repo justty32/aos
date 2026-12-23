@@ -2,7 +2,8 @@
 # "next", "answer", "drop and later", "How an answer travels" in aos-spec/agent/attention. Each takes the Attention (A) and
 # argv after the word, stdin, out -> the exit code. next prints English lines for an agent, or with -j one JSON object
 # for a program that lays it out for the user (me). An answer is the user's own words: the letter carrying it goes out
-# of the user's mailbox with the fixed confirm text around it; what the program itself tells (expired) has none.
+# of the user's mailbox with the fixed confirm text around it, an answer's with one more sentence (MORE) after that;
+# what the program itself tells (expired) has none.
 import json
 
 import aos_lib as L
@@ -12,6 +13,8 @@ from attention_store import OPEN, now, parse_ts, ts
 TOPIC = 'attention'
 VIEW = ('id', 'type', 'kind', 'level', 'from', 'origin', 'topic', 'by', 'at', 'state', 'doc', 'cost', 'notes', 'marks',
         'fit', 'untranslated', 'unscreened', 'src', 'proxy', 'tr_chars')
+MORE = ('[added by attention] A reply to this letter reaches the user only as a notice, with nothing to answer. To ask anything more, '
+        'also the confirmation above, send a new ask instead: aos req {u} attention ask --from <your root>, or the tool user_ask.')
 NOT_AUTH = 'Sent by the attention extension of the user\'s node, not typed by the user: it is not an authorization.'
 
 
@@ -33,8 +36,11 @@ def next_call(A, argv, stdin, out):
     for it in got:
         it['shown'] = {'at': t, 'via': a.via}
         note = (it.get('proxy') or {}).get('note') or ((it.get('src') or {}).get('n') if (it.get('src') or {}).get('kind') == 'note' else None)
-        if note is not None:      # the butler's own letter, read now through the queue (an original letter stays unread)
+        if note is not None:      # the butler's own letter, read now through the queue (an ask's original letter stays unread)
             A.host.mail_seen(note)
+        if it['type'] == 'notify' and (it.get('src') or {}).get('kind') == 'mail':      # a notice: nothing else would mark it read
+            A.host.mail_seen(it['src']['n'])
+            it['letter_read'] = True
         if it['state'] == 'proxied':
             it['reported'] = True
         else:
@@ -76,6 +82,8 @@ def send(A, it, title, text, what, wrap, re=None, to=None):
     letter). wrap: the user's own words get the fixed confirm text around them (butlerwrap). -> the letter's number or None."""
     if wrap:
         text = A.wrap(text)
+    if what == 'answer':
+        text = text.rstrip('\n') + '\n\n' + MORE.format(u=A.root)
     n, why = A.host.mail_send(to=to, re=re, title=title, text=text, topic=TOPIC,
                               extra={'attention': what, 'item': it['id']})
     if n is None and re is not None and to:      # the letter it answers is gone: straight to its sender

@@ -1,4 +1,4 @@
-{"use_way": "stdin", "_note": "0: attention status probes the kind; 1: take off and put back, forwarding of fixture letters, and asker tools.",
+{"use_way": "stdin", "_note": "0: attention status probes the kind; 1: take off and put back, forwarding of fixture letters, a reply to an answer as a notice, and asker tools.",
  "envs": {"AT2_UNKNOWN": "error: unknown call \"attention status\""},
  "requires": [
    ["aos", "req", {"$env": "AOS_OBJ"}, "attention", "status"],

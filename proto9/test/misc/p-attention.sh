@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-attention.sh: checks a proxied ask stays open (rm, drop, expire, waiting, prune) and a broken standard.json does not lose a letter or spoken round.
+# p-attention.sh: checks proxied asks stay open, a broken standard.json loses nothing, a reply becomes a notice and an answer says so.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init attention "$1" "$2"
 rm -rf "$W"; mkdir -p "$W"
@@ -7,24 +7,27 @@ trap 'rm -rf "$W/node"' EXIT
 cat > "$W/t.py" <<'PY'
 import io, json, os, sys, time
 H, W = sys.argv[1], sys.argv[2]
-for d in ('agent', 'agent/attention', 'base', 'llm', 'proc'):
+for d in ('agent', 'agent/attention', 'agent/butler', 'base', 'llm', 'proc'):
     sys.path.insert(0, os.path.join(H, 'lib', d))
 sys.path.insert(0, os.path.join(H, 'lib'))
 import attention_core as C
 import attention_store as S
 
 class Host:
+    sending = False
     def __init__(self, root):
-        self.root = root; self.rows = {}; self.parked = set()
+        self.root = root; self.rows = {}; self.parked = set(); self.seen = set(); self.sent = []
     def stopping(self): return True      # the sweep thread ends at once
     def mail_letter(self, n): return self.rows.get(n)
     def mail_unread(self): return []
-    def mail_seen(self, n): pass
-    def mail_read(self, n): return False
+    def mail_seen(self, n): self.seen.add(n)
+    def mail_read(self, n): return n in self.seen
     def talk_round(self, ids): return [{'from': '/x/asker', 'text': 'please decide the thing'}]
     def parked_ids(self): return set(self.parked)
     def req(self, *a): return 1, ''
-    def mail_send(self, *a, **k): return None, 'no'
+    def mail_send(self, **k):
+        if not self.sending: return None, 'no'
+        self.sent.append(k); return 100 + len(self.sent), None
 
 class Buf:
     s = ''
@@ -62,14 +65,69 @@ rc, o = call('forward', 'mail', stdin=json.dumps({'letters': [{'n': 7}]}).encode
 r(rc == 0 and '7' in A.store.state['mail'], 'forward mail with a broken standard queues the letter')
 r(A.store.get(A.store.state['mail']['7'])['kind'] == 'open', 'a letter with any title becomes an open ask')
 A.store.state['sent']['30'] = 'u3'      # a letter attention sent for u3, whose asker is /x/asker
-A.host.rows[31] = {'from': '/x/asker', 'title': 'got it', 'text': '', 're': 30, 'topic': None}
-A.host.rows[32] = {'from': '/x/other', 'title': 'got it', 'text': '', 're': 30, 'topic': None}
-rc, o = call('forward', 'mail', stdin=json.dumps({'letters': [{'n': 31}, {'n': 32}]}).encode())
-r(A.store.state['mail'].get('31') == 'receipt', 'a reply from the asker to a letter attention sent is a receipt')
-r(A.store.state['mail'].get('32') not in (None, 'receipt'), 'a reply from someone else to a letter attention sent is shown as an ask')
 A.host.parked = {'m1'}
 rc, o = call('forward', 'talk', stdin=json.dumps({'ids': ['m1']}).encode())
 r(rc == 0 and any((x.get('src') or {}).get('kind') == 'talk' for x in A.store.all()), 'forward talk with a broken standard queues the round')
+os.remove(os.path.join(A.folder, 'standard.json'))      # the replies below are read with the shipped one
+A.store.state['next'] = 20      # past the ids mk() wrote by hand
+def arrive(*ns):
+    call('forward', 'mail', stdin=json.dumps({'letters': [{'n': n} for n in ns]}).encode())
+    return [A.store.get(A.store.state['mail'].get(str(n))) for n in ns]
+def reply(n, re_, frm='/x/asker'):
+    A.host.rows[n] = {'from': frm, 'title': 'and what about b?', 'text': '', 're': re_, 'topic': None}
+    return arrive(n)[0]
+asks = lambda: attention_queue.counts(A.store)['asks']
+import attention_queue
+before = asks()
+it = reply(31, 30)
+r((it['type'], it['level'], it['state'], it['doc']['title']) == ('notify', 'normal', 'queued', 'and what about b?'),
+  'a reply from the asker, a question too, is a queued notify of level normal')
+r(asks() == before and 31 not in A.host.seen, 'it is not counted as an ask and its letter is unread')
+r(reply(32, 30, '/x/other')['type'] == 'ask', 'a reply from someone else to a letter attention sent is an ask')
+call('next', '--via', 'terminal', '--more', '-j')
+it = A.store.get(it['id'])
+r(31 in A.host.seen and it['state'] == 'shown' and it.get('ended'), 'next shows the notice and marks its letter read')
+call('later', it['id'])
+A.sweep()
+r(A.store.get(it['id'])['state'] == 'queued', 'a notice put off stays queued although its letter is read')
+it = reply(33, 30)
+A.host.seen.add(33)
+A.sweep()
+it = A.store.get(it['id'])
+r(it['state'] == 'shown' and it.get('ended'), 'a notice whose letter was read in the mailbox is shown and ended')
+A.host.sending = True
+def answered(words):
+    n = len(A.host.sent)
+    call('answer', 'a1', words)
+    return A.host.sent[n]['text']
+mk('a1', state='queued', proxy=None)
+more = ('[added by attention] A reply to this letter reaches the user only as a notice, with nothing to answer. To ask anything more, '
+        f'also the confirmation above, send a new ask instead: aos req {root} attention ask --from <your root>, or the tool user_ask.')
+import butlerwrap
+tail = butlerwrap.parts()[1]
+for words, name in (('yes', 'an answer'), ('no, yes', 'a correction')):
+    text = answered(words)
+    r(text.count('[added by attention]') == 1 and text.endswith(tail + '\n\n' + more), name + ' letter ends with the tail, then the sentence once')
+mk('a2', state='queued', proxy=None)
+call('drop', 'a2', 'no')
+r(A.host.sent[-1]['extra']['attention'] == 'dropped' and '[added by' not in A.host.sent[-1]['text'], 'a dropped letter has no such sentence')
+r(reply(34, 100 + len(A.host.sent))['type'] == 'notify', 'a reply to a dropped letter is a notice too')
+# with a butler that runs
+b = os.path.join(W, 'butler'); os.makedirs(b)
+open(os.path.join(b, 'state'), 'w').write('running\n')
+json.dump({'butler': b, 'copies': os.path.join(W, 'copies.jsonl')}, open(os.path.join(A.folder, 'conf.json'), 'w'))
+it = reply(35, 30)
+r(it is not None and it['type'] == 'notify' and not it.get('unscreened') and '35' not in A.store.state['held'],
+  'with a running butler a reply is not held and not unscreened')
+mk('a3', state='queued', proxy=None, **{'from': b})
+A.store.state['sent']['40'] = 'a3'
+r(reply(41, 40, b)['type'] == 'notify', "the butler's own reply is a notice")
+with open(os.path.join(W, 'copies.jsonl'), 'w') as fh:
+    fh.write(json.dumps({'copy': 50, 'orig': 35, 'from': '/x/asker'}) + '\n')
+A.host.rows[51] = {'from': b, 'title': '[note] they ask about b', 'text': '', 're': 50, 'topic': 'butler'}
+arrive(51)
+r(A.store.get(it['id'])['state'] == 'replaced', "the butler's note about its copy takes a queued notice's place")
+os.remove(os.path.join(A.folder, 'conf.json'))
 
 import attention_lang
 import attention_queue

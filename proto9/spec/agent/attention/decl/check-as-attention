@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+# Read-only checks of the node AOS_OBJ against the attention page as-attention, one line a check.
+# "Which node carries it" is the probe: X lists the extension and "attention status" exits 0; the other checks need it.
+# "Letters are passed on" and "Spoken rounds are passed on": the two notify hooks are only listed, they are not run.
+import os
+import stat
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+
+
+def req(*words, at=None):
+    p = subprocess.run(['aos', 'req', at or OBJ, *words], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def things():
+    """The socket takes the same calls without the first word; there is no X/attention/.exec."""
+    sock = os.path.join(OBJ, 'attention', '.sock')
+    try:
+        if not stat.S_ISSOCK(os.stat(sock).st_mode):
+            return False
+    except OSError:
+        return False
+    if os.path.exists(os.path.join(OBJ, 'attention', '.exec')):
+        return False
+    rc_a, a = req('readings', at=sock)
+    rc_b, b = req('attention', 'readings')
+    return rc_a == 0 and rc_b == 0 and bool(a.strip()) and a.rstrip('\n') == b.rstrip('\n')
+
+
+def hooks():
+    rc, out = req('agent', 'hook', 'ls', '-a')
+    rows = out.split('\n')
+    return all(any(r.startswith(f'{event}\t{name}\tnotify\t') for r in rows)
+               for event, name in (('new_mail', 'mail_to_user'), ('parked', 'talk_to_user')))
+
+
+def main():
+    rc, out = req('ext', 'ls') if OBJ else (1, '')
+    carried = 'attention' in out.split('\n') and req('attention', 'status')[0] == 0
+    if not report('Which node carries it', carried):
+        return 1
+    ok = report('Where its things are', things())
+    ok = report('Letters are passed on, Spoken rounds are passed on', hooks()) and ok
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
