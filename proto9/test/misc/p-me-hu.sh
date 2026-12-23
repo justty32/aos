@@ -70,4 +70,28 @@ chk D1-desk-rc '^1$' "$rc"
 chk D1-desk-open "$open" "$(st "$U")"
 mv "$W/elsewhere.json" "$DESK/pending/$M.json" 2>/dev/null; clean
 
+# D2: the first answer wins
+for first in hu me; do
+  park d2-$first; h agent ctl pause -t 10 >/dev/null
+  if [ $first = hu ]; then hu answer "$M" 41 >/dev/null; out=$(me answer "$U" 42); rc=$?
+  else me answer "$U" 41 >/dev/null; out=$(hu answer "$M" 42); rc=$?; fi
+  chk D2-$first-first-rc '^1$' "$rc"
+  chk D2-$first-first-says 'already answered' "$out"
+  chk D2-$first-first-no-retry '^0$' "$(printf '%s' "$out" | grep -Ec 'still waiting|did not arrive')"
+  h agent ctl resume >/dev/null
+  chk D2-$first-first-wins '^41$' "$(listen "$M")"
+  out=$(hu answer "$M" 43); rc=$?
+  chk D2-$first-again '^1 .*already answered' "$rc $out"
+  clean
+done
+
+# cut off during its rerun, a round comes back parked with done/ written: it can still be answered
+for by in me hu me-moved hu-moved; do
+  park cut-$by; mkdir -p "$DESK/done"; echo old > "$DESK/done/$M"
+  case $by in *-moved) mv "$DESK/pending/$M.json" "$DESK/done/$M.json";; esac
+  case $by in me*) me answer "$U" new-$by >/dev/null; rc=$?;; *) hu answer "$M" new-$by >/dev/null; rc=$?;; esac
+  chk D2-cut-$by '^0 new-'"$by"'$' "$rc $(listen "$M")"
+  clean
+done
+
 finish

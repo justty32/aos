@@ -7,6 +7,7 @@
 import json
 
 import aos_lib as L
+import humandesk
 import attention_queue as queue
 from attention_host import UNSURE
 from attention_store import OPEN, now, parse_ts, ts
@@ -107,12 +108,15 @@ def one_why(why):
 def deliver(A, it, text, what='answer', again=False):
     """Bring the user's words on item it to whoever asked: a spoken round is answered in place; a letter is answered by
     a reply to it (and marked read); an ask gets a letter. -> (True, a line saying where it went), (False, why it did
-    not arrive) or (UNSURE, why it may have). Nothing on the item is changed here: the caller records only what arrived."""
+    not arrive) or (UNSURE, why it may have) or (None, why nothing is to be sent: the round has its answer already). Nothing on the
+    item is changed here: the caller records only what arrived."""
     src = it.get('src') or {}
     first = L.one_line(text.split('\n')[0] if text else '', 60)
     title = f'{it["id"]}{" (correction)" if again else ""}: {("dropped: " if what == "dropped" else "") + first}'
     if src.get('kind') == 'talk':
         rc, why = (A.host.talk_answer(src['ids'], text) if what == 'answer' else A.host.talk_cancel(src['ids']))
+        if rc == humandesk.ANSWERED:
+            return None, one_why(why)
         return (False, one_why(why or f'exit {rc}')) if rc else (True, f'round {"+".join(src["ids"])}')
     orig = src.get('n') if src.get('kind') == 'mail' else src.get('orig') if src.get('kind') == 'note' else None
     n, why = send(A, it, title, text, what, True, re=orig, to=queue.who(it) if orig is not None else it['from'])
@@ -195,7 +199,10 @@ def answer(A, argv, stdin, out):
     failed = 0
     for it, text in zip(its, texts):
         ok, line = answer_one(A, it, text, a.via)
-        out.write(f'answered {it["id"]}: {line}\n' if ok is True else not_delivered('answer', it, ok, line))
+        if ok is None:
+            out.write(L.err_text(f'attention answer: {it["id"]}: {line}; nothing answered'))
+        else:
+            out.write(f'answered {it["id"]}: {line}\n' if ok is True else not_delivered('answer', it, ok, line))
         failed += ok is not True
     if a.via == 'terminal':
         A.store.state['last_terminal'] = ts()

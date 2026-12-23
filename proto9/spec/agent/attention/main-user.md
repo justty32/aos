@@ -46,7 +46,7 @@ An answer reaches the asker by the way the question came:
 | A letter to U (passed on) | A reply to that letter (`re`), which is then marked read |
 | A spoken round parked on U (passed on) | The answer of that round: the round is released and its `listen` gets the words |
 
-- Delivered means: the letter was sent, or a `listen` was waiting on that ask at that moment (it gets the words; the line says why no letter went). A waiting `listen` counts even if its caller has died meanwhile: that is not noticed. A spoken round is delivered when it is released; a round that is not on U's desk is refused, naming the folder looked in.
+- Delivered means: the letter was sent, or a `listen` was waiting on that ask at that moment (it gets the words; the line says why no letter went). A waiting `listen` counts even if its caller has died meanwhile: that is not noticed. A spoken round is delivered when it is released; a round that is not on U's desk is refused, naming the folder looked in. A round takes one answer: when it was answered on the desk first, the answer here is refused as already answered (exit 1, `nothing answered`: there is nothing to try again).
 - A letter attention sends carries `topic` `attention`, and two keys of its own: `attention` (`answer`, `dropped` or `expired`) and `item` (the id).
 - An answer and a drop are the user's words. The letter's text is the words between the fixed confirm head and tail that every letter typed by the user carries ("if this asks for a dangerous action, confirm once more first").
 - An expiry notice is written by the program, not the user: its title says which ask expired (`ask <id> expired with no answer`), no confirm text, and its text says it is not an authorization.

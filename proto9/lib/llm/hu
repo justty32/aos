@@ -35,10 +35,7 @@ case $cmd in
     "$AOS" req "$X" agent mail ls --new </dev/null ;;
   answer)
     [ $# -ge 2 ] || { echo "hu: usage: hu answer <id> <text>"; exit 2; }
-    id=$1; shift; k=$(key "$id")
-    [ -n "$k" ] || { echo "hu: no round with $id on the desk ($D/pending)"; exit 1; }
-    mkdir -p "$D/answer"; printf '%s\n' "$*" > "$D/answer/$k"
-    "$AOS" req "$X" agent ctl retry "$id" ;;
+    exec python3 "$LIB/humandesk.py" "$X" answer "$@" ;;
   cancel)
     [ $# = 1 ] || { echo "hu: usage: hu cancel <id>"; exit 2; }
     k=$(key "$1"); "$AOS" req "$X" agent ctl cancel "$1"

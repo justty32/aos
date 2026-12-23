@@ -34,6 +34,7 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 - `attention_std.py`：標準的讀法（出廠那份加節點自己的，一鍵一鍵蓋）。
 - `attention_store.py`：`X/attention/` 裡的檔：各筆、`state.json`、帳、清舊的。
 - `attention_show.py`：把一批排成給使用者讀的樣子，字全部取自標準。
+- `lib/llm/humandesk.py`：當面問的回與丟，跟 `hu` 共用。
 - `lib/llm/userstate.py`（不在這夾）：`X/user-state.json` 的讀寫；`hu afk|back|bak` 與 `me` 都叫它。
 
 ## 設定檔、做法、怎麼試

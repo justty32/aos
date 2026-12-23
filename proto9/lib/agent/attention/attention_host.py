@@ -7,6 +7,7 @@ import json
 import os
 
 import aos_lib as L
+import humandesk
 
 UNSURE = 'unsure'      # in place of a letter's number: it may have arrived, so it is neither sent nor not sent
 
@@ -66,13 +67,15 @@ class Host:
             return []
 
     def talk_answer(self, ids, text):
-        pending = os.path.join(self.desk, 'pending')
-        if not os.path.isfile(os.path.join(pending, '+'.join(ids) + '.json')):      # the llm keeps another desk: it would never read this
-            return 1, f'round {"+".join(ids)} is not on the desk (looked in {pending})'
-        os.makedirs(os.path.join(self.desk, 'answer'), exist_ok=True)
-        with open(os.path.join(self.desk, 'answer', '+'.join(ids)), 'w', encoding='utf-8') as fh:
-            fh.write(text + '\n')
-        return self.a.ctl('retry', mid=ids[0])
+        with self.a.cv:
+            live = next((list(g['ids']) for g in self.a.parked if set(g['ids']) & set(ids)), None)
+        key = '+'.join(live or ids)
+        if not live and humandesk.answered(self.desk, key):      # a parked round can be answered, whatever done/ holds
+            return humandesk.ANSWERED, f'round {key} is already answered'
+        if not (any(humandesk.on_desk(self.desk, i) for i in live) if live else any(humandesk.pending(self.desk, i) for i in ids)):
+            # the llm keeps another desk: it would never read this
+            return 1, f'round {key} is not on the desk (looked in {os.path.join(self.desk, "pending")})'
+        return humandesk.answer(self.desk, key, text, lambda first: self.a.ctl('retry', mid=first))
 
     def talk_cancel(self, ids):
         return self.a.ctl('cancel', mid=ids[0])
