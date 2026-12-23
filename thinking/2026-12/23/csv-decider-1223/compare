@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# compare: replays two recorded real runs under five deciders, each from trust 0, and prints what each would have done.
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.append(str(HERE.parent / "csv-trial-1223"))
+from question import width  # noqa: E402
+
+RUNS = ("live-plain", "live-rules")
+DECIDERS = (("shipped", []), ("cheapest need=8", ["need=8"]), ("cheapest need=9", ["need=9"]), ("never-ask", []),
+            ("first-wrong", []))
+
+
+def replay(*, results, recorded, label, settings):
+    """(the run's name, "right tries/tries done")."""
+    sets = [word for item in settings for word in ("--set", item)]
+    done = subprocess.run([sys.executable, str(HERE / "csv-decider"), "--replay", str(HERE / "recorded" / recorded),
+                           "--results", str(results), "--decider", label.split()[0], *sets],
+                          capture_output=True, text=True)
+    if done.returncode:
+        sys.exit(f"compare: {label} on {recorded} ended with {done.returncode}:\n{done.stdout}{done.stderr}")
+    name = (results / "replay" / "last").read_text().strip()
+    got = json.loads((results / "replay" / name / "summary.json").read_text())["readings"]
+    return name, f"{got['runs_passed']}/{got['runs_done']}"
+
+
+def verdict(*, results, first, second):
+    path = results / "replay" / "keeper" / "state.json"
+    state = json.loads(path.read_text())["workers"].get("csv-worker", {}) if path.exists() else {}
+    if state.get("pending"):
+        return "問你"
+    return {first: "留舊版", second: "用新版", None: "兩版都不用"}[state.get("in_use")]
+
+
+def main():
+    rows = [("判斷程式", "舊版", "新版", "結果")]
+    with tempfile.TemporaryDirectory(prefix="compare-") as tmp:
+        for number, (label, settings) in enumerate(DECIDERS):
+            results = Path(tmp) / str(number)
+            (first, old), (second, new) = (replay(results=results, recorded=r, label=label, settings=settings)
+                                           for r in RUNS)
+            rows.append((label, old, new, verdict(results=results, first=first, second=second)))
+    wide = [max(width(row[i]) for row in rows) for i in range(4)]
+    for row in rows:
+        print(" | ".join(cell + " " * (w - width(cell)) for cell, w in zip(row, wide)).rstrip())
+
+
+main()

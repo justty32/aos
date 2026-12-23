@@ -13,6 +13,7 @@ import time
 sys.dont_write_bytecode = True
 _LIMITS_LOCK = threading.Lock()
 _LOG_LOCK = threading.Lock()
+_SPARE_LOCK = threading.Lock()
 
 
 class _Deadline(Exception):
@@ -49,10 +50,9 @@ def _first(text):
     return next((line.strip() for line in text.splitlines() if line.strip()), "no reason given")[:400]
 
 
-def _add_limit(tree, who, max_model_calls):
+def _write_row(tree, who, most):
     path = os.path.join(tree.llm, "llm", "limits.json")
-    # The kernel refuses when the calls already booked are over "max", so max N-1 lets exactly N through.
-    row = {"cost": "calls", "who": who, "per": "run", "max": max_model_calls - 1, "then": "refuse"}
+    row = {"cost": "calls", "who": who, "per": "run", "max": most, "then": "refuse"}
     with _LIMITS_LOCK:
         try:
             with open(path) as f:
@@ -62,6 +62,25 @@ def _add_limit(tree, who, max_model_calls):
         with open(path + ".tmp", "w") as f:
             json.dump(rows + [row], f)
         os.replace(path + ".tmp", path)
+
+
+def _spare_calls(tree):
+    """How many calls more than "max" this tree's llm kernel lets through, 0 or 1; measured once, with the fake model."""
+    with _SPARE_LOCK:
+        spare = getattr(tree, "spare_calls", None)
+        if spare is None:
+            who = "probe-calls"
+            _write_row(tree, who, 0)
+            r = tree.run(argv=["aos", "req", tree.llm, "llm", "call", "--model", "fake", "--from", who],
+                         stdin='{"history":[{"role":"user","text":"hello"}]}\n', timeout=30)
+            if r.returncode not in (0, 5):
+                raise _Failed(f"the calls cap could not be measured (exit {r.returncode}): {_first(r.stdout + r.stderr)}")
+            spare = tree.spare_calls = 0 if r.returncode == 5 else 1
+        return spare
+
+
+def _add_limit(tree, who, max_model_calls):
+    _write_row(tree, who, max_model_calls - _spare_calls(tree))
 
 
 def _ledger(tree, who):
@@ -131,6 +150,7 @@ def call_agent(*, tree, source, task, folder, model, tools=(), system=None, dead
         missing = [p for p in [src] + paths if not os.path.exists(p)]
         if missing:
             raise _Failed(f"no such source or tool: {missing[0]}")
+        _spare_calls(tree)      # before the first agent
         ns = _ns_list(tree, name, paths)
         started = True      # from here a proc may exist, so the finally removes it
         _req(tree, end, tree.root, "kernel", "exec", "--name", name, "--log", "log", "--cwd", folder,

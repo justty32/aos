@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# Rule: one run at a time, stop at the first wrong row; only a run with no wrong row and nothing missing is used.
+import json
+import sys
+
+sys.dont_write_bytecode = True
+from _words import many, reply  # noqa: E402
+
+data = json.load(sys.stdin)
+r, question = data["readings"], data["question"]
+wrong = r["rows_wrong"] + r["rows_extra"]
+if question == "go_on":
+    if wrong:
+        reply(data, "stop", f"{many(wrong, 'wrong row', 'wrong rows')} already")
+    elif r["runs_running"]:
+        reply(data, "wait", "one run at a time")
+    else:
+        reply(data, "go", "no wrong row so far")
+elif question == "result":
+    missing = r["runs_planned"] - r["runs_done"]
+    if wrong or missing or r["interrupted"]:
+        reply(data, "no", f"{many(wrong, 'wrong row', 'wrong rows')}, {many(missing, 'run', 'runs')} missing")
+    else:
+        reply(data, "yes", "every row right in every run")
+elif data["comparable"] is None:
+    reply(data, "new", "every row right", "每一次的每一行都做對了")
+else:
+    reply(data, "old", f"not compared: {data['comparable']}")

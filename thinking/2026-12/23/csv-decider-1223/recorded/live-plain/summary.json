@@ -1,0 +1,229 @@
+{
+ "runs": 3,
+ "caps": {
+  "deadline": 120,
+  "max_model_calls": 12,
+  "max_total_calls": 100
+ },
+ "cases": {
+  "duplicate": {
+   "sha": "a4d23f5dc9531e6c",
+   "unseen": false,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 3,
+   "seconds": 9.6,
+   "tok_in": [
+    13854,
+    true
+   ],
+   "tok_out": [
+    302,
+    true
+   ],
+   "tok": [
+    14156,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  },
+  "quoted": {
+   "sha": "e9f896b27ea70357",
+   "unseen": false,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 3,
+   "seconds": 8.6,
+   "tok_in": [
+    13724,
+    true
+   ],
+   "tok_out": [
+    214,
+    true
+   ],
+   "tok": [
+    13938,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  },
+  "refund": {
+   "sha": "947c21cce58f7ccf",
+   "unseen": false,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 1,
+   "seconds": 13.3,
+   "tok_in": [
+    14455,
+    true
+   ],
+   "tok_out": [
+    492,
+    true
+   ],
+   "tok": [
+    14947,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [
+    [
+     "cy@x.com: total want 106.20 got 101.20",
+     1
+    ],
+    [
+     "eve@x.com: orders want 1 got 2",
+     1
+    ],
+    [
+     "cy@x.com: total want 106.20 got 100.95",
+     1
+    ],
+    [
+     "missing row flo@x.com",
+     1
+    ]
+   ],
+   "reasons": []
+  },
+  "unseen": {
+   "sha": "4876f4081a9f04f8",
+   "unseen": true,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 1,
+   "seconds": 15.1,
+   "tok_in": [
+    14271,
+    true
+   ],
+   "tok_out": [
+    556,
+    true
+   ],
+   "tok": [
+    14827,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  }
+ },
+ "totals": {
+  "tok_in": [
+   173027,
+   true
+  ],
+  "tok_out": [
+   5174,
+   true
+  ],
+  "tok": [
+   178201,
+   true
+  ],
+  "calls": [
+   49,
+   true
+  ],
+  "pass": 8,
+  "ran": 12,
+  "not_run": 0,
+  "wall": 56.7,
+  "failed_calls": 0
+ },
+ "interrupted": false,
+ "run": "20261223-123053",
+ "readings": {
+  "runs_planned": 12,
+  "runs_done": 12,
+  "runs_running": 0,
+  "runs_passed": 8,
+  "runs_failed": 0,
+  "rows_right": 60,
+  "rows_wrong": 6,
+  "rows_extra": 0,
+  "tokens_in": 173027,
+  "tokens_out": 5174,
+  "tokens": 178201,
+  "model_calls": 49,
+  "seconds_wall": 56.7,
+  "seconds_agents": 150.5,
+  "interrupted": false,
+  "asks_to_user": 0,
+  "trust_balance": 0,
+  "cap_total_calls": 100,
+  "cap_model_calls": 12,
+  "cap_deadline": 120,
+  "at_least": [],
+  "cases": [
+   {
+    "name": "duplicate",
+    "unseen": false,
+    "planned": 3,
+    "done": 3,
+    "passed": 3,
+    "rows_right": 12,
+    "rows_wrong": 0,
+    "tokens": 42513,
+    "seconds": 30.4
+   },
+   {
+    "name": "quoted",
+    "unseen": false,
+    "planned": 3,
+    "done": 3,
+    "passed": 3,
+    "rows_right": 15,
+    "rows_wrong": 0,
+    "tokens": 41829,
+    "seconds": 27.1
+   },
+   {
+    "name": "refund",
+    "unseen": false,
+    "planned": 3,
+    "done": 3,
+    "passed": 1,
+    "rows_right": 14,
+    "rows_wrong": 4,
+    "tokens": 44837,
+    "seconds": 40.5
+   },
+   {
+    "name": "unseen",
+    "unseen": true,
+    "planned": 3,
+    "done": 3,
+    "passed": 1,
+    "rows_right": 19,
+    "rows_wrong": 2,
+    "tokens": 49022,
+    "seconds": 52.5
+   }
+  ]
+ }
+}

@@ -1,0 +1,156 @@
+{
+ "runs": 2,
+ "caps": {
+  "deadline": 120,
+  "max_model_calls": 12,
+  "max_total_calls": 100
+ },
+ "cases": {
+  "duplicate": {
+   "sha": "a4d23f5dc9531e6c",
+   "unseen": false,
+   "ran": 2,
+   "not_run": 0,
+   "pass": 2,
+   "seconds": 12.3,
+   "tok_in": [
+    13854,
+    true
+   ],
+   "tok_out": [
+    372,
+    true
+   ],
+   "tok": [
+    14226,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  },
+  "quoted": {
+   "sha": "e9f896b27ea70357",
+   "unseen": false,
+   "ran": 2,
+   "not_run": 0,
+   "pass": 2,
+   "seconds": 8.8,
+   "tok_in": [
+    13736,
+    true
+   ],
+   "tok_out": [
+    209,
+    true
+   ],
+   "tok": [
+    13945,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  },
+  "refund": {
+   "sha": "947c21cce58f7ccf",
+   "unseen": false,
+   "ran": 2,
+   "not_run": 0,
+   "pass": 0,
+   "seconds": 14.6,
+   "tok_in": [
+    14441,
+    true
+   ],
+   "tok_out": [
+    524,
+    true
+   ],
+   "tok": [
+    14965,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [
+    [
+     "cy@x.com: total want 106.20 got 100.95",
+     2
+    ],
+    [
+     "missing row flo@x.com",
+     2
+    ],
+    [
+     "eve@x.com: orders want 1 got 2",
+     1
+    ]
+   ],
+   "reasons": []
+  },
+  "unseen": {
+   "sha": "4876f4081a9f04f8",
+   "unseen": true,
+   "ran": 2,
+   "not_run": 0,
+   "pass": 2,
+   "seconds": 13.9,
+   "tok_in": [
+    14253,
+    true
+   ],
+   "tok_out": [
+    485,
+    true
+   ],
+   "tok": [
+    14738,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  }
+ },
+ "totals": {
+  "tok_in": [
+   112568,
+   true
+  ],
+  "tok_out": [
+   3182,
+   true
+  ],
+  "tok": [
+   115750,
+   true
+  ],
+  "calls": [
+   32,
+   true
+  ],
+  "pass": 6,
+  "ran": 8,
+  "not_run": 0,
+  "wall": 37.9,
+  "failed_calls": 0
+ },
+ "interrupted": false,
+ "run": "20261223-102148"
+}

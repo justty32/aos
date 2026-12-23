@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# Rule: more seen passes and no fewer unseen ones, or the same passes per case with 10% fewer tokens; trust plays no part.
+import json
+import sys
+
+sys.dont_write_bytecode = True
+from _words import many, reply  # noqa: E402
+
+
+def go_on(r):
+    if r["model_calls"] is not None and r["model_calls"] >= r["cap_total_calls"]:
+        return "stop", "the cap on model calls is reached"
+    return "go", "below the cap on model calls"
+
+
+def result(r):
+    if r["interrupted"]:
+        return "no", "the run was interrupted"
+    if r["runs_planned"] > r["runs_done"]:
+        return "no", many(r["runs_planned"] - r["runs_done"], "run was not run", "runs were not run")
+    if not r["runs_done"] or r["runs_failed"] * 2 > r["runs_done"]:
+        return "no", f"{r['runs_failed']} of {r['runs_done']} calls failed to start or failed in the model"
+    return "yes", "all runs were run"
+
+
+def winner(r, old, comparable):
+    if old is None:
+        return "new", "first run: there is no version in use", "這是第一版"
+    if comparable:
+        return "old", f"not compared: {comparable}"
+    seen, hidden = ([sum(c["passed"] for c in s["cases"] if c["unseen"] == u) for s in (old, r)] for u in (False, True))
+    words = f"seen passes {seen[0]} -> {seen[1]}, unseen passes {hidden[0]} -> {hidden[1]}"
+    if seen[1] > seen[0] and hidden[1] >= hidden[0]:
+        return "new", f"the new version passes more ({words})", f"看得到的題目多做對 {seen[1] - seen[0]} 次，沒給看的那份沒退步"
+    before = {c["name"]: c["passed"] for c in old["cases"]}
+    if any(before[c["name"]] != c["passed"] for c in r["cases"]):
+        return "old", f"not better ({words})"
+    a, b = old["tokens"], r["tokens"]
+    if a is None or b is None or "tokens" in old["at_least"] + r["at_least"]:
+        return "old", "same passes, tokens not fully known"
+    if b * 10 <= a * 9 and a > 0:
+        zh = f"做對的一樣多，用的 token 少了 {1 - b / a:.0%}（token 是模型計費的單位）"
+        return "new", f"same passes, {1 - b / a:.0%} fewer tokens ({a} -> {b})", zh
+    return "old", f"same passes, tokens {a} -> {b} is not 10% less"
+
+
+data = json.load(sys.stdin)
+r = data["readings"]
+if data["question"] == "go_on":
+    reply(data, *go_on(r))
+elif data["question"] == "result":
+    reply(data, *result(r))
+else:
+    reply(data, *winner(r, data["old"], data["comparable"]))

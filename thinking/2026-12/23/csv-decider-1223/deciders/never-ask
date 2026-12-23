@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# Rule: like shipped, but a change it may not adopt by itself (too costly, or suspended) is dropped, not put to the user.
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+from _words import reply  # noqa: E402
+
+text = sys.stdin.read()
+data = json.loads(text)
+done = subprocess.run([str(Path(__file__).resolve().parent / "shipped")], input=text, text=True,
+                      capture_output=True)
+if data["question"] == "winner" and not done.returncode and json.loads(done.stdout)["answer"] in ("new", "pass"):
+    price, balance = data["change"]["price"], data["readings"]["trust_balance"]
+    if data["readings"].get("trust_suspended") and data["change"]["changed"]:
+        reply(data, "old", "not worth asking: changes are stopped after a bad one")
+        sys.exit(0)
+    if price is None or balance is None or price > balance:
+        reply(data, "old", f"not worth asking: the change costs {price}, the worker has {balance}")
+        sys.exit(0)
+sys.stdout.write(done.stdout)
+sys.stderr.write(done.stderr)
+sys.exit(done.returncode)

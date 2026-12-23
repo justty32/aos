@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+# Rule: among the versions with at least `need` right tries (--set need=N, default 6), the one with fewer tokens wins.
+import json
+import sys
+
+sys.dont_write_bytecode = True
+from _words import many, reply  # noqa: E402
+
+
+def go_on(r, need):
+    if r["model_calls"] is not None and r["model_calls"] >= r["cap_total_calls"]:
+        return "stop", "the cap on model calls is reached"
+    best = r["runs_passed"] + r["runs_planned"] - r["runs_done"]
+    if best < need:
+        return "stop", f"{need} right tries can no longer be reached (at most {best})"
+    return "go", f"{need} right tries can still be reached"
+
+
+def result(r):
+    if r["interrupted"]:
+        return "no", "the run was interrupted"
+    if not r["runs_done"] or r["runs_failed"] * 2 > r["runs_done"]:
+        return "no", f"{r['runs_failed']} of {r['runs_done']} calls failed to start or failed in the model"
+    return "yes", "the runs say something about the worker"
+
+
+def winner(r, old, comparable, need):
+    if old is not None and comparable:
+        return "old", f"not compared: {comparable}"
+    new_ok, old_ok = r["runs_passed"] >= need, old is not None and old["runs_passed"] >= need
+    if not new_ok:
+        return "old", f"{many(r['runs_passed'], 'right try', 'right tries')}, {need} needed"
+    if not old_ok:
+        zh = "這是第一版，做對的次數夠了" if old is None else f"只有新版做對的次數達到要求的 {need} 次"
+        return "new", f"{r['runs_passed']} right tries reach the {need} needed", zh
+    a, b = old["tokens"], r["tokens"]
+    if r["runs_done"] < r["runs_planned"] or a is None or b is None or "tokens" in old["at_least"] + r["at_least"]:
+        return "old", "both reach the need, tokens not fully known"
+    if b < a:
+        zh = "兩版都做對夠多次，新版用的 token 比較少（token 是模型計費的單位）"
+        return "new", f"both reach {need} right tries, fewer tokens ({a} -> {b})", zh
+    return "old", f"both reach {need} right tries, tokens {a} -> {b} is not less"
+
+
+data = json.load(sys.stdin)
+r, need = data["readings"], data["settings"].get("need", 6)
+if type(need) is not int or need < 0:
+    sys.exit(f"--set need wants a whole number, got {need!r}")
+if data["question"] == "go_on":
+    reply(data, *go_on(r, need))
+elif data["question"] == "result":
+    reply(data, *result(r))
+else:
+    reply(data, *winner(r, data["old"], data["comparable"], need))

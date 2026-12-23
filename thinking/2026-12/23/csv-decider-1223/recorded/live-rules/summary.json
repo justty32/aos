@@ -1,0 +1,217 @@
+{
+ "runs": 3,
+ "caps": {
+  "deadline": 120,
+  "max_model_calls": 12,
+  "max_total_calls": 100
+ },
+ "cases": {
+  "duplicate": {
+   "sha": "a4d23f5dc9531e6c",
+   "unseen": false,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 3,
+   "seconds": 8.6,
+   "tok_in": [
+    13982,
+    true
+   ],
+   "tok_out": [
+    155,
+    true
+   ],
+   "tok": [
+    14137,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  },
+  "quoted": {
+   "sha": "e9f896b27ea70357",
+   "unseen": false,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 3,
+   "seconds": 8.7,
+   "tok_in": [
+    13864,
+    true
+   ],
+   "tok_out": [
+    188,
+    true
+   ],
+   "tok": [
+    14043,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  },
+  "refund": {
+   "sha": "947c21cce58f7ccf",
+   "unseen": false,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 1,
+   "seconds": 12.6,
+   "tok_in": [
+    14583,
+    true
+   ],
+   "tok_out": [
+    460,
+    true
+   ],
+   "tok": [
+    15043,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [
+    [
+     "cy@x.com: total want 106.20 got 100.95",
+     2
+    ]
+   ],
+   "reasons": []
+  },
+  "unseen": {
+   "sha": "4876f4081a9f04f8",
+   "unseen": true,
+   "ran": 3,
+   "not_run": 0,
+   "pass": 2,
+   "seconds": 12.5,
+   "tok_in": [
+    14375,
+    true
+   ],
+   "tok_out": [
+    427,
+    true
+   ],
+   "tok": [
+    14802,
+    true
+   ],
+   "calls": [
+    4,
+    true
+   ],
+   "ends": {},
+   "fails": [],
+   "reasons": []
+  }
+ },
+ "totals": {
+  "tok_in": [
+   170420,
+   true
+  ],
+  "tok_out": [
+   3804,
+   true
+  ],
+  "tok": [
+   174224,
+   true
+  ],
+  "calls": [
+   48,
+   true
+  ],
+  "pass": 9,
+  "ran": 12,
+  "not_run": 0,
+  "wall": 46.5,
+  "failed_calls": 0
+ },
+ "interrupted": false,
+ "run": "20261223-123157",
+ "readings": {
+  "runs_planned": 12,
+  "runs_done": 12,
+  "runs_running": 0,
+  "runs_passed": 9,
+  "runs_failed": 0,
+  "rows_right": 63,
+  "rows_wrong": 3,
+  "rows_extra": 0,
+  "tokens_in": 170420,
+  "tokens_out": 3804,
+  "tokens": 174224,
+  "model_calls": 48,
+  "seconds_wall": 46.5,
+  "seconds_agents": 126.5,
+  "interrupted": false,
+  "asks_to_user": 0,
+  "trust_balance": 0,
+  "cap_total_calls": 100,
+  "cap_model_calls": 12,
+  "cap_deadline": 120,
+  "at_least": [],
+  "cases": [
+   {
+    "name": "duplicate",
+    "unseen": false,
+    "planned": 3,
+    "done": 3,
+    "passed": 3,
+    "rows_right": 12,
+    "rows_wrong": 0,
+    "tokens": 42550,
+    "seconds": 25.7
+   },
+   {
+    "name": "quoted",
+    "unseen": false,
+    "planned": 3,
+    "done": 3,
+    "passed": 3,
+    "rows_right": 15,
+    "rows_wrong": 0,
+    "tokens": 42170,
+    "seconds": 25.5
+   },
+   {
+    "name": "refund",
+    "unseen": false,
+    "planned": 3,
+    "done": 3,
+    "passed": 1,
+    "rows_right": 16,
+    "rows_wrong": 2,
+    "tokens": 45102,
+    "seconds": 37.8
+   },
+   {
+    "name": "unseen",
+    "unseen": true,
+    "planned": 3,
+    "done": 3,
+    "passed": 2,
+    "rows_right": 20,
+    "rows_wrong": 1,
+    "tokens": 44402,
+    "seconds": 37.5
+   }
+  ]
+ }
+}

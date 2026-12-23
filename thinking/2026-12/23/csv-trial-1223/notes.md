@@ -21,7 +21,7 @@ Paths are under `proto9/` unless they start with `wf/`. All were met while build
 | Where | What is missing | What the trial does instead |
 |---|---|---|
 | `spec/impl/std/limit/` | No command adds a row for one caller; `limit set` changes only an existing one | Rewrites `limits.json` under a lock, one row per agent, never removed |
-| `spec/impl/std/limit/` | "Over max" lets one more call through than the number suggests: `max: N` allows N+1 | Writes `max: N-1` |
+| `spec/impl/std/limit/` | An aos from before commit `396233e1d` lets one call more through than `max` says; since then `max: N` is N. Nothing tells a caller which one it talks to | Measures it once per tree with the fake model (`max: 0`, one call), then writes N or N-1 |
 | `spec/llm/kernel/tokens.md` | `llm tokens` groups by model and preset, `llm readings` by caller but without `rc`; no query for one caller's calls | Reads the ledger files |
 | `spec/llm/kernel/tokens.md` | Nothing says when the call of a killed caller has been booked | Polls `llm queue` until the caller is gone, at most 5 s |
 | `spec/llm/kernel/` | No money in the ledger, only tokens | The trial shows tokens, not money |
