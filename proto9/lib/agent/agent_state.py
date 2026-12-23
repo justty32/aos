@@ -4,10 +4,9 @@
 # RoundProcs: the round thread's own children, so compact knows a request from inside the round.
 import collections, copy, os, threading, time
 
-import aos_lib as L
 import kernlib
 import agent_plug
-from agentbase import HOOK_ENV, MAX_WARNINGS, PROC_ENV, SELF_ENV, log, write_file
+from agentbase import HOOK_ENV, MAX_WARNINGS, PROC_ENV, SELF_ENV, log, short_reason, write_file
 from aos_time import utc_iso
 
 
@@ -133,7 +132,7 @@ class StateMixin:
                              'they go to the model with the next message, or agent ctl retry; agent ctl cancel drops them)')
             for g in self.parked:      # "Park when the llm returns 3" in aos-spec/agent/park (this line is ours)
                 lines.append(f'parked: {" ".join(g["ids"])} (the model took the round, no answer yet: '
-                             f'{L.one_line(g["reason"], 300)}; agent ctl retry reruns it)')
+                             f'{short_reason(g["reason"])}; agent ctl retry reruns it)')
             lines += ['warning: ' + w for w in self.warnings]
             text = ''.join(x.replace('\n', ' ') + '\n' for x in lines)
             if text == self.state_text:

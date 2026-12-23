@@ -168,7 +168,7 @@ PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, Int
         'help': {'rows': {(): ('agent', [HELP_ROW]), ('eca',): (None, HELP_ROWS), ('eca', 'claude'): (None, HELP_CLAUDE_ROWS)},
                  'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}},
         'at': {'llm_begin': 'llm_begin', 'llm_end': 'llm_end', 'llm_after': 'screen_after', 'round_end': 'screen_watch',
-               'stopping': 'screen_stop_start', 'clear': 'eca_clear', 'screen_open': 'screen_open_at',
+               'stopping': 'screen_stop_start', 'clear': 'eca_clear', 'status_lines': 'interject_lines', 'screen_open': 'screen_open_at',
                'compact_by_cli': 'cli_compact_way', 'compact_cli_start': 'cli_compact_start', 'compact_cli_end': 'cli_compact_end',
                'llm_argv': 'eca_flags', 'llm_selfless': 'eca_selfless', 'ext_loaded': 'eca_loaded'},
         'ext': {'names': {'X': ('kernel', ('eca',)), 'eca': (None, ('eca-a2a', 'claude'))},

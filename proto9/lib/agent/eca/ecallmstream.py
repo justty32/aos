@@ -6,7 +6,9 @@
 # process (several results). Taken in = its replay (--replay-user-messages) or its command_lifecycle "started", not its
 # writing: only then it is marked. Stdin is closed only when every uuid written is answered (in a result's
 # user_message_uuids, or its command_lifecycle "completed"): first "closed" in the folder, one more look (what it finds is
-# written and waited for too), then the close, and the CLI ends.
+# written and waited for too), then the close, and the CLI ends, once its background work has.
+# While only that work is left (every uuid answered, no turn of the main conversation running, background_tasks_changed's last
+# list not empty), X/eca/interject/background says so, for the agent's status.
 import json
 import queue
 import threading
@@ -16,6 +18,9 @@ import uuid
 import ecainterject as I
 import ecallmrun as R
 import ecamedia as M
+
+WHAT_MAX = 80       # characters of a background task's description shown
+MAIN = ('assistant', 'user', 'stream_event')      # events that show a turn runs, unless a subagent's or a replay
 
 
 def message(text, u):
@@ -40,6 +45,9 @@ class Turn:
         self.started, self.answered = set(), set()
         self.closed = False      # "closed" is said: no more offers read
         self.open = True         # its stdin
+        self.running = True      # a turn of the main conversation runs
+        self.tasks = []          # the background work alive, [{"type", "what"}]; ambient ones left out
+        self.said = None         # what X/eca/interject/background says now, None: no file
 
     def write(self, text, mid=None):
         u = str(uuid.uuid4())
@@ -50,6 +58,7 @@ class Turn:
             self.shut()
             return 0
         self.ids[u] = mid
+        self.running = True
         return 1
 
     def shut(self):
@@ -76,6 +85,13 @@ class Turn:
 
     def seen(self, ev):
         t = ev.get('type')
+        if t == 'result':
+            self.running = False
+        elif (t in MAIN and ev.get('parent_tool_use_id') is None and not ev.get('isReplay')
+              or t == 'system' and ev.get('subtype') == 'init' or t == 'command_lifecycle' and ev.get('state') == 'started'):
+            self.running = True
+        if t == 'system' and ev.get('subtype') == 'background_tasks_changed':
+            self.live(ev.get('tasks'))
         if t == 'user' and ev.get('isReplay'):
             self.took(ev.get('uuid'))
         elif t == 'command_lifecycle' and ev.get('state') == 'started':
@@ -89,6 +105,19 @@ class Turn:
 
     def done(self):
         return all(u in self.answered for u in self.ids)
+
+    def live(self, tasks):
+        """The event carries the whole set, so it replaces the one kept."""
+        self.tasks = [{'type': str(x.get('task_type') or '?'), 'what': ' '.join(str(x.get('description') or '').split())[:WHAT_MAX]}
+                      for x in (tasks if isinstance(tasks, list) else []) if isinstance(x, dict) and x.get('ambient') is not True]
+
+    def tell(self):
+        """Write, rewrite or remove X/eca/interject/background when what it should say has changed; "since" stays while it holds."""
+        now = None
+        if self.tasks and not self.running and self.done():
+            now = {'since': self.said['since'] if self.said else time.time(), 'tasks': self.tasks}
+        if now != self.said and I.set_background(self.root, now):
+            self.said = now
 
 
 def event(line):
@@ -126,6 +155,7 @@ def run(cmd, env, root, text):
             t.seen(ev)
             if ev.get('type') == 'result':
                 results.append((time.time(), ev))
+        t.tell()
         if t.open and not t.closed and time.time() - last >= I.POLL:
             last = time.time()
             t.look()
@@ -138,6 +168,7 @@ def run(cmd, env, root, text):
             t.shut()
     t.shut()
     p.wait()
+    I.set_background(root, None)      # the CLI has ended, and its background work with it
     for th in ths:
         th.join()
     return p.returncode, results, ''.join(other), (err[0] if err else b'').decode('utf-8', 'replace')

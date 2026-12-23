@@ -12,6 +12,7 @@ lib/agent/eca 這夾自己的做法：規範留給實作、我們選的那些。
 - **中途插話**（規範：主線「Joining a running turn」與 impl/main.md 同名節）：只有 claude 與 agy、只有帶 `AOS_AGENT_SELF` 的畫面外一輪、提示不是 `/` 開頭。兩邊經 `X/eca/interject/` 碰頭，檔案都先寫 `.<名>.tmp` 再改名：
   - `<id>.json`（agent 寫，`{"text", "from"}`）：要交給 CLI 的一句，id 是 agent 的訊息 id。
   - `<id>.taken`（eca-llm 寫，空的）：CLI 收進去了（它的 replay 或 `command_lifecycle` `started`）；agent 這時才把那句搬進這一輪、存檔。
+  - `background`（eca-llm 寫）：話都答完、只剩背景工作在跑時才有（`{"since", "tasks"}`，照 `background_tasks_changed` 的清單）；agent 看到就在 `agent status` 多一行 `background:`（規範 impl/background.md），字可用 `AOS_ECA_BACKGROUND_TEXT` 換。
   - `closed`（eca-llm 寫）：寫進去的都答了，要關 stdin 了；之後不再交。agent 看到夾不在或有 `closed` 就不再寫 `.json`。
   - eca-llm 在一輪開始時建夾，每 0.2 秒看一次；agent 在問之前與之後各清一次。只交沒 `--queue`、沒圖、不是 `/` 開頭的；`ctl retry` 重跑的一輪不交；`ctl pause` 還掛著時新說的話不交（暫停前已交的照舊等 `.taken`）。沒被標記的話留在收件匣，下一輪照常收。
   - 每則寫進 CLI 的訊息帶自己的 uuid4、不帶 `priority`；一支 CLI 可能回好幾個 result，回覆是它們的本文用空行接起來。

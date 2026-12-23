@@ -80,7 +80,7 @@ wca: a turn was over the page limit and forced compacting failed: <reason>
 wca: a turn was over the page limit and there was nothing to compact
 ```
 
-`<reason>` is the reply of `X agent compact` on one line, cut at 300 characters like any reason in the status lines. A compact refused because one was running already, and a compact that timed out before the model call, fall under the second text. `ctl retry` follows in all three. When the agent is stopping, no warning is written.
+`<reason>` is the reply of `X agent compact` on one line, cut at 300 characters. A compact refused because one was running already, and a compact that timed out before the model call, fall under the second text. `ctl retry` follows in all three. When the agent is stopping, no warning is written.
 
 ## Forced cutting from the front
 

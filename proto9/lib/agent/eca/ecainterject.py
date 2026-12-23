@@ -4,6 +4,7 @@
 #   <id>.json           an offered sentence {"text", "from"?} (the agent; <id> is the message's id, m42)
 #   <id>.taken          the CLI took that sentence in (eca-llm, at its replay or command_lifecycle "started")
 #   closed              eca-llm writes no more sentences to the CLI (it looks once more after writing this)
+#   background          while only background work is left of the turn (eca-llm): {"since": epoch seconds, "tasks": [{"type", "what"}]}
 # The agent clears the folder before each model call of a round and after it (one last look for marks first); a
 # sentence moves into the round only on its mark, so one offered and never marked stays in the inbox.
 import json
@@ -15,6 +16,7 @@ import aos_file
 
 DIR = 'interject'
 CLOSED = 'closed'
+BACKGROUND = 'background'
 OFFER, TAKEN = '.json', '.taken'
 POLL = 0.2          # seconds between two looks, on both sides
 ID = re.compile(r'[A-Za-z0-9_-]+')      # the agent's message ids (m42): safe as a file name
@@ -64,6 +66,36 @@ def mark(root, mid):
 
 def close(root):
     put(root, CLOSED, '')
+
+
+def set_background(root, data):
+    """eca-llm: data is what is left running ({"since", "tasks"}), None: nothing to say. False when it could not be done."""
+    if data is not None:
+        return put(root, BACKGROUND, json.dumps(data, ensure_ascii=False))
+    try:
+        os.remove(os.path.join(folder(root), BACKGROUND))
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return False
+    return True
+
+
+def background(root):
+    """The agent: -> {"since", "tasks": [{"type", "what"}]}, or None (no such file, unreadable or malformed)."""
+    try:
+        with open(os.path.join(folder(root), BACKGROUND), encoding='utf-8') as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict):
+        return None
+    since, tasks = d.get('since'), d.get('tasks')
+    if type(since) not in (int, float) or not 0 <= since < 1e11 or not isinstance(tasks, list) or not tasks:
+        return None
+    if not all(isinstance(x, dict) and isinstance(x.get('type'), str) and isinstance(x.get('what'), str) for x in tasks):
+        return None
+    return d
 
 
 def names(root):

@@ -1,4 +1,15 @@
-# agentbasetext.py: the English stdout of an ask that timed out, stalled, was parked, or met a stop.
+# agentbasetext.py: the English stdout of an ask that timed out, stalled, was parked, or met a stop, and a stopped round's reason cut for a status line.
+
+REASON_MAX = 800      # characters of a round's reason kept in its status line (short_reason)
+REASON_TAIL = 300     # of them, from its end: what to do about it is said last
+
+
+def short_reason(text):
+    """A reason on one line, at most REASON_MAX characters: a longer one loses its middle, not the advice at its end."""
+    t = ' '.join(str(text).split())
+    if len(t) <= REASON_MAX:
+        return t
+    return t[:REASON_MAX - REASON_TAIL - 5] + ' ... ' + t[-REASON_TAIL:]
 
 
 def ask_timeout_text(t, mid, where, root):

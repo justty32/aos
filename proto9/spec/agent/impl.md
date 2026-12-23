@@ -31,11 +31,12 @@ After the first line come, in this order:
   - `compacting: replacing history since <t>, asked <t0>`
 
   `gives up at` in the first three is `<t0>` plus the budget fixed when compact was accepted (see "Time limit before the model call" in aos-spec/agent/compact; 300 s as printed here, or the llm limit when that is shorter); in the model phase it is `<t>` plus the llm limit. The file is written on change, so it shows times, not a count of seconds.
+- `background: … since <UTC>: …`, on an eca, while only background work is left of the round (see "The status line" in the implementation file of aos-spec/agent/eca).
 - `waiting: <ids> (…)`, for a stopped round whose messages go to the model with the next message.
 - `parked: <ids> (…)`, one line per parked round.
 - `warning: …` lines.
 
-A reason inside these lines is put on one line and cut at 300 characters. A warning already listed is not added again; only the last 10 are kept, and they are not cleared by themselves.
+A reason inside these lines is put on one line. One over 800 characters keeps its first 495 and its last 300, with ` ... ` between: what to do about it is said last. A warning already listed is not added again; only the last 10 are kept, and they are not cleared by themselves.
 
 ## Calling a tool
 

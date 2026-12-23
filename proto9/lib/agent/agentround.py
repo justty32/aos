@@ -6,7 +6,7 @@ import copy, json, threading, time
 
 import aos_lib as L
 import agent_plug
-from agentbase import LLM_PARKED, TOOL_TIMEOUT, effective_system, log
+from agentbase import LLM_PARKED, TOOL_TIMEOUT, effective_system, log, short_reason
 from agent_state import RoundProcs
 
 # "Cut off" in aos-spec/agent: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
@@ -266,7 +266,7 @@ class RoundMixin:
                 for i in r['ids']:
                     self.stall_notes[i] = 'parked: ' + text
             elif stall:
-                g['reason'] = L.one_line(text, 300)     # for the status "waiting:" line (and an ask -k timeout)
+                g['reason'] = short_reason(text)     # for the status "waiting:" line (and an ask -k timeout)
                 self.merge_stalled(g)
                 for i in r['ids']:      # an ask (no -k) waiting on one of them ends at once, the reason as it is
                     self.stall_notes[i] = text

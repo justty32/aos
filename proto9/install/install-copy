@@ -33,7 +33,7 @@ mkdir -p "$D/lib/aostool" && cp -a "$TP/lib/aostool/__init__.py" "$D/lib/aostool
 # prototype's fake one, and no key ("No keys or machine settings" in aos-spec/base/home): put your own models and key files in a copy of it outside
 # AOS_HOME. The fsm ones name a capability only, on an llm kernel given at start (--env AOS_LLM_KERNEL=<its root>);
 # the user registers the names in that llm kernel's llm/conf.json. Their system texts are made here from install/:
-# eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own six sentences;
+# eca-claude's is system.md then eca-claude-system.md (what every aos agent is told, then the eca's own lines;
 # it points to $AOS_HOME/doc/), the three fsm ones' is system-noshell.md (no shell in it).
 cp -a "$SRC/." "$D/src/" || die "copy src failed"
 { cat "$IN/system.md" && echo && cat "$IN/eca-claude-system.md"; } > "$D/src/eca-claude/agent/system.md" \

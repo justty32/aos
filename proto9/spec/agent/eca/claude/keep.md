@@ -23,7 +23,7 @@ On Claude Code, eca-a2a's inbox is the entry that receives session messages.
 - For a screen with eca-a2a, the adapter sets it to accept.
 - For a round off screen or a screen without eca-a2a, the adapter sets it to refuse. That run answers only what the agent passes to it.
 - The entry checks only for the same operating-system user, not who sent the message. Other sessions can put messages into an open screen too. The sender's name is not proof of identity (see "Each message names its sender" in eca-a2a).
-- The CLI limits incoming messages: it drops identical messages received close together as duplicates, refuses too many at once, and refuses messages that are too long. For a dropped or refused message, wait T seconds per "Delivered" in eca-a2a, then count delivery as failed.
+- The CLI limits incoming messages: it drops identical messages received close together as duplicates, refuses too many at once, and refuses messages that are too long. A dropped or refused message is never taken in: its delivery fails per "Delivered" in eca-a2a.
 
 ## Subagents and agent teams are not agents
 
@@ -46,6 +46,6 @@ For an aos agent, ask the kernel to start one per "Starting other procs" in aos-
 
 Timed work follows aos-spec/agent/timer. The CLI's own scheduling fires only while that CLI is running and idle:
 
-- For a round off screen, the adapter turns CLI scheduling off. The CLI ends when the round is answered, so scheduled work would never fire.
+- For a round off screen, the adapter turns CLI scheduling off. The CLI ends once the round is answered and its background work is done, so scheduled work would mostly never fire.
 - While the screen is open, scheduling stays on; this spec leaves it alone. A scheduled turn belongs to the CLI, not the agent, just like a person's turn in the screen. After the screen closes, nothing fires or makes up missed runs.
 - Timed tasks in the vendor's cloud run on other machines and do not belong to this agent.
