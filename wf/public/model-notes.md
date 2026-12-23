@@ -4,6 +4,8 @@
 
 ## Argon（agy -p，headless）做一次性的計劃審查
 
+下面兩處指令是 agy 還有 Argon 模型時的寫法，今天怎麼找它見 [aos-teams/05](../workflows/dispatch/aos-teams/05-同機session與Argon.md#argon-是參與者不只審稿)；教訓（材料貼齊、禁用工具、每點編號）照舊。
+
 動手前請 Argon 看一份小計劃或設計稿（設計審查、找漏洞），不要它讀檔或動手；正統流程裡就是「Argon 審」那一步（[07](../workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)）。
 
 1. 在 `/tmp` 開空夾、在那裡跑，不在 repo 裡跑。

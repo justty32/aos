@@ -37,7 +37,7 @@
 | 「記個決定」「為什麼選 A 不選 B」 | **decisions** → 本專案落點是 [thinking](../thinking/README.md) 的決定與結論 | [workflows/decisions.json](workflows/decisions.json)（json 節點：通用版＋本地差異，可用 `index_view`／`json_get` 讀） |
 | 「我的偏好是…」「以後直接做 / 先問」 | **user** | [workflows/common/user.md](workflows/common/user.md) |
 | 「交件」「commit」 | **commit-request**（交件排隊，鐵律 3） | [aos-teams/07](workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)（`wf/tools/commit-request` 的 claim／submit） |
-| 「要問使用者」「這題要他拍板」 | **問使用者**（他在畫面上就當場用選項框問；不在就只記進度（「等使用者」）） | [common/user.md](workflows/common/user.md)「回覆風格」 |
+| 「要問使用者」「這題要他拍板」 | **問使用者**（他在畫面上就當場用選項框問；不在就只記進度（「等使用者」）） | 先分四類：[aos-teams/11](workflows/dispatch/aos-teams/11-問他之前.md)；再看 [common/user.md「什麼要先問他」](workflows/common/user.md#什麼要先問他) |
 
 ### multi-agent flavor
 

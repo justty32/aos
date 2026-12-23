@@ -52,7 +52,7 @@
 <!-- wf-nav -->
 | 要做的事 | 做法（一行）與細節 |
 |---|---|
-| 請 Argon 當第二意見 | /tmp 跑 `agy -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，內容貼進提示、第一行寫不准用工具。[model-notes](model-notes.md) |
+| 請 Argon 當第二意見 | 把提示寫成檔（內容貼齊），交給窗口 alt 去問活著的 `argon`（模型現在是 Neon），見 [aos-teams/05](../workflows/dispatch/aos-teams/05-同機session與Argon.md#argon-是參與者不只審稿)。[model-notes](model-notes.md) |
 | 大批舊帳逐筆清 | 切 4 份派 opus 子 agent 唯讀並行，每筆歸 A 結案／B decide／C verify·chore。[team-patterns](team-patterns.md) |
 | 換 uid、sudo、cgroup 的測法 | `aos-asuser sub:N`；`sudo -n -k … true` 看退 0；`systemd-run --user --scope`。[權限與沙箱](權限與沙箱.md) |
 | 改寫全場必讀的規矩檔 | 草稿夾 → 全文先進 archive → 對照表請沒看過的人對 → 一口氣換上。[改文件與知識庫](改文件與知識庫.md) |

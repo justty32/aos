@@ -17,6 +17,8 @@ The test: could another implementation do this differently and still answer ever
 - Defaults used only for tuning: a time limit when the caller gives none.
 - Other choices our implementation makes where the spec leaves a choice.
 
+Moving a choice there frees whoever writes another implementation. It does not by itself free the kernel, caller, or user of ours. For them, the file says who may change each choice (see "Implementation files").
+
 These stay in the spec:
 
 - Defaults that change what a call does or returns: which entries a listing shows, whether something is on or off.
@@ -39,6 +41,7 @@ These stay in the spec:
 - Use `impl` only for this, not as a branch or subdomain name. The sole exception is aos-spec/impl at the tree's top, the spec for writing code.
 - A spec with nothing to put there has no implementation file. No empty shells.
 - The file states our implementation's current choices. Follow spec writing rules (see [writing.md](writing.md)); nothing uses this file to judge an implementation.
+- For each choice left to us, the file names who may change it without editing code, the default, and where the value in force is seen, or it says "not settable yet". Write this when you add or change a choice; existing choices get it when their section is next changed.
 - When the program of the folder's interface is too large to live in the folder as `.exec`, this file names where it is (see [structure-run.md](structure-run.md)).
 
 ## When a heading moves

@@ -14,11 +14,11 @@
 
 使用者：「argon也可以提出意見，不只是審查，他也是參與者」「每次反芻之間都讓argon參一腳」。每輪規劃、每篇 fable 設計後各跑一次 Argon，產出分兩段：(A) 審查、(B) 提案。alt 帳號 fable 額度用完時，整合稿可改由 Argon 寫。
 
-- 指令：在 /tmp 跑 `agy -p … --model "Orchestrator (Argon)" --mode plan --print-timeout 840s`，檔案內容貼進提示、不給工具；輸出出現 "Authentication required" 時重試（grep 不分大小寫）。agy 不認 `Gemini 4 Argon (High)`，型號名用 `Orchestrator (Argon)`（使用者 12-06 晚同意）。
-- 提示超過約 128 KB（單一參數上限）時，把提示寫成檔放進 `--add-dir` 的資料夾，叫它用讀檔工具讀完再照做。
+- 找法：活著的 agent `argon`（`repo-aos/argon`），模型 `gemini-pro-orchestrator-neon`（他 12-23「agy.exe現在只有neon了」），名字照舊叫 `argon`。被派出去的線不直接叫它：把提示寫成檔，材料整份貼進檔，交給窗口 alt 去問。
+- 直接跑 `agy -p`：`-p`、`--model`、`--mode plan`、`--print-timeout`、`--add-dir` 還在（12-23 讀過 `agy --help`），但用 Neon 的名字沒實跑過；公司那台只有 Windows 的 `agy.exe`。提示超過約 128 KB（單一參數上限）時，寫成檔放進 `--add-dir` 的資料夾，叫它用讀檔工具讀完再照做。
 
 ## 家機的其他規矩
 
-- **agy（Argon）當第二意見**：審規劃／設計、查漏補缺，不施工不決策；額度少，頂層統一叫、每輪一兩次。指令與原話見 [03](03-使用者原話.md#agygemini-4-argon當第二意見11-08-午)。
+- **agy（Argon）當第二意見**：審規劃／設計、查漏補缺，不施工不決策；額度少，頂層統一叫、每輪一兩次。怎麼找它見上一節，原話見 [03](03-使用者原話.md#agygemini-4-argon當第二意見11-08-午)。
 - **家機 LM Studio**：本機模型**一次只能 load 一個**（使用者硬規矩）；大小有別，可試。[原話](03-使用者原話.md)。
 - **家機不限整台的 CLI 程序數**（使用者 11-07「這臺電腦不錯，所以不用限制說整台電腦的codex/claude數量」，[原話](03-使用者原話.md#使用者-11-07-原話家機假日隊形與-gpt-的分工限制)）；全機上限與監看門檻是公司那台的，見 [01](01-公司WSL.md)。現在的隊形照[入口](../aos-teams.md)。額度緊時的規矩見 [user.md「什麼要先問他」](../../common/user.md#什麼要先問他)。
