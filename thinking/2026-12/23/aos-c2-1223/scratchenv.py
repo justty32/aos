@@ -10,7 +10,8 @@ import time
 sys.dont_write_bytecode = True
 import common  # noqa: E402
 
-ENVDIR = os.path.join(common.SCRATCH, "env")
+ENVNAME = "env" + common.SUFFIX
+ENVDIR = os.path.join(common.SCRATCH, ENVNAME)
 SCRATCH_TOOL = os.path.join(common.REPO, "wf", "tools", "scratch")
 MODELS = {"limit": 8, "presets": [], "models": [
     {"name": "fake", "about": "FAKE, not a real model: no network, it only answers echo: <your words>",
@@ -74,7 +75,9 @@ class Env:
     def limit_calls(self, *, who, most):
         """Let the llm kernel refuse calls of `who` beyond most; replaces an earlier row of the same who."""
         spare = self._spare_calls()
-        self._write_limit(who=who, most=max(most - spare, 0))
+        if most < spare:
+            raise common.Failed(f"this llm kernel lets {spare} call more than its limit through: it cannot hold {most}")
+        self._write_limit(who=who, most=most - spare)
 
     def _write_limit(self, *, who, most):
         path = os.path.join(self.llm, "llm", "limits.json")
@@ -108,6 +111,15 @@ class Env:
                         rows.append(row)
         return rows
 
+    def spent(self, *, roots, before):
+        """-> {model_calls, tokens_in, tokens_out, partial} of the procs at roots, leaving out the first before[root] calls.
+        Tokens are None when no call has usage; partial: some calls lack it, so the sums are lower bounds."""
+        rows = [x for root in roots for x in self.ledger(who=root)[before.get(root, 0):]]
+        used = [x for x in rows if x.get("in") is not None and x.get("out") is not None]
+        unknown = bool(rows) and not used
+        return {"model_calls": len(rows), "tokens_in": None if unknown else sum(x["in"] for x in used),
+                "tokens_out": None if unknown else sum(x["out"] for x in used), "partial": 0 < len(used) < len(rows)}
+
 
 def up():
     """-> the Env, brought up when none is there."""
@@ -118,7 +130,7 @@ def up():
         return env
     if os.path.exists(ENVDIR):
         raise common.Failed(f"{ENVDIR} exists without scratch.json: look at it and move it away")
-    r = _run_apart(argv=[SCRATCH_TOOL, "up", "--line", common.LINE, "--name", "env"])
+    r = _run_apart(argv=[SCRATCH_TOOL, "up", "--line", common.LINE, "--name", ENVNAME])
     if r.returncode:
         raise common.Failed(f"scratch up failed ({r.returncode}):\n{r.stdout}")
     try:

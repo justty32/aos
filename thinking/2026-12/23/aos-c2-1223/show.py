@@ -64,10 +64,28 @@ def _tokens(n):
 def _what(*, env, record, path, node):
     """The last column of a node's line."""
     root = build.node_root(out_root=record["out_root"], path=path)
-    calls, tokens_in, tokens_out = build.spending(env=env, roots=[root], before={})
-    if calls or (node or {}).get("target") in record["models"]:
-        return f"{calls} calls, {_tokens(None if tokens_in is None else tokens_in + tokens_out)}"
+    got = env.spent(roots=[root], before={})
+    if got["model_calls"] or (node or {}).get("target") in record["models"]:
+        total = None if got["tokens_in"] is None else got["tokens_in"] + got["tokens_out"]
+        return f"{got['model_calls']} calls, {'at least ' if got['partial'] else ''}{_tokens(total)}"
     return "kernel" if os.path.isdir(os.path.join(root, "kernel")) else "no model"
+
+
+def _short(n):
+    return "unknown" if n is None else str(n) if n < 1000 else f"{round(n / 1000)}k"
+
+
+def translated_lines(*, translated):
+    """The last lines of `tree show`."""
+    if translated is None:
+        return ["translated     not needed (the text is a blueprint)"]
+    low = "at least " if translated["partial"] else ""
+    calls = "calls unknown" if translated["model_calls"] is None else f"{translated['model_calls']} calls"
+    head = (f"translated     {calls}, {low}{_short(translated['tokens_in'])} tokens in, {_short(translated['tokens_out'])} out, "
+            f"money unknown; assumed {len(translated['assumed'])}")
+    if not translated["assumed"]:
+        return [head]
+    return [f"{head}: {translated['assumed'][0]}"] + ["                 " + x for x in translated["assumed"][1:]]
 
 
 def show():
@@ -80,7 +98,7 @@ def show():
     lines_of = {o["thing"]: o["lines"] for o in common.read_json(path=os.path.join(record["folder"], "origins.json"))}
     listed = statuses(env=env, root=record["out_root"])
     settings = f"not shipped: {', '.join(record['settings'])}" if record["settings"] else "all settings shipped"
-    by = record["by"] if record["by"] == "program" else f"{record['by']} ({record['model']})"
+    by = f"{record['by']} ({record['model']})" if record["by"] == "worker@1" else record["by"]
     print(f"{record['text_name']}  built {record['built_at']} under {record['out']} by {by}; {settings}")
     paths = list(built) + [p for p in listed if p not in built]
     width = max(len(p) for p in paths)
@@ -93,5 +111,5 @@ def show():
     for line in found[1:]:
         print("                      " + line)
     print("not in the text: mail, history, env values")
-    print("translated     not needed (the text is a blueprint)")
+    print("\n".join(translated_lines(translated=record["translated"])))
     return 0

@@ -3,11 +3,12 @@
 """usage: tree build TEXT [--names FILE] [--by worker|PROGRAM] [--model luna|haiku|fake] [--fake] [--cap N]
                   [--seconds N] [--fresh] [--no-wait]
        tree show
-       tree back [--as blueprint]
-       tree check [--as blueprint]
+       tree back [--as blueprint|prose] [--lang en|zh]
+       tree check [--as blueprint|prose] [--lang en|zh] [--by worker|PROGRAM] [--model luna|haiku|fake]
        tree down
-TEXT: a name in texts/ or a path. In this step only a .py blueprint is taken (no translator yet).
+TEXT: a name in texts/ or a path. A .py text is the blueprint itself; any other text goes through the translator.
   --names FILE  what the words of the text point to (default: names.json beside the text)
+  --by B        the translator: worker (an agent; default) or a program run in a folder holding text and names.json
   --model M     the translator's model (luna); --fake: every model in the job is fake
   --cap N       model calls for the whole job (40; 0 starts nothing)   --seconds N  (900)
   --fresh       build under a new empty kernel instead of the last one   --no-wait  do not wait for letters
@@ -55,6 +56,35 @@ def build_options(*, words):
     return texts[0], options
 
 
+def read_options(*, action, words):
+    """The options of back and check."""
+    options = {"--as": "blueprint", "--lang": "en"}
+    if action == "check":
+        options.update({"--by": "worker", "--model": None})
+    for i in range(0, len(words), 2):
+        if words[i] not in options or i + 1 >= len(words):
+            raise common.BadUse(f"not understood: {' '.join(words[i:])} (tree -h)")
+        options[words[i]] = words[i + 1]
+    if options["--as"] not in ("blueprint", "prose") or options["--lang"] not in ("en", "zh"):
+        raise common.BadUse("--as is blueprint or prose, --lang is en or zh")
+    return options
+
+
+def back_or_check(*, action, words):
+    options = read_options(action=action, words=words)
+    if action == "back":
+        return back.back(form=options["--as"], lang=options["--lang"])
+    current = common.load_current()
+    model = options["--model"] or current["model"]
+    if model not in ("luna", "haiku", "fake"):
+        raise common.BadUse("--model is luna, haiku or fake")
+    if options["--by"] != "worker" and not os.access(options["--by"], os.X_OK):
+        raise common.BadUse(f"--by {options['--by']}: not a program that can be run")
+    by = options["--by"] if options["--by"] == "worker" else os.path.abspath(options["--by"])
+    return back.check(form=options["--as"], lang=options["--lang"], by=by, model=model,
+                      fake=current["fake"] or model == "fake")
+
+
 def run(*, argv):
     if not argv or argv[0] in ("-h", "--help", "help") or "-h" in argv or "--help" in argv:
         print(__doc__)
@@ -63,8 +93,8 @@ def run(*, argv):
     if action == "build":
         word, options = build_options(words=rest)
         return build.build(word=word, options=options)
-    if action in ("back", "check") and rest in ([], ["--as", "blueprint"]):
-        return back.back() if action == "back" else back.check()
+    if action in ("back", "check"):
+        return back_or_check(action=action, words=rest)
     if action == "show" and not rest:
         return show.show()
     if action == "down" and not rest:
@@ -79,9 +109,11 @@ def main(argv):
     try:
         return run(argv=argv)
     except (common.BadUse, common.Refused, common.Failed) as e:
-        word = "refused: " if isinstance(e, common.Refused) else ""
-        print(f"tree: {word}{e}", file=sys.stderr)
-        return {common.BadUse: 2, common.Refused: 3, common.Failed: 1}[type(e)]
+        if isinstance(e, common.Refused):
+            print("\n".join(f"tree: refused: {x}" for x in e.missing), file=sys.stderr)
+        else:
+            print(f"tree: {e}", file=sys.stderr)
+        return 2 if isinstance(e, common.BadUse) else 3 if isinstance(e, common.Refused) else 1
 
 
 if __name__ == "__main__":

@@ -54,12 +54,37 @@ def values(*, names, wanted, work, env, fake, make_src):
             line = f"{env.home}/bin/aos req {env.llm} llm call --model {model}"
             out[name] = make_src(name=f"{name}-{model}", base=spec["base"].replace("$AOS_HOME", env.home), llm=line)
             models[out[name]] = model
+        elif "folder" in spec and os.path.isabs(spec["folder"]):      # the caller's own folder, used as it is
+            out[name] = os.path.normpath(spec["folder"])
+            if not os.path.isdir(out[name]):
+                raise common.Refused(f"missing folder: {out[name]}")
         elif "folder" in spec:
             out[name] = _inside(work=work, path=spec["folder"])
             os.makedirs(out[name], exist_ok=True)
         else:
             out[name] = _copy(files=spec["copy"], folder=_inside(work=work, path=name))
     return out, models
+
+
+def describe(*, spec, home):
+    """What a word is, for the translator."""
+    if "folder" in spec:
+        return "a folder"
+    if "copy" in spec:
+        return "a folder with the files " + ", ".join(os.path.basename(os.path.dirname(f)) + ".md" for f in spec["copy"])
+    folder = spec.get("source", spec.get("base")).replace("$AOS_HOME", home)
+    if not os.path.isdir(os.path.join(folder, "agent")):
+        meta = os.path.join(folder, "meta.json")
+        kernel = os.path.isfile(meta) and "kernel" in common.read_text(path=meta)
+        return "a kernel source folder" if kernel else "a source folder"
+    system = os.path.join(folder, "agent", "system.md")
+    first = common.read_text(path=system).strip().splitlines()[:1] if os.path.isfile(system) else []
+    if not first:
+        llm = os.path.join(folder, "agent", "llm")
+        no_model = os.path.isfile(llm) and "human-llm" in common.read_text(path=llm)
+        first = ["no model" if no_model else f"model {spec.get('model', 'of the source')}"]
+    # the first sentence only: the line of $AOS_HOME/src/human is a long paragraph about how to mail a person
+    return f"an agent source folder: {first[0].split('. ')[0].rstrip('.')}"
 
 
 def _inside(*, work, path):

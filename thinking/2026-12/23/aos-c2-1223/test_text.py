@@ -10,11 +10,14 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "..", "proto9", "tool", "blueprint"))
 import aos_blueprint  # noqa: E402
+import build  # noqa: E402
 import callrow  # noqa: E402
 import common  # noqa: E402
 import exam  # noqa: E402
 import guard  # noqa: E402
 import names  # noqa: E402
+import prose  # noqa: E402
+import translate  # noqa: E402
 import shape  # noqa: E402
 import show  # noqa: E402
 
@@ -53,6 +56,24 @@ class Guard(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertTrue(guarded(HEAD + line + "\n"))
         self.assertEqual(guarded(HEAD + "proc('/bin/x', cwd='/tmp')\n", literal_paths=True), [])
+
+    def test_rules_on_the_loaded_blueprint(self):
+        """The + forms pass the ast rules' shape tests for letters; the loaded Blueprint cannot hide them."""
+        def judged(body):
+            with tempfile.TemporaryDirectory() as d:
+                path = os.path.join(d, "t.py")
+                common.write_text(path=path, text=HEAD + "blueprint({'n': proc(var('k'), " + body + ")})\n")
+                bp, why = aos_blueprint.load(path, {"k": "/src/k"} if "var('w')" not in body else {"k": "/src/k", "w": "/w"})
+            self.assertEqual(why, "")
+            return guard.loaded_problems(bp=bp, targets={"/src/k"}, folders={"/w"}, text="the key")
+        self.assertEqual(judged("cwd=var('w')"), [])
+        for body, part in [("mail=[] + [{'from': '/a', 'title': 't'}]", "sender"), ("env=[] + ['SECRET_KEY']", "env name"),
+                           ("cwd='/t' + 'mp'", "cwd"), ("cwd=var('k')", "cwd"),
+                           ("procs={'c': proc(var('w'))}, cwd=var('w')", "target")]:
+            with self.subTest(body=body):
+                found = judged(body)
+                self.assertTrue(found and part in found[0], found)
+        self.assertTrue(guarded(HEAD + "proc(var('k'), env=[] + ['SECRET_KEY'])\n"))
 
     def test_origins(self):
         found = {o["thing"]: o["lines"] for o in guard.origins_of(source=GOOD)}
@@ -104,6 +125,76 @@ class Shape(unittest.TestCase):
         self.assertEqual((got["added"], got["llm_changed"]), ({"n/dana": "/x/y"}, ["n/c"]))
         found = show.changes(built={"n": {}}, now={"n": {}}, comments=got)
         self.assertTrue(found[0].startswith("+ n/dana (in the tree, not in the text"), found)
+
+
+class AfterTheRealRun(unittest.TestCase):
+    def test_known_bad_check_is_named_only_when_its_cause_is_there(self):
+        known = "fail\tdecl/tokens.json#/requires/0\texit 1\t\t\nsummary\tdoes not fit\t/x\n"
+        cached, plain = "last\t1\t2\ntotal\t3\t4\t5\tcache read 6\n", "last\t1\t2\ntotal\t3\t4\t5\n"
+        word, why = exam.judge_decl(code=1, output=known, tokens=cached)
+        self.assertEqual(word, "ok")
+        self.assertTrue(why.startswith("(except decl/tokens.json#/requires/0: "), why)
+        self.assertEqual(exam.judge_decl(code=1, output=known, tokens=plain), ("FAIL", "decl/tokens.json#/requires/0"))
+
+    def test_any_other_failure_stays(self):
+        cached = "total\t3\t4\t5\tcache read 6\n"
+        two = "fail\tdecl/tokens.json#/requires/0\texit 1\nfail\tdecl/detail.json#/requires/4\texit 1\t/long/path\n"
+        word, why = exam.judge_decl(code=1, output=two, tokens=cached)
+        self.assertEqual((word, why), ("FAIL", "decl/tokens.json#/requires/0, decl/detail.json#/requires/4"))
+        self.assertEqual(exam.judge_decl(code=2, output="", tokens=cached), ("FAIL", "decl-check exit 2"))
+
+    def test_short_build_lines(self):
+        root = "/e/r/kernel/procs/out-1"
+        raw = (f"done aos req {root} kernel exec --name notes --cwd /w /src\n"
+               f"there aos req {root}/kernel/procs/notes kernel exec --name clerk /src\n"
+               f"done aos req {root}/kernel/procs/notes/kernel/procs/lead agent mail send --to "
+               f"{root}/kernel/procs/notes/kernel/procs/clerk -- Do it <<< \"long\"\n"
+               f"done aos req {root}/kernel/procs/notes ext add x\ndiffers {root}/x: cwd is /a\n")
+        self.assertEqual(build.short_lines(output=raw, out_root=root),
+                         ["started notes", "there notes/clerk", 'sent notes/lead -> notes/clerk "Do it"', f"differs {root}/x: cwd is /a"])
+
+    def test_a_letter_that_says_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.py")
+            common.write_text(path=path, text=GOOD.replace("f\"in {var('kernel')}\"", "' '"))
+            bp, why = aos_blueprint.load(path, {"working_folder": "/w", "kernel": "/k", "person": "/p", "agent": "/a"})
+        self.assertEqual(why, "")
+        self.assertEqual(guard.empty_letters(bp=bp), ["what the letter from notes/lead to notes/clerk says"])
+
+
+class Prose(unittest.TestCase):
+    def test_prose_holds_the_shape_in_the_words_of_the_names(self):
+        table = names.load(path=os.path.join(HERE, "texts", "names.json"))
+        values = {"kernel": "/h/src/kernel", "cheap_text_agent": "/e/src-own/cheap_text_agent-luna", "working_folder": "/e/w"}
+        node = {"env": [], "ext_add": {}, "ext_rm": {}, "cwd": "/e/w"}
+        tree = {"notes": dict(node, target="/h/src/kernel"),
+                "notes/clerk": dict(node, target="/e/src-own/cheap_text_agent-luna", env=["A_KEY"], ext_add={"agent": ["image"]}),
+                "notes/dana": dict(node, target="/h/src/human", cwd=None),
+                "notes/erin": dict(node, target="/h/src/eca-claude", cwd="/e/w/sub")}
+        text, named = prose.write(shape=tree, table=table, values=values, home="/h", work="/e/w", lang="en")
+        for part in ["top kernel notes", "notes is a kernel; it works in the working folder.",
+                     "clerk, under notes, is a cheap text agent", "notes/clerk takes the env names: A_KEY.",
+                     "notes/clerk adds at level agent the extensions: image.",
+                     "dana, under notes, is a person without a model; it works in its own folder.",
+                     "erin, under notes, is an eca-claude; it works in the folder sub."]:
+            self.assertIn(part, text)
+        self.assertNotIn("/h/", text + str(named))
+        self.assertNotIn("/e/", text + str(named))
+        self.assertEqual(named["names"]["eca-claude"], {"source": "$AOS_HOME/src/eca-claude"})
+        self.assertEqual(named["names"]["folder sub"], {"folder": "sub"})
+        zh, _ = prose.write(shape=tree, table=table, values=values, home="/h", work="/e/w", lang="zh")
+        self.assertIn("notes 是一個 kernel，在 working folder 裡工作。", zh)
+        self.assertIn("clerk 在 notes 底下，是 cheap text agent，在 working folder 裡工作。", zh)
+
+
+class Answer(unittest.TestCase):
+    def test_form_of_answer_json(self):
+        good = {"refused": None, "assumed": [], "origins": [], "unused": [],
+                "claim": {"worked": {"value": "v", "from": "text"}, "model_calls": None, "seconds": None}}
+        self.assertEqual(translate.answer_problems(good), [])
+        self.assertEqual(translate.answer_problems({"refused": ["who sends it"]}), [])
+        self.assertTrue(translate.answer_problems(dict(good, origins=[{"thing": "a"}])))
+        self.assertTrue(translate.answer_problems(dict(good, claim={"model_calls": "12"})))
 
 
 class Rest(unittest.TestCase):

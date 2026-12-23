@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # test_tree.py: one scratch tree, every model fake: build, show, hand changes, back, check, broken inputs, cap, down. Under 5 minutes.
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,11 +10,13 @@ import time
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
+os.environ["C2_NAME"] = "test"      # its own scratch aos and results, so the user's are not touched
 import build  # noqa: E402
 import callrow  # noqa: E402
 import common  # noqa: E402
 import exam  # noqa: E402
 import scratchenv  # noqa: E402
+import test_tree_prose  # noqa: E402
 
 failed = []
 
@@ -103,6 +106,8 @@ def broken_inputs(folder, *, names, control, answering):
 
 def main():
     began = time.monotonic()
+    if os.path.exists(common.RESULTS):
+        shutil.rmtree(common.RESULTS)      # results-test, left by a run that failed
     if os.path.exists(scratchenv.ENVDIR):
         print(f"a scratch aos is up at {scratchenv.ENVDIR}: run ./tree down first")
         return 2
@@ -112,9 +117,12 @@ def main():
     try:
         with tempfile.TemporaryDirectory() as folder:
             run_checks(folder)
+            test_tree_prose.run_checks(folder, tree=tree, check=check)
     finally:
         code, out = tree("down")
         check("down: the scratch aos is gone", code == 0 and not os.path.exists(scratchenv.ENVDIR), out)
+    if not failed:
+        shutil.rmtree(common.RESULTS)
     print(f"{len(failed)} failed, {round(time.monotonic() - began)} s")
     return 1 if failed else 0
 

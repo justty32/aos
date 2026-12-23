@@ -131,6 +131,46 @@ def check_source(*, source, literal_paths, text):
     return check.problems
 
 
+def loaded_problems(*, bp, targets, folders, text):
+    """The rules for a translation judged again on the loaded Blueprint, which no way of writing can hide from: every target
+    is in targets (the values of source and base names), every cwd in folders (of folder and copy names), every sender a
+    ref(), every env name in the text."""
+    out = []
+
+    def level(procs, prefix):
+        for proc_id, p in procs.items():
+            path = prefix + proc_id
+            if not isinstance(p.target, str) or p.target not in targets:
+                out.append(f"{path}: the target must be var(...) of a source or base name")
+            if p.cwd is not None and p.cwd not in folders:
+                out.append(f"{path}: the cwd must be var(...) of a folder or copy name")
+            if any(isinstance(letter.sender, str) for letter in p.mail):
+                out.append(f"{path}: the sender of a letter must be ref(...)")
+            for name in list(p.env) + list(p.env_set):
+                if name in p.env_set or not re.search(rf"\b{re.escape(name)}\b", text):
+                    out.append(f"{path}: the env name {name} must stand in the text")
+            level(p.procs, path + "/")
+
+    level(bp.procs, "")
+    return out
+
+
+def empty_letters(*, bp):
+    """-> what is missing for each letter of the loaded Blueprint that says nothing."""
+    out = []
+
+    def level(procs, prefix):
+        for proc_id, p in procs.items():
+            for letter in p.mail:
+                if not letter.text.strip():
+                    sender = "/".join(getattr(letter.sender, "proc_ids", ())) or str(letter.sender)
+                    out.append(f"what the letter from {sender} to {prefix + proc_id} says")
+            level(p.procs, prefix + proc_id + "/")
+
+    level(bp.procs, "")
+    return out
+
+
 def vars_read(*, source):
     """-> the names given to var() in a source that passed check_source."""
     return sorted({n.args[0].value for n in ast.walk(ast.parse(source)) if _is_call(n, "var")})

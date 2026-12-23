@@ -11,10 +11,14 @@ import common  # noqa: E402
 import shape  # noqa: E402
 
 IDLE_GIVE_UP = 8      # s the receiver must stay idle, with no answer, before the wait ends
+# checks of proto9 that are wrong themselves; we do not edit them
+KNOWN_BAD_CHECKS = {"decl/tokens.json#/requires/0": "its pattern for the `total` line of `agent tokens` allows no 4th field, "
+                                                    "spec/agent/tokens.md allows `cache read R`"}
 
 
 def run(*, env, record, bp, built, job):
-    """-> [(ok | FAIL | not run, what, why)]."""
+    """-> ([(ok | FAIL | not run, what, why)], the model nodes still busy at the end). Letters come first: decl-check and
+    the count of model calls need the model nodes idle."""
     import build
     out = []
     seen, why = read_shape(env=env, root=record["out_root"])
@@ -28,8 +32,30 @@ def run(*, env, record, bp, built, job):
             out.append(_verdict(what=f"shape = control/{os.path.basename(job['control'])}", differences=differences))
         else:
             out.append(("not run", "shape = control", "no control for this text"))
-    out += _decl_checks(env=env, record=record, built=built)
-    return out + _letters(env=env, record=record, bp=bp, built=built, job=job)
+    out += _letters(env=env, record=record, bp=bp, built=built, job=job)
+    models = [p for p in built if built[p]["target"] in record["models"]]
+    no_wait = job["options"]["no_wait"]
+    busy = [] if no_wait else wait_idle(env=env, record=record, paths=models, deadline=job["deadline"])
+    reason = "--no-wait" if no_wait else f"still busy at the deadline: {', '.join(busy)}" if busy else ""
+    return out + _decl_checks(env=env, record=record, built=built, agent_not_run=reason), busy
+
+
+def wait_idle(*, env, record, paths, deadline):
+    """Wait until every node of paths says idle twice, a second apart -> [] or those still busy at the deadline."""
+    import build
+    quiet = 0
+    while True:
+        busy = []
+        for path in paths:
+            root = build.node_root(out_root=record["out_root"], path=path)
+            if env.run(argv=["aos", "req", root, "agent", "status"], timeout=30).stdout.split()[:1] != ["idle"]:
+                busy.append(path)
+        quiet = 0 if busy else quiet + 1
+        if quiet == 2 or not paths:
+            return []
+        if busy and time.monotonic() > deadline:
+            return busy
+        time.sleep(1)
 
 
 def _verdict(*, what, differences):
@@ -58,7 +84,19 @@ def read_shape(*, env, root):
     return (shape.of_blueprint(bp=bp, home=env.home), shape.read_comments(text=text), text), why
 
 
-def _decl_checks(*, env, record, built):
+def judge_decl(*, code, output, tokens):
+    """-> (ok | FAIL, why) of one decl-check run. tokens: what `agent tokens` of the node prints. A check named in
+    KNOWN_BAD_CHECKS is let through only when it is the one failure and its cause is there to be seen."""
+    if code == 0:
+        return "ok", ""
+    failed = [f[1] for f in (x.split("\t") for x in output.splitlines()) if f[0] == "fail" and len(f) > 1]
+    total = next((x.split("\t") for x in tokens.splitlines() if x.startswith("total\t")), [])
+    if code == 1 and len(failed) == 1 and failed[0] in KNOWN_BAD_CHECKS and len(total) > 4:      # total, calls, in, out, and a further field
+        return "ok", f"(except {failed[0]}: {KNOWN_BAD_CHECKS[failed[0]]})"
+    return "FAIL", ", ".join(failed) or f"decl-check exit {code}"
+
+
+def _decl_checks(*, env, record, built, agent_not_run):
     import build
     kernel = next((p for p in built if any(q.startswith(p + "/") for q in built)), None)
     agents = [p for p in built if os.path.isdir(os.path.join(built[p]["target"], "agent"))]
@@ -68,12 +106,16 @@ def _decl_checks(*, env, record, built):
         if path is None:
             out.append(("not run", f"decl-check of a {what}", "the tree has none"))
             continue
+        name = f"decl-check {path} against {spec}"
+        if what == "agent" and agent_not_run:
+            out.append(("not run", name, agent_not_run))
+            continue
         tool = os.path.join(env.repo, "proto9", "test", "decl", "checker", "decl-check")
         root = build.node_root(out_root=record["out_root"], path=path)
         r = env.run(argv=[tool, root, "--spec", os.path.join(env.home, spec)], timeout=120)
-        bad = [x for x in r.stdout.splitlines() if x.startswith(("fail", "summary"))]
-        why = "; ".join(bad)[:600] if r.returncode else ""
-        out.append(("FAIL" if r.returncode else "ok", f"decl-check {path} against {spec}", why or ""))
+        tokens = env.run(argv=["aos", "req", root, "agent", "tokens"], timeout=30).stdout if what == "agent" else ""
+        word, why = judge_decl(code=r.returncode, output=r.stdout, tokens=tokens)
+        out.append((word, name, why))
     return out
 
 
