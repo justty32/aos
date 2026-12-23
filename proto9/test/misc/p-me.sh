@@ -80,9 +80,9 @@ chk D1-answer-raw "$u not delivered: .*; it is still waiting; nothing is at .*no
 chk D1-answer-raw-open "$open" "$(st "$u")"
 out=$(h attention drop "$u"); rc=$?
 chk D1-drop-rc '^0$' "$rc"
-chk D1-drop-says "dropped $u: nobody was told: nothing is at .*nowhere now" "$out"
+chk D1-drop-says "dropped $u: nobody was told: nothing is at .*nowhere now; if the asker was moved, tell it at its new root: aos req .* agent mail send --to <new root>\$" "$out"
 chk D1-drop-state '^dropped None$' "$(st "$u")"
-u=$(ask "$NOBODY" gone3); chk D1-drop-me "^dropped $u\. Nobody was told" "$(me drop "$u")"
+u=$(ask "$NOBODY" gone3); chk D1-drop-me "^dropped $u\. Nobody was told: nothing is at .*nowhere any more\. If it only moved.*me mail send --to " "$(me drop "$u")"
 mkdir -p "$W/noagent"; u=$(ask "$W/noagent" gone2)
 out=$(me answer "$u" yes)
 chk D1-answer-there "^$u did not arrive: .*It is still waiting; try again\.\$" "$out"
@@ -96,6 +96,16 @@ chk D1-batch-rc '^1$' "$rc"
 chk D1-batch-good '^answered a$' "$(st "$g")"
 chk D1-batch-bad-open "$open" "$(st "$u")"
 chk D1-batch-bad-ways "$u did not arrive: nothing is at .*me drop $u" "$out"
+# D1 moved: the asker got another root, the way aos-mv does it (nothing stays at the old one)
+up() { for i in $(seq 100); do aos req "$R/kernel/procs/$1" agent status >/dev/null 2>&1 </dev/null && break; sleep 0.1; done; }
+out=$(aos req "$R" kernel exec --name c --log c.log "$H/src/human" 2>&1 </dev/null) || die exec-c "$out"
+up c; u=$(ask "$R/kernel/procs/c" moved)
+out=$(aos req "$R" kernel kill c 2>&1 </dev/null && aos req "$R" kernel rename c d 2>&1 </dev/null) || die move-c "$out"
+out=$(me drop "$u"); rc=$?
+chk D1-moved "^0 dropped $u\..*nothing is at .*/kernel/procs/c any more.*me mail send --to " "$rc $out"
+out=$(aos req "$R" kernel start d 2>&1 </dev/null) || die start-d "$out"
+up d; out=$(printf 'dropped your ask\n' | timeout 30 aos req "$HP" agent mail send --to "$R/kernel/procs/d" 2>&1); rc=$?
+chk D1-moved-told '^0 ' "$rc $out"
 # D1 rounds: the entry is on another desk
 park d1; mv "$DESK/pending/$M.json" "$W/elsewhere.json"
 out=$(me answer "$U" yes); rc=$?

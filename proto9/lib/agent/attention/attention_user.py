@@ -179,13 +179,18 @@ def answer_one(A, it, text, via=None):
     return ok, line
 
 
+def moved(A, verb):
+    """What to do about an asker that nothing is at any more because it was moved (aos-mv leaves nothing at the old root)."""
+    return f'if the asker was moved, {verb} its new root: aos req {A.root} agent mail send --to <new root>'
+
+
 def ways_out(A, it, ok):
     """The tail for an answer that surely did not arrive because nothing is at the asker's address (trying again cannot
     help): write to where it moved, or, for an ask still open, drop it. '' otherwise."""
     gone = asker_gone(A, it) if ok is False else None
     if gone is None:
         return ''
-    way = f'; nothing is at {gone} now: if the asker was moved, write to its new root: aos req {A.root} agent mail send --to <new root>'
+    way = f'; nothing is at {gone} now: {moved(A, "write to")}'
     return way + (f'; to end the ask: aos req {A.root} attention drop {it["id"]}' if it['state'] in OPEN else '')
 
 
@@ -272,7 +277,7 @@ def drop(A, argv, stdin, out):
         ok, line = deliver(A, it, why or '(no reason given)', 'dropped')
         gone = asker_gone(A, it) if ok is False else None
         if gone is not None:
-            line = f'nobody was told: nothing is at {gone} now'
+            line = f'nobody was told: nothing is at {gone} now; {moved(A, "tell it at")}'
             for n in (orig_of(it), it['src'].get('n') if (it.get('src') or {}).get('kind') == 'note' else None):
                 if n is not None:
                     A.host.mail_seen(n)

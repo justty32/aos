@@ -35,7 +35,7 @@
   "how_rec": "as recommended: me answer --recommended {id}",
   "answered": "answered {id}.",
   "dropped": "dropped {id}.",
-  "dropped_untold": "dropped {id}. Nobody was told: whoever asked is not there any more.",
+  "dropped_untold": "dropped {id}. Nobody was told: nothing is at {root} any more. If it only moved, tell it yourself: me mail send --to <its new root>",
   "unsure_sent": "{id} may have arrived: {why}. It is still in the queue; ask first before answering again, or it may get it twice.",
   "undelivered": "{id} did not arrive: {why}. It is still waiting; try again.",
   "undelivered_gone": "{id} did not arrive: nothing is at {root} any more. It is still waiting. Moved: me mail send --to <its new root>; gone for good: me drop {id}",

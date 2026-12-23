@@ -74,7 +74,8 @@ def drop_of(i, frm, **kw):
     return rc, o, st, listed
 gone = os.path.join(W, 'gone')
 rc, o, st, listed = drop_of('g1', gone)
-r((rc, o, st, listed) == (0, f'dropped g1: nobody was told: nothing is at {gone} now\n', 'dropped', False),
+told = f'if the asker was moved, tell it at its new root: aos req {A.root} agent mail send --to <new root>'
+r((rc, o, st, listed) == (0, f'dropped g1: nobody was told: nothing is at {gone} now; {told}\n', 'dropped', False),
   'drop with nothing at the asker\'s root ends the item and says nobody was told')
 drop_of('g5', gone, src={'kind': 'mail', 'n': 900})
 r(900 in A.host.seen, 'the letter behind a dropped item is read, told or not')

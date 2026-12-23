@@ -38,6 +38,7 @@ import userstate  # noqa: E402
 AOS = aos_path.AOS_BIN
 UNDELIVERED = re.compile(r'error: attention (?:answer|drop): (\S+) not delivered: (.*); it is still waiting(?:; (.*))?$')
 GONE = re.compile(r'error: attention answer: (\S+) not delivered: .*; (?:it is still waiting|the earlier answer stands); nothing is at (.+?) now: ')
+UNTOLD = re.compile(r': nobody was told: nothing is at (.+?) now; ')
 ALREADY = re.compile(r'error: attention answer: (\S+?)(?: not delivered)?: (?:that spoken round was already answered|round \S+ is already answered)')
 NOT_WAITING = re.compile(r'error: attention (?:answer|drop|later): (.+?)(?:: no such ask waiting| is not waiting; nothing done)')
 MID = re.compile(r'm\d+$')      # a message of a spoken round
@@ -246,7 +247,8 @@ def drop(root, rest):
     if rc or not rest:
         tell(std, text, typed)
         return rc
-    say(std, 'dropped_untold' if ': nobody was told: ' in text else 'dropped', id=rest[0])
+    untold = UNTOLD.search(text)
+    say(std, 'dropped_untold' if untold else 'dropped', id=rest[0], root=untold[1] if untold else '')
     if len(rest) > 1 and it and (it.get('src') or {}).get('kind') == 'talk':
         say(std, 'reason_not_sent')
     return 0
