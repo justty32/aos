@@ -4,7 +4,8 @@
 init top "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/work"
 R=$W/r
-trap 'aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
+BG=
+trap '[ -n "$BG" ] && kill $BG 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
 
 OK=0; NO_KERNEL=1; BAD_ARGS=2
 
@@ -98,4 +99,40 @@ chk silent-one-error '^1$' "$(printf '%s\n' "$silent" | grep -c '^! ')"
 "$H/bin/aos-top" -x >"$W/bad.out" 2>"$W/bad.err"
 chk bad-args-exit "^$BAD_ARGS$" "$?"
 chk bad-args-error '^error:' "$(cat "$W/bad.err")"
+
+# -q: the eca kernel is looked for under llms first, then right under the kernel. These start new procs: keep them last.
+note='^! .*: -q found no eca-kernel at kernel/procs/llms/kernel/procs/eca-kernel or kernel/procs/eca-kernel$'
+"$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
+chk queue-none-exit "^$OK$" "$?"
+chk queue-none-one-line '^1$' "$(grep -c '' "$W/q.err")"
+chk queue-none-note "$note" "$(cat "$W/q.err")"
+
+aos req "$R" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-old
+ready "$R/kernel/procs/eca-kernel" eca-kernel queue || bad_setup eca-old-ready
+"$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
+chk queue-old-no-note '^$' "$(cat "$W/q.err")"
+
+aos req "$R" kernel exec --name llms --cwd "$W/work" "$H/src/kernel" >"$W/setup" 2>&1 || bad_setup exec-llms
+ready "$R/kernel/procs/llms" kernel ls -j || bad_setup llms-ready
+aos req "$R/kernel/procs/llms" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-new
+NK=$R/kernel/procs/llms/kernel/procs/eca-kernel
+ready "$NK" eca-kernel queue || bad_setup eca-new-ready
+# One slot: a sleep holds it, then a second caller, named as a1, waits. "pi" is only the slot's label; no CLI is run.
+echo '[{"cost": "running", "cli": "pi", "who": "all", "per": "now", "max": 1, "then": "wait"}]' >"$NK/eca-kernel/limits.json"
+queued() {   # queued REGEX: wait until the first line of the new eca kernel's queue matches
+  local until=$((SECONDS + 10))
+  while (( SECONDS < until )); do
+    timeout 1 aos req "$NK" eca-kernel queue 2>&1 | tee "$W/setup" | head -1 | grep -q "$1" && return "$OK"
+    sleep 0.1
+  done
+  return "$NO_KERNEL"
+}
+AOS_AGENT_SELF= aos-eca-run --eca-kernel "$NK" pi -- sleep 60 >/dev/null 2>&1 & BG=$!
+queued '^running 1' || bad_setup slot-held
+AOS_AGENT_SELF=$A aos-eca-run --eca-kernel "$NK" pi -- true >/dev/null 2>&1 & BG="$! $BG"
+queued 'waiting 1' || bad_setup slot-waiting
+"$H/bin/aos-top" -q -j "$R" >"$W/q.jsonl" 2>"$W/q.err"
+chk queue-new-no-note '^$' "$(cat "$W/q.err")"
+chk queue-new-slot-wait '\{"on": "slot", "src": "queue"\}' "$(grep '"id": "a1"' "$W/q.jsonl")"
+kill $BG 2>/dev/null; wait $BG 2>/dev/null; BG=
 finish
