@@ -25,7 +25,7 @@ How the batch is laid out for the user to read, and in which language, is the ca
 `answer [--once] --recommended <id>...` answers each named ask with its recommended key.
 `answer [--once] --all` does so for every shown ask that has a recommendation and carries no mark of the butler's.
 
-- Only an ask can be answered, in any open state; an answered one may be answered again (a correction).
+- Only an ask can be answered, in any open state; an answered one may be answered again (a correction), except a spoken round: its round is over, so it is refused with exit 1, naming the way it was answered; a correction goes as a letter.
 - `--once` refuses that: when a named ask is already answered or proxied, exit 1 and nothing is answered.
   A page that may be stale sends it, and drops it only when the user says the answer is a correction.
 - The answer is delivered first and recorded after. When it does not arrive (see "How an answer travels"), the item is not touched; one line names the id and why, and the exit code is 1. When the mail cannot tell whether the letter arrived (see aos-spec/agent/mail), the line says it may have: check before answering again. For an ask answered before, the line says the earlier answer stands. In a batch the others still go.

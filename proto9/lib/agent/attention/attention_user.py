@@ -179,6 +179,12 @@ def answer(A, argv, stdin, out):
         if bad:
             out.write(L.err_text(f'attention answer: {" ".join(bad)}: no such ask waiting (attention ls lists them); nothing answered'))
             return 1
+        said = next((it for it in its if it['state'] == 'answered' and (it.get('src') or {}).get('kind') == 'talk'), None)
+        if said is not None:      # its round is over: nothing is left that would hear a second answer
+            way = (said.get('answer') or {}).get('via') or 'attention answer'
+            out.write(L.err_text(f'attention answer: {said["id"]}: that spoken round was already answered (by {way}) and cannot be '
+                                 f'answered again; send a letter to {queue.who(said)} for a correction; nothing answered'))
+            return 1
         if a.once:
             answered = [it['id'] for it in its if it['state'] in ('answered', 'proxied')]
             if answered:
