@@ -61,5 +61,17 @@
     "see": [
       "[fixed-addr-1223](../thinking/2026-12/23/fixed-addr-1223/README.md)"
     ]
+  },
+  "unfix-1223": {
+    "title": "[等使用者] 為什麼每次都訂死：aos 給機制和預設、怎麼選留給用的人；沒有非他裁不可的題，一題可勾可不勾",
+    "status": "open",
+    "since": "2026-12-23",
+    "what": [
+      "他 12-23：「再派一次正規調查線。媽的，每次都訂死」。fable、astra、argon 三方一致；只調查與設計，程式與規範沒動。"
+    ],
+    "next": "他看 桌面 aos-待裁/unfix-1223.html，原則有沒有理解錯他（可勾可不勾）。窗口：agreed.md 的改動清單九步都還沒派；三方建議撤回 fixed-addr-1223 第 3、4、5 題，還沒撤。",
+    "see": [
+      "[unfix-1223](../thinking/2026-12/23/unfix-1223/README.md)"
+    ]
   }
 }
