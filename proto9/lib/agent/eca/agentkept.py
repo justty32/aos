@@ -4,7 +4,9 @@
 # Seen at the end of a call and whenever a request asks (eca open | close, agent clear | compact); while one is there a
 # thread looks every KEPT_POLL s, and there is none otherwise. Ended: eca close, the agent stopping, its start (one left by
 # a killed agent), a call cancelled or out of time. Nothing here waits on a process or a file with self.cv held. The llm
-# time limit on it is the keeper's, not the agent's.
+# time limit on it is the keeper's, not the agent's. "Its own turns": what one said (X/eca/own/<n>.json, the keeper's) is
+# taken in once, into history and as the event background_done: at each look, so also at the end of a call, and at start.
+import json
 import os
 import threading
 import time
@@ -53,6 +55,31 @@ class KeptMixin:
     kept_bg = None          # (self.cv) what status says of it between calls, None: none
     kept_looking = False    # (self.cv) the thread runs
     kept_lock = threading.Lock()      # one ending at a time (one agent a process)
+    own_lock = threading.Lock()       # one take-in at a time
+
+    def own_take(self):
+        """(self.cv not held) Take in X/eca/own/*.json, in order: one history entry, saved, the event, then the file removed.
+        Not while stopping (they are taken in at the next start)."""
+        if not self.proc or not self.ext_here('eca'):
+            return
+        with self.own_lock:
+            for path in I.own_files(self.proc):
+                try:
+                    with open(path, encoding='utf-8') as fh:
+                        d = json.load(fh)
+                    at, text = str(d['at']), str(d['text'])
+                except (OSError, ValueError, KeyError, TypeError):
+                    I.remove(path)
+                    continue
+                with self.cv:
+                    if self.stopping:
+                        return
+                    if not os.path.exists(path):      # agent clear dropped it
+                        continue
+                    self.history.append({'role': 'assistant', 'text': text})
+                self.save()
+                self.fire('background_done', {'at': at, 'text': text})
+                I.remove(path)
 
     def kept(self):
         """(self.cv not held) -> the record {"keeper", "cli"} with one of the two alive (pid AND start time), or None. A
@@ -75,6 +102,7 @@ class KeptMixin:
         """(self.cv not held) Set what status says. -> False when nothing stays (or a call is in flight)."""
         rec = None if getattr(self, 'llm_call', None) else self.kept()
         b = self.kept_about() if rec else None
+        self.own_take()      # after the record was looked at: a keeper writes these before it removes it
         with self.cv:
             if getattr(self, 'llm_call', None):      # begun meanwhile: its own
                 b = None
@@ -194,9 +222,11 @@ class KeptMixin:
         if not self.proc or not self.ext_here('eca'):
             return
         I.set_agent(self.proc, self.llm_limit())
+        self.own_take()      # said while this agent was stopped, or left by an earlier run
         if self.screen_claim(None):
             return      # a call runs already: its eca-llm ended what was on record
         try:
             self.kept_end('left by an earlier run of this agent')
         finally:
             self.screen_release()
+        self.own_take()      # what the one ended had said meanwhile

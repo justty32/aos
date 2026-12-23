@@ -30,8 +30,8 @@ On Claude Code, eca-a2a's inbox is the entry that receives session messages.
 Subagents, agent-team teammates, and background sessions the CLI starts itself during a round count as its own tools (see "Three things left alone" in aos-spec/agent/eca).
 
 - They are not aos agents: they have no endpoint or mailbox and do not appear in the kernel's `ls`.
-- Their usage counts toward this round.
-- They should end when the round is killed or eca stops. For cleanup of those running in other processes, see the same heading in impl.md.
+- Their usage counts toward this round until it is answered, then to the CLI's own turns (`own` in the usage record of aos-spec/agent/eca).
+- They may go on after the round is answered (see "A CLI that stays" in aos-spec/agent/eca/background). They should end when the round is killed or eca stops. For cleanup of those running in other processes, see the same heading in impl.md.
 
 For an aos agent, ask the kernel to start one per "Starting other procs" in aos-spec/agent.
 
@@ -46,6 +46,6 @@ For an aos agent, ask the kernel to start one per "Starting other procs" in aos-
 
 Timed work follows aos-spec/agent/timer. The CLI's own scheduling fires only while that CLI is running and idle:
 
-- For a round off screen, the adapter turns CLI scheduling off. The CLI ends once the round is answered and its background work is done, so scheduled work would mostly never fire.
+- For a round off screen, the adapter turns CLI scheduling off. The CLI ends once the round is answered and its background work is done, so scheduled work would mostly never fire. A turn it takes when background work ends belongs to the CLI too.
 - While the screen is open, scheduling stays on; this spec leaves it alone. A scheduled turn belongs to the CLI, not the agent, just like a person's turn in the screen. After the screen closes, nothing fires or makes up missed runs.
 - Timed tasks in the vendor's cloud run on other machines and do not belong to this agent.

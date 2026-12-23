@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# Read-only checks of the eca AOS_OBJ against agent/eca's main-screen.md, one line a check; the probe is "eca help".
+# Not checked: open, close (also of a CLI that stays), watch, --wait, the screen's slot, open refused while a model call or a CLI
+# that stays runs (need a screen, a round or a real CLI). The half of "peek" for an llm line without --eca-kernel (no slot: line)
+# is checked only on an object that has such a line.
+import os
+import re
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+OK = 0
+FAIL = 1
+
+
+def run(argv, stdin=''):
+    """argv -> (exit code, stdout without its last newlines, stderr)."""
+    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout.rstrip('\n'), p.stderr
+
+
+def req(*words, stdin=''):
+    return run(['aos', 'req', OBJ, *words], stdin)[:2]
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def probe():
+    """X is an eca: "eca help" exits 0 (base call-help; the eca pages do not name it)."""
+    return report('the probe, eca help', bool(OBJ) and req('eca', 'help')[0] == 0)
+
+SLOT = r'^slot: (none|waiting [0-9.]+ s \(.+\)|held [0-9]+ [0-9.]+ s \(.+\))$'
+
+
+def open_attach():
+    rc, out = req('eca', 'open', '-a')
+    return rc == 2 and bool(re.search('[A-Za-z]', out)) and 'aos exec' in out
+
+
+def peek_same():
+    """peek status begins as agent status, peek usage is agent tokens, a leading / is optional."""
+    status, usage = req('eca', 'peek', 'status')[1], req('eca', 'peek', 'usage')[1]
+    return (status.split('\n')[0] == req('agent', 'status')[1].split('\n')[0] and usage == req('agent', 'tokens')[1]
+            and req('eca', 'peek', '/status')[1] == status and req('eca', 'peek', '/usage')[1] == usage)
+
+
+def peek_slot():
+    rc, llm = req('agent', 'llm')
+    lines = [x for x in req('eca', 'peek', 'status')[1].split('\n') if x.startswith('slot:')]
+    if rc != 0:
+        return False
+    if '--eca-kernel' in llm:
+        return len(lines) == 1 and bool(re.search(SLOT, lines[0]))
+    return not lines
+
+
+def peek_refused():
+    before = req('agent', 'history', 'ls', '-a')[1], req('agent', 'status')[1]
+    for c in ('context', 'compact', 'clear', 'zz'):
+        rc, out = req('eca', 'peek', c)
+        if rc in (0, 3) or not all(w in out for w in (f'agent say /{c}', 'status', 'usage')):
+            return False
+    return before == (req('agent', 'history', 'ls', '-a')[1], req('agent', 'status')[1])
+
+
+def call_neither():
+    rc, out = run(['aos', 'call', OBJ, 'eca', 'peek', 'status'])[:2]
+    return rc != 0 and not out
+
+
+def main():
+    if not probe():
+        return FAIL
+    ok = True
+    ok = report('open -a, a request', open_attach()) and ok
+    ok = report('peek, what it answers', peek_same()) and ok
+    ok = report('peek, the slot: line', peek_slot()) and ok
+    ok = report('peek, other commands refused', peek_refused()) and ok
+    ok = report('open -a, aos call chooses neither', call_neither()) and ok
+    return OK if ok else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

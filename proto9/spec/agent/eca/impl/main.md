@@ -58,7 +58,7 @@ The screen xxx still exists when the tmux server named xxx contains xxx.
 - Claude Code: only with `AOS_AGENT_SELF`, only a round whose prompt does not start with `/`:
   `claude -p --input-format stream-json --output-format stream-json --verbose --replay-user-messages`, stdin kept open. Other calls run as before.
 - Each message on stdin is a user message with a uuid of its own and no `priority`. Taken in: its replay or its `command_lifecycle` `started`.
-  Answered: in a result's `user_message_uuids`, or `command_lifecycle` `completed`. stdin closes once every message written is answered.
+  Answered: in a result's `user_message_uuids`, or `command_lifecycle` `completed`. When stdin closes: see [background.md](background.md).
 - Several results: the reply's text is theirs in order, joined by a blank line.
 - agy (ACP): only with `AOS_AGENT_SELF`, only a round whose prompt does not start with `/`.
   Send each offered sentence as one more `session/prompt` on the same session while the turn runs.
@@ -67,10 +67,10 @@ The screen xxx still exists when the tmux server named xxx contains xxx.
   Done when every prompt sent is answered; write `closed` and look once more, as for Claude Code.
 - The reply is all the agent's text of the run in order. Add up every prompt's usage.
   The call succeeds when the last prompt ends with `end_turn`. An error on any prompt: send `session/cancel` and fail the call.
-- Both CLIs use `X/eca/interject/`, made by the adapter when the turn starts. The agent offers `<id>.json` (`{"text", "from"}`).
+- Both CLIs use `X/eca/interject/`, made when the CLI starts. The agent offers `<id>.json` (`{"text", "from"}`).
   The adapter sends it to the CLI and writes `<id>.taken` when taken in; the agent then moves it into the round.
   Before closing stdin (Claude Code) or ending the run (agy), the adapter writes `closed` and looks once more.
-  Files are renamed into place. The agent looks every 0.2 s and empties the folder before and after each call.
+  Files are renamed into place. The agent looks every 0.2 s and removes its offers and the marks before and after each call.
 
 ## The CLI adapter's limit
 

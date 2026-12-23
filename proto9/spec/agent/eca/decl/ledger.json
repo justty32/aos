@@ -1,7 +1,0 @@
-{
- "_note": "Read-only check of ledger.md, in shell way (optional file: no positive control, a builder cannot make X/eca/usage.jsonl honestly; the logic was tried by hand on a hand-made file in the scratch tree, then removed). 0 ledger.md usage.jsonl: guarded by the eca probe; exit 0 when the file is absent; else every line is a JSON object with at (UTC, 2026-12-12T07:30:00Z form), sec (number >= 0), kind (round or compact), cli (object). Not written: the 1 MiB rotation (the file may end above 1 MiB by one line), the content (needs a CLI response), the failed-write warning in X/log.",
- "use_way": "shell",
- "requires": [
-  "aos req \"$AOS_OBJ\" eca help >/dev/null 2>&1 || exit 1\nf=\"$AOS_OBJ/eca/usage.jsonl\"; [ -f \"$f\" ] || exit 0\npython3 -I - \"$f\" <<'EOF'\nimport json,re,sys\nfor l in open(sys.argv[1]):\n    d=json.loads(l)\n    assert isinstance(d,dict) and re.fullmatch(r\"\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ\",d[\"at\"])\n    assert isinstance(d[\"sec\"],(int,float)) and d[\"sec\"]>=0 and d[\"kind\"] in (\"round\",\"compact\") and isinstance(d[\"cli\"],dict)\nEOF"
- ]
-}

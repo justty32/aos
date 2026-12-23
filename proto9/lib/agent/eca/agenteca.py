@@ -11,6 +11,7 @@ import os
 import time
 
 import aos_lib as L
+import ecainterject as I
 import ecalib as E
 import ecascreen as S
 from agentbase import reply
@@ -75,6 +76,8 @@ class EcaMixin:
         """agent clear (PLUG 'at' clear): an eca forgets its CLI conversation (eca_forget)."""
         if self.ext_here('eca') and self.proc:
             self.eca_forget()
+            for f in I.own_files(self.proc):      # words of the CLI's own turns not taken in yet go with the history
+                I.remove(f)
 
     def screen_name(self):
         return E.screen_name(self.root())     # eca-llm finds the same name from AOS_AGENT_SELF ("Blocked while the screen is open" in aos-spec/agent/eca)

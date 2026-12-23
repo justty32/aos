@@ -12,9 +12,10 @@ lib/agent/eca 這夾自己的做法：規範留給實作、我們選的那些。
 - **中途插話**（規範：主線「Joining a running turn」與 impl/main.md 同名節）：只有 claude 與 agy、只有帶 `AOS_AGENT_SELF` 的畫面外一輪、提示不是 `/` 開頭。兩邊經 `X/eca/interject/` 碰頭，檔案都先寫 `.<名>.tmp` 再改名：
   - `<id>.json`（agent 寫，`{"text", "from"}`）：要交給 CLI 的一句，id 是 agent 的訊息 id。
   - `<id>.taken`（keeper 寫，agy 是 eca-llm；空的）：CLI 收進去了（它的 replay 或 `command_lifecycle` `started`）；agent 這時才把那句搬進這一輪、存檔。
-  - `background`（keeper 寫）：話都答完、只剩背景工作在跑時才有（`{"since", "tasks"}`，照 `background_tasks_changed` 的清單）；agent 看到就在 `agent status` 多一行 `background:`（規範 impl/background.md），字可用 `AOS_ECA_BACKGROUND_TEXT` 換。
-  - `closed`（keeper 寫，agy 是 eca-llm）：寫進去的都答了，要關 stdin 了；之後不再交。agent 看到夾不在或有 `closed` 就不再寫 `.json`。
-  - claude 的 CLI 由 keeper（`ecallmkeep.py`）持有：它建夾、寫紀錄 `cli`（keeper、CLI、agent 的 pid 與起始時間）、讀 `call`（先改名 `call.in`）、寫 `reply`，結束時拿掉自己的檔；夾裡還有 `.json`／`.taken` 就留夾。agent 在問之前與之後各清一次自己的 `.json`／`.taken`，keeper 不在的夾整個清掉（還活著的 CLI 一起收）。寫 `call` 與拿掉夾用 `X/eca/interject.lock` 一把鎖；`reply` 要帶這一通的 id 才算。每 0.2 秒看一次。agent 另在 `X/eca/agent-proc.json` 寫自己的行程與 llm 時限（起的時候與每通之前寫，一直留著；行程不在了就不算數），eca-llm 每通把時限交給 keeper。只交沒 `--queue`、沒圖、不是 `/` 開頭的；`ctl retry` 重跑的一輪不交；`ctl pause` 還掛著時新說的話不交（暫停前已交的照舊等 `.taken`）。沒被標記的話留在收件匣，下一輪照常收。
+  - `background`（keeper 寫）：話都答完、只剩背景工作在跑，或 CLI 自己在跑一輪（`turn` 是 true）時才有（`{"since", "tasks", "turn"}`，照 `background_tasks_changed` 的清單）；agent 看到就在 `agent status` 多一行 `background:`（規範 impl/background.md），字可用 `AOS_ECA_BACKGROUND_TEXT` 換。
+  - `closed`（keeper 寫，agy 是 eca-llm）：這一通寫進去的都答了，要回覆了；之後不再交，下一通被收走時拿掉。
+  - `shut`（keeper 寫，拿著鎖）：CLI 的 stdin 要關了，不再收新的一通；等在那裡沒被收走的 `call` 由它的 `eca-llm` 另起 CLI。agent 看到夾不在或有 `closed` 就不再寫 `.json`。
+  - claude 的 CLI 由 keeper（`ecallmkeep.py`）持有：它建夾、寫紀錄 `cli`（keeper、CLI、agent 的 pid 與起始時間）、讀 `call`（先改名 `call.in`）、寫 `reply`，結束時拿掉自己的檔；夾裡還有 `.json`／`.taken` 就留夾。agent 在問之前與之後各清一次自己的 `.json`／`.taken`，keeper 不在的夾整個清掉（還活著的 CLI 一起收）。寫 `call`、寫 `shut` 與拿掉夾用 `X/eca/interject.lock` 一把鎖；`reply` 要帶這一通的 id 才算。每 0.2 秒看一次。agent 另在 `X/eca/agent-proc.json` 寫自己的行程與 llm 時限（起的時候與每通之前寫，一直留著；行程不在了就不算數），eca-llm 每通把時限交給 keeper。只交沒 `--queue`、沒圖、不是 `/` 開頭的；`ctl retry` 重跑的一輪不交；`ctl pause` 還掛著時新說的話不交（暫停前已交的照舊等 `.taken`）。沒被標記的話留在收件匣，下一輪照常收。
   - 每則寫進 CLI 的訊息帶自己的 uuid4、不帶 `priority`；一支 CLI 可能回好幾個 result，回覆是它們的本文用空行接起來。
   - agy（`ecaagyjoin.py`，12-22）：每句在同一個 session 送一個新的 `session/prompt`；agy 1.6.0 會當場以 `end_turn` 回掉前一個 prompt、同一趟接著把兩句一起答（實測見 thinking/2026-12/22/agy-interject-1222）。前一個回了（或它自己的回應先到）就寫 `.taken`；同時只留一句送出未收進的；全部回了才寫 `closed`、再看一次。回覆是整趟的文字（不加空行），usage 每個回應記一行、回給 agent 的是加總；任一個回錯先送 `session/cancel`，整通失敗。
   - 交出去的收不回來：agent 先在鎖下記成已交（`interject_offered`，一次 call 一份，call 結束清空）再寫 `.json`，寫失敗才拿掉；`ask -t` 時間到時那句還在收件匣但已交，就不撤回、答 3（`agentask.py` 的 `ask_offered_text`），話留在原地：CLI 收進去就併進這一輪，沒收就跟下一輪走。`ctl cancel <id>` 不改，照舊拒絕收件匣裡的話。

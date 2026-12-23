@@ -10,6 +10,7 @@ import os
 import tempfile
 import time
 
+import aos_file
 import ecaargv as EA
 import ecaclaude as C
 import ecaclaudellm as CL
@@ -68,6 +69,9 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
     # "Joining a running turn" in aos-spec/agent/eca: a round of claude with a root runs with stdin open; not compact's
     # /compact, nor a prompt that is a slash command (as before: one `--output-format json` run)
     stream = cli == 'claude' and bool(root) and 'round' in req and not comp and not text.lstrip().startswith('/')
+    if root and not stream:      # a call that cannot go into a CLI that stays ends it first (background.md)
+        R.end_staying(root, f'the llm is {cli} now' if cli != 'claude' else 'compact\'s call' if comp or 'round' not in req
+                      else 'the prompt starts with "/"')
     tmpd = tempfile.mkdtemp(prefix='eca-llm-')
     last = os.path.join(tmpd, 'last.txt')
     try:
@@ -77,6 +81,7 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
         if not on_stdin:
             cmd = cmd + ['--', text]
         env = E.cli_env()        # not the names of a Claude Code session we may run under (ecalib.FOREIGN_ENV)
+        add = {}
         if cl:     # its settings file, the account switch, the system snapshot, no CLI scheduling (ecaclaudellm.start)
             try:
                 more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp, guard)
@@ -85,12 +90,15 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
             cmd[1:1] = more
             env.update(add)
         elif guard:      # not carrying claude: a settings file with the guard's hook alone, for this start only
-            gs = os.path.join(tmpd, 'settings.json')
-            with open(gs, 'w') as fh:
-                json.dump({'hooks': guard}, fh)
+            # in X/eca, not tmpd: a CLI that stays keeps its settings file after this call
+            gs = os.path.join(E.eca_dir(root), 'settings-guard.json')
+            aos_file.write_json(gs, {'hooks': guard})
             cmd[1:1] = ['--settings', gs]
         if cli == 'claude':
-            result = LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream)
+            dirs = M.dirs_of(req)
+            stay = {'added': add, 'dirs': dirs, 'anew': 'a round with images' if dirs else
+                    'a new conversation every round' if root and opts['fresh'] else None}
+            result = LC.turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream, stay if stream else None)
         else:
             try:
                 rc, out, err = R.run(cmd, text.encode() if on_stdin else b'', env, cli)

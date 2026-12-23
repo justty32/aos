@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# Read-only checks of the eca AOS_OBJ against agent/eca's main.md, one line a check; the probe is "eca help".
+# Not checked: CLI adapter, images, same conversation, blocked while the screen is open, joining a running turn, AOS_AGENT_SELF
+# (need a round, a screen or a real CLI). "X eca" alone and "eca zz" exit 2: the prose pins no code. "eca-kernel status" on an eca:
+# left open by readme.md.
+import os
+import re
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+OK = 0
+FAIL = 1
+
+
+def run(argv, stdin=''):
+    """argv -> (exit code, stdout without its last newlines, stderr)."""
+    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout.rstrip('\n'), p.stderr
+
+
+def req(*words, stdin=''):
+    return run(['aos', 'req', OBJ, *words], stdin)[:2]
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def probe():
+    """X is an eca: "eca help" exits 0 (base call-help; the eca pages do not name it)."""
+    return report('the probe, eca help', bool(OBJ) and req('eca', 'help')[0] == 0)
+
+
+def refused(words):
+    """Each "agent history <words>" exits 2 with one English line, with args and stdin; history ls works and nothing changed."""
+    before = req('agent', 'history', 'ls', '-a')[1]
+    for w in words:
+        rc, out = req('agent', 'history', *w.split(), stdin='x\n')
+        if rc != 2 or '\n' in out or not re.search('[A-Za-z]', out):
+            return False
+    return req('agent', 'history', 'ls')[0] == 0 and req('agent', 'history', 'ls', '-a')[1] == before
+
+
+def rm_refused():
+    return refused(('rm', 'rm 1', 'rm --all', 'rm 999999'))
+
+
+def set_refused():
+    return refused(('set', 'set x y', 'summarize', 'summarize 1 2'))
+
+
+def main():
+    if not probe():
+        return FAIL
+    ok = True
+    ok = report('history rm, set and summarize are refused (rm)', rm_refused()) and ok
+    ok = report('history rm, set and summarize are refused (set, summarize)', set_refused()) and ok
+    return OK if ok else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

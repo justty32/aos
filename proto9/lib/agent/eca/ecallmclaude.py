@@ -56,10 +56,11 @@ def why_of(d, out, err):
     return d.get('result')
 
 
-def turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream=False):
-    """One turn of Claude Code (cmd: its whole argv, text: the prompt) -> (0, the reply) or (1, why in English)."""
+def turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream=False, stay=None):
+    """One turn of Claude Code (cmd: its whole argv, text: the prompt) -> (0, the reply) or (1, why in English). stay
+    (stream): what decides whether it goes into a CLI that stays, ecallmstream.run's added, dirs, anew."""
     t0 = time.time()
-    go = (lambda c, x: S.run(c, env, root, x)) if stream else (lambda c, x: once(c, env, x))
+    go = (lambda c, x: S.run(c, env, root, x, **(stay or {}))) if stream else (lambda c, x: once(c, env, x))
     try:
         (rc, res, out, err), new = first_run(go, cmd, root, req, sid, text, plain, cl, comp)
     except OSError as e:

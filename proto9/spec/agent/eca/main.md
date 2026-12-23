@@ -8,7 +8,7 @@ This file is the main block of the eca spec: eca's llm is a CLI adapter, and the
 
 ## CLI adapter
 
-eca's llm (the one `X agent llm` prints) is a CLI adapter: it is called per "stdin", "stdout", and "Exit code" in aos-spec/llm, passes this call to the CLI (for example Claude Code), and replies only when the CLI is done.
+eca's llm (the one `X agent llm` prints) is a CLI adapter: called as aos-spec/llm says, it passes the call to the CLI (for example Claude Code) and replies when the CLI has answered every message of the call and runs no turn; the CLI may stay after that (see the branch [background.md](background.md)).
 
 - The CLI calls tools itself, so the reply carries no calls; text is the CLI's final answer for this call.
 - To use a tool from stdin's tools, the CLI calls it through aos-mcp, which calls it through `X agent tools call`.
@@ -39,7 +39,7 @@ While the screen is open, calls through the llm are blocked immediately without 
 
 ## Joining a running turn
 
-While a round's call runs without the screen, a message said meanwhile may join that call: the adapter passes it to the CLI, which takes it into the same turn before its next model request. This is "How many messages a round takes" in aos-spec/agent: for a CLI adapter, the CLI's next model request is the next model call.
+While a round's call runs without the screen, a message said meanwhile may join that call: the adapter passes it to the CLI, which takes it into the same turn before its next model request. For "How many messages a round takes" in aos-spec/agent, the CLI's next model request is the next model call.
 
 - Only a message said without `--queue`, without images, and not starting with `/` may join. In a round put back by `ctl retry`, none joins; nor does one said while a `ctl pause` is pending (one passed before it is still taken in as below).
 - It counts as taken in when the CLI has taken it in, not when it was passed. From then on it belongs to the round as a message taken in between two model calls does: it shares the round's one answer, a cancel drops it with the round, and a failed llm call keeps it with the round.

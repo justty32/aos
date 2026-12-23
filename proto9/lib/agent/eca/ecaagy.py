@@ -15,6 +15,7 @@ import tempfile
 import threading
 
 import ecalib as E
+import ecallmrun as R
 import ecallmslot as SL
 
 
@@ -166,6 +167,7 @@ def turn(exe, flags, root, sid, system, text, env, join=False):
     Usage rows are (the time.time() it came, usage dict) in response order; None for a non-joined call.
     sid '' = a new session (its id is kept, when root); root '' = no tools, the session not kept."""
     model, rest = split_model(flags)
+    R.end_staying(root, 'the llm is agy now')      # not through R.spawn: agy is started here
     try:
         a = Acp([exe, 'acp'] + rest, env)
     except OSError as e:

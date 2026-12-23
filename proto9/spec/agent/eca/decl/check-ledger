@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+# Read-only check of the eca AOS_OBJ against agent/eca's ledger.md, one line a check; the probe is "eca help".
+# The file is optional (absent = pass) and has no positive control: a builder cannot make X/eca/usage.jsonl honestly.
+# Not checked: the 1 MiB rotation (the file may end above it by one line), the content of "cli" (needs a CLI response),
+# that an "own" line comes from a turn with no call running, the failed-write warning in X/log.
+import json
+import os
+import re
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+OK = 0
+FAIL = 1
+
+
+def run(argv, stdin=''):
+    """argv -> (exit code, stdout without its last newlines, stderr)."""
+    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout.rstrip('\n'), p.stderr
+
+
+def req(*words, stdin=''):
+    return run(['aos', 'req', OBJ, *words], stdin)[:2]
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def probe():
+    """X is an eca: "eca help" exits 0 (base call-help; the eca pages do not name it)."""
+    return report('the probe, eca help', bool(OBJ) and req('eca', 'help')[0] == 0)
+
+KINDS = ('round', 'compact', 'own')
+AT = r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ'
+
+
+def lines_ok():
+    path = os.path.join(OBJ, 'eca', 'usage.jsonl')
+    if not os.path.isfile(path):
+        return True
+    try:
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                d = json.loads(line)
+                if not (isinstance(d, dict) and isinstance(d.get('at'), str) and re.fullmatch(AT, d['at'])
+                        and isinstance(d.get('sec'), (int, float)) and d['sec'] >= 0 and d.get('kind') in KINDS
+                        and isinstance(d.get('cli'), dict)):
+                    return False
+    except (OSError, ValueError, RecursionError):
+        return False
+    return True
+
+
+def main():
+    if not probe():
+        return FAIL
+    ok = True
+    ok = report('usage.jsonl', lines_ok()) and ok
+    return OK if ok else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

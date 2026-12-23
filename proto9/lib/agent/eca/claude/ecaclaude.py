@@ -40,11 +40,29 @@ def source_hooks(S):
     return d
 
 
+def same_tree(a, b):
+    """Do the folders a and b hold the same files with the same bytes?"""
+    def files(top):
+        got = {}
+        for d, _, names in os.walk(top):
+            for n in names:
+                with open(os.path.join(d, n), 'rb') as fh:
+                    got[os.path.relpath(os.path.join(d, n), top)] = fh.read()
+        return got
+    try:
+        return os.path.isdir(b) and files(a) == files(b)
+    except OSError:
+        return False
+
+
 def plugin(root, S, who):
-    """skills.md: S/eca/claude/skills/<name>/ copied into the plugin X/eca/claude/plugin/ for this start. -> its path, or
+    """skills.md: S/eca/claude/skills/<name>/ copied into the plugin X/eca/claude/plugin/ for this start; one that holds them
+    already is left as it is (a CLI that stays reads it). -> its path, or
     '' (no skills: not an error; a copy that fails: one warning line, no skills this start)."""
     src, dst = os.path.join(S, 'eca', NAME, 'skills') if S else '', path(root, PLUGIN)
     try:
+        if src and os.path.isdir(src) and same_tree(src, os.path.join(dst, 'skills')):
+            return dst
         shutil.rmtree(dst, ignore_errors=True)
         if not src or not os.path.isdir(src):
             return ''

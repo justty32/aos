@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+# Read-only checks of the eca AOS_OBJ against agent/eca's as-eca.md (and main-screen.md "open -a" for aos exec), one line a check.
+# Not checked: an agent that has not declared eca refuses it (needs a variant object); "ext rm eca" and "When eca is stopped",
+# with the CLI that stays ending too (they change the object).
+import os
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+OK = 0
+FAIL = 1
+
+
+def run(argv, stdin=''):
+    """argv -> (exit code, stdout without its last newlines, stderr)."""
+    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout.rstrip('\n'), p.stderr
+
+
+def req(*words, stdin=''):
+    return run(['aos', 'req', OBJ, *words], stdin)[:2]
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def probe():
+    """X is an eca: "eca help" exits 0 (base call-help; the eca pages do not name it)."""
+    return report('the probe, eca help', bool(OBJ) and req('eca', 'help')[0] == 0)
+
+
+def things():
+    """No X/eca/.sock, X/eca/.exec runs, ext ls names eca, eca ext ls answers."""
+    d = os.path.join(OBJ, 'eca')
+    return (not os.path.exists(os.path.join(d, '.sock')) and os.access(os.path.join(d, '.exec'), os.X_OK)
+            and 'eca' in req('ext', 'ls')[1].split('\n') and req('eca', 'ext', 'ls')[0] == 0)
+
+
+def by_exec():
+    """aos exec X eca <words> gives what aos req gives (also spelled X/eca); exec help is the one open -a line."""
+    def e(*words):
+        return run(['aos', 'exec', OBJ, 'eca', *words])[:2]
+    status = req('eca', 'peek', 'status')[1]
+    if e('peek', 'status')[1] != status or run(['aos', 'exec', OBJ + '/eca', 'peek', 'status'])[1] != status:
+        return False
+    rc, out = e('zz')
+    if rc != 2 or out != req('eca', 'zz')[1]:
+        return False
+    out = e('help')[1]
+    return '\n' not in out and 'open -a' in out
+
+
+def main():
+    if not probe():
+        return FAIL
+    ok = True
+    ok = report("Where eca's things are", things()) and ok
+    ok = report("Where eca's things are, by aos exec", by_exec()) and ok
+    return OK if ok else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

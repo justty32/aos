@@ -33,6 +33,7 @@ If the screen is closed and a model call is running outside it, open refuses: re
 - `--wait [seconds]`: wait for that model call to end, then open. Wait at most the given time, or a default time if omitted. If the call ends in time, open as usual, by X's llm as it is then (it may have changed while open waited); otherwise, return a non-zero exit code, with stdout saying it is still running, and do not open the screen. This can be combined with `-a`: `aos exec X eca open -a --wait [seconds]`; the bundled program forwards it as `eca open --wait`.
 - "Running outside the screen" means the agent has a model call that has not returned. Both a round's call and the compact extension's call to write a summary count (the CLI adapter starts a CLI for that too). The CLI calling its own tools within that call also counts.
 - These do not count: queued messages with no round running yet; a round between model calls (a `before_llm` hook, paused, or the agent running calls returned by the llm). The next model call first checks the screen per "Blocked while the screen is open" and starts no CLI if the screen is open.
+- A CLI that stays for its background work counts too (see [background.md](background.md)): open refuses and names `X eca close`; `--wait` waits for it within the same limit.
 - A call that started while the screen was open and has not returned after the screen is gone also counts (rare; open is still blocked).
 - While the screen is opening, new model calls wait until it is open. No call can start outside the screen between open's check and the screen opening.
 
@@ -47,7 +48,7 @@ When X's llm line names an eca kernel, the screen's CLI holds a slot of the eca 
 
 ## close
 
-`X eca close`: close the screen, with everything running in it; keep the conversation. While it is answering, refuse to close and return a non-zero exit code.
+`X eca close`: close the screen, with everything running in it; keep the conversation. With no screen, end a CLI that stays (see [background.md](background.md)) the same way. While it is answering, refuse to close and return a non-zero exit code.
 
 ### When the screen is gone
 

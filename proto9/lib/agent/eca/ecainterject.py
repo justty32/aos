@@ -2,18 +2,23 @@
 # "Joining a running turn" in aos-spec/agent/eca and in aos-spec/agent/eca/impl. The keeper (ecallmkeep.py) is eca-llm's process that holds the
 # CLI. The files, each written whole (a temporary name, then renamed):
 #   the folder itself   made by the keeper when the CLI has started: offers are read from now on
-#   cli                 the record {"keeper", "cli", "agent"}, each [pid, start time] or null (the keeper)
-#   call                {"id", "text"}, the call's prompt (eca-llm); renamed call.in by the keeper just before it writes the prompt
-#   reply               {"rc", "results", "other", "err"} or {"oserror"}: the turn's end (the keeper); eca-llm removes it once read
+#   cli                 the record {"keeper", "cli", "agent"}, each [pid, start time] or null (the keeper), with "session" and "how":
+#                       the conversation and a hash a part of how the CLI was started (ecallmstream.py)
+#   call                {"id", "text", "limit", "caller"}, a call's prompt (eca-llm); renamed call.in by the keeper just before it
+#                       writes the prompt
+#   reply               {"id", "rc", "results", "other", "err"} or {"id", "oserror"}: the call's end (the keeper); eca-llm removes it
+#   shut                the keeper closes the CLI's stdin, or ends it: no call is written from now on
 #   <id>.json           an offered sentence {"text", "from"?} (the agent; <id> is the message's id, m42)
 #   <id>.taken          the CLI took that sentence in (the keeper, at its replay or command_lifecycle "started")
-#   closed              the keeper writes no more sentences to the CLI (it looks once more after writing this)
-#   background          while only background work is left of the turn (the keeper): {"since": epoch seconds, "tasks": [{"type", "what"}],
-#                       "turn": whether a turn of the CLI's own runs; then tasks may be empty}
+#   closed              the keeper writes no more sentences to the CLI for this call (it looks once more after writing this)
+#   background          while only background work is left, or a turn of the CLI's own runs (the keeper): {"since": epoch seconds,
+#                       "tasks": [{"type", "what"}], "turn": whether such a turn runs; then tasks may be empty}
+# X/eca/own/<n>.json (beside the folder): {"at", "text"}, what a turn of the CLI's own said, until the agent takes it in.
 # The keeper removes its files at its end, and the folder unless offers or marks are still in it. The agent removes its
 # offers and marks before each model call of a round and after it (one last look for marks first), and a folder whose
 # keeper is gone; a sentence moves into the round only on its mark, so one offered and never marked stays in the inbox.
-# X/eca/interject.lock (beside the folder): a flock around writing "call" and removing the folder, so neither falls into the other.
+# X/eca/interject.lock (beside the folder): a flock around writing "call", writing "shut" and removing the folder, so a call is
+# either picked up or left untouched for its eca-llm to start a new CLI with.
 # X/eca/agent-proc.json (beside the folder): {"agent": [pid, start time], "limit": the llm time limit}, written at the agent's
 # start and before each round's call, left there; one of a dead process counts for nothing. The keeper ends the CLI when
 # that process is gone; eca-llm hands it the limit with each call.
@@ -23,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import time
 
 import aos_file
 import aos_kill as K
@@ -33,6 +39,8 @@ AGENT = 'agent-proc.json'      # in X/eca
 LOCK = 'interject.lock'        # in X/eca
 CLOSED = 'closed'
 BACKGROUND = 'background'
+SHUT = 'shut'
+OWN = 'own'                    # X/eca/own
 OFFER, TAKEN = '.json', '.taken'
 POLL = 0.2          # seconds between two looks, on both sides
 ID = re.compile(r'[A-Za-z0-9_-]+')      # the agent's message ids (m42): safe as a file name
@@ -75,7 +83,7 @@ def listen(root):
         os.makedirs(folder(root), exist_ok=True)
     except OSError:
         return
-    for n in (CLOSED, CALL, CALL_IN, REPLY):
+    for n in (CLOSED, CALL, CALL_IN, REPLY, SHUT):
         remove(os.path.join(folder(root), n))
 
 
@@ -126,14 +134,14 @@ def ident(x):
     return None
 
 
-def put_record(root, keeper, cli, agent):
+def put_record(root, keeper, cli, agent, how=None):
     """The keeper: make the folder and write the record, in one go with respect to clear_dead."""
     with locked(root):
         try:
             os.makedirs(folder(root), exist_ok=True)
         except OSError:
             return False
-        return put(root, CLI, json.dumps({'keeper': keeper, 'cli': cli, 'agent': agent}))
+        return put(root, CLI, json.dumps(dict(how or {}, keeper=keeper, cli=cli, agent=agent)))
 
 
 def record_since(root):
@@ -160,9 +168,41 @@ def record(root):
     return {'keeper': ident(d['keeper']), 'cli': ident(d.get('cli'))}
 
 
-def put_call(root, cid, text, limit):
+def how_of(root):
+    """-> (the conversation, {part: hash} of how the CLI on record was started); ('', {}) when the record does not say."""
+    d = get(root, CLI) or {}
+    how = d.get('how')
+    return str(d.get('session') or ''), how if isinstance(how, dict) else {}
+
+
+def shut_said(root):
+    return os.path.exists(os.path.join(folder(root), SHUT))
+
+
+def put_call(root, cid, text, limit, caller):
+    """eca-llm: the call, unless the keeper has said shut (or the folder is gone). -> True: written."""
     with locked(root):
-        return put(root, CALL, json.dumps({'id': cid, 'text': text, 'limit': limit}))
+        return not shut_said(root) and put(root, CALL, json.dumps({'id': cid, 'text': text, 'limit': limit, 'caller': caller}))
+
+
+def call_waits(root, cid):
+    """eca-llm: is its call still there, never picked up?"""
+    return (get(root, CALL) or {}).get('id') == cid
+
+
+def shut_unless_call(root):
+    """The keeper: say shut, unless a call waits to be picked up (then False: pick it up)."""
+    with locked(root):
+        if os.path.exists(os.path.join(folder(root), CALL)):
+            return False
+        put(root, SHUT, '')
+        return True
+
+
+def shut_now(root):
+    """The keeper, its CLI gone: say shut; a call that waits is left as it is."""
+    with locked(root):
+        put(root, SHUT, '')
 
 
 def pick_call(root):
@@ -207,11 +247,37 @@ def sweep(root):
 
 def finish(root):
     """The keeper, at its end: its files removed; the folder too, unless offers or marks are in it (the agent reads the
-    marks, then sweeps): "closed" stays with them."""
-    for n in (CLI, CALL, CALL_IN, REPLY, BACKGROUND):
-        remove(os.path.join(folder(root), n))
-    if not any(n.endswith((OFFER, TAKEN)) for n in names(root)):
-        clear(root)
+    marks, then sweeps: "closed" stays with them) or a call it never picked up (its eca-llm looks for it)."""
+    with locked(root):
+        for n in (CLI, CALL_IN, REPLY, BACKGROUND):
+            remove(os.path.join(folder(root), n))
+        if not any(n == CALL or n.endswith((OFFER, TAKEN)) for n in names(root)):
+            shutil.rmtree(folder(root), ignore_errors=True)
+
+
+def put_own(root, at, text):
+    """The keeper: what a turn of the CLI's own said, written whole, mode 0600, names in order. False: not kept."""
+    d = os.path.join(root, 'eca', OWN)
+    name = f'{time.time_ns():020d}.json'
+    tmp = os.path.join(d, '.' + name + '.tmp')
+    try:
+        os.makedirs(d, exist_ok=True)
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w', encoding='utf-8') as fh:
+            json.dump({'at': at, 'text': text}, fh, ensure_ascii=False)
+        os.replace(tmp, os.path.join(d, name))
+    except (OSError, UnicodeError):
+        remove(tmp)
+        return False
+    return True
+
+
+def own_files(root):
+    """-> the paths of X/eca/own/*.json, in order."""
+    d = os.path.join(root, 'eca', OWN)
+    try:
+        return [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith('.json') and not n.startswith('.')]
+    except OSError:
+        return []
 
 
 def agent_file(root):

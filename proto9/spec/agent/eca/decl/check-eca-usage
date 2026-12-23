@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+# Read-only checks of the eca AOS_OBJ against agent/eca's eca-usage.md, one line a check; asked only while the screen is closed
+# (else it passes), so that nothing is ever typed into a screen. The probe is "eca help".
+# Not checked: the output and exit codes 0 and 4 (need a real screen). "-t abc" and a missing X print argparse usage text, which
+# breaks the one-line rule on stderr: only their exit code is asked (abc), the rule is left out.
+import os
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+OK = 0
+FAIL = 1
+
+
+def run(argv, stdin=''):
+    """argv -> (exit code, stdout without its last newlines, stderr)."""
+    p = subprocess.run(argv, input=stdin, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout.rstrip('\n'), p.stderr
+
+
+def req(*words, stdin=''):
+    return run(['aos', 'req', OBJ, *words], stdin)[:2]
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def probe():
+    """X is an eca: "eca help" exits 0 (base call-help; the eca pages do not name it)."""
+    return report('the probe, eca help', bool(OBJ) and req('eca', 'help')[0] == 0)
+
+
+def one_error(err):
+    return err.count('\n') == 1 and err.startswith('error: ')
+
+
+def idle_only():
+    screen = [x for x in req('eca', 'peek', 'status')[1].split('\n') if x.startswith('screen:')]
+    if screen != ['screen: closed']:
+        return True
+    rc, out, err = run(['aos-eca-usage', OBJ])
+    if rc != 1 or out or not one_error(err):
+        return False
+    for t in ('0', '-1', 'abc'):
+        rc, out, err = run(['aos-eca-usage', '-t', t, OBJ])
+        if rc != 2 or out or (t == '0' and not one_error(err)):
+            return False
+    return True
+
+
+def main():
+    if not probe():
+        return FAIL
+    ok = True
+    ok = report('Only on an idle screen, Exit codes of eca-usage', idle_only()) and ok
+    return OK if ok else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

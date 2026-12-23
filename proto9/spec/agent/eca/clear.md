@@ -12,6 +12,7 @@ This file is the "clear on an eca" branch of the eca spec: what `X agent clear` 
 
 - The CLI's own stored transcript of the old conversation is not deleted. Only aos stops continuing it.
 - If the screen is open, or is being opened, `clear` fails with exit code 1 and an English line on stdout telling to close the screen and run `clear` again. Nothing changes.
+- If a CLI stays for its background work (see [background.md](background.md)), `clear` fails the same way and names `X eca close`.
 - The adapter forgets the CLI's conversation first, and only then empties the record, so a failure between the two never leaves an empty record over a CLI that still remembers.
 - An eca that has not run a round yet has no CLI conversation to forget: `clear` exits 0.
 - The other refusals of `clear` apply unchanged.

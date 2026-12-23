@@ -30,6 +30,7 @@ An agent carries eca at level X by declaration: it is an eca if its list names e
 When eca stops (the cases in "Callers still waiting at stop" in aos-spec/agent: `ctl stop`, or the kernel letting it stop itself before killing it), close any open screen as with close in main. Keep the conversation.
 
 - Stop and close even while answering; close's refusal does not apply. Keep the round per "Messages unanswered at stop" in aos-spec/agent and send it with the next message after restart.
+- A CLI that stays for its background work ends too (see [background.md](background.md)).
 - Its CLIs end with it, so the slots of the eca kernel they hold come back by themselves; nothing is told to the eca kernel (see "How long a slot is held" in aos-spec/agent/eca/kernel).
 - Do not automatically open the screen on restart; use open yourself.
 - For rounds stopped by "Blocked while the screen is open", rerun automatically at restart if the screen is gone, per "When the screen is gone". If it remains (for example eca was killed by SIGKILL before closing it), wait until it is gone, then rerun per that rule.
