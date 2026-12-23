@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+# aos-refs: lists every place that names a proc's path, and with --to NEW --do repoints the llm lines and links among them.
+"""usage: aos-refs [--root R] [--outside LIST] [--also PATH]... [--repo-history PREFIX]... [--to NEW [--do]]
+                [--only CLASS]... [--allow-stopped] [-j] OLD
+  OLD                  the absolute path of a proc (it need not exist)
+  --root R             the tree (default $AOS_REFS_ROOT, ~/aos/run/root, ~/aos/run; taken from OLD when OLD is elsewhere)
+  --outside LIST       colon-separated places outside the tree, "crontab" for crontab -l; "" for none
+                       (default $AOS_REFS_OUTSIDE, else the usual watch, peer and repo places)
+  --also PATH          one more place
+  --repo-history P     repo-relative prefix whose hits are records (default thinking/ and proto8/)
+  --to NEW             show what each hit becomes; --do changes the llm lines and links, then scans again
+  --only CLASS         llm, link, hand, restart, via, content, unknown (repeatable)
+  --allow-stopped      --do although NEW does not answer "state"
+  -j                   one JSON object per hit, then {"summary": ...}
+Exit: 0 nothing left to do, 1 something is left or a change failed, 2 bad use."""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aos_refs_change as change      # noqa: E402
+from aos_refs_scan import CLASSES, HOME, Scan, under      # noqa: E402
+
+PLACES = ('crontab:~/aos/watch:~/aos/peer:~/repo/aos:~/repo/aos-comp-wsl:~/repo/aos-private:~/repo/llm_proxy')
+ONE = ('--root', '--outside', '--to')
+MANY = ('--also', '--repo-history', '--only')
+FLAGS = ('--do', '--allow-stopped', '-j')
+
+
+def bad(why):
+    print(f'aos-refs: error: {why}', file=sys.stderr)
+    sys.exit(2)
+
+
+def arguments(argv):
+    o = dict({k: None for k in ONE}, **{k: [] for k in MANY}, **{k: False for k in FLAGS})
+    rest, i = [], 0
+    while i < len(argv):
+        a, eq, v = argv[i].partition('=') if argv[i].startswith('--') else (argv[i], '', '')
+        if a in ('-h', '--help'):
+            print(__doc__)
+            sys.exit(0)
+        if a in ONE or a in MANY:
+            if not eq:
+                i += 1
+                if i >= len(argv):
+                    bad(f'{a} needs a value')
+                v = argv[i]
+            if a in ONE:
+                o[a] = v
+            else:
+                o[a].append(v)
+        elif a in FLAGS and not eq:
+            o[a] = True
+        elif argv[i].startswith('-'):
+            bad(f'unknown option {argv[i]}')
+        else:
+            rest.append(argv[i])
+        i += 1
+    if len(rest) != 1:
+        bad('give one OLD path (see --help)')
+    if not rest[0].startswith('/'):
+        bad(f'OLD is not an absolute path: {rest[0]}')
+    if o['--do'] and o['--to'] is None:
+        bad('--do needs --to NEW')
+    if o['--to'] is not None and not o['--to'].startswith('/'):
+        bad(f'NEW is not an absolute path: {o["--to"]}')
+    wrong = [c for c in o['--only'] if c not in CLASSES]
+    if wrong:
+        bad(f'no class "{wrong[0]}" (they are {", ".join(CLASSES)})')
+    return o, os.path.normpath(rest[0])
+
+
+def root_for(given, old):
+    if given:
+        return os.path.abspath(os.path.expanduser(given))
+    root = os.environ.get('AOS_REFS_ROOT')
+    if not root:
+        root = os.path.join(HOME, 'aos', 'run', 'root')
+        if not os.path.isdir(os.path.join(root, 'kernel')):
+            root = os.path.dirname(root)
+    root = os.path.abspath(root)
+    if not under(old, root) and not under(old, os.path.realpath(root)) and '/kernel/procs/' in old:
+        root = old.split('/kernel/procs/')[0] or '/'
+    return root
+
+
+def places_for(o):
+    text = o['--outside']
+    if text is None:
+        text = os.environ.get('AOS_REFS_OUTSIDE', PLACES)
+    places = [p for p in text.split(':') if p] + o['--also']
+    return [p if p == 'crontab' else os.path.abspath(os.path.expanduser(p)) for p in places]
+
+
+def scan_tree(o, root, old, new):
+    scan = Scan(root, old, places_for(o), o['--repo-history'] or ['thinking/', 'proto8/'])
+    scan.run()
+    if new:
+        change.plan(scan, new)
+    if o['--only']:
+        scan.hits = [h for h in scan.hits if h['cls'] in o['--only']]
+    return scan
+
+
+def show(hits, new, as_json):
+    n = {do: sum(h['do'] == do for h in hits) for do in ('yes', 'no', 'none')}
+    for h in hits:
+        if as_json:
+            d = {'class': h['cls'], 'do': h['do'], 'holder': h['holder'], 'file': h['file'], 'key': h['key'], 'detail': h['detail']}
+            if new:
+                d['new'] = h.get('new')
+            print(json.dumps(d))
+            continue
+        print('\t'.join([h['cls'], h['do'], h['holder'], f'{h["file"]}#{h["key"]}', h['detail']]))
+        if new and h.get('new') is not None:
+            print(f'\t-> {json.dumps(h["new"]) if h["do"] == "yes" else h["new"]}')
+    if as_json:
+        print(json.dumps({'summary': {'yes': n['yes'], 'no': n['no'], 'none': n['none']}}))
+    else:
+        print(f'aos-refs: {n["yes"]} to change by --do, {n["no"]} by hand, {n["none"]} need nothing')
+    return n['yes'] + n['no']
+
+
+def main():
+    o, old = arguments(sys.argv[1:])
+    root = root_for(o['--root'], old)
+    if not os.path.isdir(root):
+        bad(f'no tree at {root}')
+    new = os.path.normpath(o['--to']) if o['--to'] is not None else None
+    failed = 0
+    if o['--do']:
+        if not os.path.isdir(new):
+            bad(f'NEW is not a folder or a link to one: {new}; nothing changed')
+        try:
+            if not o['--allow-stopped'] and set(o['--only']) != {'link'}:
+                why = change.answers_state(new)
+                if why:
+                    bad(f'NEW does not answer "state" ({why}); start it or give --allow-stopped; nothing changed')
+            scan = scan_tree(o, root, old, new)
+            lines, failed = change.apply(scan, scan.hits, new)
+        except ImportError as e:
+            bad(f'{e}; nothing changed')
+        for line in lines:
+            print(json.dumps({'did': line}) if o['-j'] else line)
+    scan = scan_tree(o, root, old, new)
+    left = show(scan.hits, new, o['-j'])
+    sys.exit(1 if left or failed else 0)
+
+
+if __name__ == '__main__':
+    main()

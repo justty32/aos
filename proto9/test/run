@@ -20,7 +20,8 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('audit-tails', 'base/audit-tails.sh'), ('compact-hold', 'base/compact-hold.sh'), ('stub-view', 'base/stub-view.sh'),
              ('history-clear', 'base/history-clear.sh'), ('eca-clear', 'eca/clear.sh'),
              ('eca-screen-seam', 'eca/screen-seam.sh'),
-             ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh'), ('ns-env-default', 'ns/env-default.sh')]
+             ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh'), ('ns-env-default', 'ns/env-default.sh'),
+             ('aos-refs', 'tidy/refs.sh')]
 NEEDS_BWRAP = ('ns-exec-link', 'ns-sock', 'ns-nest-ro', 'ns-widen', 'ns-proc', 'ns-hide', 'ns-shell', 'ns-env-default')      # all of it is exec --ns
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800
