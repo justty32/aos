@@ -36,4 +36,6 @@ aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 20 hello   # 印出 echo: he
 
 金鑰檔只能自己讀（`chmod 600 <金鑰檔>`），別人讀得到就不用（甲、乙都一樣）；端點不用金鑰就別給 `--key-file`，檔裡寫什麼，答案裡的那個字都會被遮成 `***`；甲的 `agent llm set` 不查，第一次 `agent ask` 才查、退 3。`agent llm set` 成功時不印字（退 0）；用 `aos req ~/aos/run/root/kernel/procs/f1 agent ask -t 60 "Say OK in one word."` 問一句，驗接上沒。
 
+**本機小模型**（約 1 到 3 B，用 llama.cpp 的 `llama-server` 或別的會照 JSON schema 出字的伺服器跑）很少自己叫工具。甲那行把 `openai-text` 換成 `$AOS_HOME/lib/llm/openai-step`，旗標一樣：它一次只帶模型走一小步，答案到 400 token 就停。要留在 `openai-text` 就加 `--max-tokens 400`：不給上限，小模型可能一直重複到上下文滿。`openai-text` 自己不設上限，因為大模型可能真的要長答案。
+
 乙抄的 `L/.exec` 是讀 `AOS_HOME` 的小程式（不是連結），L 放哪都行、安裝搬了也照跑；`llm models` 對一次名字；`fsm-image` 要 `smart-and-can-see-image` 加 `"media": ["image"]`；`fsm-image-gen` 要 `smart-and-can-draw-image` 加 `"media": ["image"]` 與 `"media_out": ["image"]`（規範 `llm/kernel/impl/main.md`）。
