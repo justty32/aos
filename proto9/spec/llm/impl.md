@@ -31,6 +31,7 @@ All three are programs that call endpoints in the OpenAI API format. `openai` in
 | `--key-file <file>` | The key is in this file, readable only by its owner |
 | `--key-env <variable name>` | The key is in this environment variable |
 | `--fresh` | Send only this round's messages: every round is a new conversation |
+| `--tell-cwd` | Add one line after the system text that names the folder the llm runs in, which is where its agent's tools run: for a model with no shell, which cannot find out. Off when not given. Added at each call, stored nowhere; a call without tools (compact's) gets none |
 | `--effort`, `--temperature`, `--max-tokens`, `--timeout` | Thinking level, sampling, maximum output, maximum seconds to wait |
 
 - Without either key flag, no key is sent. If the file is unreadable or open to others, or the variable is not set: exit code 2, without printing the key.

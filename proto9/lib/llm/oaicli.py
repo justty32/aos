@@ -1,6 +1,6 @@
 # oaicli.py: what the direct llms on an OpenAI-format chat completions endpoint share (aos-spec/llm/impl.md "The three that
 # call an upstream directly", "Flags of the direct programs"): the flags (--url and --model required, --key-file or
-# --key-env, --fresh, --effort, --temperature, --max-tokens, --timeout), the key (never printed: *** in all output), one
+# --key-env, --fresh, --tell-cwd, --effort, --temperature, --max-tokens, --timeout), the key (never printed: *** in all output), one
 # POST (10 s to connect, apart from --timeout), the upstream's errors ("too fast" with its wait only when it gives one) and
 # main() for llm/openai-text (images: None, text only) and llm/openai-image (images: oaimedia). start (the argv, key and stdin
 # part), post and http_check are shared with llm/openai-image-gen too. llm-kernel uses post and answer for a model with
@@ -12,6 +12,7 @@ import llmhelp
 import oailib as O
 import oaimask
 
+CWD_LINE = ('Your work folder is {}. Give tools file names relative to it, for example "todo.md", with no leading / or $.')      # --tell-cwd
 CONNECT_TIMEOUT = 10      # s to connect (and for TLS), counted apart from --timeout (the wait for the answer)
 ENV_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
 FLAT_HIDDEN = ('(body not shown: read without its NULs to mask the key, it is not JSON but holds a \\, where an '
@@ -25,6 +26,7 @@ OAI_ROWS = (
     ('--key-file <file>', 'the key is in this file, readable only by its owner'),
     ('--key-env <variable>', 'the key is in this environment variable'),
     ('--fresh', 'send only this round\'s messages: every round is a new conversation'),
+    ('--tell-cwd', 'add a line to the system text that names the folder the tools run in; off when not given'),
     ('--effort <level>', 'the thinking level'),
     ('--temperature <number>', 'sampling temperature'),
     ('--max-tokens <number>', 'maximum output tokens'),
@@ -267,11 +269,21 @@ def with_media(req):
     return out
 
 
+def tell_cwd(req):
+    """--tell-cwd: the request with the work folder's line after its system text. An llm runs in the folder its agent's tools run in. A call
+    without tools (a summary) stays as it is."""
+    if not req.get('tools'):
+        return req
+    text = req.get('system') or ''
+    return dict(req, system=text + ('\n' if text and not text.endswith('\n') else '') + CWD_LINE.format(os.getcwd()))
+
+
 def parser(prog):
     p = aos_args.AP(prog, allow_abbrev=False)
     for f in ('--url', '--model', '--key-file', '--key-env', '--effort'):
         p.add_argument(f)
     p.add_argument('--fresh', action='store_true')
+    p.add_argument('--tell-cwd', action='store_true')
     p.add_argument('--temperature', type=float)
     p.add_argument('--max-tokens', type=int)
     p.add_argument('--timeout', type=float, default=120)
@@ -290,7 +302,7 @@ def start(prog, images=None):
     def die(msg, rc=1):
         print(mask(f'{prog}: {msg}', key))     # the reason on stdout ("Exit code" in aos-spec/llm); never the key
         sys.exit(rc)
-    usage = (f'usage: {prog} --url <endpoint> --model <name> [--key-file <file> | --key-env <variable>] [--fresh] '
+    usage = (f'usage: {prog} --url <endpoint> --model <name> [--key-file <file> | --key-env <variable>] [--fresh] [--tell-cwd] '
              '[--effort E] [--temperature T] [--max-tokens N] [--timeout S]')
     try:
         a = parser(prog).parse_args()
@@ -333,6 +345,8 @@ def start(prog, images=None):
         h = this_round(req.get('history') or [])
         off = len(req.get('history') or []) - len(h)
         req = dict(req, history=h)     # a call with no "round" (a summary) goes whole
+    if a.tell_cwd:
+        req = tell_cwd(req)
     return a, key, req, off, die
 
 

@@ -8,7 +8,7 @@
 
 都是 agent 的 llm 那行（或 llm kernel 名單裡的模型）叫的，stdin 一個 JSON、stdout 一個 JSON。
 
-- `openai-text`：純文字，對 chat completions 端點。`--url`、`--model` 必給；歷史裡有圖就退 2、什麼都不送。
+- `openai-text`：純文字，對 chat completions 端點。`--url`、`--model` 必給；歷史裡有圖就退 2、什麼都不送。`--tell-cwd` 在系統提示後面加一行工作夾路徑，不給就不加（直接對端點的幾支都有）。
 - `openai-image`：同上，另把使用者訊息的圖讀出來、當 data URL 送。
 - `openai-image-gen`：對 OpenAI 格式的 Responses 端點，每次都帶生圖工具；把畫出的圖寫成檔，在 `media` 裡回檔案路徑。
 - `fake-llm`：不連網的假模型，只認 `fake`；看最後幾句使用者的話決定怎麼答（`echo:`、`use NAME {json}` 叫工具、`park` 退 3、`slow S` 等），給測試與例子用。出廠的 `src/llm` 名單裡的 `fake` 就是它。
