@@ -86,6 +86,9 @@ chk get-page '^200$' "$(code "$URL/")"
 view=$(view_page)
 queued=$(printf '%s' "$view" | python3 -c 'import json, sys; print(json.load(sys.stdin)["queued"]["asks"])' 2>&1)
 chk view-queued-asks '^1$' "$queued"
+outside() { view_page | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)["outside"]))' 2>&1; }
+chk view-outside-none '^\[\]$' "$(outside)"
+chk page-outside '"outside"' "$(http "$URL/app.js")"
 
 chk next '^200$' "$(post /api/next '{"more":false}')"
 # Read the saved batch so checking the id does not take a second batch.
@@ -118,6 +121,25 @@ for act in answer drop; do
 done
 gone=$(printf '%s' "${ask/t1/t3}" | aos req "$X" attention ask --from "$W/nowhere" 2>&1 | tail -1)      # nobody is left to tell
 chk web-drop-gone 'nobody was told' "$(body /api/drop "{\"id\":\"$gone\"}")"
+# a spoken round with no item: parked by human-llm, its item removed; cancelled after, so the later checks do not meet it
+out=$(aos req "$X" agent llm set "$H/lib/llm/human-llm" --mode park 2>&1 </dev/null) || bail llm-park "$out"
+M1=$(aos req "$X" agent ask -t 10 "outside question" 2>&1 </dev/null | tail -1)
+U=
+for i in $(seq 100); do
+  U=$(aos req "$X" attention ls -j 2>/dev/null </dev/null | python3 -c '
+import json, sys
+for line in sys.stdin:
+    item = json.loads(line)
+    if sys.argv[1] in ((item.get("src") or {}).get("ids") or []): print(item["id"])
+' "$M1" | tail -1)
+  [[ -n $U ]] && break
+  sleep 0.1
+done
+[[ -n $U ]] || bail outside-item "no item for $M1"
+out=$(aos req "$X" attention rm "$U" 2>&1 </dev/null) || bail outside-rm "$out"
+chk view-outside-round "^\[\[\"$M1\"\]\]$" "$(outside)"
+out=$(aos req "$X" agent ctl cancel 2>&1 </dev/null) || bail outside-cancel "$out"
+out=$(aos req "$X" agent llm set "$H/lib/llm/fake-llm" fake 2>&1 </dev/null) || bail llm-back "$out"
 chk post-afk '^200$' "$(post /api/state '{"state":"afk","note":"x"}')"
 state=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["state"])' 2>&1 <"$X/user-state.json")
 chk state-file-afk '^afk$' "$state"

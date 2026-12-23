@@ -53,6 +53,7 @@ PAGE_HTML = '''<!doctype html>
         <section class="panel" aria-labelledby="queue-heading">
           <h2 id="queue-heading">Queue</h2>
           <p id="queued">Not loaded yet.</p>
+          <p id="outside" hidden></p>
           <div class="buttons" data-actions hidden>
             <button id="next" type="button">Next batch</button>
             <button id="more" type="button" class="secondary">More</button>
@@ -297,6 +298,11 @@ function renderView(view) {
   byId("leave-state").textContent = text(view.leave) || "No leave time set.";
   const queued = view.queued || {};
   byId("queued").textContent = `Waiting: ${text(queued.asks ?? 0)} asks, ${text(queued.notes ?? 0)} notes.`;
+  const outside = list(view.outside);      // parked rounds with no item: only this line tells that someone waits
+  byId("outside").hidden = !outside.length;
+  byId("outside").textContent = `Waiting, but not in the queue: ${outside.length} spoken question(s), ` +
+    `${outside.map((ids) => text(ids[0])).join(", ")} (someone asked this node directly and waits for a reply). ` +
+    "In a terminal, see one: me ls <id>; answer: me answer <id> <words>";
   renderOpen(list(view.open));
   renderBatch(view.batch);
   const now = new Date();

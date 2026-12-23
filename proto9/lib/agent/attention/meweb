@@ -208,6 +208,11 @@ class Meweb(P.Proc):
             elif state == 'queued':
                 asks += typ == 'ask'
                 notes += typ == 'notify'
+        rc, out = self.attention(['status'])      # spoken rounds with no item: no batch is taken to learn of them
+        if rc != OK:
+            raise refused('attention refused the call', out)
+        head = 'outside the queue: '      # attention_fwd.outside_line: "... N spoken rounds: m1 m2+m3"
+        outside = [r.split('+') for line in out.split('\n') if line.startswith(head) for r in line.partition(' rounds: ')[2].split()]
         state = userstate.read(self.node)
         butler = butler_of(self.node)
         leave = None
@@ -217,7 +222,8 @@ class Meweb(P.Proc):
                 leave = out.rstrip('\n') or None
         return {'node': self.node, 'actions': self.actions(),
                 'user_state': {k: state[k] for k in ('state', 'since', 'note')}, 'leave': leave, 'butler': bool(butler),
-                'open': opened, 'queued': {'asks': asks, 'notes': notes}, 'batch': self.batch}
+                'open': opened, 'queued': {'asks': asks, 'notes': notes},
+                'outside': outside, 'batch': self.batch}
 
     def require_actions(self):
         if not self.actions():
