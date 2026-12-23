@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 # eca-usage: measure how much of the Claude account's quota is used (aos-spec/agent/eca/eca-usage).
 # `eca-usage [-t S] X`, X the root of a running eca whose screen is open on an idle Claude Code (best a spare one that
-# does nothing else): types /usage into the screen, reads the panel's windows, closes it with Escape, and prints one
-# JSON line {"at": <unix s>, "windows": [{"title", "used_pct", "resets"}]}. Nothing is sent to the model. Before
-# typing it asks the eca (aos req X eca peek status: the CLI is claude, the agent is idle, the screen is open), the
-# mark of a running turn when eca-a2a is on (X/eca/busy, put by the screen's hooks: none), and the screen (no "esc to
-# interrupt", an empty input box); any doubt: refused with nothing typed. Exit 0 read (or -h/--help: the help on
-# stdout); 1 refused, nothing typed; 2 bad usage (-t not a number or not > 0, an unknown flag, no X or a second one);
-# 4 typed /usage but no window could be read (Escape sent). Errors: one "error: " line on stderr, stdout empty
-# (argparse is L.AP, which raises instead of printing its own usage and error).
+# does nothing else). The agent does it (the request "eca quota", ecaquota.py), so also when it is shut in: it checks
+# that the CLI is claude, idle, its input box empty (any doubt: refused with nothing typed), types /usage into the screen,
+# reads the panel's windows, closes it with Escape; this prints its one JSON line
+# {"at": <unix s>, "windows": [{"title", "used_pct", "resets"}]}. Nothing is sent to the model, and no tmux is run here.
+# Exit 0 read (or -h/--help: the help on stdout); 1 refused, nothing typed; 2 bad usage (-t not a number, not > 0 or over 120, an
+# unknown flag, no X or a second one); 4 typed /usage but no window could be read (Escape sent), or the request got no
+# whole answer. Errors: one "error: " line on stderr, stdout empty (argparse is L.AP, which raises instead of printing
+# its own usage and error).
 import json
 import os
 import sys
-import time
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
@@ -21,12 +20,11 @@ sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py i
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 import aos_lib as L          # noqa: E402
-import ecaa2a as A2A        # noqa: E402
-import ecausage as U        # noqa: E402
+import ecatty               # noqa: E402
 
-TYPE_GAP = 1.0      # between typing /usage and Enter (the autocomplete list settles; as tried by hand)
-POLL = 0.5
-WAIT = 15.0         # -t: how long to wait for the panel's windows after Enter
+WAIT = 15.0         # -t: how long the agent waits for the panel's windows after Enter
+WAIT_MAX = 120     # as ecaquota.WAIT_MAX
+SPARE = 60          # what the request may take beyond -t (the checks, typing, tmux)
 
 
 def fail(rc, msg):
@@ -34,73 +32,26 @@ def fail(rc, msg):
     return rc
 
 
-def peek(x):
-    """aos req X eca peek status -> (None, {state, cli, screen, a2a}) or (exit code, why)."""
-    rc, text = L.req_capture(x, ['eca', 'peek', 'status'], timeout=20)
+def quota(x, wait):
+    """The request "eca quota" to x -> (0, the JSON line) or (exit code, why)."""
+    rc, text = L.req_capture(x, ['eca', 'quota', '-t', repr(wait)], timeout=wait + SPARE, maxout=ecatty.NOTE_MAX)
+    text = ecatty.clean(text).strip()      # the agent's word, and it is printed
+    said = L.one_line(text[len('error: '):] if text.startswith('error: ') else text, 500)
+    if rc == 0:
+        try:
+            d = json.loads(text)
+            return 0, ecatty.clean(json.dumps({'at': d['at'], 'windows': d['windows']}, ensure_ascii=False))
+        except (ValueError, KeyError, TypeError, RecursionError):
+            return 4, f'the answer of the agent at {x} is not the JSON line: {said[:200]}'
     if rc in (126, 127):
-        return 1, f'no running agent at {x} ({L.one_line(text, 200)})'
-    if rc != 0:
-        return 1, f'{x} is no eca with a screen (eca peek status exited {rc}: {L.one_line(text, 200)})'
-    lines = text.splitlines()
-    st = {'state': lines[0].strip() if lines else ''}
-    for ln in lines[1:]:
-        k, _, v = ln.partition(': ')
-        st[k] = v.strip()
-    return None, st
-
-
-def ready(x, st):
-    """Everything that must hold before a key is typed. -> None or why not (English)."""
-    cli = st.get('cli', '').split()
-    if not cli or cli[0] != 'claude':
-        return f'the screen\'s CLI is {cli[0] if cli else "unknown"}, not Claude Code: /usage is a Claude Code command'
-    if st['state'] != 'idle':
-        return f'the agent is not idle (agent status: {st["state"] or "unknown"}); try when it is'
-    if not st.get('screen', '').startswith('open'):
-        return f'no screen open (open one with: aos req {x} eca open)'
-    if st.get('a2a', '').startswith('on') and A2A.is_busy(x):
-        return 'the CLI in the screen is in a turn (its hooks\' mark X/eca/busy is there: a prompt taken in, no stop yet); try when it is idle'
-    rc, screen = U.capture(x, True)
-    if rc != 0:
-        return f'cannot read the screen (tmux capture-pane exited {rc})'
-    if U.busy_shown(screen):
-        return f'the CLI in the screen is in a turn ("{U.BUSY_MARK}" on the screen); try when it is idle'
-    box = U.input_state(screen)
-    if box == 'typed':
-        return 'the screen\'s input box has text in it (someone is typing there); nothing typed over it'
-    if box != 'empty':
-        return 'cannot find Claude Code\'s empty input box on the screen (a dialog or a panel open?); attach to look'
-    return None
-
-
-def measure(x, wait):
-    """Type /usage, wait for the windows, Escape. -> (0, windows) or (rc, why)."""
-    if U.keys(x, U.COMMAND, literal=True) != 0:
-        return 4, 'tmux send-keys failed; nothing may have been typed'
-    time.sleep(TYPE_GAP)
-    rc, screen = U.capture(x, True)
-    if rc != 0 or not U.typed_shown(screen):
-        U.keys(x, *['BSpace'] * len(U.COMMAND))      # take back only what was typed; Enter is never pressed
-        return 1, (f'"{U.COMMAND}" did not show alone in the input box after typing it (someone typed at the same '
-                   f'time?); took it back with {len(U.COMMAND)} backspaces, nothing sent')
-    if U.keys(x, 'Enter') != 0:
-        return 4, 'tmux send-keys Enter failed'
-    end, last, wins, text = time.time() + wait, None, [], ''
-    try:
-        while time.time() < end:
-            time.sleep(POLL)
-            rc, text = U.capture(x, False)
-            wins = U.parse_usage(text) if rc == 0 else []
-            if wins and wins == last:      # the same twice in a row: the panel has settled
-                return 0, wins
-            last = wins
-    finally:
-        U.keys(x, 'Escape')          # close the panel (an idle prompt takes one Escape as nothing)
-    if wins:
-        return 0, wins
-    if 'Usage' in text:
-        return 4, f'the panel showed but no usage window ("<title>" / "N% used" / "Resets ...") could be read in {wait:g} s'
-    return 4, f'the usage panel did not show within {wait:g} s after /usage'
+        return 1, f'no running agent at {x} ({said[:200]}); nothing typed'
+    if rc == 2 and 'usage: eca ' in text:      # an agent from before "eca quota": it answers with its usage line
+        return 1, f'the agent at {x} was started by an older aos: start it again once; nothing typed'
+    if rc in (1, 4):
+        return rc, said
+    if rc in (124, 125):
+        return 4, f'no whole answer from the agent at {x} ({said[:200]}); keys may have been typed'
+    return 1, f'{x} is no eca with a screen (eca quota exited {rc}: {said[:200]})'
 
 
 def main(argv):
@@ -115,21 +66,15 @@ def main(argv):
         a = ap.parse_args(argv)
     except L.UsageError as e:      # L.AP raises instead of printing argparse's usage and error: one "error: " line
         return fail(2, str(e).split('\n')[0])
-    if not a.t > 0:
-        return fail(2, f'-t wants seconds > 0, not {a.t:g}')
+    if not 0 < a.t <= WAIT_MAX:
+        return fail(2, f'-t wants seconds > 0, at most {WAIT_MAX}, not {a.t:g}')
     if not a.x:      # abspath('') is the current folder
         return fail(2, 'X is empty; give the root of a running eca')
     x = os.path.abspath(a.x)
-    rc, st = peek(x)
+    rc, got = quota(x, a.t)
     if rc:
-        return fail(rc, st)
-    why = ready(x, st)
-    if why:
-        return fail(1, why + '; nothing typed')
-    rc, wins = measure(x, a.t)
-    if rc:
-        return fail(rc, wins)
-    print(json.dumps({'at': int(time.time()), 'windows': wins}, ensure_ascii=False))
+        return fail(rc, got)
+    print(got)
     return 0
 
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # eca-attach: X/eca/.exec of an eca agent, run on the caller's side by `aos exec X eca <words>` ("open -a" in aos-spec/agent/eca).
-# open -a [--wait [S]] (or --attach) opens the agent's screen (the request "eca open") and puts this terminal on it
-# (ecalib.attach): the agent behind the socket has no terminal, so attaching is the caller's ("Words that need the caller's
-# side" in aos-spec/base/call); help, help open and open help say so (nothing done). Any other words need nothing here: they go on unchanged as the request "eca <words>" to X,
+# open -a [--wait [S]] (or --attach) opens the agent's screen (the request "eca open") and puts this terminal on it: relayed through the request
+# "eca tty" (ecatty.relay; RELAY_ALL says for which agents), else straight to its tmux (ecalib.attach): the agent behind the socket has no terminal, so
+# attaching is the caller's ("Words that need the caller's side" in aos-spec/base/call); help, help open and open help say so (nothing done). Any other
+# words need nothing here: they go on unchanged as the request "eca <words>" to X,
 # so `aos exec X eca <words>` gives what `aos req X eca <words>` gives ("The bundled program is a wrapper" in aos-spec/base/req).
-import os, re, sys
+import os, re, shlex, sys
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
@@ -14,8 +15,12 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 import aos_box
 import aos_lib as L
+import ecatty
 from aos_mt import obj_of_self
 from ecalib import ATTACH_ROWS as ROWS      # "help" in aos-spec/base/call: only the words it does here, on the caller's side
+
+# True: every screen is relayed; False: only that of a shut-in agent: its tmux server is its own, and a client attached to it from out here runs what it says
+RELAY_ALL = True
 
 
 def find_x():
@@ -51,18 +56,51 @@ def main(argv):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print(f'eca open -a attaches this terminal: run it on one (or open the screen with: aos req {X} eca open)')
         return 2
-    if aos_box.place(X):
-        print(f'eca open -a: the agent at {X} is shut in a namespace, and this aos cannot put a terminal on its screen; nothing opened')
-        return 1
-    rc, text = L.req_capture(X, ['eca', 'open'] + ([] if wait is None else ['--wait', f'{wait:g}']))
-    sys.stdout.write(text)
+    return attach(X, [] if wait is None else ['--wait', f'{wait:g}'])
+
+
+def relayed(X):
+    """Is the screen of X reached through the request "eca tty" (else this terminal goes straight to its tmux)."""
+    return RELAY_ALL or aos_box.place(X) is not None
+
+
+def say(text):
+    """The agent's words on a terminal: cleaned, it is not trusted."""
+    sys.stdout.write(ecatty.clean(text))
     sys.stdout.flush()
-    lines = text.splitlines()
-    name = lines[-1].strip() if lines else ''
+
+
+def refused(X, rc, text):
+    say(text)
     if rc in (126, 127):
         print(f'the agent at {X} is not running, or not there: no screen to open')
+    return rc
+
+
+def attach(X, wait):
+    """open -a on a terminal: the screen opened (eca open), then this terminal put on it."""
+    relay = relayed(X)
+    if relay:      # asked first: nothing is opened for a caller that could not be put on it
+        rc, text = L.req_capture(X, ['eca', 'tty'], timeout=20, maxout=ecatty.NOTE_MAX)
+        if rc == 2 and 'usage: eca ' in text:      # an agent from before "eca tty": it answers with its usage line
+            if aos_box.place(X):
+                real = aos_box.place(X)[0]
+                k, name = os.path.dirname(os.path.dirname(os.path.dirname(real))), os.path.basename(real)
+                print(f'eca open -a: the agent at {X} was started by an older aos that cannot relay its screen, and it is shut in; '
+                      f'stop it and start it again once (aos req {shlex.quote(k)} kernel kill {shlex.quote(name)}, '
+                      f'then kernel start {shlex.quote(name)}); nothing opened')
+                return 1
+            relay = False
+        elif rc != 0:
+            return refused(X, rc, text)
+    rc, text = L.req_capture(X, ['eca', 'open'] + wait, maxout=ecatty.NOTE_MAX)
     if rc != 0:
-        return rc
+        return refused(X, rc, text)
+    say(text)
+    if relay:
+        return ecatty.relay(X)
+    lines = text.splitlines()
+    name = lines[-1].strip() if lines else ''
     if not re.fullmatch(r'aos-eca-[0-9a-f]{10}', name):      # it is the agent's word: tmux gets no other
         print(f'error: eca open did not end with a screen name (got {name[:80]!r}); not attaching')
         return 1

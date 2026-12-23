@@ -50,6 +50,22 @@ def attach(name):
         os._exit(127)
 
 
+def attach_on(root, fd, term):
+    """A tmux client on the screen, its terminal the pty end fd (-> Popen): what the request "eca tty" relays ("open -a" in aos-spec/agent/eca). The keys are set
+    again, as attach() does; -u: UTF-8 whatever the agent's locale; a session of its own; TERM is the caller's (xterm-256color if not known here), TMUX is not passed on. No pty.fork: threads."""
+    set_keys(root)
+    name = screen_name(root)
+    env = _cli_env()
+    env.pop('TMUX', None)
+    env['TERM'] = term
+    try:
+        if subprocess.run(['infocmp', term], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode != 0:
+            env['TERM'] = 'xterm-256color'
+    except (OSError, subprocess.TimeoutExpired):      # no infocmp: tmux says it itself
+        pass
+    return subprocess.Popen(['tmux', '-u', '-L', name, 'attach', '-t', '=' + name], stdin=fd, stdout=fd, stderr=fd, env=env, start_new_session=True)
+
+
 def _cli_env():
     import ecalib
     return ecalib.cli_env()
@@ -81,8 +97,13 @@ def _pane(root):
 
 
 def missing():
-    """Return why the screen cannot be started when tmux is missing, else an empty string."""
-    return 'tmux is not on PATH' if shutil.which('tmux') is None else ''
+    """Return why the screen cannot be started (tmux missing, or no folder it can make its socket in), else an empty string."""
+    if shutil.which('tmux') is None:
+        return 'tmux is not on PATH'
+    d = os.environ.get('TMUX_TMPDIR') or '/tmp'
+    if not (os.path.isdir(d) and os.access(d, os.W_OK | os.X_OK)):
+        return f'{d} is not a writable folder, so tmux cannot make its socket there'
+    return ''
 
 
 def start(root, name, cwd, env, cmd):

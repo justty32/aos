@@ -213,12 +213,13 @@ def stream(x, argv, in_file, write, note=None, write_err=None):
     return NO_TRAILER
 
 
-def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answered=None):
+def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answered=None, maxout=None):
     """One request with all of stdin given and all output collected: (exit code, text). The text is the data of the
     reply's o and e frames in the order they came; the code is the N of its closing frame, 125 with an English "error: "
     line when the reply is not whole, 127 / 126 likewise (X takes no requests / cannot connect). 124 = timed out, 130 =
     cancelled. partial: on a timeout or a cancel, give what had come so far. answered: a list, True appended when the
-    code is X's own (its closing frame), so an X that itself answers 126 or 127 is told from one not reached."""
+    code is X's own (its closing frame), so an X that itself answers 126 or 127 is told from one not reached. maxout: over this many bytes the
+    reply is given up, 125 (for an X that is not trusted; over a .sock only)."""
     t = find(x)
     if t is None:
         return 127, 'error: ' + _no_target(x) + '\n'
@@ -257,6 +258,7 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answere
         except OSError:
             pass      # it closed on us: what it sent (or nothing: not whole, 125) is read below
         c.settimeout(0.05)
+        size = 0
         while True:
             if expired():
                 c.close()
@@ -272,6 +274,10 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answere
             if not b:
                 break
             u.feed(b)
+            size += len(b)
+            if maxout and size > maxout:
+                c.close()
+                return NO_TRAILER, f'error: the reply of {x} is over {maxout} bytes; given up\n'
         c.close()
     n, bad = u.end()
     t = text()

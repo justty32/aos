@@ -1,4 +1,4 @@
-# ecausage.py: what ./eca-usage needs (aos-spec/agent/eca/eca-usage): the panel's reading and the screen calls it needs (ecascreen).
+# ecausage.py: what ecaquota.py needs for aos-eca-usage (aos-spec/agent/eca/eca-usage): the panel's reading and the screen calls it needs (ecascreen).
 # Measure the account's used quota by typing /usage into an idle eca screen and reading its panel: the pure pieces
 # (read the usage windows out of the panel's text; is Claude Code's input box empty; did "/usage" show in it as typed;
 # is a turn running) and the screen calls it needs (ecascreen). The input-box reading is a copy of proto8's
@@ -100,12 +100,14 @@ def busy_shown(screen):
 
 
 def typed_shown(screen, command=COMMAND):
-    """The input box line reads the prompt mark and command and nothing else (the dim parts left out)."""
-    for ln in screen.split('\n'):
-        t = plain(ln, dim_too=False).replace('\xa0', ' ').strip()
-        if t.startswith(INPUT_MARK) and t[len(INPUT_MARK):].strip() == command:
-            return True
-    return False
+    """The input box (between the last two rules) is one line: the prompt mark, command and nothing else (the dim parts left out). Not asked how many lines
+    are below it: the list of commands may be."""
+    lines = screen.split('\n')
+    rules = [i for i, ln in enumerate(lines) if len(plain(ln).strip()) >= 10 and set(plain(ln).strip()) == {RULE}]
+    if len(rules) < 2 or rules[-1] - rules[-2] != 2:
+        return False
+    t = plain(lines[rules[-2] + 1], dim_too=False).replace('\xa0', ' ').strip()
+    return t.startswith(INPUT_MARK) and t[len(INPUT_MARK):].strip() == command
 
 
 # ----- the screen (ecascreen.py: tmux -L <screen name>) -----

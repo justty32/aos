@@ -8,6 +8,7 @@ This file lists the contents of the eca spec folder.
 |---|---|---|
 | Main | [main.md](main.md) | CLI adapter, images, the same conversation, blocked while the screen is open, joining a running turn, three things left alone, history rm, set and summarize refused, `AOS_AGENT_SELF` |
 | Main | [main-screen.md](main-screen.md) | The screen: `open` (`-a`, `--wait`), `close`, `watch`, `peek` |
+| Branch | [screen-relay.md](screen-relay.md) | How `open -a` puts a terminal on the screen: the request `eca tty`, its records, the leave keys, what the caller does |
 | Branch | [as-eca.md](as-eca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
 | Branch | [background.md](background.md) | Background work after the answer: the CLI stays, the next round goes into it, its own turns, what ends it, what refuses meanwhile |
 | Branch | [timeout.md](timeout.md) | The llm time limit: the CLI adapter has a longer default of its own |
@@ -16,7 +17,7 @@ This file lists the contents of the eca spec folder.
 | Branch | [clear.md](clear.md) | `clear` on an eca: the CLI's conversation is forgotten and the next round starts a new one; refused while the screen is open |
 | Branch | [events.md](events.md) | Event files written by hooks: write only what is read, the steps event file and its limit |
 | Branch | [guard.md](guard.md) | The guard: a hook that stops three slips before a Bash step of the CLI, its mode, every start of the CLI, when it cannot be attached |
-| Branch | [eca-usage.md](eca-usage.md) | The command `eca-usage`: read the Claude account's used quota from `/usage` in an idle screen; output and exit codes |
+| Branch | [eca-usage.md](eca-usage.md) | The command `eca-usage`: read the Claude account's used quota from `/usage` in an idle screen, through the request `eca quota`; output and exit codes |
 | Subdomain | [eca-a2a/](eca-a2a/readme.md) | The eca-a2a extension: while the screen is open, put messages into the CLI in the screen |
 | Subdomain | [claude/](claude/readme.md) | The claude extension: when the CLI is Claude Code, which duties its own features take over and how aos stays in charge |
 | Subdomain | [kernel/](kernel/readme.md) | The eca kernel: one per computer, how many coding CLIs run at once and their cpu and memory; take a slot before starting a CLI |

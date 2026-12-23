@@ -16,7 +16,7 @@ Nothing here is required by the spec: another eca may keep its screen another wa
 
 - The screen is a tmux session on its own tmux server, named after the screen, not the user's usual server. The standard eca therefore runs only where tmux runs: on unix, and on Windows inside WSL.
 - Of the CLIs the standard eca runs (Claude Code, Codex, pi, and agy, the Antigravity CLI), agy has no screen: its interactive mode cannot take the aos tools, so open refuses it.
-- To attach, `open` prints and `peek` shows `aos call X eca open -a`; it works inside tmux too. By hand, `tmux -L xxx attach -t xxx` (xxx: the screen's name) works only where the caller shares X's temp folder.
+- To attach, `open` prints and `peek` shows `aos call X eca open -a` (see [screen-relay.md](screen-relay.md)).
 - The name is `aos-eca-` and the first 10 hex digits of the sha1 of X's endpoint.
 - On that server the prefix key is Ctrl-] instead of Ctrl-b, and the status line says `detach: Ctrl-] d`.
 - tmux gives the screen its server's env, not the agent's. So open passes the agent's own `AOS_HOME`, `PATH`, `CLAUDE_CONFIG_DIR`, and `CODEX_HOME` (unsetting those the agent lacks), `AOS_AGENT_SELF`, and the `AOS_KERNEL` its tools get. Screens opened by kernels of two accounts each reach their own account's conversations.

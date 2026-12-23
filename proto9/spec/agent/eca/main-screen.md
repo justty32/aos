@@ -14,16 +14,18 @@ The last line of stdout is the screen's name xxx; to attach, use `open -a`. With
 
 If X's CLI has no screen (which CLIs have one is up to the implementation), open refuses: return a non-zero exit code, with one English sentence on stdout saying this agent's llm has no screen and to talk to it by mail. Do not open anything.
 
+If the temp folder the screen needs cannot be written (X may be shut in with it read-only), open refuses with one sentence naming the folder.
+
 ### open -a
 
 `-a` (`--attach`): after opening, attach the caller's terminal to the screen. The agent has no terminal, so `open -a` is run, not requested: `aos call X eca open -a` (`aos exec` does the same; see "Words that need the caller's side" in aos-spec/base).
 
 - eca attaches the program `X/eca/.exec` (the exec metatable of `X/eca`). Running X with the words `eca open -a` routes to it on the caller's side, with argv `open -a`.
-- If the caller's stdin and stdout are both terminals, the program sends the request `eca open` to X, takes the screen name xxx from the last line of stdout, and attaches the caller's terminal. If open fails, return open's exit code without attaching; after attaching, return the attaching program's exit code.
+- If the caller's stdin and stdout are both terminals, the program sends the request `eca open` to X, and attaches the caller's terminal to the screen, through the relay of [screen-relay.md](screen-relay.md). If open fails, return open's exit code without attaching; after attaching, return the attach's exit code.
 - If they are not both terminals, return a non-zero exit code, with one English sentence on stdout saying that attaching requires running on a terminal. Do not open the screen.
 - Any other words (not `open` with `-a` or `--attach`) need nothing on the caller's side: the program puts `eca` in front, passes them on unchanged as a request to X ("The bundled program is a wrapper" in aos-spec/base/req), and gives back that reply's stdout and exit code.
 - `help` is the exception: the program answers it itself and prints the one line for `open -a` (see "help of an attached program" in aos-spec/base). eca's other words are in the answer to the request `X eca help`.
-- X shut in (see aos-spec/proc/ns): `open -a` attaches nothing, says so in one line, and returns 1.
+- X shut in (see aos-spec/proc/ns) attaches like any other. If its agent does not relay yet (started by an older version), attach nothing, say in one line that it must be started again once, and return 1.
 - A request with `-a` (`aos req X eca open -a`) returns exit code 2, with one English sentence on stdout saying to run `aos call X eca open -a` on a terminal. Do not open the screen.
 
 ### No open while running outside the screen

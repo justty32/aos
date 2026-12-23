@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Read-only checks of the eca AOS_OBJ against agent/eca's main-screen.md, one line a check; the probe is "eca help".
-# Not checked: open, close (also of a CLI that stays), watch, --wait, the screen's slot, open refused while a model call or a CLI
+# Read-only checks of the eca AOS_OBJ against agent/eca's main-screen.md and screen-relay.md, one line a check; the probe is "eca help".
+# Not checked: the relay itself (needs a screen), open, close (also of a CLI that stays), watch, --wait, the screen's slot, open refused while a model call or a CLI
 # that stays runs (need a screen, a round or a real CLI). The half of "peek" for an llm line without --eca-kernel (no slot: line)
 # is checked only on an object that has such a line.
 import os
@@ -66,6 +66,18 @@ def peek_refused():
     return before == (req('agent', 'history', 'ls', '-a')[1], req('agent', 'status')[1])
 
 
+def tty_words():
+    """"eca tty" alone is 0 and prints nothing; bad words are 2; good words with the screen closed are 1 (asked only then:
+    with a screen open they would attach)."""
+    if req('eca', 'tty') != (0, ''):
+        return False
+    bad = (('24',), ('24', '80'), ('0', '80', 'xterm'), ('24', '10000', 'xterm'), ('24', '80', 'x term'), ('24', '80', 'xterm', 'more'))
+    if any(req('eca', 'tty', *w)[0] != 2 for w in bad):
+        return False
+    screen = [x for x in req('eca', 'peek', 'status')[1].split('\n') if x.startswith('screen:')]
+    return screen != ['screen: closed'] or req('eca', 'tty', '24', '80', 'xterm')[0] == 1
+
+
 def call_same():
     """aos call X eca peek status gives what aos req gives (the attached program runs); the slot seconds may move."""
     def still(rc, out):
@@ -78,6 +90,7 @@ def main():
         return FAIL
     ok = True
     ok = report('open -a, a request', open_attach()) and ok
+    ok = report('eca tty alone, eca tty with a terminal', tty_words()) and ok
     ok = report('peek, what it answers', peek_same()) and ok
     ok = report('peek, the slot: line', peek_slot()) and ok
     ok = report('peek, other commands refused', peek_refused()) and ok

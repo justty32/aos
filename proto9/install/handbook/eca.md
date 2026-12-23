@@ -136,7 +136,7 @@ Spec: `spec/agent/eca/as-eca.md#/Which agent is an eca`
 - Wait first for a round outside the screen:
   `aos call X eca open -a --wait 60`
 
-Mind: only on a terminal, so it is run, not asked; not for one shut in a namespace. Without `-a` it is a request, `aos req X eca open`.
+Mind: only on a terminal, so it is run, not asked; shut in or not. Leave with Ctrl-] then d. Without `-a` it is a request, `aos req X eca open`.
 Spec: `spec/agent/eca/main-screen.md#/open -a`
 
 ## eca-usage

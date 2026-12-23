@@ -1,4 +1,4 @@
-This file is the "eca-usage" branch of the eca spec's implementation file: how `eca-usage` is called, how it reads an idle screen, how it sends `/usage`, and what it prints.
+This file is the "eca-usage" branch of the eca spec's implementation file: how `eca-usage` asks `eca quota`, how the agent reads an idle screen and sends `/usage`, and what is printed.
 
 # eca: implementation (eca-usage)
 
@@ -8,12 +8,13 @@ Nothing here is required by the spec: another eca may read the account's use ano
 
 ## Calling eca-usage
 
-- The program is `eca-usage` with its module `ecausage.py`, in `proto9/lib/agent/eca/claude`; install puts it in `bin/` as `aos-eca-usage`.
+- The program is `eca-usage`, in `proto9/lib/agent/eca/claude`; install puts it in `bin/` as `aos-eca-usage`. It runs no tmux: it sends `eca quota -t S` and waits S + 60 seconds.
+- The agent's side is `ecaquota.py`, with `ecausage.py`, in the same folder.
 - `-t` defaults to 15 seconds.
 
 ## Only on an idle screen
 
-- eca-usage asks `X eca peek status` (20 seconds at most). If that fails, X is not running or not an eca with a screen. Claude Code means the first word of the `cli:` line is `claude`; open means the `screen:` line starts with `open`; eca-a2a is on when the `a2a:` line starts with `on`.
+- The agent goes by what `peek status` prints. Claude Code means the first word of the `cli:` line is `claude`; open means the `screen:` line starts with `open`; eca-a2a is on when the `a2a:` line starts with `on`.
 - It reads the screen with tmux on the screen's own server (`capture-pane` with escapes). A turn is running when `esc to interrupt` is on the screen.
 - The input box is the lines between the last two full-width `─` rules, the first starting with `❯`, with at most 3 non-empty lines below the lower rule. It is empty when that one line holds nothing after `❯` but the dim placeholder. More than one line counts as typed; anything else is unknown, which refuses.
 
@@ -26,4 +27,4 @@ Nothing here is required by the spec: another eca may read the account's use ano
 
 - A window is a line with `N% used`. Its title is the nearest non-empty line above it; when that line also has `N% used`, this line is not a window.
 - `resets` is the next non-empty line below when it starts with `Resets`: the text after `Resets`, up to ` · `.
-- The marks it reads (the panel's lines, `esc to interrupt`, `❯`, `─`) are those Claude Code shows now. If they change, eca-usage refuses or returns 4 rather than typing at random.
+- The marks it reads (the panel's lines, `esc to interrupt`, `❯`, `─`) are those Claude Code shows now. If they change, `eca quota` refuses or returns 4 rather than typing at random.

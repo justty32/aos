@@ -11,9 +11,9 @@ from aos_kill import *      # killpg, killtree, stop_kill, kill_procs, procs_bel
 from aos_kill import _exited, _reap      # run_capture reaps its own under p.aos_lock (aos_kill._Held)
 
 
-def req_capture(t, argv, data=b'', timeout=None, cancel=None, partial=False):
+def req_capture(t, argv, data=b'', timeout=None, cancel=None, partial=False, maxout=None):
     """One request, all of stdin given, all output collected: (exit code, text). See aos_req.capture."""
-    return aos_req.capture(t, argv, data, timeout=timeout, cancel=cancel, partial=partial)
+    return aos_req.capture(t, argv, data, timeout=timeout, cancel=cancel, partial=partial, maxout=maxout)
 
 
 def req_stream(t, argv, in_file, write, write_err=None):

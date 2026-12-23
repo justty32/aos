@@ -6,7 +6,8 @@
 # mixins of agent.Agent, by job: the words and eca open (here), what open starts (agentecaopen.py), no screen while a
 # model call runs without it (agentecacall.py), watch and peek (agentecapeek.py), sentences joining a running turn off
 # screen (agentinterject.py); the CLI that stays after its round (agentkept.py); closing the screen, closing it when the agent stops, and rerunning the rounds it stopped
-# (agentscreen.py); the screen's slot at the eca kernel, when the eca's llm line names an eca kernel (--eca-kernel, agentecaslot.py).
+# (agentscreen.py); the screen relayed to a caller's terminal (agentecatty.py), /usage read for aos-eca-usage (claude/ecaquota.py);
+# the screen's slot at the eca kernel, when the eca's llm line names an eca kernel (--eca-kernel, agentecaslot.py).
 import os
 import time
 
@@ -20,9 +21,11 @@ from agentecacall import OPEN_WAIT, CallMixin
 from agentecaopen import OpenMixin, no_cli
 from agentecapeek import PEEKABLE, PeekMixin
 from agentecaslot import SlotMixin
+from agentecatty import TtyMixin
 from agentinterject import InterjectMixin
 from agentkept import KeptMixin
 from agentscreen import ScreenMixin
+from ecaquota import QuotaMixin
 from eca_claude_compact import ClaudeCompactMixin
 from eca_ext import EcaExtMixin
 
@@ -104,6 +107,10 @@ class EcaMixin:
         if sub == 'open' and ('-a' in rest or '--attach' in rest):      # "open -a" in aos-spec/agent/eca: exit 2 before all else
             return reply(out, 2, f'open -a attaches only from a terminal: run "{E.attach_cmd(self.root())}" on one '
                                  f'(the caller attaches, not the agent); nothing opened')
+        if sub == 'tty':      # before the CLI check: "tty" alone says only that this agent relays ("open -a" in aos-spec/agent/eca)
+            return self.eca_tty(rest, stdin, out)
+        if sub == 'quota':
+            return self.eca_quota(cli, rest, stdin, out)
         if sub in ('open', 'peek') and cli is None:     # declared, but its llm is not a CLI adapter: a plain failure
             return reply(out, 1, no_cli(sub))
         if sub == 'open':
@@ -159,12 +166,15 @@ HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (
              ('close', 'close the screen, keeping the conversation'),
              ('watch', 'follow what it does until this round is answered'),
              ('peek status|usage', 'the answer at once, not queued'),
+             ('tty [<rows> <cols> <TERM>]', 'used by a program: open -a relays the screen through it'),
+             ('quota [-t S]', 'used by a program: aos-eca-usage reads /usage with it'),
              ('ext ls | add <name> | rm <name>', 'what the eca level carries'),
              ('claude', 'what Claude Code as this eca is handed: claude ext ls | add <name> | rm <name>')]
 HELP_CLAUDE_ROWS = [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact); compact is on '
                     'unless taken off')]
 PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, InterjectMixin,
-                                    KeptMixin, ScreenMixin, SlotMixin, ClaudeCompactMixin, ClaudeLineMixin, EcaExtMixin),     # this extension's plug (agent_plug.py)
+                                    KeptMixin, ScreenMixin, SlotMixin, ClaudeCompactMixin, ClaudeLineMixin, EcaExtMixin,
+                                    TtyMixin, QuotaMixin),     # this extension's plug (agent_plug.py)
         'calls': {('eca',): 'h_eca'},
         'help': {'rows': {(): ('agent', [HELP_ROW]), ('eca',): (None, HELP_ROWS), ('eca', 'claude'): (None, HELP_CLAUDE_ROWS)},
                  'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}},
