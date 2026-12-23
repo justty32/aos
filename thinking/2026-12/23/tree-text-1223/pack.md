@@ -10,7 +10,7 @@ W1. 「你這邊開兩條正規線，一個去幫我想想，目前~/aos/mnt底�
 
 W2 (added while facts were being collected). 「剛剛那個我補一句，ask_agent()，他會向agent發出請求，或是臨時起一個agent，這個動作會需要llm kernel或eca kernel，要是被擋下來了的話？這有點類似系統呼叫被拒絕(因為你要求太多記憶體了)」
 
-His second line, comparing without numbers, is compare-noq-1223. Where a design must compare two descriptions or two versions of the process, name the need and leave the method to it.
+His second line, comparing without numbers, is compare-noq-1223. Name where a comparison is needed; leave the method to it.
 
 ## 2. alt's readings (NOT his words; argue where they look wrong)
 
@@ -27,7 +27,7 @@ His second line, comparing without numbers, is compare-noq-1223. Where a design 
 - `unfix-1223/agreed.md` and the four bins (`wf/workflows/dispatch/aos-teams/11-問他之前.md`): only formats and promises are fixed; the rest gets a default that can be changed and seen.
 - aos-C plan (`aos-c-1223/plan.md`, `interfaces.md`), organised 「以介面為重點。」: five interfaces: what a text must make determinable; claim; call row; decide; back from a tree. The text may be prose. Rebuilding gives the same shape; what has no place in the text is listed as a gap.
 - Its stage 2 (`aos-c2-1223`, being built now) does shape both ways on its own scratch tree of three nodes. It gives node to source lines, a rebuildable text, a gap list; not a live tree, purpose or past. This line is the next size up and does not redo it.
-- The call row (`aos-c1-1223/record-format.md`) is the record each call leaves.
+- Each call leaves a call row (`aos-c1-1223/record-format.md`).
 
 ## 4. The tree, measured (45 nodes, depth 4, 43 running)
 
@@ -40,7 +40,7 @@ His second line, comparing without numbers, is compare-noq-1223. Where a design 
 | (c) bounded digest per node | 100k-129k | config, system text, last 8 KB of history, last 2 KB of mail |
 | (d) one question to each of 33 model agents | 2.2M-4.8M | the question is tiny; each asked agent re-reads its own context |
 
-Assumed: 3 to 4 bytes per token, and the eca share of (d). No price source, so money is unknown. Cached tokens may cost less; not measured.
+Assumed: 3 to 4 bytes per token, and the eca share of (d). No price source: money is unknown.
 
 **What follows from the facts (host's reading):**
 
@@ -48,7 +48,7 @@ Assumed: 3 to 4 bytes per token, and the eca share of (d). No price source, so m
 2. The mount serves only listing, `@state` and `meta.json`. Everything deeper is behind `@real`, a link out of the read-only mount into the real, writable folder.
 3. No node has a purpose field. The nearest are system text, and goals (set on 2 agents).
 4. History, mail, system text, tools and llm line share one file per agent (`agent/save.json`): nobody can read a node's configuration without opening its past.
-5. The 15 fsm agents share one working folder, so cwd says little about them.
+5. The 15 fsm agents share one cwd, so it says little.
 6. An eca's real conversation lies outside its node.
 7. The tree moves while it is read: history grew 0.1 MB in a minute.
 8. `agent ask` always enters the asked agent's history. Avoided by a one-shot `llm call` on material the caller assembles, a fresh agent from the source (no past), or a fork (creates a proc).
@@ -58,11 +58,11 @@ Assumed: 3 to 4 bytes per token, and the eca share of (d). No price source, so m
 ## 5. The seven questions (organise by interface first)
 
 1. **The live tree as text.** Which layers (shape, configuration, purpose, state at a moment, past)? Which round-trip and which only describe? Who reads it (him reviewing, an agent rebuilding, a new agent joining), and does one text serve all?
-2. **The process as a program.** Write it as text in the aos-C manner: `list_nodes()`, `read_meta(n)`, `digest_history(n, limit)`, `ask_agent(n, question)`, `merge()`. For each step: who does it today, its cost (tokens, seconds, the asked agent's cost and interruption, his review), what it returns and reports about itself. How is the whole estimated before (a range) and booked after, and how does a caller cap it?
+2. **The process as a program.** Write it as text in the aos-C manner: `list_nodes()`, `read_meta(n)`, `digest_history(n, limit)`, `ask_agent(n, question)`, `merge()`. For each step: who does it today, its cost (the asked agent's and his review too), what it returns and reports about itself. How is the whole estimated before (a range) and booked after, and how does a caller cap it?
 3. **`ask_agent()` as an interface.** What is asked; how the answer is bounded and checked (an agent may describe itself wrongly: tools used, files touched and ledger can correct it); what it costs the asked agent; when it is not allowed; the default.
-4. **The growth path.** From one agent doing it all: where a tool replaces a step, a temporary sub-task splits off, a cheaper model suffices; what decides each move without fixing a policy; how an interface is brought in or created: what gets named, where written, when a promise. One worked example, from agent only to two tools and one sub-task.
-5. **Impossible or unwise.** What must not go into the text, what is stale at once, the useful length, the risk that the text is trusted more than the tree.
-6. **Objection and first step.** The strongest objection to the whole idea, and what would change your mind. The smallest step he could run this week: cheapest model, real tree, read-only.
+4. **The growth path.** From one agent doing it all: where a tool replaces a step, a temporary sub-task splits off, a cheaper model suffices; what decides each move without fixing a policy; how an interface is brought in or created: named when, written where, a promise when. One worked example, to two tools and one sub-task.
+5. **Impossible or unwise.** What must not go in, what is stale at once, the useful length, the risk that the text is trusted over the tree.
+6. **Objection and first step.** The strongest objection, and what would change your mind. The smallest step he could run this week: cheapest model, real tree, read-only.
 7. **Refusal (W2).** (i) Which refusals are worth telling apart, as an errno-like list: who, why, worth retrying, when? (ii) What the text of the program does on a refusal: fail the whole, skip and say so, degrade to a cheaper step, wait and retry, ask whoever pays for more, ask him; the default; how a partial result is marked ("12 of 45 nodes not asked: refused by the eca kernel, no slot"). (iii) Asking beforehand or reserving: what does such an answer promise, and what not? (iv) What the format fixes: who refused, which limit, how much was asked, how much is left, whether waiting helps; and today's gaps. (v) What refusals and retries themselves cost, in the record. Say where the system-call comparison breaks.
 
 ## 6. Not read

@@ -12,10 +12,10 @@ Two kinds are separate only when the right next move differs.
 
 | Kind | Like | Who and why today | Next move |
 |---|---|---|---|
-| `busy` | EAGAIN | eca kernel: no slot; upstream 429 | wait, or take the cheaper step |
+| `busy` | EAGAIN | eca kernel: no slot; upstream says 429 | wait, or take the cheaper step |
 | `limit` | ENOMEM | llm or eca kernel: a count or quota used up; input too big; the caller's own grant | ask for less, wait for the reset, or whoever pays raises it |
 | `denied` | EPERM | a hook, a dropped call, a kind that may not be asked | ask who set the rule |
-| `down` | ENXIO | target stopped, paused or unreachable; a broken limit table | someone starts or repairs it |
+| `down` | ENXIO | target stopped or unreachable; a limit table its owner broke; paused (today an ask to a paused agent just waits, so `ask_agent()` looks at its state first) | its owner starts or repairs it |
 | `invalid` | EINVAL | unknown model, bad target | correct the call |
 
 Fields: `kind, by, limit, asked, left, unit, retry_at, sent, guessed, raw`. Unknown is `null`. `sent: false` means nothing was spent. `guessed: true` means the kind was read out of an English message.
@@ -23,8 +23,8 @@ Fields: `kind, by, limit, asked, left, unit, retry_at, sent, guessed, raw`. Unkn
 **Not refusals:**
 
 - Waiting in a queue. The caller sees nothing until its own time runs out: outcome `stopped`.
-- An upstream error or a lost reply: `failed`.
-- "Taken, not answered" (`agent ask` exit 3): `stopped` plus `left_behind`, the message id. Listen for it later; never resend. It can hold a refusal inside: the agent took the question, then got no slot.
+- An upstream error other than 429, or a lost reply: `failed`.
+- "Taken, not answered" (`agent ask` exit 3): `stopped` plus `left_behind`, the message id. Listen for it later; never resend. It can hold a refusal inside: the agent took the question, then got no slot. A throwaway agent (`S agent ask`) gives 124 on a timeout even if it already worked: also `stopped`, and asking again may do the work twice.
 
 ## What the text does next (default, changeable)
 
@@ -51,7 +51,7 @@ The text carries one line for it, so anyone reading the program sees it.
 
 ## In the record
 
-Every try is its own row, refused ones too. `seconds` is the time it waited. Tokens are 0 only if `sent` is false; otherwise `null` or measured. Retries are rows with the same input hash. Three extra keys on aos-C's call row: `refusal`, `left_behind`, `spent_max` (the high end of a forecast row). The asked agent's own spending is a child row, marked estimated.
+Every try is its own row, refused ones too. `seconds` is the time it waited. Tokens are 0 only if `sent` is false; otherwise `null` or measured. Retries are rows with the same input hash. Three extra keys on aos-C's call row: `refusal`, `left_behind`, `spent_max` (the high end of a forecast row). The asked agent's own spending is a child row; it and the row above it are marked estimated.
 
 ## Where the comparison breaks
 
