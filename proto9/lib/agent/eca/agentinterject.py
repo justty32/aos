@@ -7,7 +7,7 @@
 # treats it as the round's own. One offered and never marked stays in the inbox and goes with the next round. No new
 # model call: before_llm is not asked again. One offered cannot be taken back: an ask that times out on it answers
 # taken (agentask.py, interject_offered).
-# The same watcher reads eca-llm's "background" file there: once only background work is left of the call, status says so.
+# The same watcher reads the keeper's "background" file there: once only background work is left of the call, status says so.
 import os
 import threading
 
@@ -31,17 +31,19 @@ class InterjectMixin:
     interject_background = None         # (self.cv) ecainterject.background's last answer in the call in flight
 
     def interject_begin(self, what):
-        """(self.cv not held) A round's call on an eca: the folder cleared (one left by a call that was killed), the
-        watcher started; the agent offers only once eca-llm has made the folder, which only its stream-json turn does.
+        """(self.cv not held) A round's call on an eca: the folder swept (one left by a call that was killed), this process
+        said for the keeper to watch, the watcher started; the agent offers only once the keeper has made the folder,
+        which only eca-llm's stream-json turn does.
         A round put back by ctl retry is watched too (for "background:"), but nothing is offered in its whole call.
         Compact's call (never beside a round's: compact waits for the pause) changes nothing here."""
         if not self.proc or what != 'round' or not self.ext_here('eca'):
             return
-        I.clear(self.proc)
+        I.sweep(self.proc)
         with self.cv:
             r = self.round
             if r is None:
                 return
+            I.set_agent(self.proc)
             offering = not r.get('retry')
             if offering:
                 self.interject_offered = set()
@@ -51,7 +53,7 @@ class InterjectMixin:
         self.interject_run = (stop, th, threading.get_ident())
 
     def interject_end(self):
-        """The call is over (the CLI has ended or was killed): the watcher's last look, then the folder cleared. Only
+        """The call is over (the CLI has ended or was killed): the watcher's last look, then the folder swept. Only
         the thread that began it ends it (llm_end of compact's call beside it does not)."""
         run = getattr(self, 'interject_run', None)
         if run is None or run[2] != threading.get_ident():
@@ -59,7 +61,8 @@ class InterjectMixin:
         self.interject_run = None
         run[0].set()
         run[1].join()
-        I.clear(self.proc)
+        I.unset_agent(self.proc)
+        I.sweep(self.proc)
         with self.cv:      # the CLI has ended: what it did not take in can no longer reach it
             self.interject_offered = frozenset()
             self.interject_background = None

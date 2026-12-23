@@ -28,8 +28,10 @@ sys.path.insert(0, os.path.join(_L, 'llm'))
 import llmhelp  # noqa: E402      # "help" in aos-spec/llm/main
 import ecaclaudellm as CL     # noqa: E402
 import ecalib as E     # noqa: E402
+import ecallmkeep as KP    # noqa: E402
 import ecallmscreen as S      # noqa: E402
 import ecallmslot as SL       # noqa: E402
+import ecallmstream as ST    # noqa: E402
 import ecallmturn as T        # noqa: E402
 import ecamedia as M   # noqa: E402
 
@@ -59,6 +61,8 @@ HELP_ROWS = (
 
 
 def main(argv):
+    if argv[:1] == [ST.KEEP]:      # this program as the keeper of one CLI, started by itself (ecallmstream.py)
+        return KP.main(argv[1:])
     if llmhelp.answer(argv, HELP_ROWS, ('--model', '--bin', '--a2a-wait', '--eca-kernel')):      # nothing read, nothing started
         return 0
     if not argv or argv[0] not in E.CLIS:
