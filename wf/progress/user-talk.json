@@ -35,5 +35,18 @@
       "[old-ideas-1217](../thinking/2026-12/17/old-ideas-1217/README.md)"
     ],
     "since": "2026-12-17"
+  },
+  "grow-prog-1223": {
+    "title": "try.txt：現想語法寫一支會生長的 agent 程式，配 compiler.txt；設計有了，沒跑過",
+    "status": "等使用者",
+    "since": "2026-12-23",
+    "what": [
+      "他 12-23 晚（家機）寫 thinking/user/try.txt，說「這個程式是可以生長的」（原話第 779、780 段）；fable 想出編出來長怎樣，寫了第一版 compiler.txt。",
+      "any_agent() 他裁「乙」：呼叫當下挑一隻合適的。"
+    ],
+    "next": "他想接著談再談：兩題等他（aos.stdlib 是寫法還是新機制；agent 改完能不能自己套用），最小第一步要他點頭才開工。",
+    "see": [
+      "[grow-prog-1223](../thinking/2026-12/23/grow-prog-1223/README.md)"
+    ]
   }
 }

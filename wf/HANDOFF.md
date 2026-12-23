@@ -10,23 +10,27 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-23 19:55（家機，compact 前）——main（窗口）
+## 2026-12-23 22:54（家機，收工）——main（窗口）
 
-寫的人：家機的 main。回覆繁中，白話、短，先講結論。opus 帶隊、sonnet 做事；家機 sol 可用。同時最多兩條線。今晚沒有在跑的子 agent。
+寫的人：家機的 main。回覆繁中，白話、短，先講結論。opus 帶隊、sonnet 做事；家機 sol 可用。同時最多兩條線。他說「弄一弄，今天就先這樣了」；沒有在跑的子 agent。兩個 repo 收工時都推了。
+
+### 正在聊的：try.txt（grow-prog-1223）
+- 他在 `thinking/user/try.txt`（他的夾，只看不寫，沒進 git）現想語法寫一支 agent 程式；原話第 779、780 段。做法是他寫、窗口邊看邊聊，告一段落丟 fable。
+- fable 的設計在 `thinking/2026-12/23/grow-prog-1223/`（5faef3c23、be41ae7f9）：編出來是現成的 agent source 夾，main 只變設定檔；有第一版 compiler.txt。**全部沒跑過。**
+- 他定了：計畫走到第幾步誰定「那個就隨意」；「我如果跟agent說可以，那就可以」改檔；any_agent()「乙」＝呼叫當下挑一隻合適的（kv cache、知識、有空、能力與工具），細節在同夾 pick.md。
+- 還沒問他：README 的兩題（aos.stdlib 是展開的寫法還是新機制；agent 改完能不能自己套用）和 compiler 要問的幾題。他想接著談再拿出來。
+- 最小第一步（要他點頭才開工）：暫存樹加假模型起 compiled/src，改 plan 一行，src diff、src merge，看 ledger.jsonl。
+- 已知缺口：等別隻 agent 超過 240 秒後沒東西叫醒 AI；知識與 cache 留多久沒人記；被挑中那隻的影響標籤管不到。
 
 ### 今晚做完的
-- **換版**：他說「git pull然後換」。保險 session（樹外，scope aos-guard-1223-home，tmux -L guard1223，已收）關卡 PASS（6393 過、2 項是測試本身），19:22 停 2 秒換到 e7b140b4b。紀錄 ~/aos/scratch/reinstall-guard-1223/（gate、after、regroup）。**活樹住在保險那支 tmux pane 的 scope 裡，別 stop 它。** 舊安裝他說刪，已刪。
-- 換完 main、alt、api-proxy 系統提示 src merge 衝突：窗口手補兩句（別空等、答覆在回合結束才送出）並 iface→spec（prompt-fix/）。argon 只有 llm 行不同，沒動。
-- **收攏**（alt 信 #41、#42，他裁家機照公司）：aos-mv 搬成 llms/eca-kernel、llms/api-proxy、peer/comp-wsl，角色用 kernel srv。aos-private 五檔改指 srv/api-proxy（9933ed7，**aos-private 還沒推**）。剩：aos-private/tg/setup.md 第 21 行、tg/fake 測試、aos-teams/06/01-現況.md 第 9 行寫舊名；搬家後港口第一班 sync 沒確認（comp-wsl running、~/aos/peer/comp-wsl 已指新位置），alt 下次來信時看。
-- **小修 eca-spawn-expand-1223**（69ba356ac）：systemd ≥254 時 systemd-run 加 --expand-environment=no（ecakspawn、nsbwrap），eca-stat 13 過。
-- **固定位址**：他裁 1 甲、3 甲、4 甲、5 甲（2 早上已裁乙）。fixed-addr-do-1223（84e90d895）：兩棵暫存樹試驗 p-srv-two 17 過；~/aos/mnt 多 @srv 小夾。
-- **方向 direction-1223**：他裁 3「先甲後乙」、4「乙」、7「甲」（f9092f971）。1、2、5、6 是成本與上限，他 15:40 說要多想想，**沒擺、不催**。
+- **換版**到 e7b140b4b、活樹收攏（llms/*、peer/*），紀錄 ~/aos/scratch/reinstall-guard-1223/。**活樹住在保險那支 tmux pane 的 scope（tmux-spawn-c5698e71…）裡，別 stop 它。**
+- **claude 的 opus／sonnet 指到 5.6**：~/.claude 與 ~/.claude-alt 的 settings.json 各加 ANTHROPIC_DEFAULT_OPUS_MODEL、ANTHROPIC_DEFAULT_SONNET_MODEL。alt、api-proxy 沒重開，最晚下次開畫面生效。litellm 的 anthropic-opus、anthropic-sonnet 還是 5.5（~/repo/llm_proxy，歸 api-proxy）；已跟他說要換講一聲。
+- 舊名三處改好（00b3edd76、aos-private 6b4ad16），api-proxy 活的提示開頭也改了。
+- 小修 69ba356ac、固定位址 84e90d895；固定位址五題、方向 3、4、7 裁了。
 
 ### 等下次換版才上活樹
-69ba356ac、84e90d895（@srv 要重掛 ~/aos/mnt 才看得到）。~/aos/mnt 現在還是舊 p9ft 在供應：他的殼離開後 aos-unmount ~/aos/mnt; aos-mount ~/aos/run ~/aos/mnt。
+69ba356ac、84e90d895。~/aos/mnt 還是舊 p9ft：他的殼離開後 aos-unmount ~/aos/mnt; aos-mount ~/aos/run ~/aos/mnt，@srv 才看得到。
 
 ### 剩的
-- csv-decider-1223：12-23 晚家機重跑，加三句規則的與舊版平手（各 10/12），問過他，他說「先放著」，不再提。
-- alt 信 #44（alt-audit-1220 停在週額度，彙整沒寫）只是告知。alt 週額度 04:00 恢復。
-- 公司明早換版是 alt 的事（見 alt 那邊的交接）。
-- 進度 home-regroup 已 done、留著當紀錄；next-reinstall 的家機抽看已被今晚換版蓋過。
+- 方向 1、2、5、6 是成本與上限，他說要多想想，不催。csv-decider 三句規則「先放著」，不再提。
+- 搬家後港口第一班 sync 沒確認，alt 下次來信時看。公司明早換版是 alt 的事。
