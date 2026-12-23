@@ -1,4 +1,4 @@
-Three throwaway probes run by the host on 12-23 for compare-noq-1223: number-free cost types, today's deciders on mixed readings, and a cheap model as a judge of pairs.
+Four throwaway probes run by the host on 12-23 for compare-noq-1223: number-free cost types, today's deciders on mixed readings, and a cheap model as a judge of pairs, before and after a fifth word.
 
 # Probes
 
@@ -37,3 +37,15 @@ haiku, one plain call per comparison, no tools; words `first`, `second`, `same`,
 - **On the mixed pair the rule says "pulls apart" and the judge picks B, 5 of 6.** Its reason: fewer couplings and less to review "matter more"; spent tokens "are sunk costs". Nobody gave it that priority: it made one up. A word can hide a policy as well as a score can.
 - The one `cannot_tell` there gave a false reason (it said A has "less to review"; A has more). `why` is not evidence.
 - Small, easy, invented, one model: it says a cheap judge can be steady on easy pairs, not that it is right. Steady is not the same as right.
+
+## 4. The mixed pair again, with a fifth word and a stated priority (run after stage 3)
+
+Same model, same two candidates, both orders, 3 times each. The words now include `incomparable` ("each is ahead in some way and no priority was given that settles it; do not make one up"), and the request says what the priority is.
+
+| Priority in the request | Answers, by thing |
+|---|---|
+| none given | `incomparable` 6 of 6 |
+| least to review first | B 6 of 6 |
+| fewest tokens first | A 6 of 6 |
+
+Every answer is the one the stated rule gives. The word, the line "do not make one up" and the priority were added together, so this does not say which of them did it. One easy pair, one model.
