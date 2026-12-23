@@ -25,7 +25,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 | Name | Files | What |
 |---|---|---|
-| check | check.sh, check-more.sh, check-exec.sh, check-build.sh | `checker/decl-check`, offline (X a plain folder or missing, no aos running): shell and stdin ways, exit code only, the four places (executables, subfolders), bad files, `use`, `$ref`, cycle, the 2000 ms limit, signal death, `--test`, `-v`, optional, exit codes 0/1/2, the reserved names; `aos-inst` itself. Time columns blanked. Fixtures are built by check-build.sh under `<work>/check/f` |
+| check | check.sh, check-more.sh, check-exec.sh, check-build.sh | `checker/decl-check`, offline (X a plain folder or missing, no aos running): shell and stdin ways, exit code only, the four places (executables, subfolders), bad files, `use`, `$ref`, cycle, the 2000 ms limit, signal death, `--test`, `-v`, optional, exit codes 0/1/2, the reserved names; `aos-inst` itself. Time columns blanked. |
 
 `lib.sh` holds the shared helpers (`init`, `t`, `finish`), sourced by every harness.
 
@@ -58,7 +58,8 @@ See [eca/README.md](eca/README.md).
 | llm-edge | edge.sh, edge.py | `oaicli.body_text`: a key escaped in a UTF-16 JSON body never shows; `hook_seal` returns when a hook's lookup stalls. No kernel |
 | llm-from | from.sh | An agent's llm line without `--from`: the ledger "from" is its endpoint (round and compact); `--from` wins; a bad `"agent"` in stdin is 2; a `"who"` limit matches it; the model behind is handed `"agent"`; `--from` with a blank is 2 and not booked; a button without `--from` records `-`; stdin nested too deep is 2 |
 | llm-stat | stat.sh | `llm readings`: projection, one call's diff, epoch kept and renewed |
-| llm-help | help.sh | Every llm we ship (`fake-llm`, `openai-text`, `openai-image`, `human-llm`, `eca-llm`, `webchat-llm`) answers `help`: exit 0, lines with a TAB, nothing on stderr, stdin not read (`/dev/null`, closed, endless); `--model help` is a model name. No kernel |
+| llm-limit-calls | limit-calls.sh | A limit on `calls` lets at most `max` calls be sent, in parallel too; refused ones do not count |
+| llm-help | help.sh | Every llm we ship answers `help`: exit 0, lines with a TAB, nothing on stderr, stdin not read (`/dev/null`, closed, endless); `--model help` is a model name. No kernel |
 
 ## Harnesses in `base/`
 

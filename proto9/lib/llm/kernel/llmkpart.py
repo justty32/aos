@@ -9,6 +9,7 @@
 # points), llmkhold (hold, go), llmkconf (the list, reading a call), llmkpick (the model, admit), llmksend (the model's
 # side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; constants in llmkbase.
 import json, os, threading, time
+from contextlib import nullcontext
 
 import aos_lib as L
 import llmktell
@@ -75,7 +76,8 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
         if why:
             return why
         self.started = time.time()
-        self.limits = Limits(self.dir, self.running_count, started=self.started, models=set(self.models))
+        self.limits = Limits(self.dir, self.running_count, started=self.started, models=set(self.models),
+                             unbooked=self.unbooked_count)
         self.hold_load(self.started)
         return ''
 
@@ -168,6 +170,12 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             L.stop_serving_all([srv], wait)
 
     # ----- the queue and one call -----
+    def unbooked_count(self, model=None, who=None):
+        """For llmklimit: the calls being sent whose ledger line is not written yet (as running_count; "booked": book)."""
+        with self.cv:
+            return sum(1 for x in self.q if sending(x) and not x.get('booked') and (model is None or x['model'] == model)
+                       and (who is None or x['frm'] == who))
+
     def status_now(self):
         with self.cv:
             return 'stopping' if self.stopping else 'busy' if self.q else 'idle'
@@ -246,11 +254,11 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                     e['state'] = 'done'
             e['cancel'].set()        # ends the watch
             if how == 'hup':
-                self.book(row, t0, None, None)
+                self.book(row, t0, None, None, sent=not e.get('unsent'), e=e)
                 return 0
             if how in ('kill', 'drop'):     # "When the llm kernel stops": cut on kernel kill: "stopping", 1; dropped: 5
                 end[:] = (1, how, self.fail_text('stopping')) if how == 'kill' else (e['end'][0], how, e['end'][1])
-                self.book(row, t0, None, end[0])
+                self.book(row, t0, None, end[0], sent=not e.get('unsent'), e=e)
                 return P.reply(out, end[0], end[2])
             end[:] = rc, how, text
             u = None
@@ -259,7 +267,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                     u = json.loads(text).get('usage')
                 except (ValueError, AttributeError, RecursionError):     # too deep to read: no usage, the line still written
                     u = None
-            self.book(row, t0, u, rc, sent=not e.get('unsent'))
+            self.book(row, t0, u, rc, sent=not e.get('unsent'), e=e)
             out.write(self.answer_text(text, model if rc == 0 and len(models) > 1 else None))
             return rc
         finally:
@@ -271,11 +279,15 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             self.hook_tell(self.on_queue_change)
             self.hook_tell(self.on_call_end, e, *end)
 
-    def book(self, row, t0, usage, rc, sent=True):
+    def book(self, row, t0, usage, rc, sent=True, e=None):
         """One ledger line (llmkledger.ledger; sent False: the call never went to a model); the notices hear whether it could be written
-        (the error goes on as before)."""
+        (the error goes on as before). e: the queue entry of a call that was being sent: the line is written and the entry marked
+        "booked" under one hold of self.cv, where the limits are judged, so the call counts once (cv, then ledger_lock)."""
         try:
-            self.ledger(row, t0, usage, rc, sent)
+            with self.cv if e is not None else nullcontext():
+                self.ledger(row, t0, usage, rc, sent)
+                if e is not None:
+                    e['booked'] = True
         except OSError:
             self.hook_tell(self.on_ledger, False)
             raise

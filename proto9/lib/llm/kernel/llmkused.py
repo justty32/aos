@@ -53,7 +53,8 @@ class UsedMixin:
         if not (isinstance(d, dict) and isinstance(d.get('model'), str) and isinstance(d.get('from'), str)
                 and ok(d.get('in')) and ok(d.get('out'))):
             return                               # the lines llm tokens skips are skipped here too
-        v = (1, d['in'] or 0, d['out'] or 0, d['sec'] if num(d.get('sec')) else 0)
+        v = (0 if d.get('sent') is False else 1, d['in'] or 0,      # calls: the ones sent (a line that does not say counts)
+             d['out'] or 0, d['sec'] if num(d.get('sec')) else 0)
         parts = ['all'] + (['run'] if isinstance(d.get('t'), str) and d['t'] >= self.run_t else [])
         for part in parts:
             k = (d['model'], d['from'])

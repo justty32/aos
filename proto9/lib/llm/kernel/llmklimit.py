@@ -1,7 +1,7 @@
 # llmklimit.py: the llm kernel's limit table (D/limits.json, D = L/llm): its rows' check, judging one call, the queue's limit; the rest is aos_limit.LimitTable.
 # "limits.json", "Judging", "Blocked by a limit", "A broken table lets nothing through" in aos-spec/impl/std/limit;
 # "llm limit", "Readings of the llm kernel", "When the llm kernel judges" in aos-spec/llm/kernel/impl. No kernel class
-# here: Limits takes the folder, a callback for the calls being sent now, the call's words and the time. Used readings
+# here: Limits takes the folder, callbacks for the calls being sent now, the call's words and the time. Used readings
 # are llmkused.UsedMixin (the ledger files D/ledger/<UTC date>).
 import json, os, time
 
@@ -11,6 +11,7 @@ from llmkused import UsedMixin
 KIND = {'running': 'held', 'calls': 'used', 'in': 'used', 'out': 'used', 'sec': 'used', 'stdin': 'call'}
 PER = {'held': ('now',), 'used': ('day', 'run', 'total'), 'call': ('call',)}
 THEN = {'held': ('wait', 'refuse', 'warn'), 'used': ('refuse', 'warn'), 'call': ('refuse', 'warn')}
+KNOWN = ('calls',)             # used readings whose increase by this call is known beforehand (it adds 1): judged including it
 MORE = ('model',)              # ours, listed in aos-spec/llm/kernel/impl: count only that model's calls
 HELP_ROWS = [('ls', 'list the limits: number TAB the limit as one JSON line'),
              ('set <number> <max>', 'change one limit\'s "max" in limits.json; counts from the next judged call')]
@@ -59,13 +60,14 @@ class Verdict:
 class Limits(UsedMixin, LimitTable):
     """The limit table of one llm domain folder D (L/llm): D/limits.json and the ledger D/ledger/.
     running(model, who) -> how many calls are being sent now, of that model (None: any) from that --from name
-    (None: anyone). started: when L last started (epoch seconds), the start of the "run" window. models: the names of
+    (None: anyone); unbooked(model, who) -> those of them that are not in the ledger yet (None: running).
+    started: when L last started (epoch seconds), the start of the "run" window. models: the names of
     L's models (a row naming another one makes the table broken); None = not checked."""
     NOT_OBJ = 'limit {i} is not a JSON object; fix the file by hand'
     RUN_ONE = 'the max of running is at least 1; to stop sending, use hold'
 
-    def __init__(self, folder, running, started=None, models=None):
-        self.running, self.models = running, models
+    def __init__(self, folder, running, started=None, models=None, unbooked=None):
+        self.running, self.models, self.unbooked = running, models, unbooked or running
         self.started = time.time() if started is None else started
         self.run_t = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.started))
         super().__init__(folder)           # self.lock: limit set, and the ledger cache
@@ -90,7 +92,8 @@ class Limits(UsedMixin, LimitTable):
     # ----- judging -----
     def judge(self, model, frm, stdin_size, now=None, rows=None):
         """One call: model (the one chosen), frm (--from, '-' when not given), stdin_size (bytes). -> Verdict.
-        Used readings: what the ledger already holds (this call not in it); held: the calls being sent now plus this
+        Used readings: what the ledger already holds (this call not in it), and for those in KNOWN also the calls
+        being sent that are not in it yet and this one (under the same lock as the ledger writes, so none twice or missed); held: the calls being sent now plus this
         one; per call: this call. The first refusing limit over, in file order, is named; else wait; else pass.
         rows: a snapshot() (None: read now); now: the time (None: now)."""
         now = time.time() if now is None else now
@@ -105,6 +108,8 @@ class Limits(UsedMixin, LimitTable):
             kind = KIND[row['cost']]
             used = (self.running(row.get('model'), who) + 1 if kind == 'held' else stdin_size if kind == 'call'
                     else self.used(row, who, now))
+            if row['cost'] in KNOWN:
+                used += self.unbooked(row.get('model'), who) + 1
             if used <= row['max']:
                 continue
             if row['then'] == 'warn':

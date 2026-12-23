@@ -54,21 +54,22 @@ Every call passes through L, so L measures these readings itself.
 
 | Reading | Kind | From |
 |---|---|---|
-| `running` | held | Calls being sent concurrently |
-| `calls` | used | Lines in the ledger |
+| `running` | held | Calls being sent |
+| `calls` | used | Calls sent |
 | `in`, `out` | used | The ledger's `in`, `out` |
 | `sec` | used | The ledger's `sec` |
 | `stdin` | per call | This call's stdin size in bytes |
 
 ## When the llm kernel judges
 
-First reject invalid calls with 2. For valid calls, L checks limits before `before_call` hooks and queueing.
+First reject invalid calls with 2, then check limits, before `before_call` hooks and queueing.
 
 - If a limit blocks the call, return exit code 5 without queueing or sending it. Add one ledger line with `rc` 5 and `in`, `out` null.
 - If a held reading reaches a limit set to `wait`, queue the call, first come, first sent.
-- Judge the first waiting call again before sending it. If a limit now refuses it, it gets 5 then; a broken table, 1.
-- A hold changes none of this; it only stops sending onward.
-- Usage can exceed a limit by at most the calls currently being sent: L counts only what is already in the ledger.
+- Judge the first waiting call again before sending it. If a limit now refuses it, it gets 5; a broken table, 1.
+- A hold only stops sending.
+- `calls` is judged including this call: `max` N lets N calls be sent. It counts ledger lines without `"sent": false`, plus calls being sent and not in the ledger yet.
+- `in`, `out`, and `sec` can exceed a limit by what the calls being sent use.
 
 ## A preset with a list of models
 
@@ -97,11 +98,11 @@ The log, `llm queue`, and the dropped line show who as `X itself (<the rest of t
 ### Readings of the llm kernel
 
 - A limit may also have `"model"`: count only that model's calls.
-- A `"model"` that is not in the model list makes the table broken.
+- A `"model"` not in the model list makes the table broken.
 - `"who"` matches the caller's name. It is self-reported, so this limit only guards against mistakes.
 - `"run"` counts from L's latest start; sum `"day"` and `"total"` from ledger files.
-- A call without usage adds 0 to `in` and `out`. For models that never report usage, limit `calls` instead.
-- Deleting a ledger file lowers the totals and restores the corresponding allowance.
+- A call without usage adds 0 to `in` and `out`. For models that never report usage, limit `calls`.
+- Deleting a ledger file lowers the totals.
 
 ### When the llm kernel judges
 
