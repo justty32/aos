@@ -41,3 +41,4 @@
 | [eca-attach-ns-1223](eca-attach-ns-1223/README.md) | 關進盒子的 eca 怎麼用 `aos call … eca open -a` 接上：對到一個固定檔 `P/.sock`，畫面從它轉過來；三方一致，有施工計畫，一題要他裁（做好之前今天先不先直接接）。 |
 | [me-tail-1223](me-tail-1223/README.md) | me-tail-1223：冷讀 B 留下的四個 me／attention 小錯修好了：號碼重來時舊答案不再送給新問題、網頁說出沒排進隊伍的當面問、對方不在或搬走時說得出還能怎麼辦。 |
 | [srv-tail-1223](srv-tail-1223/README.md) | srv-tail-1223：門牌與搬家那批小修（冷讀 C 的 F2、F3、F4、F6、F7、F8）都收完了：六條修了程式或規範，沒動成本與上限；換版後生效，全套還沒跑。 |
+| [small-model-merge-1223](small-model-merge-1223/README.md) | small-model-merge-1223：Duet 的八份小模型補丁全併進 main 了，一份一個 commit；沒有一份動到現有的成本、上限、帳本；真的 1.5B 小模型這邊沒試。 |
