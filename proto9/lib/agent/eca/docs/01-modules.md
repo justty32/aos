@@ -10,6 +10,7 @@ eca-llm 那邊（照它走的路）：
 - `ecallmturn.py`：畫面外的一輪：讀對話 id、掛 guard、帶 claude 時的 settings 與回顧，起一次 CLI，讀 codex、pi 的回覆；agy 走 `ecaagy.py`。
 - `ecallmclaude.py`：Claude Code 那一次：跑（一輪走 stream-json、compact 與沒有 `AOS_AGENT_SELF` 的照舊一次 json）、`--resume` 找不到對話時換成新的（`ecaclaudellm.lost`）、每個 result 記一行用量、回覆（好幾個 result 用空行接起來、用量加總；compact 時是摘要）。
 - `ecallmstream.py`：stream-json 那一次在 `eca-llm` 這一邊：起 keeper、交給它這通呼叫、拿回覆；之前記著的 CLI 先收掉。
+- `agentkept.py`：agent 這邊看「答完還留著的 CLI」：status 的 `background:` 行（兩通呼叫之間也在）、`eca close` 收掉它、`eca open`／`agent clear`／`agent compact` 拒絕、agent 停與起與一通取消或超時時收掉。有紀錄才開一條每秒看一次的 thread。
 - `ecallmkeep.py`：keeper，一個 CLI 一個行程（`eca-llm` 自己起的，自己一個 session）：stdin 開著，邊跑邊看 `X/eca/interject/` 有沒有新的話、寫進 CLI，收進去了就標記；寫進去的都答了才說 `closed`、再看一次、關 stdin；CLI 結束才回覆。`eca-llm` 或 agent 的行程不見了就把 CLI 收掉。
 - `ecainterject.py`：`X/eca/interject/` 這個夾的讀寫，兩邊共用。
 - `ecallmrun.py`：畫面外起 CLI 的唯一一處（`spawn`；agy 例外，在 `ecaagy.py`）、跑到結束、取輸出的尾巴。

@@ -36,6 +36,9 @@ class CallMixin:
                 calls = self.llm_calls = []
             calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident()})     # a list in case two ever overlap (compact waits for the stop, so they should not)
             self.llm_call = calls[0]
+            had, self.kept_bg = getattr(self, 'kept_bg', None), None      # a CLI on record is this call's now
+        if had:
+            self.update_state()
         self.interject_begin(what)      # "Joining a running turn" in aos-spec/agent/eca (agentinterject.py)
         return True
 
@@ -48,12 +51,21 @@ class CallMixin:
                 calls.remove(me)
             self.llm_call = calls[0] if calls else None      # still set while another call runs
             self.cv.notify_all()
+        if not self.llm_call and hasattr(self, 'kept_watch'):
+            self.kept_watch()      # a CLI that stayed after this call (agentkept.py)
 
-    def screen_claim(self, wait):
+    def screen_release(self):
+        """(not with self.cv held) Give the claim of screen_claim back."""
+        with self.cv:
+            self.screen_opening = False
+            self.cv.notify_all()
+
+    def screen_claim(self, wait, end=None):
         """(not with self.cv held) None = the screen may open now (no model call is in flight; none starts until it is
         open: screen_opening), else why not (English). wait: None = refuse at once; S = wait at most S s (cv.wait gives
-        the lock up while it waits)."""
-        end = None if wait is None else time.time() + wait
+        the lock up while it waits), or until end (time.time()) when given: one deadline with other waits."""
+        if end is None and wait is not None:
+            end = time.time() + wait
         with self.cv:
             while True:
                 c = getattr(self, 'llm_call', None)

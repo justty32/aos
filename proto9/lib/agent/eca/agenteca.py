@@ -5,7 +5,7 @@
 # on the same conversation as the llm path (ecalib.py); with eca-a2a, eca-llm puts the round's words into it. Its
 # mixins of agent.Agent, by job: the words and eca open (here), what open starts (agentecaopen.py), no screen while a
 # model call runs without it (agentecacall.py), watch and peek (agentecapeek.py), sentences joining a running turn off
-# screen (agentinterject.py); closing the screen, closing it when the agent stops, and rerunning the rounds it stopped
+# screen (agentinterject.py); the CLI that stays after its round (agentkept.py); closing the screen, closing it when the agent stops, and rerunning the rounds it stopped
 # (agentscreen.py); the screen's slot at the eca kernel, when the eca's llm line names an eca kernel (--eca-kernel, agentecaslot.py).
 import os
 import time
@@ -20,6 +20,7 @@ from agentecaopen import OpenMixin, no_cli
 from agentecapeek import PEEKABLE, PeekMixin
 from agentecaslot import SlotMixin
 from agentinterject import InterjectMixin
+from agentkept import KeptMixin
 from agentscreen import ScreenMixin
 from eca_claude_compact import ClaudeCompactMixin
 from eca_ext import EcaExtMixin
@@ -132,7 +133,7 @@ class EcaMixin:
         if refused:
             return reply(out, *refused)
         end = None if wait is None else time.time() + wait
-        refused = self.screen_claim(wait)
+        refused = self.kept_claim(wait, end)      # no model call in flight and no CLI staying, one deadline
         if refused:
             return reply(out, 1, refused)
         try:
@@ -148,9 +149,7 @@ class EcaMixin:
             return self.screen_make(*line, name, attach, out)
         finally:
             self.slot_drop()      # a slot not handed to the pane is returned
-            with self.cv:
-                self.screen_opening = False
-                self.cv.notify_all()
+            self.screen_release()
 
 
 HELP_ROW = ('eca', 'the CLI screen of this eca: open, close, watch, peek')
@@ -163,12 +162,13 @@ HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (
 HELP_CLAUDE_ROWS = [('ext ls | add <name> | rm <name>', 'the items at the claude level (memory, compact); compact is on '
                     'unless taken off')]
 PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, InterjectMixin,
-                                    ScreenMixin, SlotMixin, ClaudeCompactMixin, ClaudeLineMixin, EcaExtMixin),     # this extension's plug (agent_plug.py)
+                                    KeptMixin, ScreenMixin, SlotMixin, ClaudeCompactMixin, ClaudeLineMixin, EcaExtMixin),     # this extension's plug (agent_plug.py)
         'calls': {('eca',): 'h_eca'},
         'help': {'rows': {(): ('agent', [HELP_ROW]), ('eca',): (None, HELP_ROWS), ('eca', 'claude'): (None, HELP_CLAUDE_ROWS)},
                  'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}},
         'at': {'llm_begin': 'llm_begin', 'llm_end': 'llm_end', 'llm_after': 'screen_after', 'round_end': 'screen_watch',
                'stopping': 'screen_stop_start', 'clear': 'eca_clear', 'status_lines': 'interject_lines', 'screen_open': 'screen_open_at',
+               'cli_stays': 'kept_refusal', 'call_procs': 'kept_procs',
                'compact_by_cli': 'cli_compact_way', 'compact_cli_start': 'cli_compact_start', 'compact_cli_end': 'cli_compact_end',
                'llm_argv': 'eca_flags', 'llm_selfless': 'eca_selfless', 'ext_loaded': 'eca_loaded'},
         'ext': {'names': {'X': ('kernel', ('eca',)), 'eca': (None, ('eca-a2a', 'claude'))},

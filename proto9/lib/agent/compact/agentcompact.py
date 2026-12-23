@@ -118,15 +118,21 @@ class CompactMixin:
         cli = not fresh and any(c for _, c in ways)
         if who:
             return 0, 'none' if fresh else 'cli' if cli else 'agent', 'nothing'
+        stays = self.cli_stays()      # a CLI left running with work in it: every kind of compact is refused, nothing held or started
+        if stays:
+            return 1, stays, 'refused'
         if fresh:      # "No compacting with a new conversation every round" in aos-spec/agent/eca: before -k is looked at
             return 0, fresh, 'nothing'
         if cli and keep is not None:      # "The compact item" in aos-spec/agent/eca/claude/compact: the CLI compacts its own, no -k
             return 2, CLI_NO_K, 'failed'
         keep = COMPACT_KEEP if keep is None else keep
+        extra = {}      # processes of a round's call that are not its children (read outside the lock)
+        for got in agent_plug.call(self, self.PLUGS, 'call_procs'):
+            extra.update(got)
         with self.cv:
             if self.stopping:
                 return 1, 'agent stopped', 'failed'
-            what = self.inside_round(caller)      # "compact pauses first": a request from the round itself would wait for a stop that cannot come
+            what = self.inside_round(caller, extra)      # "compact pauses first": a request from the round itself would wait for a stop that cannot come
             if what:
                 return 1, OWN_ROUND.format(what), 'refused'
             if self.compacting:      # one at a time; the live seconds are told here, the status file holds time stamps
@@ -179,16 +185,24 @@ class CompactMixin:
                 self.cv.wait(min(rem, 0.2))
             if self.stopping:
                 return 1, 'agent stopped', False
+        stays = self.cli_stays()      # the call waited for may have left one
+        if stays:
+            return 1, stays, False
         self.update_state()
         rc, text = self.compact1(keep, note, run, why, cli)
         return rc, text, text != 'agent stopped'
 
-    def inside_round(self, pid):
+    def cli_stays(self):
+        """Why compact is refused for a CLI left running (PLUG 'at' cli_stays), or None."""
+        return next((w for w in agent_plug.call(self, self.PLUGS, 'cli_stays', 'compact') if w), None)
+
+    def inside_round(self, pid, extra=None):
         """What the process pid is, or has among its parents (up to 64 up), of the round's own children (RoundProcs): "tool X", "hook X", "the model
         call"; None = nothing (also pid 0 or None, and one that is gone: "not self")."""
         if not isinstance(pid, int) or pid <= 0:
             return None
-        mine = {p.pid: what for p, what in self.round_procs.copy().items()}
+        mine = dict(extra or {})
+        mine.update({p.pid: what for p, what in self.round_procs.copy().items()})
         for _ in range(64):
             if pid in mine:
                 return mine[pid]

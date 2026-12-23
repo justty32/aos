@@ -8,16 +8,11 @@
 # model call: before_llm is not asked again. One offered cannot be taken back: an ask that times out on it answers
 # taken (agentask.py, interject_offered).
 # The same watcher reads the keeper's "background" file there: once only background work is left of the call, status says so.
-import os
 import threading
 
-import aos_time
 import ecainterject as I
+from agentkept import status_line
 from ecaa2arun import slashed
-
-BACKGROUND_TEXT = 'only background work left'       # status's words for it
-BACKGROUND_ENV = 'AOS_ECA_BACKGROUND_TEXT'          # of the agent process: other words
-NAMED = 3           # background tasks named in the status line
 
 
 def offerable(m):
@@ -32,18 +27,18 @@ class InterjectMixin:
 
     def interject_begin(self, what):
         """(self.cv not held) A round's call on an eca: the folder swept (one left by a call that was killed), this process
-        said for the keeper to watch, the watcher started; the agent offers only once the keeper has made the folder,
+        and its llm time limit said for the keeper, the watcher started; the agent offers only once the keeper has made the folder,
         which only eca-llm's stream-json turn does.
         A round put back by ctl retry is watched too (for "background:"), but nothing is offered in its whole call.
         Compact's call (never beside a round's: compact waits for the pause) changes nothing here."""
         if not self.proc or what != 'round' or not self.ext_here('eca'):
             return
         I.sweep(self.proc)
+        I.set_agent(self.proc, self.llm_limit())
         with self.cv:
             r = self.round
             if r is None:
                 return
-            I.set_agent(self.proc)
             offering = not r.get('retry')
             if offering:
                 self.interject_offered = set()
@@ -61,7 +56,6 @@ class InterjectMixin:
         self.interject_run = None
         run[0].set()
         run[1].join()
-        I.unset_agent(self.proc)
         I.sweep(self.proc)
         with self.cv:      # the CLI has ended: what it did not take in can no longer reach it
             self.interject_offered = frozenset()
@@ -69,16 +63,10 @@ class InterjectMixin:
         self.update_state()
 
     def interject_lines(self):
-        """(with self.cv held; PLUG 'at' status_lines) The "background:" line while only background work is left, else none."""
-        b = self.interject_background
-        if b is None:
-            return []
-        words = ' '.join(os.environ.get(BACKGROUND_ENV, '').split()) or BACKGROUND_TEXT
-        tasks = b['tasks']
-        named = [f'{x["type"]} {x["what"]}' for x in tasks[:NAMED]]
-        if len(tasks) > NAMED:
-            named.append(f'and {len(tasks) - NAMED} more')
-        return [f'background: {words} since {aos_time.utc_iso(b["since"])}: {len(tasks)} ({"; ".join(named)})']
+        """(with self.cv held; PLUG 'at' status_lines) The "background:" line: in a call, while only background work is left of
+        it; between calls, while a CLI stays (agentkept). Else none."""
+        b = self.interject_background or self.kept_bg
+        return [status_line(b)] if b else []
 
     def interject_watch(self, r, stop, offering):
         while not stop.wait(I.POLL):

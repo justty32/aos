@@ -21,3 +21,4 @@
 設計 [design.md](design.md)、[design-detail.md](design-detail.md)（Fable），步驟、Argon 審查的採納表、他裁的「背景做完後講的話」都在 [plan.md](plan.md)。
 
 - 第 1 步：沒有畫面的一輪改由一個小行程（keeper）抓著 CLI，行為不變。順帶好處：agent 被硬殺時 CLI 不再留成孤兒。
+- 第 2 步：agent 看得到、收得掉留著的 CLI（`eca close`、停、重起、取消、逾時）；它還在時 `eca open`、`agent clear`、`agent compact` 會拒絕並說在跑什麼。這一步還沒有東西會留著。

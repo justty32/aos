@@ -144,7 +144,7 @@ class Turn:
         """Write, rewrite or remove X/eca/interject/background when what it should say has changed; "since" stays while it holds."""
         now = None
         if self.tasks and not self.running and self.done():
-            now = {'since': self.said['since'] if self.said else time.time(), 'tasks': self.tasks}
+            now = {'since': self.said['since'] if self.said else time.time(), 'tasks': self.tasks, 'turn': False}
         if now != self.said and I.set_background(self.root, now):
             self.said = now
 
@@ -226,6 +226,7 @@ def serve(spec, held):
         if call is None:
             call = held['call'] = I.pick_call(root)
             if call is not None:
+                held['limit'] = call.get('limit')      # the llm time limit of this call: stored; nothing stays yet to apply it to
                 t.write(call['text'])
         try:
             line = q.get(timeout=I.POLL if call else WAITING)

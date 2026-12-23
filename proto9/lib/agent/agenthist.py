@@ -162,6 +162,10 @@ class HistMixin:
                     self.screen_opening = claimed = True
             if claimed and self.proc and self.screen_up():      # tmux runs here, not under the lock (it may take seconds)
                 return reply(out, 1, CLEAR_SCREEN)
+            if claimed:      # a CLI an eca left running (the plugs' say)
+                why = next((w for w in agent_plug.call(self, self.PLUGS, 'cli_stays', 'clear') if w), None)
+                if why:
+                    return reply(out, 1, why)
             with self.cv:
                 if self.stopping:
                     return reply(out, 1, 'agent is stopping')

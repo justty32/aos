@@ -5,7 +5,7 @@
 # The other keys are 'calls' {path: method}, 'calls_unlocked' {path: method}, and 'help' {'rows': {level: (after, rows)}, 'here': {path: (method, *args)}, 'elsewhere': (word, ...)}.
 # 'at' {point: method}: called at the body's points (call); 'saved' {key: after}: kept in save.json (saved). Points: init, status_lines, cwd_set,
 # llm_begin, llm_end, llm_after, reply, reply_failed, round_end, stopping_locked, stopping, clear, llm_argv, llm_selfless, ext_loaded, screen_open,
-# compact_by_cli, compact_cli_start, compact_cli_end; at a point the plugs go in their order.
+# compact_by_cli, compact_cli_start, compact_cli_end, cli_stays, call_procs; at a point the plugs go in their order.
 # 'ext' {'names': {level: (after, names)}, 'switch': {(level, name): {kind: method}}, 'defaults': {level: method}}: the ext levels (ext_names, switch, defaults).
 
 

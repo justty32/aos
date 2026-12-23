@@ -13,6 +13,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 - `eca-sleep`（還沒有規範）：給 eca 裡的 CLI 用的 `sleep`，要以 `X/eca/bin/sleep` 這個路徑被叫才生效：30 秒內照真的 sleep，30～600 秒在這裡睡、`X/agent/status` 有 `pending:` 行就提早退 75，超過 600 秒不睡、退 75；其他情況原樣交給 `/usr/bin/sleep`。這棵樹裡沒有誰幫 agent 做這個連結。
 
 - `ecallmkeep.py`：keeper，畫面外一輪 Claude Code 的行程持有者（`eca-llm` 自己起，不是指令）。
+- `agentkept.py`：答完之後還留著的 CLI（紀錄在 `X/eca/interject/cli`），agent 怎麼看、寫進 status、收掉。
 - `ecaopts.py`：`eca-llm` 的旗標與 agent 的 llm 那行怎麼拆（`ecalib` 照舊轉出）。
 - `ecascreen.py`：畫面上的所有動作（tmux）都在這一檔，別處不直接叫 tmux（`ecalib` 照舊轉出）。
 - `eca_ext.py`：帶 eca 對 agent 的 ext 清單、llm argv 與呼叫的影響（eca 的 `PLUG` 列出的 mixin，見 [docs/01-modules](docs/01-modules.md)）。

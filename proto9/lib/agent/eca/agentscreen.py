@@ -18,10 +18,10 @@ class ScreenMixin:
     """Closing the screen and what waits on it going (eca close, the agent stopping and starting again)."""
 
     def eca_close(self, out):
-        """"close" in aos-spec/agent/eca/main-screen: close the screen, the conversation kept; refused while it answers."""
+        """"close" in aos-spec/agent/eca/main-screen: close the screen, the conversation kept; refused while it answers. No
+        screen: a CLI that stays is ended (agentkept)."""
         if not self.screen_up():
-            out.write('no screen open\n')
-            return 0
+            return self.kept_close(out)
         with self.cv:
             busy = self.state == 'busy'
         if busy:
@@ -50,6 +50,8 @@ class ScreenMixin:
             return
 
         def shut():
+            if not getattr(self, 'llm_call', None):      # a call in flight is cancelled by the stop; llm_after sees to its CLI
+                self.kept_end('the agent is stopping', 1.5)
             if not self.screen_up():
                 return
             rc, msg = self.screen_shut((1.5, 1.5, 0.5))
@@ -68,6 +70,7 @@ class ScreenMixin:
         stopped" in aos-spec/agent/eca/as-eca), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it)."""
         if not self.proc:
             return
+        self.kept_start()
         with self.cv:
             ids = self.screen_blocked()
             reason = self.stalled.get('reason') if ids else ''
@@ -112,6 +115,8 @@ class ScreenMixin:
                 '(Escape)')
             return True
         why = 'cancelled' if r['cancel'].is_set() else 'timed out' if timed_out else None
+        if why:      # a CLI the call ran in goes with it, also one its killtree does not reach
+            self.kept_end(f'round {" ".join(r["ids"])} {why}')
         if why or self.stopping:
             said = ecaa2aesc.interrupt(self.proc, send=bool(why) and not self.stopping)
             if said:

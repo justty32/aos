@@ -107,7 +107,7 @@ chk round-answer '^stub fg$' "$(A ask -t 30 fg)"
 now=$(date +%s.%N)
 chk round-over-within-1s '^yes$' "$(awk -v a="$(cat "$W/stub/ended")" -v b="$now" 'BEGIN { print (b - a < 1) ? "yes" : "no " b - a }')"
 chk round-no-keeper '^yes$' "$(no_keeper)"
-chk round-no-folder '^none$' "$(ls -d "$P/eca/interject" "$P/eca/agent-proc.json" 2>/dev/null || echo none)"
+chk round-no-folder '^none$' "$(ls -d "$P/eca/interject" 2>/dev/null || echo none)"
 
 # a sentence said during the turn joins it, also when the CLI ends right after taking it in
 rm -f "$W/stub/pid"

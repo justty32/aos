@@ -8,13 +8,15 @@
 #   <id>.json           an offered sentence {"text", "from"?} (the agent; <id> is the message's id, m42)
 #   <id>.taken          the CLI took that sentence in (the keeper, at its replay or command_lifecycle "started")
 #   closed              the keeper writes no more sentences to the CLI (it looks once more after writing this)
-#   background          while only background work is left of the turn (the keeper): {"since": epoch seconds, "tasks": [{"type", "what"}]}
+#   background          while only background work is left of the turn (the keeper): {"since": epoch seconds, "tasks": [{"type", "what"}],
+#                       "turn": whether a turn of the CLI's own runs; then tasks may be empty}
 # The keeper removes its files at its end, and the folder unless offers or marks are still in it. The agent removes its
 # offers and marks before each model call of a round and after it (one last look for marks first), and a folder whose
 # keeper is gone; a sentence moves into the round only on its mark, so one offered and never marked stays in the inbox.
 # X/eca/interject.lock (beside the folder): a flock around writing "call" and removing the folder, so neither falls into the other.
-# X/eca/agent-proc.json (beside the folder): [pid, start time] of the agent, written for the time of a round's call; the
-# keeper ends the CLI when that process is gone.
+# X/eca/agent-proc.json (beside the folder): {"agent": [pid, start time], "limit": the llm time limit}, written at the agent's
+# start and before each round's call, left there; one of a dead process counts for nothing. The keeper ends the CLI when
+# that process is gone; eca-llm hands it the limit with each call.
 import contextlib
 import fcntl
 import json
@@ -125,7 +127,29 @@ def ident(x):
 
 
 def put_record(root, keeper, cli, agent):
-    return put(root, CLI, json.dumps({'keeper': keeper, 'cli': cli, 'agent': agent}))
+    """The keeper: make the folder and write the record, in one go with respect to clear_dead."""
+    with locked(root):
+        try:
+            os.makedirs(folder(root), exist_ok=True)
+        except OSError:
+            return False
+        return put(root, CLI, json.dumps({'keeper': keeper, 'cli': cli, 'agent': agent}))
+
+
+def record_since(root):
+    """-> when the record was written (epoch seconds), or None."""
+    try:
+        return os.stat(os.path.join(folder(root), CLI)).st_mtime
+    except OSError:
+        return None
+
+
+def clear_dead(root):
+    """Remove the folder of a record whose keeper and CLI are both gone; looked at again under the lock."""
+    with locked(root):
+        rec = record(root)
+        if rec and not any(x and K.proc_alive(x) for x in rec.values()):
+            shutil.rmtree(folder(root), ignore_errors=True)
 
 
 def record(root):
@@ -136,9 +160,9 @@ def record(root):
     return {'keeper': ident(d['keeper']), 'cli': ident(d.get('cli'))}
 
 
-def put_call(root, cid, text):
+def put_call(root, cid, text, limit):
     with locked(root):
-        return put(root, CALL, json.dumps({'id': cid, 'text': text}))
+        return put(root, CALL, json.dumps({'id': cid, 'text': text, 'limit': limit}))
 
 
 def pick_call(root):
@@ -194,26 +218,35 @@ def agent_file(root):
     return os.path.join(root, 'eca', AGENT)
 
 
-def set_agent(root):
-    """The agent: it says which process it is (a file that cannot be written: the keeper does not watch it)."""
+def set_agent(root, limit):
+    """The agent: it says which process it is and its llm time limit (a file that cannot be written: the keeper does not
+    watch it)."""
     try:
         os.makedirs(os.path.dirname(agent_file(root)), exist_ok=True)
-        aos_file.write_file(agent_file(root), json.dumps(K.proc_id(os.getpid())))
+        aos_file.write_file(agent_file(root), json.dumps({'agent': K.proc_id(os.getpid()), 'limit': limit}), unique=True)
     except OSError:
         pass
 
 
-def unset_agent(root):
-    remove(agent_file(root))
+def said(root):
+    try:
+        with open(agent_file(root), encoding='utf-8') as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
 
 
 def agent(root):
-    """-> (pid, start) of the agent whose round's call runs, or None (none said: eca-llm run by hand)."""
-    try:
-        with open(agent_file(root), encoding='utf-8') as fh:
-            return ident(json.load(fh))
-    except (OSError, ValueError):
-        return None
+    """-> (pid, start) of the live agent that said so, or None (none said, or a dead one: eca-llm run by hand)."""
+    x = ident(said(root).get('agent'))
+    return x if x and K.proc_alive(x) else None
+
+
+def limit(root):
+    """-> the llm time limit the agent said (seconds), or None."""
+    x = said(root).get('limit')
+    return x if type(x) in (int, float) and x > 0 else None
 
 
 def set_background(root, data):
@@ -230,7 +263,7 @@ def set_background(root, data):
 
 
 def background(root):
-    """The agent: -> {"since", "tasks": [{"type", "what"}]}, or None (no such file, unreadable or malformed)."""
+    """The agent: -> {"since", "tasks": [{"type", "what"}], "turn"}, or None (no such file, unreadable or malformed)."""
     try:
         with open(os.path.join(folder(root), BACKGROUND), encoding='utf-8') as fh:
             d = json.load(fh)
@@ -238,8 +271,9 @@ def background(root):
         return None
     if not isinstance(d, dict):
         return None
-    since, tasks = d.get('since'), d.get('tasks')
-    if type(since) not in (int, float) or not 0 <= since < 1e11 or not isinstance(tasks, list) or not tasks:
+    since, tasks, turn = d.get('since'), d.get('tasks'), d.setdefault('turn', False)
+    if type(since) not in (int, float) or not 0 <= since < 1e11 or not isinstance(tasks, list) or type(turn) is not bool \
+            or not (tasks or turn):
         return None
     if not all(isinstance(x, dict) and isinstance(x.get('type'), str) and isinstance(x.get('what'), str) for x in tasks):
         return None
