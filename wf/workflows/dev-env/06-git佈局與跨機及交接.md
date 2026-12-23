@@ -1,4 +1,4 @@
-← [入口](../dev-env.md)｜涵蓋：git 佈局：aos 是獨立 repo；只有一個 `main`、不開 worktree 分支 ／ 跨機、外部工具、模型端點 ／ 交接｜上一份 [05-流程proto8與指令表](05-流程proto8與指令表.md)
+← [入口](../dev-env.md)｜涵蓋：git 佈局：aos 是獨立 repo；只有一個 `main`、不開 worktree 分支 ／ 跨機、外部工具、模型端點 ／ 交接｜上一份 [05-流程proto8與指令表](05-流程proto8與指令表.md)｜下一份 [07-換版](07-換版.md)
 
 ## git 佈局：aos 是獨立 repo；只有一個 `main`、不開 worktree 分支
 
