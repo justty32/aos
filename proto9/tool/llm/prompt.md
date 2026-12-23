@@ -1,4 +1,4 @@
-Draft, for the window to finalize, of the text that goes into llm-proxy's own system prompt (it lives in llm-proxy's own repo; nothing here writes there): paste what is below the line.
+Draft, for the window to finalize, of the text that goes into llm-proxy's own system prompt (it lives in llm-proxy's own repo; nothing here writes there): paste what is below the line; when X has another name (`--name`, e.g. api-proxy), write that name in its place.
 
 ---
 

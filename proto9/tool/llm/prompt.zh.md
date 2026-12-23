@@ -1,4 +1,4 @@
-這份是 [prompt.md](prompt.md) 的中文對照，給使用者審：llm-proxy 系統提示的草稿；正本是英文那份，由窗口定稿、放進 llm-proxy 自己的 repo。
+這份是 [prompt.md](prompt.md) 的中文對照，給使用者審：llm-proxy 系統提示的草稿；正本是英文那份，由窗口定稿、放進 llm-proxy 自己的 repo；X 叫別的名字時（`--name`，例如 api-proxy），文中寫那個名字。
 
 # llm-proxy 提示草稿（中文對照）
 

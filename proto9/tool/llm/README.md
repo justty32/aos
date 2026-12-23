@@ -7,7 +7,8 @@
 
 ## 這個物件
 
-- X 是 `<根>/kernel/procs/llm-proxy`：從出廠的 `src/eca-claude` 起的一隻 eca，在它自己的 repo 做事，再帶上 llm（`ext add llm`），清單是 `agent`、`eca`、`llm`。
+- X 是 `<上層>/kernel/procs/<名字>`（`--under`、`--name`；預設就是 `<根>/kernel/procs/llm-proxy`）。llm-proxy 是物件的預設名，公司那台 12-23 起叫 `api-proxy`。
+- X 是從出廠的 `src/eca-claude` 起的一隻 eca，在它自己的 repo 做事，再帶上 llm（`ext add llm`），清單是 `agent`、`eca`、`llm`。
 - llm 那一面是一支程式：這台的 fsm 打 `llm call` 都經過它，擋下或轉給 `localhost:4000` 的 litellm（樹外，使用者的）。agent 那一面是模型（「員工」），看線、按按鈕。
 - 兩面共用一個位址、一個 `state`、一份 log（llm 的行以 `llm:` 開頭）、一個信箱。
 
@@ -16,12 +17,14 @@
 ```sh
 # 公司
 AOS_HOME=~/aos/home proto9/tool/llm/llm-setup --root ~/aos/run/root --repo ~/repo/llm_proxy \
-    --conf <名單檔> [--window <窗口的根>] [--env CLAUDE_CONFIG_DIR=<夾>]
+    --conf <名單檔> [--window <窗口的根>] [--env CLAUDE_CONFIG_DIR=<夾>] \
+    --under ~/aos/run/root/kernel/procs/llms --name api-proxy
 # 家機（根就是頂層 kernel 本身）
 AOS_HOME=~/aos/home proto9/tool/llm/llm-setup --root ~/aos/run --repo ~/repo/llm_proxy --conf <名單檔>
 ```
 
-- 路徑都寫絕對路徑（殼會展開 `~`）。`--root` 給掛載出來的路徑（`~/aos/mnt/…`）也行：先沿 `@real` 換成真的路徑再做；`--window` 也一樣換。
+- 路徑都寫絕對路徑（殼會展開 `~`）。`--root` 給掛載出來的路徑（`~/aos/mnt/…`）也行：先沿 `@real` 換成真的路徑再做；`--window`、`--under` 也一樣換。
+- `--under`（起 X 的那個 kernel，預設 `--root`）只能是 `--root` 或它底下一串 `kernel/procs/<名字>`；`--name` 預設 `llm-proxy`，要合 `[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}`。給了空字串算用法不對。
 - 名單檔放哪是節點自己定的（在它的 repo 裡），這支程式只建連結指過去。
 - `--env` 只在第 1 步起 X 時交給 `kernel exec --env`（例如選模型跑在哪個 Claude 帳號）；X 已經在就用不到，會說一句。
 
@@ -29,15 +32,15 @@ AOS_HOME=~/aos/home proto9/tool/llm/llm-setup --root ~/aos/run --repo ~/repo/llm
 
 | 步 | 做什麼 | 已經做過時 |
 |---|---|---|
-| 1 | 在 `--root` 的 kernel 底下起 `llm-proxy`：`$AOS_HOME/src/eca-claude`，cwd 是 `--repo`，log 在 `X/log` | 說「there already」跳過；X 在但沒在跑（stopped、sleeping）就停下、回 1，印怎麼起它 |
+| 1 | 在 `--under` 的 kernel 底下起 `--name`（預設在 `--root` 起 `llm-proxy`）：`$AOS_HOME/src/eca-claude`，cwd 是 `--repo`，log 在 `X/log` | 說「there already」跳過；X 在但沒在跑（stopped、sleeping）就停下、回 1，印怎麼起它 |
 | 2 | 建連結 `X/llm/conf.json` → `--conf`。名單要在、要讀得成 JSON，不然停在這步、回 1（第 1 步起的 X 留著） | 同一條連結：跳過。是別的連結或檔：照說、不動、回 1（要換就自己刪掉再跑；llm 在 `ext rm`／`add llm` 時才重讀名單） |
 | 3 | `aos req X ext add llm`，接著問 `X llm models` 一次 | `ext ls` 已經有 llm：跳過。失敗就停、回 1，前面的留著 |
 | 4 | 有 `--window`：把 `"window"` 寫進 `X/llm/window.json`，其他鍵照留 | 一樣就跳過；不一樣就換，印原本的。沒給 `--window`：檔不動，說它有沒有窗口（沒有就什麼都不寄，只進 log 與告訴 X） |
 | 5 | 印出還要人做的：每隻要走這條線的 fsm 換哪一行 llm（寫真的路徑：`'$AOS_HOME/bin/aos' req <X> llm call <preset>`（不用 `--from`：agent 在 stdin 裡自己報名））、`agent llm timeout 600`、這條線有哪些 preset、提示草稿在哪 | 每次都印 |
 
-重跑：每一步先看做過沒有，所以可以一直重跑。X 已經在就**不重起它**，對話、信、帳都不碰。公司那台的 X 已經在、只差 llm，所以只會做第 2、3 步（有 `--window` 再加第 4 步）。
+重跑：每一步先看做過沒有，所以可以一直重跑。X 已經在就**不重起它**，對話、信、帳都不碰。起的時候給過 `--under`、`--name`，重跑要照給；沒給對（那裡沒有 X 的夾，而樹裡往下一兩層別的 proc 的 `llm/conf.json` 已經連到同一個 `--conf`）就回 2、什麼都不做，並印該給哪兩個。公司那台的 X 已經在、只差 llm，所以只會做第 2、3 步（有 `--window` 再加第 4 步）。
 
-返回碼：0 架好；1 某一步失敗（英文說哪一步、為什麼），前面做好的留著；2 用法不對，什麼都沒做。輸出都在 stdout、英文。
+返回碼：0 架好；1 某一步失敗（英文說哪一步、為什麼），前面做好的留著；2 用法不對（含上面那種會起出第二個 X 的），什麼都沒做。輸出都在 stdout、英文。
 
 ## 不做的
 
