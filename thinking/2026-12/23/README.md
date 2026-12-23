@@ -40,3 +40,4 @@
 | [ns-eca-1223](ns-eca-1223/README.md) | eca 關進 namespace 跑得起來，不用改程式：navbot 用的清單、六項逐一試過的結果、還開著的洞、套用與退回步驟、三處建議的小改。 |
 | [eca-attach-ns-1223](eca-attach-ns-1223/README.md) | 關進盒子的 eca 怎麼用 `aos call … eca open -a` 接上：對到一個固定檔 `P/.sock`，畫面從它轉過來；三方一致，有施工計畫，一題要他裁（做好之前今天先不先直接接）。 |
 | [me-tail-1223](me-tail-1223/README.md) | me-tail-1223：冷讀 B 留下的四個 me／attention 小錯修好了：號碼重來時舊答案不再送給新問題、網頁說出沒排進隊伍的當面問、對方不在或搬走時說得出還能怎麼辦。 |
+| [srv-tail-1223](srv-tail-1223/README.md) | srv-tail-1223：門牌與搬家那批小修（冷讀 C 的 F2、F3、F4、F6、F7、F8）都收完了：六條修了程式或規範，沒動成本與上限；換版後生效，全套還沒跑。 |
