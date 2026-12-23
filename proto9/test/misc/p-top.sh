@@ -5,6 +5,7 @@ init top "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/work"
 R=$W/r
 export AOS_WATCH_DIR=$W/no-watch      # never the user's own state files
+unset AOS_TOP_ECA_KERNEL AOS_SRV
 BG=
 trap '[ -n "$BG" ] && kill $BG 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
 
@@ -147,16 +148,22 @@ chk silent-one-error '^1$' "$(printf '%s\n' "$silent" | grep -c '^! ')"
 chk bad-args-exit "^$BAD_ARGS$" "$?"
 chk bad-args-error '^error:' "$(cat "$W/bad.err")"
 
-# -q: the eca kernel is looked for under llms first, then right under the kernel. These start new procs: keep them last.
-note='^! .*: -q found no eca-kernel at kernel/procs/llms/kernel/procs/eca-kernel or kernel/procs/eca-kernel$'
-"$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
-chk queue-none-exit "^$OK$" "$?"
-chk queue-none-one-line '^1$' "$(grep -c '' "$W/q.err")"
-chk queue-none-note "$note" "$(cat "$W/q.err")"
-
-OLD_EK=$R/kernel/procs/eca-kernel
-aos req "$R" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-old
-ready "$OLD_EK" eca-kernel queue || bad_setup eca-old-ready
+# -q: the eca kernel is the one behind the fixed link kernel/srv/eca-kernel. These start new procs: keep them last.
+link=$R/kernel/srv/eca-kernel
+note="^! .*: -q found no eca-kernel at $link; make the link \(kernel/srv/eca-kernel -> the eca-kernel's folder\) or give --eca-kernel\$"
+none() {   # none NAME: aos-top -q says in one line that there is no link, and exits 0
+  "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
+  chk "$1-exit" "^$OK$" "$?"
+  chk "$1-one-line" '^1$' "$(grep -c '' "$W/q.err")"
+  chk "$1-note" "$note" "$(cat "$W/q.err")"
+}
+none queue-no-link
+AOS_SRV=else "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
+chk queue-srv-renamed "^! .*: -q found no eca-kernel at $R/else/eca-kernel; make the link \(else/eca-kernel " "$(cat "$W/q.err")"
+AOS_SRV=/abs "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
+chk queue-srv-bad "^$BAD_ARGS$" "$?"
+AOS_SRV=/abs "$H/bin/aos-top" "$R" >/dev/null 2>"$W/q.err"
+chk queue-srv-bad-without-q "^$OK$" "$?"
 
 queued() {   # queued EK REGEX: wait until the first line of that eca kernel's queue matches
   local until=$((SECONDS + 10))
@@ -184,39 +191,54 @@ top_q() {   # top_q ARG...: aos-top -q -j; rows to q.jsonl, stderr to q.err
 }
 a1_row() { grep '"id": "a1"' "$W/q.jsonl"; }
 
-hold "$OLD_EK"
-top_q "$R"
-chk queue-old-no-note '^$' "$(cat "$W/q.err")"
-chk queue-old-slot-wait "$slot" "$(a1_row)"
-release "$OLD_EK"
-
+OTHER=$R/kernel/procs/eca-kernel
+aos req "$R" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-other
+ready "$OTHER" eca-kernel queue || bad_setup eca-other-ready
 aos req "$R" kernel exec --name llms --cwd "$W/work" "$H/src/kernel" >"$W/setup" 2>&1 || bad_setup exec-llms
 ready "$R/kernel/procs/llms" kernel ls -j || bad_setup llms-ready
-aos req "$R/kernel/procs/llms" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-new
+aos req "$R/kernel/procs/llms" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-llms
 NK=$R/kernel/procs/llms/kernel/procs/eca-kernel
-ready "$NK" eca-kernel queue || bad_setup eca-new-ready
+ready "$NK" eca-kernel queue || bad_setup eca-llms-ready
+
+mkdir -p "$R/kernel/srv"
+ln -s ../procs/llms/kernel/procs/eca-kernel "$link"
 hold "$NK"
 top_q "$R"
-chk queue-new-no-note '^$' "$(cat "$W/q.err")"
-chk queue-new-slot-wait "$slot" "$(a1_row)"
-release "$NK"
-
-# The new one stopped: the old one is read, and nothing is said.
-aos req "$R/kernel/procs/llms" kernel kill eca-kernel >"$W/setup" 2>&1 || bad_setup kill-eca-new
-hold "$OLD_EK"
-top_q "$R"
-chk queue-fallback-no-note '^$' "$(cat "$W/q.err")"
-chk queue-fallback-slot-wait "$slot" "$(a1_row)"
-top_q --eca-kernel "$NK" "$R"
-chk queue-given-stopped-exit "^$OK$" "$?"
-chk queue-given-stopped-one-line '^1$' "$(grep -c '' "$W/q.err")"
-chk queue-given-stopped-note '^! .*llms/kernel/procs/eca-kernel: eca-kernel queue: ' "$(cat "$W/q.err")"
-top_q --eca-kernel "$OLD_EK" "$R"
-chk queue-given-old-slot-wait "$slot" "$(a1_row)"
-"$H/bin/aos-top" --eca-kernel "$OLD_EK" "$R" >/dev/null 2>"$W/q.err"
-chk queue-given-without-q "^$BAD_ARGS$" "$?"
+chk queue-link-no-note '^$' "$(cat "$W/q.err")"
+chk queue-link-slot-wait "$slot" "$(a1_row)"
+AOS_TOP_ECA_KERNEL=$OTHER top_q "$R"
+chk queue-env-wins '^0$' "$(a1_row | grep -c '"src": "queue"')"
+chk queue-env-wins-no-note '^$' "$(cat "$W/q.err")"
+AOS_TOP_ECA_KERNEL=$OTHER top_q --eca-kernel "$NK" "$R"
+chk queue-option-over-env "$slot" "$(a1_row)"
+AOS_TOP_ECA_KERNEL= "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
+chk queue-env-empty "^$BAD_ARGS$" "$?"
+AOS_TOP_ECA_KERNEL= "$H/bin/aos-top" "$R" >/dev/null 2>"$W/q.err"
+chk queue-env-empty-without-q "^$OK$" "$?"
 ln -s "$R" "$W/link"
 top_q "$W/link"
 chk queue-symlink-slot-wait "$slot" "$(a1_row)"
-release "$OLD_EK"
+release "$NK"
+
+ln -sfn ../procs/eca-kernel "$link"
+hold "$OTHER"
+top_q "$R"
+chk queue-repointed-no-note '^$' "$(cat "$W/q.err")"
+chk queue-repointed-slot-wait "$slot" "$(a1_row)"
+AOS_TOP_ECA_KERNEL=$OTHER "$H/bin/aos-top" "$R" >/dev/null 2>"$W/q.err"
+chk queue-env-without-q "^$OK$" "$?"
+"$H/bin/aos-top" --eca-kernel "$OTHER" "$R" >/dev/null 2>"$W/q.err"
+chk queue-given-without-q "^$BAD_ARGS$" "$?"
+release "$OTHER"
+
+ln -sfn ../procs/nowhere "$link"
+none queue-dangling
+
+# The eca kernel behind the link stopped: the one line every endpoint that does not answer gets.
+ln -sfn ../procs/llms/kernel/procs/eca-kernel "$link"
+aos req "$R/kernel/procs/llms" kernel kill eca-kernel >"$W/setup" 2>&1 || bad_setup kill-eca-llms
+top_q "$R"
+chk queue-stopped-exit "^$OK$" "$?"
+chk queue-stopped-one-line '^1$' "$(grep -c '' "$W/q.err")"
+chk queue-stopped-note "^! $link: eca-kernel queue: " "$(cat "$W/q.err")"
 finish

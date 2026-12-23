@@ -1,5 +1,6 @@
 # Calls a model to translate one page: sol/sol-high via the live llm proxy, haiku/sonnet via the Claude Code CLI, or (--via) the fsm agent spec-translator.
 """The call runs outside the repo (so no CLAUDE.md is loaded), with AOS_* variables removed and a separate config dir."""
+import importlib.util
 import json
 import os
 import subprocess
@@ -12,6 +13,18 @@ TIMEOUT = 300
 PROXY_MODELS = {'sol': 'low', 'sol-high': 'high'}   # model name -> default effort; the others go to the claude CLI
 EFFORT = None   # set by the --effort flag
 VIA = None      # set by the --via flag: the root of the fsm agent spec-translator, which then gets every page
+
+
+def load_srv():
+    """-> proto9/lib/base/aos_srv.py of the repo this file stands in, loaded by path."""
+    path = os.path.join(HERE, '..', '..', 'proto9', 'lib', 'base', 'aos_srv.py')
+    spec = importlib.util.spec_from_file_location('aos_srv', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+aos_srv = load_srv()
 
 
 class CallFailed(Exception):
@@ -65,20 +78,21 @@ def run_root():
 
 
 def live_proxy():
-    """-> the live llm proxy (llms/api-proxy, or llm-proxy in the old layout); raises CallFailed if neither is there."""
-    procs = os.path.join(run_root(), 'kernel', 'procs')
-    new = os.path.join(procs, 'llms', 'kernel', 'procs', 'api-proxy')
-    old = os.path.join(procs, 'llm-proxy')
-    for path in (new, old):
-        if os.path.isdir(path):
-            return path
-    raise CallFailed(f'no live llm proxy: looked at {new} and {old}; set SPEC_ZH_PROXY to name another')
+    """-> the live tree's fixed link to the llm proxy (the link's own path; kernel/srv unless $AOS_SRV); raises CallFailed if no folder."""
+    try:
+        link = aos_srv.link(run_root(), 'api-proxy')
+    except ValueError as e:
+        raise CallFailed(f'no live llm proxy: {e}') from None
+    if os.path.isdir(link):
+        return link
+    raise CallFailed(f"no live llm proxy at {link}; make the link with `wf/tools/aos-srv set api-proxy <the llm proxy's path>`"
+                     ' or set SPEC_ZH_PROXY to name another')
 
 
 def call_proxy(model, message):
     """-> the answer dict of one `llm call` on the live llm proxy (cost unknown); raises CallFailed."""
     aos = os.path.join(os.environ.get('AOS_HOME') or os.path.expanduser('~/aos/home'), 'bin', 'aos')
-    proxy = os.environ.get('SPEC_ZH_PROXY')      # otherwise the live llm proxy
+    proxy = os.environ.get('SPEC_ZH_PROXY')      # otherwise the live tree's fixed link
     frm = os.environ.get('SPEC_ZH_FROM') or os.environ.get('AOS_AGENT_SELF')      # otherwise repo-aos's main under the live tree
     if not proxy or not frm:
         procs = os.path.join(run_root(), 'kernel', 'procs')
