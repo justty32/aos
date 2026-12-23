@@ -242,9 +242,13 @@ class WatchPass:
         entry.pop('pending', None)
         return None
 
+    def recent_starts(self, entry):
+        """How many of the proc's starts fall inside the budget window."""
+        return sum(0 <= self.at - start <= self.budget['window_sec'] for start in entry.get('starts', []))
+
     def _start_budget(self, entry):
         starts = entry.get('starts', [])
-        count = sum(0 <= self.at - start <= self.budget['window_sec'] for start in starts)
+        count = self.recent_starts(entry)
         if count >= self.budget['tries']:
             return 'gave_up'
         wait = self.budget['wait_sec']

@@ -1,0 +1,26 @@
+`base/`：各夾共用的 Python 模組，一檔一件事；`aos_path` 讓入口找得到它們。
+
+# proto9/lib/base
+
+← [proto9/lib](../README.md)（入口怎麼找模組在那份）
+
+| 模組 | 放什麼 |
+|---|---|
+| `aos_path` | 每個夾、每支程式在哪（`DIRS`、`PROGS`） |
+| `aos_lib` | 把下面各模組的名字集中轉出，`import aos_lib as L` |
+| `aos_args` | 一次呼叫的字 |
+| `aos_help` | `help` 的回答 |
+| `aos_data` | 讀原始碼夾與 tooldef |
+| `aos_mt` | metatable 的找法 |
+| `aos_log` | proc 的 log：一行的格式、修剪、開檔 |
+| `aos_logfind` | 找 X 的 log、加一行、看尾巴 |
+| `aos_time` | aos 寫的 UTC 時間：2026-12-07T14:46:38Z |
+| `aos_file` | 寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫 |
+| `aos_limit` | eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num` |
+| `aos_stat` | 成本型別的運算：add、sub、merge、compare、scalar、convert、diff |
+| `aos_stat_type` | 成本型別的底層：常數、`OpError` 與 `Broken`、`type.json` 的讀與檢查；`aos_stat` 轉出同名 |
+| `aos_stat_claim` | 評估取用 part、match、limit_reading；宣稱檔的路徑 claim_path |
+| `aos_stat_fit` | 型別夾合不合成本概念：comparable、addable、subtractable、scalar、reaches；值合不合型別 value_fits |
+| `aospath`、`aoslib` | 舊名轉接，只給 aos 外的程式 |
+
+底下的夾：[cmd/](cmd/README.md)（`aos` 指令）、[req/](req/README.md)（發請求與收請求）、`ext/`、`spec/`，見上一層的表。

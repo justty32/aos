@@ -116,6 +116,7 @@ def run_pass(a, state_path):
     rows = {row['id']: row for row in walked}
     mail_put = os.path.join(_L, 'agent', 'mail', 'mail-put')
     watch = watchact.WatchPass(kernel, mail_put, timing, budget, notify, at)
+    state['kernel'], state['listed'] = kernel, sorted(procs)      # for aos-top: whose procs these are, and which are still watched
 
     def save():
         watchact.write_state(state_path, state)
@@ -132,6 +133,8 @@ def run_pass(a, state_path):
         if a.act:
             result, detail, told = watch.act(proc_id, row, entry, result, detail, restart_unresponsive, pending_fails, save)
             delivered = delivered and told
+            entry['checked'] = at
+            entry['tries'] = {'used': watch.recent_starts(entry), 'max': budget['tries']}
         if result not in ('ok', 'left') or not delivered:
             rc = NEEDS_ATTENTION
         if a.j:

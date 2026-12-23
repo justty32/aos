@@ -192,7 +192,7 @@
       "他 12-21 晚：「喔這太重要了，記下來，真的很值得做，CP值很高，納入待辦。」",
       "緣起：他要知道狀況得問窗口，窗口再翻 kernel ls、信箱、進度檔；資料大多已有，差湊到一處。算使用者那個主打（aos-outcomes）底下。"
     ],
-    "next": "aos-top 已在活樹安裝；第 2、3 步（停止事實、round 行）已交，下次換版後 top 才看得到。剩：top 的 --watch 欄、lib/README 兩列（等 iface-spec 交了再加）。",
+    "next": "都做完了：WATCH 欄（每個 kernel 一份狀態檔都看得到）與 lib/README 兩列交在線 code-tails-1223（12-23）。下次換版後在活樹打一次 aos-top 看 WATCH 欄，對了就刪這條。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"

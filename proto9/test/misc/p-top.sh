@@ -4,6 +4,7 @@
 init top "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/work"
 R=$W/r
+export AOS_WATCH_DIR=$W/no-watch      # never the user's own state files
 BG=
 trap '[ -n "$BG" ] && kill $BG 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
 
@@ -78,19 +79,63 @@ print("ok")
 ' "$W/top.jsonl" 2>&1)
 chk json-rows '^ok$' "$json_check"
 
-cat >"$W/state.json" <<'JSON'
-{"format": "watch.state/1", "procs": {"a1": {"since": "x", "fails": 0, "starts": [1.0, 2.0]}, "b1": {"gave_up": true}, "c1": {"gave_up": true}, "k2": {"fails": 0}}}
+NOW=$(date +%s)
+cat >"$W/state.json" <<JSON
+{"format": "watch.state/1", "procs": {"a1": {"since": "x", "fails": 0, "tries": {"used": 1, "max": 3}, "checked": $((NOW - 10))},
+ "b1": {"gave_up": true}, "c1": {"gave_up": true}, "k2": {"fails": 0, "checked": $((NOW - 7200))}}}
 JSON
 table=$("$H/bin/aos-top" --watch "$W/state.json" "$R")
 chk watch-header 'WATCH$' "$(head -1 <<<"$table")"
-chk watch-restarts '^a1 .* 2 restarts$' "$table"
+chk watch-tries-and-age '^a1 .* 1/3 tries \([0-9]+[sm] ago\)$' "$table"
 chk watch-gave-up '^b1 .* gave_up$' "$table"
-chk watch-ok '^k2 .* ok$' "$table"
+chk watch-ok-and-age '^k2 .* ok \(2h ago\)$' "$table"
 chk watch-own-procs-only '^  c1 .* -$' "$table"
 chk watch-json '"watch": \{"gave_up": true\}' "$("$H/bin/aos-top" -j --watch "$W/state.json" "$R" | grep '"id": "b1"')"
 bad=$("$H/bin/aos-top" --watch "$W/nope.json" "$R" 2>"$W/watch.err")
 chk watch-bad-file-exit "^$OK$" "$?"
 chk watch-bad-file '^! .*nope.json: ' "$(cat "$W/watch.err")"
+
+# A folder: one state file per kernel, each about its own procs; b1 is in none.
+mkdir -p "$W/wd" "$W/empty" "$W/other" "$W/pass"
+cat >"$W/wd/root.state.json" <<JSON
+{"format": "watch.state/1", "kernel": "$R", "procs": {"a1": {}, "c1": {"gave_up": true}}}
+JSON
+cat >"$W/wd/k2.state.json" <<JSON
+{"format": "watch.state/1", "kernel": "$K", "procs": {"c1": {"checked": $NOW}}}
+JSON
+echo nope >"$W/wd/broken.state.json"
+table=$("$H/bin/aos-top" --watch "$W/wd" "$R" 2>"$W/watch.err")
+chk watch-folder-exit "^$OK$" "$?"
+chk watch-folder-top '^a1 .* ok$' "$table"
+chk watch-folder-nested '^  c1 .* ok \([0-9]+[sm] ago\)$' "$table"
+chk watch-folder-unwatched '^b1 .* -$' "$table"
+chk watch-folder-json-null '"watch": null' "$("$H/bin/aos-top" -j --watch "$W/wd" "$R" 2>/dev/null | grep '"id": "b1"')"
+chk watch-folder-broken-one-line '^1$' "$(grep -c '' "$W/watch.err")"
+chk watch-folder-broken '^! .*broken.state.json: ' "$(cat "$W/watch.err")"
+table=$("$H/bin/aos-top" --watch "$W/empty" "$R" 2>"$W/watch.err")
+chk watch-empty-folder '^! .*empty: ' "$(cat "$W/watch.err")"
+chk watch-empty-table '^a1 ' "$table"
+chk watch-empty-no-column '^0$' "$(grep -c 'WATCH' <<<"$table")"
+
+table=$(AOS_WATCH_DIR=$W/wd "$H/bin/aos-top" "$R" 2>"$W/watch.err")
+chk watch-default '^  c1 .* ok \([0-9]+[sm] ago\)$' "$table"
+chk watch-default-quiet '^$' "$(cat "$W/watch.err")"
+cat >"$W/other/x.state.json" <<JSON
+{"format": "watch.state/1", "kernel": "$W/nowhere", "procs": {"a1": {}}}
+JSON
+table=$(AOS_WATCH_DIR=$W/other "$H/bin/aos-top" "$R" 2>"$W/watch.err")
+chk watch-default-no-match-table '^a1 ' "$table"
+chk watch-default-no-match '^0$' "$(grep -c 'WATCH' <<<"$table")"
+chk watch-default-no-match-quiet '^$' "$(cat "$W/watch.err")"
+
+# What a real acting pass writes over a state file from before these keys is read back; gone is no longer in the policy.
+echo '{"format": "watch.state/1", "procs": {"c1": {"fails": 0}, "gone": {"gave_up": true}}}' >"$W/pass/watch.json.state.json"
+aos req "$K" kernel exec --stopped --name gone --cwd "$W/work" "$H/src/fsm-text" >"$W/setup" 2>&1 || bad_setup exec-gone
+echo '{"format": "watch.policy/1", "procs": {"c1": {}}, "notify": {}, "timing": {"grace_sec": 60}}' >"$W/pass/watch.json"
+"$H/bin/aos-watch" "$K" "$W/pass/watch.json" --act >"$W/setup" 2>&1 || bad_setup watch-pass
+table=$("$H/bin/aos-top" --watch "$W/pass" "$R")
+chk watch-real-pass '^  c1 .* ok \([0-9]+[sm] ago\)$' "$table"
+chk watch-no-longer-listed '^  gone .* -$' "$table"
 
 silent=$(timeout 10 "$H/bin/aos-top" "$W/nope" 2>&1)
 chk silent-exit "^$NO_KERNEL$" "$?"

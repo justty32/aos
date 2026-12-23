@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # aos-top: prints a read-only view of the procs under a kernel, including their agent status, waits, and usage.
-# Usage: aos-top [-j] [-d DEPTH] [-q] [--attention U] [--watch FILE] [<kernel>]
+# Usage: aos-top [-j] [-d DEPTH] [-q] [--attention U] [--watch PATH] [<kernel>]
 # The kernel defaults to $AOS_KERNEL, or ~/aos/run/root if that is unset.
+# The WATCH column is what aos-watch last saw of each proc (- if it does not watch it), and how long ago it looked.
+# It is read from --watch PATH (a state file, or a folder of *.state.json); else from $AOS_WATCH_DIR, else ~/aos/watch.
 # Not in any spec: a tool of this install, like install.
 import json
 import os
 import sys
+import time
 
 sys.dont_write_bytecode = True
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
@@ -21,8 +24,9 @@ OK, NO_ANSWER, BAD_ARGS = 0, 1, 2
 WAIT = 5.0          # seconds per request
 GOAL_CHARS = 40
 HEADERS = ('ID', 'STATUS', 'AGENT', 'WAITS', 'GOAL', 'HELD', 'IN', 'OUT')
-USAGE = 'aos-top [-j] [-d DEPTH] [-q] [--attention U] [--watch FILE] [<kernel>]'
+USAGE = 'aos-top [-j] [-d DEPTH] [-q] [--attention U] [--watch PATH] [<kernel>]'
 WATCH_FORMAT = 'watch.state/1'
+WATCH_DIR = '~/aos/watch'      # state files read without --watch, unless $AOS_WATCH_DIR names another folder
 # Where -q looks for the eca kernel, relative to <kernel>, in order.
 ECA_KERNEL_PLACES = ('kernel/procs/llms/kernel/procs/eca-kernel', 'kernel/procs/eca-kernel')
 
@@ -34,7 +38,8 @@ def args(argv):
     p.add_argument('-d', metavar='DEPTH', type=int, help='maximum depth (0 lists only the top kernel\'s procs)')
     p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue, at <kernel>/{}, else at <kernel>/{}'.format(*ECA_KERNEL_PLACES))
     p.add_argument('--attention', metavar='U', help='also read the open attention items at U')
-    p.add_argument('--watch', metavar='FILE', help='also show what aos-watch keeps in its state FILE about the kernel\'s own procs')
+    p.add_argument('--watch', metavar='PATH', help='read aos-watch state from this file, or from each *.state.json in this folder, for the WATCH '
+                   f'column: what it last saw, and how long ago (default: $AOS_WATCH_DIR, else {WATCH_DIR}; shown only if a proc is listed)')
     p.add_argument('kernel', nargs='?', help='kernel endpoint (default: $AOS_KERNEL or ~/aos/run/root)')
     a = p.parse_args(argv)
     if a.d is not None and a.d < 0:
@@ -87,35 +92,91 @@ def attention_waits(endpoint):
     return found
 
 
-def watch_state(path):
-    """The entries of an aos-watch state file, proc id -> entry; None when the file cannot be used (said on stderr)."""
-    try:
-        with open(path, encoding='utf-8') as f:
-            doc = json.load(f)
-        if not isinstance(doc, dict) or doc.get('format') != WATCH_FORMAT or not isinstance(doc.get('procs'), dict):
-            raise ValueError(f'not a {WATCH_FORMAT} file')
-    except (OSError, ValueError, RecursionError) as e:
-        print(f'! {path}: {getattr(e, "strerror", None) or e}', file=sys.stderr)
-        return None
-    return {i: e for i, e in doc['procs'].items() if isinstance(e, dict)}
+def watch_key(kernel, proc_id):
+    return os.path.realpath(kernel), proc_id
 
 
-def watch_text(entry):
+def number(value):
+    return type(value) in (int, float) and abs(value) < 1e15      # no bool, NaN, infinity or a size no clock gives
+
+
+def watch_read(path, top):
+    """One state file's entries, (kernel, id) -> entry; top stands in when it names no kernel (None: it must name one). Raises when unusable."""
+    with open(path, encoding='utf-8') as f:
+        doc = json.load(f)
+    if not isinstance(doc, dict) or doc.get('format') != WATCH_FORMAT or not isinstance(doc.get('procs'), dict):
+        raise ValueError(f'not a {WATCH_FORMAT} file')
+    kernel = doc.get('kernel', top)
+    if not isinstance(kernel, str) or not os.path.isabs(kernel):
+        raise ValueError('names no kernel')
+    listed = doc.get('listed')      # an entry outlives its proc's place in the policy
+    return {watch_key(kernel, i): e for i, e in doc['procs'].items() if isinstance(e, dict) and (not isinstance(listed, list) or i in listed)}
+
+
+def watch_entries(given, top):
+    """The entries of --watch PATH, or of the default folder (given is None), newest check first; None when no file could be used.
+
+    What cannot be used is said on stderr only for a given PATH."""
+    path = given or os.path.expanduser(os.environ.get('AOS_WATCH_DIR') or WATCH_DIR)
+
+    def say(name, e):
+        if given:
+            print(f'! {name}: {getattr(e, "strerror", None) or e}', file=sys.stderr)
+
+    files, single = [path], given is not None and not os.path.isdir(given)
+    if not single:
+        try:
+            files = [os.path.join(path, n) for n in sorted(os.listdir(path)) if n.endswith('.state.json')]
+            files = [f for f in files if os.path.isfile(f)]
+        except OSError as e:
+            say(path, e)
+            return None
+        if not files:
+            say(path, 'no *.state.json in this folder')
+    found, used = {}, False
+    for name in files:
+        try:
+            entries = watch_read(name, top if single else None)
+        except (OSError, ValueError, RecursionError) as e:
+            say(name, e)
+            continue
+        used = True
+        for key, entry in entries.items():
+            old = found.get(key)
+            checked = [x['checked'] if x and number(x.get('checked')) else float('-inf') for x in (entry, old)]
+            if old is None or checked[0] > checked[1]:
+                found[key] = entry
+    return found if used else None
+
+
+def watch_word(entry):
     """What aos-watch last thought of the proc, the most pressing first."""
-    if entry is None:
-        return '-'
-    incident = entry.get('incident')
+    incident, fails, tries = entry.get('incident'), entry.get('fails'), entry.get('tries')
     if entry.get('gave_up') is True:
         return 'gave_up'
     if isinstance(entry.get('pending'), dict):
         return 'restarting'
     if isinstance(incident, dict) and 'ended' not in incident:
-        return str(incident.get('what', '-'))
-    for key, word in (('fails', 'failed probes'), ('starts', 'restarts')):
-        n = len(entry[key]) if isinstance(entry.get(key), list) else entry.get(key)
-        if type(n) is int and n:
-            return f'{n} {word}'
+        what = incident.get('what')
+        if isinstance(what, str) and what.isprintable():
+            return what
+    if type(fails) is int and fails > 0:
+        return f'{fails} failed probes'
+    if isinstance(tries, dict) and type(tries.get('used')) is int and type(tries.get('max')) is int and tries['used'] > 0:
+        return f'{tries["used"]}/{tries["max"]} tries'
     return 'ok'
+
+
+def watch_text(entry):
+    """The WATCH cell: the word, and the age of the check when the entry says when it was."""
+    if entry is None:
+        return '-'
+    word, checked = watch_word(entry), entry.get('checked')
+    if not number(checked):
+        return word
+    age = max(0, int(time.time() - checked))
+    size, unit = next(((size, unit) for size, unit in ((86400, 'd'), (3600, 'h'), (60, 'm')) if age >= size), (1, 's'))
+    return f'{word} ({age // size}{unit} ago)'
 
 
 def output_row(row, callers, items, watched=None):
@@ -128,8 +189,8 @@ def output_row(row, callers, items, watched=None):
     out['spent'] = procview.row_spent(row)
     if 'inbox' in row:
         out['held'] = [{k: entry[k] for k in ('id', 'from') if k in entry} for entry in row['inbox']]
-    if watched is not None and row['depth'] == 0:      # a state file is about one kernel's own procs
-        out['watch'] = watched.get(row['id'])
+    if watched is not None:
+        out['watch'] = watched.get(watch_key(row['kernel'], row['id']))
     return out
 
 
@@ -179,7 +240,9 @@ def main(argv):
     err = errs[0] if errs else None
     callers = queue_waits(kernel, rows) if a.q else set()
     items = attention_waits(a.attention) if a.attention else {}
-    watched = watch_state(a.watch) if a.watch else None
+    watched = watch_entries(a.watch, kernel)
+    if a.watch is None and watched is not None and not any(watch_key(r['kernel'], r['id']) in watched for r in rows):
+        watched = None      # nobody asked and nothing to show
     show([output_row(row, callers, items, watched) for row in rows], kernel, err, a.j, watched is not None)
     return OK if err is None else NO_ANSWER
 

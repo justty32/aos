@@ -17,7 +17,7 @@
 
 | 夾 | 放什麼 |
 |---|---|
-| `base/` | 共用模組：`aos_path`、`aos_lib`（把下面各模組的名字集中轉出，`import aos_lib as L`）、`aos_args`（一次呼叫的字）、`aos_help`（`help` 的回答）、`aos_data`（讀原始碼夾與 tooldef）、`aos_mt`（metatable 的找法）、`aos_log`（proc 的 log：一行的格式、修剪、開檔）、`aos_logfind`（找 X 的 log、加一行、看尾巴）、`aos_time`（aos 寫的 UTC 時間：2026-12-07T14:46:38Z）、`aos_file`（寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫）、`aos_limit`（eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num`）、`aos_stat`（成本型別的運算：add、sub、merge、compare、scalar、convert、diff）、`aos_stat_type`（成本型別的底層：常數、`OpError` 與 `Broken`、`type.json` 的讀與檢查；`aos_stat` 轉出同名）、`aos_stat_claim`（評估取用 part、match、limit_reading；宣稱檔的路徑 claim_path）、`aos_stat_fit`（型別夾合不合成本概念：comparable、addable、subtractable、scalar、reaches；值合不合型別 value_fits） |
+| [base/](base/README.md) | 共用模組（路徑、參數、log、時間、寫檔、上限表、成本型別的運算），一檔一列見那份 |
 | [base/cmd/](base/cmd/README.md) | `aos` 指令 |
 | [base/req/](base/req/README.md) | 發請求與收請求、`layout-check` |
 | `base/ext/` | `extdom.py`：ext 本身，`ExtList` 是一級的清單（ls、add、rm、help），agent、eca、kernel 各級共用；`extdomlist.py`：`ExtBase`，清單的狀態與 add、rm；`extdomreg.py`：存進本體的那份（meta.json）；`extdomsrc.py`：從原始碼夾讀一級的清單 |
@@ -25,7 +25,7 @@
 | `proc/` | `proclib.py`：不是 agent 的 proc 共用的那半（llm kernel、webchat 用）；`procown.py`：proc 自己的清單（`OwnList`，llm kernel 用），`proclib.Proc` 的基底 |
 | `proc/hook/` | `prochook.py`：proc 自己領域的 hook（llm kernel、webchat 用） |
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |
-| `proc/top/`、`procview.py` | `aos-top`：一張表看 kernel 底下誰在跑、在等什麼、花了多少（`--watch` 加看門狗記的）；`procview` 是它跟 `aos-watch` 共用的讀法 |
+| `proc/top/`、`procview.py` | `aos-top`：一張表看 kernel 底下誰在跑、在等什麼、花了多少（含看門狗記的）；`procview` 是它跟 `aos-watch` 共用的讀法 |
 | `proc/watch/` | `aos-watch`：看門狗，跑一次就結束，照政策檔重起當掉或沒回應的 proc、寄信（`watchact.py`） |
 | [proc/ns/](proc/ns/README.md) | 關起來跑（`--ns`） |
 | [llm/](llm/README.md) | 出廠的 llm |
