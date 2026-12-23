@@ -4,7 +4,7 @@ Fact pack for unfix-1223, stage 1: what he said, where aos fixes a policy today,
 
 ← [README](README.md)
 
-Collected by reading, 12-23 ~11:30, from the working tree (kernel and eca files are being edited by other lines). Nothing was run. The fact sheets hold the tables; ids: A4 = row 4 of [facts/a](facts/a-limit-cost-llm.md) (limit, cost, llm), B = [kernel, proc, base](facts/b-kernel-proc.md), C = [agent, attention, eca](facts/c-agent.md), D = [shipped defaults, inheritance](facts/d-defaults.md), E = [process, his words, CSV trial](facts/e-process.md). In the tables P = policy, F = format, S = safety; the collectors' marks are opinions, argue with them. 121 rows in all, not all of them faults.
+Collected by reading, 12-23 ~11:30, from the working tree (kernel and eca files are being edited by other lines). Nothing was run. The fact sheets hold the tables; ids: A4 = row 4 of [facts/a](facts/a-limit-cost-llm.md) (limit, cost, llm), B = [kernel, proc, base](facts/b-kernel-proc.md), C = [agent, attention, eca](facts/c-agent.md), D = [shipped defaults, inheritance](facts/d-defaults.md), E = [process, his words, what he answered](facts/e-process.md), F = [CSV trial](facts/f-csv-trial.md). In the tables P = policy, F = format, S = safety; the collectors' marks are opinions, argue with them. 121 rows in all, not all of them faults.
 
 ## 1. His words that pull each way
 
