@@ -28,7 +28,7 @@
       "12-22 peer-wake-1222：暫存樹兩棵加本機 hub，模型醒四次都做對（出港前看信封回一句、壞貨櫃時看 status/ls 寄信給窗口、放在 eca kernel 底下也醒）；殼的牆在 CLI 2.1.354 再試一樣擋得住；額度已不是問題（活樹港口帶 CLAUDE_CONFIG_DIR=~/.claude-alt）。活樹沒醒過的原因：12-17 後沒有定時的船載過信，手動 sync 不叫模型。",
       "peer-setup 加 --eca-kernel，重跑沿用正在跑的那隻的（舊版重跑會拿掉）。真的掛載、要求、看檔（第 2、3 層）沒選。"
     ],
-    "next": "窗口在換版後照 peer-wake-1222 README「給窗口：活樹上跑一趟」做一次（寄一封、加一次性 timer、看 save.json 的 n 加 1、ledger 多一行）；裝的是舊版就不要重跑 peer-setup。第 2、3 層等他要。",
+    "next": "12-23 公司活樹上真醒過：窗口寄給家機的 #516、#520 在 09:25、09:55 叫醒了 manjaro 港口的模型（live-steps-1223 查的）；港口收攏到 peer/ 底下後收發正常，duet 也雙向通。兩個港口原始碼夾的 eca-kernel 路徑 12-23 改成新位置。剩：家機回信還沒看到；第 2、3 層等他要。",
     "see": [
       "[link-sandbox-1217](../thinking/2026-12/17/link-sandbox-1217/README.md)",
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",

@@ -69,6 +69,6 @@
       "[概念、可附帶、判定、風險的十步計畫](../thinking/2026-12/22/rf-plan-1222/README.md)"
     ],
     "since": "2026-12-20",
-    "next": "上活樹照 cost-step2-1222、cost-step3-1222 的 README「上活樹的步驟」。rf-plan-1222 的 S5（展開的值）、S6（判定）可以接著做，開工要他說；rf-s4-1222 自己定的兩個名字（traits.idempotent、write_mode）他可改。第 4 步（注意力）開工要他說。12-21 的夾仍不交。"
+    "next": "上活樹不用另外做：12-23 換版到 1b5ec4bac 後 api-proxy、api-local、eca-kernel 的 readings 都答得出來（live-steps-1223 查的；spec 的 fit 檢查沒在活樹跑）。rf-plan-1222 的 S5（展開的值）、S6（判定）可以接著做，開工要他說；rf-s4-1222 自己定的兩個名字（traits.idempotent、write_mode）他可改。第 4 步（注意力）開工要他說。12-21 的夾仍不交。"
   }
 }

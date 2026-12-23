@@ -117,7 +117,7 @@
       "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」 第 2 題 attention 按推薦＝甲，現在。",
       "還開著：執事的模型那半沒試、沒有鐘；丙（長留的地方）的清單在 newcomer-user-1217/10，他有空時窗口給他看。"
     ],
-    "next": "窗口在活樹 user 上掛 attention（照 user-attention-1217/13-步驟與驗法.md:25-26），跑一週後看讀數。",
+    "next": "其實 12-17/18 就掛上了（user 的 ext 有 attention，兩個 hook 都開），但帳本到 12-23 只有 3 筆：沒人走佇列，都在窗口畫面上問。12-23 起窗口每次在畫面上問他就 record 一筆（只計數、不排隊），讀數改到 12-30 看（讀法在 ~/aos/scratch/live-steps-1223/runbook.md 第 5 節）。他的中文標準檔沒裝（要他說，會改他看到的字、英文信要翻譯）。",
     "see": [
       "[user-attention-1217](../thinking/2026-12/17/user-attention-1217/README.md)",
       "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
@@ -178,7 +178,7 @@
       "緣起：12-21 sol 是從 astra 複製來源夾改幾行做的，sol2、sol3 是同一夾 exec 三次；只複製了設定，記憶與學到的沒帶。對自我成長：一隻學會了就能分出去。",
       "歸類：aos-outcomes（later）裡的一項，接自我成長的 agent 框架。"
     ],
-    "next": "aos-fork 7a 已交（fsm agent：預覽、--apply、--start、--recap；kernel exec --stopped --like --staging 也已交）。剩 7b：eca agent 用 --recap 開新對話。上線：換版後即可用，步驟在線的 work/live-steps.md。",
+    "next": "上線了：12-23 換版後 aos-fork 裝好即可用（fsm 與 eca 都行）；在 sol9 上試過預覽，沒跑 --apply。真的要複製一隻時照線的 work/live-steps.md。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
@@ -192,7 +192,7 @@
       "他 12-21 晚：「喔這太重要了，記下來，真的很值得做，CP值很高，納入待辦。」",
       "緣起：他要知道狀況得問窗口，窗口再翻 kernel ls、信箱、進度檔；資料大多已有，差湊到一處。算使用者那個主打（aos-outcomes）底下。"
     ],
-    "next": "都做完了：WATCH 欄（每個 kernel 一份狀態檔都看得到）與 lib/README 兩列交在線 code-tails-1223（12-23）。下次換版後在活樹打一次 aos-top 看 WATCH 欄，對了就刪這條。",
+    "next": "12-23：--watch 欄做完（e05713286，讀每個 kernel 一份的狀態檔，預設 ~/aos/watch）、-q 找新位置（387ca5a0b），都等下次換版；換版後看一眼那欄。原本寫「換版後 top 看得到停止事實與 round 行」不對：停止事實只在 aos-top -j 與 kernel ls -j，round 行只在 agent status，表格裡都沒有；要放進表格得另開一件小工。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
