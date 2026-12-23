@@ -29,7 +29,8 @@ TIMING = {'grace_sec': 60, 'probe_gap_sec': 30, 'probe_fails': 3, 'overdue_grace
 BUDGET = {'tries': 3, 'window_sec': 600, 'wait_sec': [0, 30, 120]}
 TELL_ONLY = ('overdue', 'stalled', 'parked', 'unresponsive', 'missing', 'gave_up', 'not_woken', 'background')
 ADVICE = {'background': 'The answer is held back and new words wait until that work ends. Look at it with "aos req <proc root> agent status"; '
-                        '"aos req <proc root> agent ctl cancel" drops the round and stops the work.'}      # a letter's last words
+                        '"aos req <proc root> agent ctl cancel" drops the round and stops the work.',
+          'down': 'The watch never starts it, because its policy says "restart": "never". To start it: aos req <kernel> kernel start <proc>'}      # a letter's last words
 STAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{3})?Z')
 
 
@@ -141,7 +142,7 @@ def _checked_state(path):
         if 'unwoken_at' in entry and not _finite(entry['unwoken_at']):
             raise ValueError(f'{path}: invalid unwoken time for proc {i!r}')
         inc = entry.get('incident')
-        if inc is not None and (not isinstance(inc, dict) or inc.get('what') not in TELL_ONLY or not _finite(inc.get('at'))):
+        if inc is not None and (not isinstance(inc, dict) or inc.get('what') not in (*TELL_ONLY, 'down') or not _finite(inc.get('at'))):
             raise ValueError(f'{path}: invalid incident for proc {i!r}')
         if inc is not None and not all(_finite(inc[key]) for key in ('ended', 'unsure_at') if key in inc):
             raise ValueError(f'{path}: invalid incident for proc {i!r}')
@@ -393,15 +394,18 @@ class WatchPass:
             return 'unresponsive', 'not restarted: the stop no longer matches this run'
         return self._finish_restart(proc_id, stopped, entry, entry.get('fails', 0), save)
 
-    def act(self, proc_id, row, entry, verdict, detail, restart, pending_fails, save):
+    def act(self, proc_id, row, entry, verdict, detail, policy, restart, pending_fails, save):
         """Act on the verdict and deliver incidents; return (verdict, detail, delivered). Save before killing or starting."""
         action = 'no start requested'
+        never = policy == 'never'
         if pending_fails is not None:
             verdict, action = self._finish_restart(proc_id, row, entry, pending_fails, save)
             detail = action
         elif verdict == 'unresponsive' and restart:
             verdict, action = self._restart(proc_id, row, entry, save)
             detail = action
+        elif never and verdict in ('down', 'unresponsive'):
+            action = f'not {"started" if verdict == "down" else "restarted"}: the policy says never'
         elif verdict == 'down':
             outcome, action = self._start(proc_id, row, entry, save)
             if outcome == 'gave_up':
@@ -414,7 +418,7 @@ class WatchPass:
         if inc is not None and 'ended' in inc:      # its recovery was never told, and now something is wrong again
             del entry['incident']
             inc = None
-        if verdict in TELL_ONLY and (inc is None or inc['what'] != verdict):
+        if (verdict in TELL_ONLY or never and verdict == 'down') and (inc is None or inc['what'] != verdict):
             inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
         if inc is not None and inc.get('told') is not True:
             text = self._proc_text(proc_id, inc['what'], detail if inc['what'] == verdict else '-', action, row)
@@ -443,6 +447,8 @@ class WatchPass:
     def _proc_text(self, proc_id, what, detail, action, row=None):
         end = self.advice.get(what, f'To clear a latch, run "kernel start {proc_id}" by hand.')
         end = end.replace('<proc root>', (row or {}).get('path') or '<proc root>')
+        if what == 'down':
+            end = end.replace('<kernel>', self.kernel).replace('<proc>', proc_id)
         return f'Kernel {self.kernel}, proc {proc_id}: {what}. Detail: {" ".join(detail.split())}. Watch: {action}. {end}'
 
     def _deliver(self, about, what, inc, at, text):

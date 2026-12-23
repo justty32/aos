@@ -21,3 +21,4 @@
 | [eca-bg-fix-1223](eca-bg-fix-1223/README.md) | 把他對 eca-bg-1223 的「三題都甲」做進程式與規範：先墊一層（看得到只剩背景工作、提醒、系統提示）、畫面忙時不算那 30 秒，再做「講完就交答案、插話留著、背景照跑」。 |
 | [fixed-addr-1223](fixed-addr-1223/README.md) | fixed-addr-1223：正規調查「用固定的掛載或軟連結給東西一個固定位址」有沒有搞頭；三方一致：有，但只到很多人都要找的那幾樣服務，用連結就夠，不用掛載；五題等他裁，看「給他看」。 |
 | [tree-links-1223](tree-links-1223/README.md) | tree-links-1223：樹裡三條固定連結（`kernel/srv/{eca-kernel,api-proxy,api-local}`）的工具、測試、規範與照做清單都做好了，以後搬這幾個服務只改連結；活樹還沒動，由窗口照清單做。 |
+| [watch-agents-1223](watch-agents-1223/README.md) | watch-agents-1223：看門狗可以只寄信、不重起了（政策檔寫 `"restart": "never"`），給 ops、comp-wsl、alt 這種幹活的 agent 用；政策檔草稿好了，等下次換版後由 alt 放上去。 |

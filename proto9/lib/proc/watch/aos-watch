@@ -3,6 +3,8 @@
 # Usage: aos-watch K POLICY [--state FILE] [--act] [-j]
 # A proc is down when it ended by itself with a non-zero exit, a signal, or no known exit (a run its kernel took back after a
 # restart), unless the row says "clean" (an orderly stop, seen by its state file; a plain program has none). "restart": "always" adds exit 0 and clean.
+# "restart": "never" is letters only: a down proc is told of and not started; an unresponsive one is not restarted, and
+# "unresponsive": "restart" with it is refused.
 # A proc its kernel could not wake after a restart is not_woken once grace_sec has passed: told of by letter, never started here.
 # An agent whose "background:" status line is older than background_sec is background: told of by letter, nothing more.
 # A damaged state file is moved to FILE.bad, told of once, and the pass goes on with an empty one.
@@ -30,7 +32,7 @@ import watchact
 OK, NEEDS_ATTENTION, BAD_ARGS = 0, 1, 2
 USAGE = 'aos-watch K POLICY [--state FILE] [--act] [-j]'
 POLICY_FORMAT = 'watch.policy/1'
-RESTART = ('on-failure', 'always')
+RESTART = ('on-failure', 'always', 'never')
 UNRESPONSIVE = ('restart', 'notify')
 
 
@@ -38,7 +40,7 @@ def args(argv):
     p = AP('aos-watch', usage=USAGE, allow_abbrev=False)
     p.add_argument('-h', '--help', action='store_true', help='show this help')
     p.add_argument('--state', metavar='FILE', help='state file (default: POLICY.state.json)')
-    p.add_argument('--act', action='store_true', help='record probes, restart crashed or unresponsive procs, and send notices')
+    p.add_argument('--act', action='store_true', help='record probes, restart procs as the policy says, and send notices')
     p.add_argument('-j', action='store_true', help='print one JSON object per listed proc')
     p.add_argument('kernel', metavar='K', nargs='?', help='kernel endpoint')
     p.add_argument('policy', metavar='POLICY', nargs='?', help='policy file')
@@ -62,10 +64,12 @@ def policy(path):
             raise ValueError(f'{path}: expected an object for proc {proc_id!r}')
         restart = settings.get('restart', RESTART[0])
         if restart not in RESTART:
-            raise ValueError(f'{path}: restart for proc {proc_id!r} must be on-failure or always')
-        unresponsive = settings.get('unresponsive', UNRESPONSIVE[0])
+            raise ValueError(f'{path}: restart for proc {proc_id!r} must be on-failure, always or never')
+        unresponsive = settings.get('unresponsive', 'notify' if restart == 'never' else UNRESPONSIVE[0])
         if unresponsive not in UNRESPONSIVE:
             raise ValueError(f'{path}: unresponsive for proc {proc_id!r} must be restart or notify')
+        if restart == 'never' and unresponsive == 'restart':
+            raise ValueError(f'{path}: unresponsive for proc {proc_id!r} cannot be restart when its restart is never')
         restarts[proc_id] = (restart, unresponsive == 'restart')
     return restarts, timing, budget, advice, obj.get('notify')
 
@@ -115,6 +119,32 @@ def verdict(row, restart, gave_up, at, timing, unresponsive):
     return 'ok', '-'
 
 
+def unfinished(row, entry, restart):
+    """Whether this watch killed the run for a restart that a policy now saying never leaves unfinished; the proc is then down."""
+    pending = entry.get('pending')
+    if restart == 'never' and isinstance(pending, dict):      # it must not stay: aos-top would say "restarting"
+        del entry['pending']
+        if pending.get('do') == 'restart':
+            entry['killed'] = pending.get('since')
+    if watchact._killed_run(row, entry.get('killed')):
+        return True
+    entry.pop('killed', None)
+    return False
+
+
+def drop_down(row, entry, restart):
+    """Forget an open `down` incident that no longer holds; call before probe, which overwrites entry['since']."""
+    inc = entry.get('incident')
+    if inc is None or inc.get('what') != 'down' or 'ended' in inc:
+        return
+    if restart != 'never':
+        stale = inc.get('told') is not True      # its letter would say the proc is never started
+    else:      # told of an earlier stop: it ran again between two passes, so this outage gets its own letter
+        stale = inc.get('told') is True and row is not None and row.get('status') == 'stopped' and row.get('since') != entry.get('since')
+    if stale:
+        del entry['incident']
+
+
 def run_pass(a, state_path):
     procs, timing, budget, advice, notify = policy(a.policy)
     state = watchact.read_state(state_path)
@@ -138,15 +168,19 @@ def run_pass(a, state_path):
         row = rows.get(proc_id)
         entry = state['procs'].setdefault(proc_id, {})
         restart, restart_unresponsive = procs[proc_id]
+        cut = unfinished(row, entry, restart)
         pending_fails = watch.pending_restart(row, entry, restart_unresponsive) if a.act else None
         delivered = watch.unlatch(proc_id, row, entry, a.act)
+        drop_down(row, entry, restart)
         unresponsive = watch.probe(row, entry)
         result, detail = verdict(row, restart, entry.get('gave_up') is True, at, timing, unresponsive)
         asleep = watch.not_woken(row, entry)
         if asleep and result == 'left':
             result, detail = 'not_woken', asleep
+        if cut and result != 'gave_up':
+            result, detail = 'down', 'killed by this watch for a restart that was not finished'
         if a.act:
-            result, detail, told = watch.act(proc_id, row, entry, result, detail, restart_unresponsive, pending_fails, save)
+            result, detail, told = watch.act(proc_id, row, entry, result, detail, restart, restart_unresponsive, pending_fails, save)
             delivered = delivered and told
             entry['checked'], entry['verdict'] = at, result
             entry['tries'] = {'used': watch.recent_starts(entry), 'max': budget['tries']}

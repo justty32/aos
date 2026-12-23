@@ -1,0 +1,7 @@
+{
+  "format": "watch.policy/1",
+  "notify": {"mail": "/home/guanyu/aos/run/root/kernel/procs/repo-aos/kernel/procs/alt", "from": "aos-watch"},
+  "budget": {"tries": 3, "window_sec": 600, "wait_sec": [0, 30, 120]},
+  "timing": {"grace_sec": 60, "probe_gap_sec": 30, "probe_fails": 3, "overdue_grace_sec": 60},
+  "procs": {"ops": {"restart": "never", "unresponsive": "notify"}}
+}
