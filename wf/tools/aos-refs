@@ -14,6 +14,7 @@
   --allow-stopped      --do although NEW does not answer "state"
   -j                   one JSON object per hit, then {"summary": ...}
 A value that is empty or starts with "-" is refused, never replaced by a default; so is an empty $AOS_REFS_*, $AOS_HOME.
+A link of kernel/srv whose role a proc holds ("kernel srv") is its kernel's: listed "no" with the call to use, never repointed.
 Exit: 0 nothing left to do, 1 something is left or a change failed, 2 bad use."""
 import json
 import os
@@ -109,6 +110,7 @@ def places_for(o):
 def scan_tree(o, root, old, new):
     scan = Scan(root, old, places_for(o), o['--repo-history'] or ['thinking/', 'proto8/'])
     scan.run()
+    change.keep_held(scan, new)
     if new:
         change.plan(scan, new)
     if o['--only']:

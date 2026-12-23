@@ -4,6 +4,7 @@ import os
 import sys
 import time
 
+import aos_srv_held as holding
 from aos_refs_scan import aos_home, aos_srv, under, unfold
 
 sys.dont_write_bytecode = True
@@ -36,6 +37,24 @@ def leads_to(new, old):
 def swap(want, word, new):
     m = want.whole(word)
     return new + m[1] if m else word
+
+
+def keep_held(scan, new):
+    """A link in the tree's own fixed folder whose role a proc holds ("kernel srv") is its kernel's: not to repoint. new: NEW or None."""
+    if new and leads_to(new, scan.old):      # plan leaves every link alone then
+        return
+    folder, held = os.path.join(scan.root, aos_srv.place()), None
+    for h in scan.hits:
+        if h['cls'] != 'link' or os.path.dirname(h.get('link', '')) != folder:
+            continue
+        held = holding.held_in(scan.root) if held is None else held
+        role = os.path.basename(h['link'])
+        if role not in held:
+            continue
+        how = 'leave the link to its kernel'
+        if new and os.path.dirname(new).endswith('/kernel/procs'):
+            how = holding.held_fix(held, role, new)
+        h.update(do='no', how=how, detail=f'{h["detail"]}: {holding.held_why(held, role)}')
 
 
 def plan(scan, new):

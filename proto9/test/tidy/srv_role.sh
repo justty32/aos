@@ -1,4 +1,4 @@
-# srv_role.sh: part of srv.sh: roles (`kernel srv`) seen by aos-srv: check's last column, held but down or taken, set and rm refused.
+# srv_role.sh: part of srv.sh: roles (`kernel srv`) seen by aos-srv (check's last column, held but down or taken, set and rm refused) and aos-refs.
 role() { A "$L" kernel srv "$@"; }      # role ID ROLE | role --rm ID
 eq role-eca '' "$(role eca-kernel eca-kernel)"
 eq role-proxy '' "$(role api-proxy api-proxy)"
@@ -11,6 +11,19 @@ t held-set-same 0 "$S/api-proxy is already -> $TA; nothing changed" '' "${T[@]}"
 before=$(snap); out=$(SR rm api-proxy); eq held-rm-exit 1 "$?"
 chk held-rm-says "is kept: api-proxy is held by $N/api-proxy .*; to take it away: aos req $L kernel srv --rm api-proxy\$" "$out"
 eq held-rm-unchanged "$before" "$(snap)"
+# aos-refs --do: the held role's link is its kernel's, listed "no" with the call; a link by hand beside it is repointed
+ln -s "$TA" "$S/byhand"
+refs() { timeout 90 "$REPO/wf/tools/aos-refs" --root "$R" --only link "$@" "$N/api-proxy" 2>&1; }
+held="link	no	$R	$PLACE/api-proxy#	link to $TA: api-proxy is held by $N/api-proxy \(running\): its kernel makes and removes that link"
+out=$(refs); eq refs-held-list-rc 1 "$?"
+chk refs-held-list "^$held\$" "$out"
+out=$(refs --to "$N/api-local" --do); eq refs-held-do-rc 1 "$?"
+chk refs-held-listed "^$held\$" "$out"
+chk refs-held-call "^	-> $give; the new path is $N/api-local\$" "$out"
+eq refs-held-text "$TA" "$(readlink "$S/api-proxy")"
+eq refs-held-hand "$TL" "$(readlink "$S/byhand")"
+rm "$S/byhand"
+
 chk sub-root-free '^set ' "$("$TOOL" --root "$L" set api-proxy "$N/api-local" 2>&1)"
 chk sub-root-hand "	by hand\$" "$("$TOOL" --root "$L" check api-proxy 2>&1)"
 chk sub-root-rm '^removed ' "$("$TOOL" --root "$L" rm api-proxy 2>&1)"

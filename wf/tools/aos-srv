@@ -27,6 +27,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aos_refs_change as change      # noqa: E402
+import aos_srv_held as holding      # noqa: E402
 from aos_refs_scan import Scan, aos_srv, default_root, outside_places, srv_why, under      # noqa: E402
 
 ROLE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
@@ -85,34 +86,6 @@ def arguments(argv):
     return root, allow, cmd, words
 
 
-def registry(root):
-    """The procs the registry of the kernel at root keeps; {} when there is none, it is off, or it cannot be read."""
-    def load(name):
-        path = os.path.join(root, 'kernel', name)
-        if not os.path.isfile(path):      # a FIFO there would hold the reader
-            return {}
-        try:
-            with open(path, 'rb') as fh:
-                d = json.load(fh)
-        except (OSError, ValueError):
-            return {}
-        return d if isinstance(d, dict) else {}
-    return {} if load('conf.json').get('registry') == 'off' else load('registry.json')
-
-
-def holders(root, found):
-    """Fill found: role -> (kernel root, id, status) for the procs that have one, at the kernel root and below."""
-    for i, e in registry(root).items():
-        if not isinstance(e, dict):
-            continue
-        below = os.path.join(root, 'kernel', 'procs', i)
-        if isinstance(e.get('srv'), str) and not e.get('staging'):      # one being written may repeat a role (aos-mv)
-            found.setdefault(e['srv'], (root, i, e.get('status')))
-        if e.get('kind') == 'exec' and not os.path.islink(below):
-            holders(below, found)
-    return found
-
-
 class Links:
     def __init__(self, k):
         self.k = k
@@ -120,11 +93,7 @@ class Links:
         self.folder = os.path.join(k, self.place)
         self.procs = os.path.join(k, 'kernel', 'procs')
         self.real_procs = os.path.join(os.path.realpath(k), 'kernel', 'procs')
-        try:      # kernels post in the top root alone: below it every link is made by hand
-            top = aos_srv.top_of(k) == k
-        except ValueError:
-            top = False
-        self.held = holders(k, {}) if top else {}
+        self.held = holding.held_in(k)
 
     def path(self, role):
         return os.path.join(self.folder, role)
@@ -171,35 +140,28 @@ class Links:
         why = change.answers_state(link)
         return f'does not answer "state" ({why})' if why else ''
 
-    def holder_path(self, role):
-        root, i, _ = self.held[role]
-        return os.path.join(root, 'kernel', 'procs', i)
-
     def leads_to_holder(self, role):
         link = self.path(role)
         return (role in self.held and os.path.islink(link)
-                and os.path.realpath(link) == os.path.realpath(self.holder_path(role)))
-
-    def call(self, root, *words):
-        return shlex.join(['aos', 'req', root, 'kernel', *words])
+                and os.path.realpath(link) == os.path.realpath(holding.holder_path(self.held, role)))
 
     def why_unposted(self, role, why):
         """The line for a role a proc has while there is no good link to it; why: what why_bad says."""
         root, i, status = self.held[role]
         if self.leads_to_holder(role):
-            return f'held by {self.holder_path(role)} ({status}): {why}'
+            return f'held by {holding.holder_path(self.held, role)} ({status}): {why}'
         dead = '' if status != 'running' else change.answers_state(root)
         if dead:      # its registry is from before it was cut off
             above = os.path.dirname(os.path.dirname(os.path.dirname(root)))
-            start = self.call(above, 'start', os.path.basename(root)) if root != self.k else shlex.join(['aos-boot', root])
-            return f'held by {self.holder_path(role)}, no link: its kernel {root} does not answer ({dead}): start that: {start}'
+            start = holding.call(above, 'start', os.path.basename(root)) if root != self.k else shlex.join(['aos-boot', root])
+            return f'held by {holding.holder_path(self.held, role)}, no link: its kernel {root} does not answer ({dead}): start that: {start}'
         if status != 'running':
-            reason = f'its proc is down: start it: {self.call(root, "start", i)}'
+            reason = f'its proc is down: start it: {holding.call(root, "start", i)}'
         elif os.path.lexists(self.path(role)):
             reason = f'it is running, but something else is there: {why or "a link to " + os.path.realpath(self.path(role))}'
         else:
-            reason = f'it is running and nothing is there (the log of {root} says why): {self.call(root, "srv", i, role)}'
-        return f'held by {self.holder_path(role)} ({status}), no link: {reason}'
+            reason = f'it is running and nothing is there (the log of {root} says why): {holding.call(root, "srv", i, role)}'
+        return f'held by {holding.holder_path(self.held, role)} ({status}), no link: {reason}'
 
     def ls(self):
         found = [n for n in self.names() if os.path.islink(self.path(n))]
@@ -291,15 +253,9 @@ class Links:
 
     def held_why(self, role, proc=None):
         """Why set (to proc) and rm leave the link of a held role alone, with the call to use."""
-        root, i, status = self.held[role]
-        why = f'{role} is held by {self.holder_path(role)} ({status}): its kernel makes and removes that link'
-        if proc is None:
-            return f'{why}; to take it away: {self.call(root, "srv", "--rm", i)}'
-        if os.path.realpath(proc) == os.path.realpath(self.holder_path(role)):
-            fix = self.call(root, 'srv', i, role) if status == 'running' else self.call(root, 'start', i)
-            return f'{why}; to put it up: {fix}'
-        new = self.call(os.path.dirname(os.path.dirname(os.path.dirname(proc))), 'srv', os.path.basename(proc), role)
-        return f'{why}; to give the role to {proc}: {self.call(root, "srv", "--rm", i)}, then {new}'
+        root, i, _ = self.held[role]
+        fix = f'to take it away: {holding.call(root, "srv", "--rm", i)}' if proc is None else holding.held_fix(self.held, role, proc)
+        return f'{holding.held_why(self.held, role)}; {fix}'
 
     def way_back(self, role, top):
         """How to turn the llm lines that name the link back to the proc."""
