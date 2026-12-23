@@ -210,5 +210,21 @@
     "see": [
       "[tree-tidy-1223](../thinking/2026-12/23/tree-tidy-1223/README.md)"
     ]
+  },
+  "navbot": {
+    "title": "navbot：他拿機器人韌體的 repo 當場地，印證 aos-C 的想法；窗口密切看著",
+    "status": "open",
+    "since": "2026-12-23",
+    "what": [
+      "他 12-23：「aos-C這塊，我們直接上手實操。…去抓下來放到…navbot底下，然後引入wf/規矩，非侵入式，並且從你這邊的wf/弄一些他能用得上的東西丟過去。在tree底下掛一個kernel，叫做navbot，cwd就設這個，然後他底下掛一個eca opus，叫做main。」後改放 ~/repo/navbot。",
+      "現況：~/repo/navbot（兩個 clone 加外層的規矩，本機 git d218227）；活樹 kernel navbot 與 eca main（opus 5.6，~/.claude-alt）；整個 kernel 關在 namespace（其餘藏起、自己的行程表、記憶體 2G、CPU 2 顆的量）；main 只能寄信給窗口，碰不到自己的 kernel（要它長出別的 agent 得再開）。",
+      "他要 `aos call … eca open -a` 能接上關著的 eca：調查交了（eca-attach-ns-1223），他裁「經 agent 的 .sock 轉接」「做好之前先不接」，實作線 eca-attach-build-1223 在做。"
+    ],
+    "next": "窗口看著 main（狀態、畫面），aos 出毛病馬上處理；不替 main 定任務、不插手；他講的 aos-C 想法逐字記。",
+    "see": [
+      "[立規矩的紀錄](../thinking/2026-12/23/navbot-wf-1223/README.md)",
+      "[關進 namespace 的試驗](../thinking/2026-12/23/ns-eca-1223/README.md)",
+      "[接畫面的調查](../thinking/2026-12/23/eca-attach-ns-1223/README.md)"
+    ]
   }
 }

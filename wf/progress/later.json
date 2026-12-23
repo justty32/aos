@@ -106,9 +106,10 @@
       "他想要的樣子：看過 spec 只有模糊理解就寫 pseudo code，如 if agent-bob-def.instance() == NULL then if agent-alice-def.cost<be_money>() > 100 USD then kernel-local-llm.req.exec(agent-cathy-def, system=\"quickly do something\")；AI 修語法、發現 alice 的成本沒定義換成錢就報錯，修好後編譯成可 exec 成 proc 的原始碼（資料夾或普通 .py）。窗口補：錯最好由 spec 機械判出、不靠 AI 猜，所以上層要嚴格的 spec 格式；instance() 等於反過來用 decl（找出合的）；條件讀的是活樹某一刻的讀數，不像 C 的記憶體不會自己變，這點要寫進規範。",
       "插話（他）：「spec的互相引用和繼承，是界面的v1.1,v1.2-yy這種升級或變體的基礎，之後得找時間處理。」",
       "第一個 release 的樣子（他 12-21 晚）：「甚至以後可能會弄一些基礎的那五個標準的實際長相，兜一兜，配上一些預先設計好的kernel和agent工具之類，弄成aos的第一個release」；他說「有空再說吧，還早」。",
-      "12-23 他「派一條正規線去規劃aos C。」「用我早上說的那些」，之後加：題目用本 repo 的開發（例「python meta programming compiler」）、「一個從單一agent長出來的多agent網路，也就是編譯氣。」「以介面為重點。」「還有aos樹逆反變回文字」「不一定要城市語法，也可以是敘述」等，全部原話在線的 pack.md。fable、astra、argon 三方一致的計劃：固定五個介面（文字的最低要求、對外約定、每次呼叫的紀錄、判斷的接法、樹變回文字的保證）；五步：1 一隻 agent 在暫存樹把 proto9/tool/blueprint 的一段搬成模組、再拆一個大檔，旁邊放小程式的對照，輸了就停；2 文字變 aos 樹再變回來；3 從一次變成率；4 量得出需要才長第二個節點；5 他 758 那句 pseudo code。只有設計，沒做。"
+      "12-23 他「派一條正規線去規劃aos C。」「用我早上說的那些」，之後加：題目用本 repo 的開發（例「python meta programming compiler」）、「一個從單一agent長出來的多agent網路，也就是編譯氣。」「以介面為重點。」「還有aos樹逆反變回文字」「不一定要城市語法，也可以是敘述」等，全部原話在線的 pack.md。fable、astra、argon 三方一致的計劃：固定五個介面（文字的最低要求、對外約定、每次呼叫的紀錄、判斷的接法、樹變回文字的保證）；五步：1 一隻 agent 在暫存樹把 proto9/tool/blueprint 的一段搬成模組、再拆一個大檔，旁邊放小程式的對照，輸了就停；2 文字變 aos 樹再變回來；3 從一次變成率；4 量得出需要才長第二個節點；5 他 758 那句 pseudo code。只有設計，沒做。",
+      "12-23 13:1x 他：「aos-C和那個不量化比對，現在的東西都是他媽的垃圾，通通停掉」：上面那份三方計畫與試做（aos-c1-1223 沒交的檔留在工作區、不交）全部停，不當範本。12-23 下午他改走實作：「aos-C這塊，我們直接上手實操。」，用 ~/repo/navbot（見 doing-code 的 navbot）；「然後我就要用navbot這塊來印證我的aos-C想法，需要你密切關注」。"
     ],
-    "next": "12-23 規劃做完（線 aos-c-1223），等他點頭要不要開工第 1 步（桌面 aos-待裁/aos-c-1223.html，三個勾選）；沒有要他裁的設計題。定義那句還是等他定稿。12-21 時寫的：排很後面（他「之後有空再來把這個規範上層的稍微弄嚴謹一點...這會排在很後面」）。定義那句等他定稿；spec 引用與繼承（版本、變體）之後找時間處理。",
+    "next": "等他在 navbot 上試出想法；窗口只看著、逐字記他的話，不猜 aos-C 該長怎樣。",
     "see": [
       "[cost-types](progress/later.json)",
       "[藍圖工具](../proto9/tool/blueprint/README.md)",
