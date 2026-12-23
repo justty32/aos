@@ -20,3 +20,4 @@
 | [blueprint-trial-1223](blueprint-trial-1223/README.md) | blueprint-trial-1223：用藍圖在暫存樹建一隊臨時節點、讓最便宜的真模型（luna）做一件真的小任務、再拆掉，整條走得通：7 次呼叫、23 秒做完，四句引文都是原文，拆得乾淨。 |
 | [eca-bg-fix-1223](eca-bg-fix-1223/README.md) | 把他對 eca-bg-1223 的「三題都甲」做進程式與規範：先墊一層（看得到只剩背景工作、提醒、系統提示）、畫面忙時不算那 30 秒，再做「講完就交答案、插話留著、背景照跑」。 |
 | [fixed-addr-1223](fixed-addr-1223/README.md) | fixed-addr-1223：正規調查「用固定的掛載或軟連結給東西一個固定位址」這套有沒有搞頭；料收好了，fable、astra、argon 三方正在各寫草稿。 |
+| [tree-links-1223](tree-links-1223/README.md) | tree-links-1223：樹裡三條固定連結（`kernel/srv/{eca-kernel,api-proxy,api-local}`）的工具、測試、規範與照做清單都做好了，以後搬這幾個服務只改連結；活樹還沒動，由窗口照清單做。 |

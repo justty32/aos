@@ -22,6 +22,6 @@
 | [06-git佈局與跨機及交接](dev-env/06-git佈局與跨機及交接.md) | git 佈局：aos 是獨立 repo；只有一個 `main`、不開 worktree 分支 ／ 跨機、外部工具、模型端點 ／ 交接 |
 | [07-換版](dev-env/07-換版.md) | 換版前後的關卡：準備、在 scratch 驗、換、換完看、收尾 |
 | [08-看門狗](dev-env/08-看門狗.md) | 看門狗（公司 WSL 的 `aos-watch`）：看誰、停、加、`gave_up` |
-| [09-整理活樹](dev-env/09-整理活樹.md) | 在活樹上搬、改名、收攏 proc：`aos-mv`、`aos-refs` 與手做的步驟、復原 |
+| [09-整理活樹](dev-env/09-整理活樹.md) | 在活樹上搬、改名、收攏 proc：`aos-mv`、`aos-refs`、固定連結 `aos-srv` 與手做的步驟、復原 |
 
 <a id="proto9裝起停換版現在跑的"></a>

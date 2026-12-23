@@ -39,7 +39,7 @@ Without `--env`, nothing is added.
 exec --stopped [--like <id>] [--staging] [--cwd D] [--name N] [--env …] [--log …] [--ns …] [<target>]
 ```
 
-Make the instance folder and register the proc as `stopped`. Set `since`, but do not set `exit`, `ran`, or `by`. Save the registry, print the proc id, and return exit code 0. Run nothing.
+Make the instance folder, empty, and register the proc as `stopped`. Set `since`, but do not set `exit`, `ran`, or `by`. Save the registry, print the proc id, and return exit code 0. Run nothing.
 
 Without `--stopped`, `exec` starts the proc as usual. If `--like` or `--staging` is given without `--stopped`, print usage and return exit code 2.
 

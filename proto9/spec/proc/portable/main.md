@@ -33,7 +33,7 @@ If `AOS_HOME` is not set, or is not absolute, when X reads a value that starts w
 
 ## Links into the install
 
-No link in X's own part points into `$AOS_HOME` by an absolute path. No relative link in it leaves X's own part.
+No link in X's own part points into `$AOS_HOME` by an absolute path. No relative link in it leaves X's own part, except a kernel's link into its own `X/kernel/procs/`.
 
 Where a folder must run a program of the install, its meta names the program in `mapping` as `$AOS_HOME/<rest>`. A folder that reaches the install this way needs no link.
 

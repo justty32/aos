@@ -30,5 +30,6 @@ When the real path cannot be found (a broken `@real`, more than 8 rounds), or T 
 
 A side that keeps a path it was given, to use later, converts it to the real path first and keeps that, never the path through the stand-in folder: a stand-in folder can go away (a mount is unmounted) while the real folder stays. For example, the recipient of a letter (`--to` in "send" in aos-spec/agent/mail) and the target of `add` ("add and rm" in aos-spec/proc/kernel).
 
+- An ordinary symbolic link (no `@real` in it), such as `K/kernel/srv/<role>`, is not a stand-in folder: a path through it is kept as given.
 - A side that only looks (ls, read, stat) does not convert: listing a stand-in folder shows the stand-in folder.
 - Converting a path does not move a caller out of where it may look: reading `@real` gives what following the link gives.
