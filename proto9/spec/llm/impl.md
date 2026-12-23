@@ -33,6 +33,8 @@ All three are programs that call endpoints in the OpenAI API format. `openai` in
 | `--fresh` | Send only this round's messages: every round is a new conversation |
 | `--tell-cwd` | Add one line after the system text that names the folder the llm runs in, which is where its agent's tools run: for a model with no shell, which cannot find out. Off when not given. Added at each call, stored nowhere; a call without tools (compact's) gets none |
 | `--effort`, `--temperature`, `--max-tokens`, `--timeout` | Thinking level, sampling, maximum output, maximum seconds to wait |
+| `--response-format <file>` | `openai-text` and `openai-image` only. The file holds a JSON object, sent unchanged as `response_format`: with a JSON schema in it, an upstream that supports it can give no other form. A file that is missing or holds anything else: exit code 2, nothing sent |
+| `--tool-choice <choice>` | `openai-text` and `openai-image` only. `auto`, `none`, `required`, or the name of one tool of the call. Any other word: exit code 2, nothing sent. A call without tools (compact's) is sent without it |
 
 - Without either key flag, no key is sent. If the file is unreadable or open to others, or the variable is not set: exit code 2, without printing the key.
 - In everything printed, replace strings equal to the key with `***`.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# p-llm.sh: a broken HTTP 200 reply, malformed `tools`, or missing `text` gives the documented error from openai-text and the llm kernel (ledger line, no traceback).
+# p-llm.sh: a broken HTTP 200 reply, malformed `tools`, or missing `text` gives the documented error from openai-text and the llm kernel (ledger line, no traceback);
+# openai-text's --response-format and --tool-choice.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init llm "$1" "$2"
@@ -17,8 +18,12 @@ BODIES = {
 }
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
-        self.rfile.read(int(self.headers.get('content-length') or 0))
-        b = BODIES[self.path.strip('/')]
+        got = self.rfile.read(int(self.headers.get('content-length') or 0))
+        if self.path == '/echo':      # the answer: what the body asked for besides the messages
+            got = {k: v for k, v in json.loads(got).items() if k in ('response_format', 'tool_choice')}
+            b = json.dumps({'choices': [{'message': {'content': json.dumps(got, sort_keys=True)}}]}).encode()
+        else:
+            b = BODIES[self.path.strip('/')]
         self.send_response(200); self.send_header('content-length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def log_message(self, *a): pass
 s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
@@ -40,6 +45,27 @@ direct good 0 '"text": "ok"'
 direct good 2 '^openai-text: .*tools' '{"history":[],"tools":["x"]}'
 direct good 2 '^openai-text: .*tools' '{"history":[],"tools":"abc"}'
 direct good 2 'has no "text"' "$TEXTLESS"
+
+# --response-format and --tool-choice reach the upstream as they are; a wrong one is 2 and nothing is sent (the server would answer)
+echo '{"type":"json_object"}' >"$W/fmt"; echo '[1]' >"$W/fmt-list"
+TOOLED='{"history":[{"role":"user","text":"hi"}],"tools":[{"name":"now","description":"d"}]}'
+flags() {   # flags NAME WANT-RC WANT-OUT STDIN FLAG...: want is a fixed string in stdout
+  local name=$1 rc=$2 want=$3 in=$4 o r; shift 4
+  o=$(printf '%s' "$in" | "$H/lib/llm/openai-text" --url "$URL/echo" --model m "$@" 2>&1); r=$?
+  if [ "$r" = "$rc" ] && printf '%s' "$o" | grep -Fq -- "$want"; then pass=$((pass+1)); echo "PASS flags-$name"
+  else fail=$((fail+1)); echo "FAIL flags-$name"; printf '  rc=%s out=%s\n' "$r" "$o"; fi
+}
+flags none 0 '"text": "{}"' "$TOOLED"
+flags format 0 '{\"response_format\": {\"type\": \"json_object\"}}' "$REQ" --response-format "$W/fmt"
+flags format-missing 2 'cannot be read as JSON' "$REQ" --response-format "$W/none"
+flags format-not-object 2 'does not hold a JSON object' "$REQ" --response-format "$W/fmt-list"
+flags choice 0 '{\"tool_choice\": \"required\"}' "$TOOLED" --tool-choice required
+flags choice-name 0 '\"function\": {\"name\": \"now\"}' "$TOOLED" --tool-choice now
+flags choice-unknown 2 'not "other"; nothing was sent' "$TOOLED" --tool-choice other
+flags choice-no-tools 0 '"text": "{}"' "$REQ" --tool-choice required
+o=$("$H/lib/llm/openai-image-gen" --url "$URL/echo" --model m --tool-choice none </dev/null 2>&1); rc=$?
+if [ "$rc" = 2 ] && printf '%s' "$o" | grep -Fq -- '--tool-choice'; then pass=$((pass+1)); echo "PASS flags-not-for-image-gen"
+else fail=$((fail+1)); echo "FAIL flags-not-for-image-gen"; printf '  rc=%s out=%s\n' "$rc" "$o"; fi
 
 # the kernel: a model on the fake upstream; the call fails with exit 1, a ledger line is written, no internal error
 if ! out=$(aos-boot "$W/r" 2>&1); then fail=$((fail+1)); echo "FAIL boot"; echo "$out" | sed 's/^/  | /'; finish; exit; fi

@@ -1,6 +1,6 @@
 # oaicli.py: what the direct llms on an OpenAI-format chat completions endpoint share (aos-spec/llm/impl.md "The three that
 # call an upstream directly", "Flags of the direct programs"): the flags (--url and --model required, --key-file or
-# --key-env, --fresh, --tell-cwd, --effort, --temperature, --max-tokens, --timeout), the key (never printed: *** in all output), one
+# --key-env, --fresh, --tell-cwd, --effort, --temperature, --max-tokens, --timeout; for chat completions --response-format and --tool-choice), the key (never printed: *** in all output), one
 # POST (10 s to connect, apart from --timeout), the upstream's errors ("too fast" with its wait only when it gives one) and
 # main() for llm/openai-text (images: None, text only) and llm/openai-image (images: oaimedia). start (the argv, key and stdin
 # part), post and http_check are shared with llm/openai-image-gen too. llm-kernel uses post and answer for a model with
@@ -31,6 +31,12 @@ OAI_ROWS = (
     ('--temperature <number>', 'sampling temperature'),
     ('--max-tokens <number>', 'maximum output tokens'),
     ('--timeout <seconds>', 'maximum seconds to wait for the answer (default 120)'),
+)
+
+CHAT_FLAGS = ('--response-format', '--tool-choice')      # of the llms on chat completions: main() here; not openai-image-gen
+CHAT_ROWS = (
+    ('--response-format <file>', 'the format the answer is held to: a JSON object in this file, sent as "response_format"'),
+    ('--tool-choice <choice>', 'auto, none, required, or the name of the one tool to call; sent only with tools'),
 )
 
 
@@ -278,8 +284,33 @@ def tell_cwd(req):
     return dict(req, system=text + ('\n' if text and not text.endswith('\n') else '') + CWD_LINE.format(os.getcwd()))
 
 
-def parser(prog):
+def read_format(path):
+    """The JSON object in the file given with --response-format. Raises Failed (2)."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            v = json.load(fh)
+    except (OSError, ValueError, RecursionError) as e:
+        raise Failed(f'the file given with --response-format cannot be read as JSON ({type(e).__name__}: {e}); nothing was sent', 2)
+    if not isinstance(v, dict):
+        raise Failed('the file given with --response-format does not hold a JSON object; nothing was sent', 2)
+    return v
+
+
+def tool_choice(word, tools):
+    """--tool-choice as chat completions takes it. A name that is not among tools (as sent) raises Failed (2)."""
+    if word in ('auto', 'none', 'required'):
+        return word
+    names = [t['function']['name'] for t in tools]
+    if word not in names:
+        raise Failed(f'--tool-choice is auto, none, required or the name of a tool of this call ({", ".join(names)}), not "{word}"; '
+                     'nothing was sent', 2)
+    return {'type': 'function', 'function': {'name': word}}
+
+
+def parser(prog, more=()):
     p = aos_args.AP(prog, allow_abbrev=False)
+    for f in more:
+        p.add_argument(f)
     for f in ('--url', '--model', '--key-file', '--key-env', '--effort'):
         p.add_argument(f)
     p.add_argument('--fresh', action='store_true')
@@ -290,22 +321,22 @@ def parser(prog):
     return p
 
 
-def start(prog, images=None):
+def start(prog, images=None, flags=(), rows=()):
     """What every direct llm does first: "help", the flags, the key, stdin read and checked, --fresh. -> (flags, key, the
     request, off, die): off = the messages --fresh left out before the request's history (the numbers in the English
     count the whole history); die(msg, rc) prints the reason on stdout (never the key) and exits. images: None (the llm takes
-    only text: a call carrying images is refused, 2) or the oaimedia module."""
+    only text: a call carrying images is refused, 2) or the oaimedia module. flags, rows: value flags of this llm alone and their help."""
     key = None
-    if llmhelp.answer(sys.argv[1:], OAI_ROWS, OAI_VALUE_FLAGS):      # "help" in aos-spec/llm/main: before any flag is checked or stdin read
+    if llmhelp.answer(sys.argv[1:], OAI_ROWS + tuple(rows), OAI_VALUE_FLAGS + tuple(flags)):      # "help" in aos-spec/llm/main: before any flag is checked or stdin read
         sys.exit(0)
 
     def die(msg, rc=1):
         print(mask(f'{prog}: {msg}', key))     # the reason on stdout ("Exit code" in aos-spec/llm); never the key
         sys.exit(rc)
     usage = (f'usage: {prog} --url <endpoint> --model <name> [--key-file <file> | --key-env <variable>] [--fresh] [--tell-cwd] '
-             '[--effort E] [--temperature T] [--max-tokens N] [--timeout S]')
+             '[--effort E] [--temperature T] [--max-tokens N] [--timeout S]' + ''.join(f' [{u.split(" ")[0]} {u.split(" ")[1]}]' for u, _ in rows))
     try:
-        a = parser(prog).parse_args()
+        a = parser(prog, flags).parse_args()
     except aos_args.UsageError as e:
         die(f'{e.why}; {usage}', 2)
     if not a.url:
@@ -353,7 +384,7 @@ def start(prog, images=None):
 def main(prog, images=None):
     """A direct llm on chat completions: start, one POST, the reply on stdout. images: None (openai-text) or the oaimedia
     module (openai-image)."""
-    a, key, req, off, die = start(prog, images)
+    a, key, req, off, die = start(prog, images, CHAT_FLAGS, CHAT_ROWS)
     try:
         msgs = O.to_messages(req, images.user_content if images else None)
     except O.MediaError as e:
@@ -370,6 +401,10 @@ def main(prog, images=None):
     if a.max_tokens is not None:
         body['max_tokens'] = a.max_tokens
     try:
+        if a.response_format is not None:
+            body['response_format'] = read_format(a.response_format)
+        if a.tool_choice is not None and tools:
+            body['tool_choice'] = tool_choice(a.tool_choice, tools)
         full, msg = answer(post(a.url, body, key, a.timeout, a.url), key, a.url)
     except Failed as e:
         die(e.text + (note if e.heard else ''), e.rc)
