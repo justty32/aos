@@ -65,10 +65,14 @@ def run_root():
 
 
 def live_proxy():
-    """-> the live llm proxy (llms/api-proxy, or llm-proxy in the old layout)."""
+    """-> the live llm proxy (llms/api-proxy, or llm-proxy in the old layout); raises CallFailed if neither is there."""
     procs = os.path.join(run_root(), 'kernel', 'procs')
     new = os.path.join(procs, 'llms', 'kernel', 'procs', 'api-proxy')
-    return new if os.path.isdir(new) else os.path.join(procs, 'llm-proxy')
+    old = os.path.join(procs, 'llm-proxy')
+    for path in (new, old):
+        if os.path.isdir(path):
+            return path
+    raise CallFailed(f'no live llm proxy: looked at {new} and {old}; set SPEC_ZH_PROXY to name another')
 
 
 def call_proxy(model, message):
