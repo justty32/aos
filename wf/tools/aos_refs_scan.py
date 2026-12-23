@@ -50,8 +50,8 @@ def srv_why():
 
 
 def default_root():
-    """The tree when none is named: $AOS_REFS_ROOT, ~/aos/run/root when it has kernel/, else ~/aos/run."""
-    root = os.environ.get('AOS_REFS_ROOT')
+    """$AOS_REFS_ROOT, else the shell's own tree (aos_srv.shell_top, which may raise), else ~/aos/run/root or ~/aos/run."""
+    root = os.environ.get('AOS_REFS_ROOT') or aos_srv.shell_top(os.environ, HOME)
     if not root:
         root = os.path.join(HOME, 'aos', 'run', 'root')
         if not os.path.isdir(os.path.join(root, 'kernel')):

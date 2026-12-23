@@ -4,7 +4,8 @@
        aos-srv [--root K] check [ROLE...]
        aos-srv [--root K] [--allow-stopped] set ROLE PROC
        aos-srv [--root K] rm ROLE
-  --root K          a kernel root (default $AOS_REFS_ROOT, ~/aos/run/root, ~/aos/run)
+  --root K          a kernel root (default $AOS_REFS_ROOT, else the top root above $AOS_KERNEL, else ~/aos/run/root,
+                    ~/aos/run; refused when $AOS_HOME is another install than ~/aos/home)
   ls                role, link text, real path or "leads nowhere"; reads only
   check             ok or bad for the named links, or all there are
   set               make or repoint the link (relative text); PROC is an absolute path under K/kernel/procs/
@@ -246,7 +247,10 @@ class Links:
 
 def main():
     root, allow, cmd, words = arguments(sys.argv[1:])
-    k = os.path.abspath(os.path.expanduser(root)) if root is not None else default_root()
+    try:
+        k = os.path.abspath(os.path.expanduser(root)) if root is not None else default_root()
+    except ValueError as e:
+        bad(f'{e}; nothing changed')
     if not os.path.isdir(os.path.join(k, 'kernel')):
         bad(f'no kernel at {k} (no kernel/ folder in it); nothing changed')
     links = Links(k)

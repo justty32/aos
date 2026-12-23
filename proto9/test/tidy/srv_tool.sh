@@ -57,6 +57,16 @@ refused role-dot 'not a role name' "${T[@]}" set .x "$N/api-proxy"
 refused root-empty '--root needs a value' "$TOOL" --root '' set api-local "$N/api-proxy"
 refused root-dash '--root needs a value' "$TOOL" --root --allow-stopped set api-local "$N/api-proxy"
 refused root-no-kernel 'no kernel at' "$TOOL" --root "$W/outside" set api-local "$N/api-proxy"
+# without --root: the top above $AOS_KERNEL, never the live tree for another install; HOME is made up
+FH=$W/fakehome; I=$P/user/scratch/r; mkdir -p "$FH/aos/run/root/kernel/srv" "$FH/aos/home" "$I/kernel"
+ND=(env -u AOS_HOME -u AOS_KERNEL HOME="$FH")
+eq root-nested "$("${T[@]}" ls)" "$("${ND[@]}" AOS_HOME="$H" AOS_KERNEL="$N/api-proxy" "$TOOL" ls 2>&1)"
+chk root-inside "no links in $I/$PLACE\$" "$("${ND[@]}" AOS_KERNEL="$I/kernel/procs/x" "$TOOL" ls 2>&1)"
+refused root-nowhere 'no kernel/ folder.*nothing changed' "${ND[@]}" AOS_KERNEL="$W/nowhere" "$TOOL" rm api-local
+refused root-other-home 'give --root' "${ND[@]}" AOS_HOME="$W/outside" "$TOOL" rm api-local
+chk root-live "no links in $FH/aos/run/root/$PLACE\$" "$("${ND[@]}" "$TOOL" ls 2>&1)"
+chk root-own-home "no links in $FH/aos/run/root/$PLACE\$" "$("${ND[@]}" AOS_HOME="$FH/aos/home" "$TOOL" ls 2>&1)"
+rm -rf "$P/user/scratch" "$FH"
 refused srv-empty 'AOS_SRV is' env AOS_SRV= "${T[@]}" set api-local "$N/api-proxy"
 refused srv-up 'AOS_SRV is' env AOS_SRV=../x "${T[@]}" set api-local "$N/api-proxy"
 refused refs-srv-up 'AOS_SRV is' env AOS_SRV=../x "$REPO/wf/tools/aos-refs" --root "$R" --outside none "$N/api-proxy"

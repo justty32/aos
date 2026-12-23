@@ -3,7 +3,8 @@
 """usage: aos-refs [--root R] [--outside LIST] [--also PATH]... [--repo-history PREFIX]... [--to NEW [--do]]
                 [--only CLASS]... [--allow-stopped] [-j] OLD
   OLD                  the absolute path of a proc (it need not exist)
-  --root R             the tree (default $AOS_REFS_ROOT, ~/aos/run/root, ~/aos/run; taken from OLD when OLD is elsewhere)
+  --root R             the tree (default $AOS_REFS_ROOT, else the top root above $AOS_KERNEL, else ~/aos/run/root,
+                       ~/aos/run, refused when $AOS_HOME is another install; taken from OLD when OLD is elsewhere)
   --outside LIST       colon-separated places outside the tree, "crontab" for crontab -l; the one word none for none
                        (default $AOS_REFS_OUTSIDE, else the usual watch, peer and repo places)
   --also PATH          one more place
@@ -21,7 +22,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aos_refs_change as change      # noqa: E402
-from aos_refs_scan import CLASSES, Scan, default_root, outside_places, srv_why, under      # noqa: E402
+from aos_refs_scan import CLASSES, Scan, aos_srv, default_root, outside_places, srv_why, under      # noqa: E402
 
 ONE = ('--root', '--outside', '--to')
 MANY = ('--also', '--repo-history', '--only')
@@ -82,7 +83,16 @@ def arguments(argv):
 def root_for(given, old):
     if given is not None:
         return os.path.abspath(os.path.expanduser(given))
-    root = default_root()
+    try:
+        root = default_root()
+    except ValueError as e:      # no default for this shell: only OLD can name the tree
+        try:
+            top = aos_srv.top_of(old)
+        except ValueError:
+            top = old
+        if top == old:
+            bad(f'{e}; nothing changed')
+        return top
     if not under(old, root) and not under(old, os.path.realpath(root)) and '/kernel/procs/' in old:
         root = old.split('/kernel/procs/')[0] or '/'
     return root
