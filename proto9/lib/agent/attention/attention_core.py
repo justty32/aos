@@ -11,6 +11,7 @@ import attention_fwd as fwd
 from attention_help import HELP
 import attention_limit as limit
 import attention_queue as queue
+import attention_renum as renum
 import attention_std as stdlib
 import attention_user as user
 import userstate
@@ -32,6 +33,7 @@ class Attention:
         self.waiting = collections.Counter()      # item id -> the listens waiting on it now
         self.outside_since, self.outside_said = {}, set()      # spoken rounds without an item (attention_fwd)
         self.store, self.closed, self.started, self.swept = Store(self.folder), False, ts(), 0
+        renum.forget(self)      # first: no sweep may meet a number the node is about to give out again
         threading.Thread(target=self.tick, daemon=True).start()
 
     def log(self, msg):

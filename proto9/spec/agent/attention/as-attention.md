@@ -63,4 +63,6 @@ A tool prints what the call printed. Its exit code is the call's, with one chang
 
 Everything attention knows is in `X/attention/` and is written when it changes. After the node stops and starts, by itself or with the whole tree, the queue, the ids, what was shown and by which way, and the ledger are as they were; no item appears twice. A `listen` cut off by the stop is made again by its caller.
 
+A node that lost its messages (`agent/save.json` removed, or put back from an older copy) numbers messages and letters from the start again. When attention starts, it forgets the numbers the node has not given out, so no old answer goes to a new question. An answer to an item whose letter is gone goes as a letter of its own to the sender; an open item whose round is gone ends as `dropped`.
+
 While the node is stopped, `X attention ...` answers as any stopped proc does (aos-spec/base/req), and letters wait in the mail door as usual; they are passed on when it starts.

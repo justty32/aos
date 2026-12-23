@@ -47,6 +47,13 @@ def jsonl(path):
     return out
 
 
+def copy_row(A, c, key, value):
+    """The newest row of the butler's copy record with this "copy" or "orig" -> row or None. The record is only ever added to,
+    so a row from before the numbers started again (attention_renum) is skipped: its numbers name other letters."""
+    since = A.store.state.get('renumbered')
+    return next((r for r in reversed(jsonl(c['copies'])) if r.get(key) == value and not (since and str(r.get('at', '')) < since)), None)
+
+
 def running(root):
     try:
         with open(os.path.join(root, 'state'), encoding='utf-8') as fh:
@@ -152,7 +159,7 @@ def note(A, n, l, c):
             ask['marks'] = list(dict.fromkeys((ask.get('marks') or []) + [what]))
         A.store.put(ask)
         return 'verdict'
-    row = next((r for r in jsonl(c['copies']) if r.get('copy') == re_ and re_ is not None), None)
+    row = copy_row(A, c, 'copy', re_) if re_ is not None else None
     orig = row.get('orig') if row else None
     if orig is not None:
         A.store.state['held'].pop(str(orig), None)
@@ -361,7 +368,7 @@ def sweep(A):
         if c['butler'] and running(c['butler']) and not late:
             continue
         unread = unread_at(A, c['butler']) if unread is False and c['butler'] and running(c['butler']) else unread
-        row = next((r for r in jsonl(c['copies']) if r.get('orig') == int(n)), None)
+        row = copy_row(A, c, 'orig', int(n))
         del A.store.state['held'][n]
         l = A.host.mail_letter(int(n))
         if unread not in (None, False) and row and row.get('copy') is not None and row['copy'] not in unread:
@@ -373,7 +380,7 @@ def sweep(A):
         src = it.get('src') or {}
         if it.get('hold') and (parse_ts(it['hold']) or 0) <= t:
             unread = unread_at(A, c['butler']) if unread is False and c['butler'] and running(c['butler']) else unread
-            it.update(hold=None, unscreened=True if unread in (None, False) or it.get('copy') in unread else None)
+            it.update(hold=None, unscreened=True if unread in (None, False) or it.get('copy') in (None, *unread) else None)
             A.store.put(it)
         outcome = A.host.talk_outcome(src['ids']) if src.get('kind') == 'talk' else None
         if outcome == 'cancelled':

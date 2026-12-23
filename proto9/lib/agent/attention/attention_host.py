@@ -30,6 +30,11 @@ class Host:
     def stopping(self):
         return self.a.stopping
 
+    def numbers(self):
+        """-> (the last message number given out, the last letter number)."""
+        with self.a.cv:
+            return self.a.n, self.a.mail['next'] - 1
+
     def req(self, root, argv):
         return L.req_capture(root, argv, timeout=5)
 

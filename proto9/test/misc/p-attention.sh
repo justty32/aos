@@ -19,6 +19,8 @@ class Host:
         self.root = root; self.rows = {}; self.parked = set(); self.seen = set(); self.sent = []
     def stopping(self): return True      # the sweep thread ends at once
     def mail_letter(self, n): return self.rows.get(n)
+    top = (10**6, 10**6)
+    def numbers(self): return self.top
     def mail_unread(self): return []
     def mail_seen(self, n): self.seen.add(n)
     def mail_read(self, n): return n in self.seen
@@ -330,6 +332,69 @@ class Held:
     proc, cv, up = os.path.join(W, 'held'), threading.Condition(), threading.Event()
     parked = [{'ids': ['m2'], 'entries': {'m2': {'role': 'user', 'text': 'kept words', 'from': '/x/a'}}}]
 r(attention_host.Host(Held()).talk_round(['m2']) == [{'text': 'kept words', 'from': '/x/a'}], 'a shortened round keeps its words')
+# a node that lost its messages numbers them from the start: attention forgets what was not given out
+root4 = os.path.join(W, 'node4'); os.makedirs(root4)
+def start(top, parked=()):
+    h = Host(root4); h.top, h.stop = top, True; h.parked = set(parked); h.ready = True; h.sent, h.words, h.outcomes = [], [], {}
+    h.rows, h.seen, h.sending = {}, set(), True
+    h.stopping = lambda: h.stop
+    a = C.Attention(h); h.stop = False
+    return h, a
+def on(a, *argv, stdin=b''):
+    o = Buf(); rc = a.call(list(argv), io.BytesIO(stdin), o); return rc, o.s
+def snap(a):
+    out = {}
+    for d in ('', 'items', 'ledger'):
+        for f in sorted(os.listdir(os.path.join(a.folder, d))):
+            p = os.path.join(a.folder, d, f)
+            if os.path.isfile(p) and f != 'line': out[p] = open(p, 'rb').read()
+    return out
+def letter(h, a, n, title):
+    h.rows[n] = {'from': '/x/sender', 'title': title, 'text': '', 're': None, 'topic': None}
+    on(a, 'forward', 'mail', stdin=json.dumps({'letters': [{'n': n}]}).encode())
+    return a.store.get(a.store.state['mail'].get(str(n)) or '')
+def spoken(a, i): on(a, 'forward', 'talk', stdin=json.dumps({'ids': [i]}).encode()); return a.store.get(a.store.state['talk'][i])
+h, a = start((10**6, 10**6))
+h.parked = {'m1'}; old = spoken(a, 'm1')
+a.end(old, 'answered'); old['answer'] = {'text': 'old answer'}; a.store.put(old)
+h.parked = {'m2'}; waits = spoken(a, 'm2')
+h.parked = {'m3'}; low = spoken(a, 'm3')
+low7 = letter(h, a, 7, 'the old seven')
+low2 = letter(h, a, 2, 'two')
+a.store.state['sent'].update({'2': 'u1', '9': 'u1'}); a.store.state['held']['8'] = S.ts()
+a.store.put(dict(low2, id='u90', src={'kind': 'note', 'n': 9, 'orig': 2}, copy=8, state='withdrawn'))
+a.store.save_state(); a.close()
+before = snap(a)
+h, a = start((10**6, 10**6)); a.close()
+r(snap(a) == before, 'numbers not lower: state, items and ledger are byte-equal')
+h, a = start((3, 5), ['m3']); a.close()
+it, n9 = a.store.get(low['id']), a.store.get('u90')
+r(it['src']['ids'] == ['m3'] and sorted(a.store.state['talk']) == ['m1', 'm2', 'm3'] and a.store.get(low2['id'])['src']['n'] == 2,
+  'partial: numbers the node has keep their links')
+r(a.store.state['mail'] == {'2': low2['id']} and list(a.store.state['sent']) == ['2'] and not a.store.state['held']
+  and n9['src'] == {'kind': 'note', 'n': None, 'orig': 2, 'old_n': 9} and n9['copy'] is None, 'partial: higher numbers go')
+h, a = start((0, 0), ['m1'])
+r(a.store.state.get('renumbered') and [x for x in a.store.day() if x['ev'] == 'renumbered'], 'forgetting is written down')
+r([a.store.get(x['id'])['state'] for x in (waits, low)] == ['dropped'] * 2 and a.store.get(waits['id'])['src']['old_ids'] == ['m2'],
+  'an open item of a round that is gone ends as dropped')
+a.sweep()
+new = spoken(a, 'm1')
+r(h.words == [] and new['id'] != old['id'] and new['state'] == 'queued', 'a new m1 gets its own item and not the old answer')
+h.seen.clear()
+seven = letter(h, a, 7, 'the new seven')
+r(seven is not None and seven['id'] != low7['id'], 'a new letter with an old number becomes an item')
+on(a, 'answer', low7['id'], 'yes')
+r(len(h.sent) == 1 and h.sent[0]['re'] is None and h.sent[0]['to'] == '/x/sender' and 7 not in h.seen,
+  'answering the old letter\'s item sends a letter of its own to the sender')
+import attention_fwd
+rec = os.path.join(W, 'copies4.jsonl')
+with open(rec, 'w') as fh:
+    for at, who in (('2000-01-01T00:00:00Z', 'stale'), ('2999-01-01T00:00:00Z', 'a'), ('2999-01-02T00:00:00Z', 'b')):
+        fh.write(json.dumps({'at': at, 'copy': 4, 'orig': 3, 'from': who}) + '\n')
+    fh.write(json.dumps({'at': '2000-01-01T00:00:00Z', 'copy': 6, 'orig': 5}) + '\n')
+r(attention_fwd.copy_row(a, {'copies': rec}, 'orig', 3)['from'] == 'b' and attention_fwd.copy_row(a, {'copies': rec}, 'copy', 6) is None,
+  'the copy record: rows from before are skipped, the newest wins')
+a.close()
 PY
 out=$(python3 -I "$W/t.py" "$H" "$W" 2>&1)
 printf '%s\n' "$out" | while IFS= read -r l; do :; done

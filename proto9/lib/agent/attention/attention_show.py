@@ -59,7 +59,7 @@ def one(it, std):
     src, d = it.get('src') or {}, it.get('doc') or {}
     if it.get('untranslated'):
         key = 'untranslated_talk' if src.get('kind') == 'talk' else 'untranslated'
-        n = '+'.join(src.get('ids') or ()) if src.get('kind') == 'talk' else src.get('n')
+        n = '+'.join(src.get('ids') or ()) if src.get('kind') == 'talk' else src.get('n') or '?'      # ?: forgotten (attention_renum)
         return [f'{it["id"]} ' + word(std, key, mark=(std.get('marks') or {}).get('untranslated', ''), who=who, n=n)]
     by = '' if src.get('kind') == 'note' else f'    <- {who}'      # a note of the butler's names the sender in its own title
     out = [f'{it["id"]} {marks(it, std)} {d.get("title", "")}{by}']

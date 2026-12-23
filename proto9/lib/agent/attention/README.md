@@ -21,9 +21,9 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 ## 模組
 
 - `attention_plug.py`：插件。`AttentionMixin`（`ext add`／`rm` 的效果、`X/attention/.sock`、`h_attention`）與 `PLUG`。
-- `attention_core.py`：`Attention`（一條隊：鎖、分派各呼叫、每 15 秒掃一次的執行緒）。
-- `attention_help.py`：各呼叫的說明列（`HELP`）。
-- `attention_host.py`：`Host`，attention 要用到 agent 的那幾樣（從信箱寄信、看一封信不算讀、標成讀過、停著等的一輪、回那一輪）。隊伍本身不認得 `agent.Agent`。
+- `attention_core.py`：`Attention`（一條隊：鎖、分派呼叫、每 15 秒掃一次）。
+- `attention_help.py`：說明列（`HELP`）。
+- `attention_host.py`：`Host`，attention 要用到 agent 的那幾樣（寄信、看信不算讀、標成讀過、停著等的一輪、回那一輪）。隊伍本身不認得 `agent.Agent`。
 - `attention_calls.py`：問的一方的呼叫：`ask`、`notify`、`check`、`record`、`listen`、`rm`、`get`、`ls`、`status`、`limit`、`readings`。
 - `attention_user.py`：使用者這一側：`next`、`answer`、`drop`、`later`、過期，與把答案送回去的那封信。
 - `attention_fwd.py`：照舊路來的：信、當面問的一輪、執事的條子（靠 `re` 對）、抄一份給執事、時間到了怎麼辦。
@@ -32,8 +32,9 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 - `attention_queue.py`：順序、一批、各讀數怎麼量、通常多久回。
 - `attention_limit.py`：上限表（照標準實作 limit 的格式）的讀、判、那一行 `over limit`。
 - `attention_std.py`：標準的讀法（出廠那份加節點自己的，一鍵一鍵蓋）。
-- `attention_store.py`：`X/attention/` 裡的檔：各筆、`state.json`、帳、清舊的。
-- `attention_show.py`：把一批排成給使用者讀的樣子，字全部取自標準。
+- `attention_renum.py`：啟動時忘掉節點沒發過的號。
+- `attention_store.py`：`X/attention/` 的檔：各筆、`state.json`、帳、清舊。
+- `attention_show.py`：把一批排成給使用者讀的樣子，字取自標準。
 - `lib/llm/humandesk.py`：當面問的回與丟，`me` 碰到沒排進佇列的也直接用它。
 - `lib/llm/userstate.py`（不在這夾）：`X/user-state.json` 的讀寫；`me` 與 `meweb` 用。
 

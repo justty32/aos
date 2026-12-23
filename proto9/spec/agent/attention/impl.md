@@ -13,8 +13,8 @@ The code is in `$AOS_HOME/lib/agent/attention/`; the butler's side (the copy hoo
 | File | What |
 |---|---|
 | `items/<id>.json` | One item: the JSON given, its cost, notes, state, when and by which way it was shown, the answer |
-| `state.json` | The next id, which letters and rounds were handled, when parked rounds were brought in (`talk_in`), letters held for the butler, the totals |
-| `ledger/<UTC date>.jsonl` | One line an event: in, bad, over, shown, answer, held, screened, proxied, extended, outside (a parked round with no item for 60 s, once), state |
+| `state.json` | The next id, which letters and rounds were handled, when parked rounds were brought in (`talk_in`), letters held for the butler, the totals, when numbers were last forgotten (`renumbered`) |
+| `ledger/<UTC date>.jsonl` | One line an event: in, bad, over, shown, answer, held, screened, proxied, extended, outside (a parked round with no item for 60 s, once), state, renumbered (counts of what was forgotten) |
 | `standard.json`, `limits.json` | The node's own, when it has them |
 | `conf.json` | Optional: `butler` (its root; `null` for none), `butler_wait`, `copy_per_hour`, `copies`, `translations` |
 | `line` | One line for a shell prompt: how many wait, in the standard's words |
