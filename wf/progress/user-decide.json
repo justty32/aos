@@ -39,13 +39,14 @@
     ]
   },
   "fixed-addr-1223": {
-    "title": "[等使用者] 固定位址有搞頭，只到很多人要找的服務，用連結就夠、不用掛載；五題等他裁",
-    "status": "open",
+    "title": "固定位址：五題都裁了（12-23 晚）；剩兩件要做：兩棵暫存樹試同一門牌、~/aos/mnt 看得到 srv",
+    "status": "done",
     "since": "2026-12-23",
     "what": [
-      "他 12-23：「派正規線去調查這套有沒有搞頭」。fable、astra、argon 三方一致；已裁的三條 kernel/srv 連結照做，不等這五題。"
+      "他 12-23：「派正規線去調查這套有沒有搞頭」。fable、astra、argon 三方一致；已裁的三條 kernel/srv 連結照做，不等這五題。",
+      "12-23 晚家機選項框：第 1 題「甲 先只有服務」、第 3 題「甲 寫完整路徑」、第 4 題「甲 兩棵暫存樹」、第 5 題「甲 要，多一個小夾」；第 2 題早上已裁「乙 服務自己掛、自己收」（srv-self-1223 已做）。aos-srv、aos-refs 沒給 --root 那處已修（a7f27283f）；aos-top 漏「在等你」還沒查。"
     ],
-    "next": "他看 桌面 aos-待裁/fixed-addr-1223.html 後裁五題。兩處要修的（aos-top 漏「在等你」；aos-srv、aos-refs 沒給 --root 就當成活樹，見 agreed.md）還沒派，也沒重現過。",
+    "next": "開線做第 4 題的試驗與第 5 題（p9ft 的 ~/aos/mnt 多一個 srv 小夾）；aos-top 漏「在等你」另查。",
     "see": [
       "[fixed-addr-1223](../thinking/2026-12/23/fixed-addr-1223/README.md)"
     ]
