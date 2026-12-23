@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # kernel: the aos kernel daemon (aos-spec/proc/kernel): `kernel [--log <name>] K` serves K, or, with no argv and
 # AOS_PROC_SELF=K, it is a proc another kernel started ("A kernel under a kernel"). The work is kernlib.Kernel and kerntop.Top.
+# First-word -h and --help print usage without starting; ./-name serves a root whose name starts with "-".
 # K/.sock takes "kernel ...", "ext ..." and the proc calls (state, status, log, ctl stop, help); K/kernel/.sock the same
 # without "kernel"; K/meta.json registers what it carries, kernel, as any object's list does. Before anything else it
 # locks K/kernel/pid (kernold.take_root): another kernel holding it -> exit 3; then it reads its registry: one it
@@ -29,11 +30,18 @@ SELF = os.environ.get('AOS_PROC_SELF', '')
 # run as S/.exec, or as the file S's meta maps .exec to (a source folder): only what kernel exec does
 as_source = os.path.basename(sys.argv[0]) == '.exec' or aos_mt.obj_of_self(sys.argv[0]) is not None
 LOGNAME = None      # "exec --log" in aos-spec/proc/kernel/log: the top kernel's --log <name> (before K, so "<home>/bin/aos-kernel ... K" ends with K)
-if sys.argv[1:] == [L.HELP]:      # "help" in aos-spec/base/call: only says how it is called, starts nothing
+argv = sys.argv[1:]
+if argv == [L.HELP] or argv[:1] in (['-h'], ['--help']):      # "help" in aos-spec/base/call: only says how it is called, starts nothing
     sys.stdout.write(L.help_text([L.source_row('kernel')] if as_source else [
-        ('kernel [--log <name>] K', 'serve the folder K (made if missing) as a top kernel; --log: one file name in K'),
+        ('kernel [--log <name>] K', 'serve the folder K (made if missing) as a top kernel; --log: one file name in K; '
+                                   'give a K starting with "-" as ./-name'),
         ('AOS_PROC_SELF=<absolute root> kernel', 'no words: what kernel exec runs, a kernel under a kernel')]))
     sys.exit(0)
+if not as_source and argv:
+    option = argv[0] if argv[0] != '--log' else argv[2] if len(argv) == 3 else ''
+    if option.startswith('-'):
+        print(f'error: kernel: unknown option {option} (kernel --help; a K starting with "-" is given as ./{option})', file=sys.stderr)
+        sys.exit(2)
 if len(sys.argv) == 1 and SELF.startswith('/'):
     K, started = os.path.normpath(SELF), True
 elif len(sys.argv) in (2, 4) and not as_source and (len(sys.argv) == 2 or sys.argv[1] == '--log'):

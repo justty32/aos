@@ -6,7 +6,7 @@ kernel：起、停、列 proc 的那支程式與它的模組，還有起停最�
 
 ## 入口
 
-- `kernel`：`kernel [--log <name>] K` 服務根 K；不帶參數、`AOS_PROC_SELF=K` 時是別的 kernel 起的 proc（出廠的 `src/kernel` 的 `.exec` 連到它）。開始前先鎖 `K/kernel/pid`、讀名冊。起來後寫 `K/meta.json`（見下「這夾自己的做法」）。裝好在 `bin/aos-kernel`。
+- `kernel`：`kernel [--log <name>] K` 服務根 K；不帶參數、`AOS_PROC_SELF=K` 時是別的 kernel 起的 proc（出廠的 `src/kernel` 的 `.exec` 連到它）。開始前先鎖 `K/kernel/pid`、讀名冊。起來後寫 `K/meta.json`（見下「這夾自己的做法」）。裝好在 `bin/aos-kernel`。`-h`／`--help` 印用法、退 0；其他 `-` 開頭的字說一行（stderr）、退 2，都不建夾；根的名字真的以 `-` 開頭就寫 `./-名字`。
 - `aos-boot`：`aos-boot [--log <name>] [<root>]`（沒給 `<root>` 時預設 `~/aos/run/root`，那個夾要已經在），在背景起最上層 kernel，等到它答得出 `state`（最多 15 秒）。裝好在 `bin/aos-boot`。用法看 `--help`。還沒有規範：是安裝自己的工具。
 - `aos-shutdown`：`aos-shutdown [<root>]`（沒給 `<root>` 時預設 `~/aos/run/root`，那個夾要已經在），對最上層 kernel 發 `ctl stop`（叫不到就送 SIGTERM；停之前樹裡有 webchat 在送話（`W/webchat/status` 是 busy）就在 stderr 印一行 warning，照停），等它與它起的都結束（最多 30 秒）；不殺東西，剩下的列出來（一行一隻：pid、哪個 `AOS_*` 讓它算在這棵底下、指令開頭，最後一行是全部的 pid）；算在底下＝env 裡 `AOS_PROC_SELF` 或 `AOS_KERNEL` 在根上或底下，或 `AOS_AGENT_SELF` 在那裡、旁邊又有 `AOS_KERNEL` 或 `AOS_TIMER`（只帶 `AOS_AGENT_SELF` 的是人自己的殼，不算；從畫面複製字時 CLI 起的剪貼簿小程式 wl-copy、xclip、xsel 也不算；`aos-boot` 同一條，`kernold.procs_under`）。裝好在 `bin/aos-shutdown`。用法看 `--help`。還沒有規範。
 
