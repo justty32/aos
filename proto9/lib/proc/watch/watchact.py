@@ -25,9 +25,11 @@ RESEND_WAIT = 600  # seconds before a notice that may have arrived is sent again
 KILL_WAIT = 30.0  # seconds for termination and the kernel's cleanup
 MAX_STARTS = 8   # start epochs retained per proc
 STATE_FORMAT = 'watch.state/1'
-TIMING = {'grace_sec': 60, 'probe_gap_sec': 30, 'probe_fails': 3, 'overdue_grace_sec': 60}
+TIMING = {'grace_sec': 60, 'probe_gap_sec': 30, 'probe_fails': 3, 'overdue_grace_sec': 60, 'background_sec': 300}
 BUDGET = {'tries': 3, 'window_sec': 600, 'wait_sec': [0, 30, 120]}
-TELL_ONLY = ('overdue', 'stalled', 'parked', 'unresponsive', 'missing', 'gave_up', 'not_woken')
+TELL_ONLY = ('overdue', 'stalled', 'parked', 'unresponsive', 'missing', 'gave_up', 'not_woken', 'background')
+ADVICE = {'background': 'The answer is held back and new words wait until that work ends. Look at it with "aos req <proc root> agent status"; '
+                        '"aos req <proc root> agent ctl cancel" drops the round and stops the work.'}      # a letter's last words
 STAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{3})?Z')
 
 
@@ -67,12 +69,12 @@ def _seconds(n):
 
 
 def settings(path, policy):
-    """Return checked timing and budget dictionaries merged with defaults; raise ValueError for invalid policy."""
+    """Return checked timing, budget and advice dictionaries merged with defaults; raise ValueError for invalid policy."""
     timing, budget = policy.get('timing', {}), policy.get('budget', {})
     if not isinstance(timing, dict) or not isinstance(budget, dict):
         raise ValueError(f'{path}: timing and budget must be objects')
     timing, budget = {**TIMING, **timing}, {**BUDGET, **budget}
-    for key in ('grace_sec', 'probe_gap_sec', 'overdue_grace_sec'):
+    for key in ('grace_sec', 'probe_gap_sec', 'overdue_grace_sec', 'background_sec'):
         if not _seconds(timing[key]):
             raise ValueError(f'{path}: {key} must be a finite, non-negative number')
     if type(timing['probe_fails']) is not int or timing['probe_fails'] < 1:
@@ -83,7 +85,10 @@ def settings(path, policy):
     wait = budget['wait_sec']
     if not _seconds(budget['window_sec']) or not isinstance(wait, list) or not wait or not all(map(_seconds, wait)):
         raise ValueError(f'{path}: budget needs a non-negative window_sec and a non-empty list of non-negative wait_sec')
-    return timing, budget
+    advice = policy.get('advice', {})
+    if not isinstance(advice, dict) or not all(isinstance(text, str) for text in advice.values()):
+        raise ValueError(f'{path}: advice must be an object of strings')
+    return timing, budget, {**ADVICE, **advice}
 
 
 @contextmanager
@@ -207,11 +212,12 @@ def _killed_run(row, since):
 class WatchPass:
     """One pass for kernel K, with mutable state, checked settings and a fixed time in epoch seconds."""
 
-    def __init__(self, kernel, mail_put, timing, budget, notify, at):
+    def __init__(self, kernel, mail_put, timing, budget, advice, notify, at):
         self.kernel = kernel
         self.mail_put = mail_put
         self.timing = timing
         self.budget = budget
+        self.advice = advice
         self.notify = notify
         self.at = at
 
@@ -411,7 +417,7 @@ class WatchPass:
         if verdict in TELL_ONLY and (inc is None or inc['what'] != verdict):
             inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
         if inc is not None and inc.get('told') is not True:
-            text = self._proc_text(proc_id, inc['what'], detail if inc['what'] == verdict else '-', action)
+            text = self._proc_text(proc_id, inc['what'], detail if inc['what'] == verdict else '-', action, row)
             if not self._deliver(proc_id, inc['what'], inc, inc['at'], text):
                 return verdict, detail, False
             inc['told'] = True
@@ -434,9 +440,10 @@ class WatchPass:
         del entry['incident']
         return True
 
-    def _proc_text(self, proc_id, what, detail, action):
-        return (f'Kernel {self.kernel}, proc {proc_id}: {what}. Detail: {" ".join(detail.split())}. '
-                f'Watch: {action}. To clear a latch, run "kernel start {proc_id}" by hand.')
+    def _proc_text(self, proc_id, what, detail, action, row=None):
+        end = self.advice.get(what, f'To clear a latch, run "kernel start {proc_id}" by hand.')
+        end = end.replace('<proc root>', (row or {}).get('path') or '<proc root>')
+        return f'Kernel {self.kernel}, proc {proc_id}: {what}. Detail: {" ".join(detail.split())}. Watch: {action}. {end}'
 
     def _deliver(self, about, what, inc, at, text):
         """Tell it once. A notice that may have arrived (no answer in time, or a broken-off one) is not sent again on every pass."""

@@ -4,6 +4,7 @@
 # A proc is down when it ended by itself with a non-zero exit, a signal, or no known exit (a run its kernel took back after a
 # restart), unless the row says "clean" (an orderly stop, seen by its state file; a plain program has none). "restart": "always" adds exit 0 and clean.
 # A proc its kernel could not wake after a restart is not_woken once grace_sec has passed: told of by letter, never started here.
+# An agent whose "background:" status line is older than background_sec is background: told of by letter, nothing more.
 # A damaged state file is moved to FILE.bad, told of once, and the pass goes on with an empty one.
 # Without --act it changes nothing; with --act it can also deliver incident notices.
 # AOS_WATCH_NOW, when set, supplies the current time in epoch seconds.
@@ -51,7 +52,7 @@ def policy(path):
     obj = watchact.read_object(path)
     if obj.get('format') != POLICY_FORMAT:
         raise ValueError(f'{path}: expected format {POLICY_FORMAT}')
-    timing, budget = watchact.settings(path, obj)
+    timing, budget, advice = watchact.settings(path, obj)
     procs = obj.get('procs')
     if not isinstance(procs, dict):
         raise ValueError(f'{path}: procs must be an object')
@@ -66,7 +67,7 @@ def policy(path):
         if unresponsive not in UNRESPONSIVE:
             raise ValueError(f'{path}: unresponsive for proc {proc_id!r} must be restart or notify')
         restarts[proc_id] = (restart, unresponsive == 'restart')
-    return restarts, timing, budget, obj.get('notify')
+    return restarts, timing, budget, advice, obj.get('notify')
 
 
 def now():
@@ -82,7 +83,7 @@ def now():
     return t
 
 
-def verdict(row, restart, gave_up, at, grace, unresponsive):
+def verdict(row, restart, gave_up, at, timing, unresponsive):
     if gave_up:
         return 'gave_up', '-'
     if row is None:
@@ -99,8 +100,14 @@ def verdict(row, restart, gave_up, at, grace, unresponsive):
     lines = [row.get('agent', ''), *row.get('notes', ())]
     for line in lines:
         until = watchact.utc_epoch(watchact.deadline_stamp(line))
-        if until is not None and at - until > grace:
+        if until is not None and at - until > timing['overdue_grace_sec']:
             return 'overdue', line
+    for line in lines:
+        if line.startswith('background:'):      # its time is the first stamp after " since "; the words before it are free
+            stamp = watchact.STAMP.search(line.partition(' since ')[2])
+            began = watchact.utc_epoch(stamp.group()) if stamp else None
+            if began is not None and at - began > timing['background_sec']:
+                return 'background', line
     for prefix, result in (('waiting:', 'stalled'), ('parked:', 'parked')):
         for line in lines:
             if line.startswith(prefix):
@@ -109,7 +116,7 @@ def verdict(row, restart, gave_up, at, grace, unresponsive):
 
 
 def run_pass(a, state_path):
-    procs, timing, budget, notify = policy(a.policy)
+    procs, timing, budget, advice, notify = policy(a.policy)
     state = watchact.read_state(state_path)
     at = now()
     kernel = os.path.abspath(os.path.expanduser(a.kernel))
@@ -120,7 +127,7 @@ def run_pass(a, state_path):
         return NEEDS_ATTENTION
     rows = {row['id']: row for row in walked}
     mail_put = os.path.join(_L, 'agent', 'mail', 'mail-put')
-    watch = watchact.WatchPass(kernel, mail_put, timing, budget, notify, at)
+    watch = watchact.WatchPass(kernel, mail_put, timing, budget, advice, notify, at)
     state['kernel'], state['listed'] = kernel, sorted(procs)      # for aos-top: whose procs these are, and which are still watched
 
     def save():
@@ -134,7 +141,7 @@ def run_pass(a, state_path):
         pending_fails = watch.pending_restart(row, entry, restart_unresponsive) if a.act else None
         delivered = watch.unlatch(proc_id, row, entry, a.act)
         unresponsive = watch.probe(row, entry)
-        result, detail = verdict(row, restart, entry.get('gave_up') is True, at, timing['overdue_grace_sec'], unresponsive)
+        result, detail = verdict(row, restart, entry.get('gave_up') is True, at, timing, unresponsive)
         asleep = watch.not_woken(row, entry)
         if asleep and result == 'left':
             result, detail = 'not_woken', asleep
