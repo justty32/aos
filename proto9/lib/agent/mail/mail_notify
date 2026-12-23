@@ -1,9 +1,12 @@
 #!/bin/sh
 # mail_notify: the notify hook on new_mail that an agent source has by default ("mail_notify" in aos-spec/agent/mail).
 # Says one line to the agent itself: "[mail] N new: #n from <short name> (<the whole root>) [topic]: <title>; ...
-# [M unread from before: ...] Read: ... Reply: ..." (at most 5 letters listed each), --from the letters' sender when they
+# [M unread from before: ...] Read: ... Reply: ..." (at most 5 letters listed each; how to read and reply in the tools' words
+# when the agent has mail_show and mail_send, else in the commands'), --from the letters' sender when they
 # all have one, else the event's "agent" (a hook has no AOS_AGENT_SELF, "No --from, no from" in aos-spec/agent/from).
-line=$(python3 -I -c 'import json, os, sys, unicodedata
+E=$(dirname "$(dirname "$(realpath "$0")")")
+AOS=$E/../base/cmd/aos
+line=$(python3 -I -c 'import json, os, subprocess, sys, unicodedata
 try:
     e = json.load(sys.stdin)
 except Exception:
@@ -38,6 +41,17 @@ def item(l):
 def part(xs, more):
     s = "; ".join(item(l) for l in xs[:5])
     return s + (" (and %d more: %s)" % (len(xs) - 5, more) if len(xs) > 5 else "")
+def how():
+    """How to read and reply: a model with no shell can only call tools, so it is told the tools it has ("mail_notify" in the details of aos-spec/agent/mail)."""
+    try:
+        r = subprocess.run([sys.argv[1], "req", a, "agent", "tools", "ls"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+        have = {x.split("\t")[0] for x in r.stdout.splitlines()} if r.returncode == 0 else set()
+    except (OSError, subprocess.TimeoutExpired):
+        have = set()
+    n = (ls + un)[0].get("n") if len(ls + un) == 1 else "<n>"
+    if {"mail_show", "mail_send"} <= have:
+        return "Read: call mail_show with n = %s and keep = true (without keep it is gone after reading). Reply: call mail_send with re = %s." % (n, n)
+    return "Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>."
 segs = []
 if ls:
     segs.append("%d new: %s" % (len(ls), part(ls, "mail ls --new")))
@@ -47,12 +61,10 @@ froms = {str(l.get("from")) for l in ls + un}
 f = froms.pop() if len(froms) == 1 else None
 print(a)
 print(f if isinstance(f, str) and f.startswith("/") and f == " ".join(f.split()) else a)
-print("[mail] %s. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>." % "; and ".join(segs))') || exit 0
+print("[mail] %s. %s" % ("; and ".join(segs), how()))' "$AOS") || exit 0
 agent=$(printf '%s\n' "$line" | sed -n 1p)
 from=$(printf '%s\n' "$line" | sed -n 2p)
 [ -n "$agent" ] || exit 0
-E=$(dirname "$(dirname "$(realpath "$0")")")
-AOS=$E/../base/cmd/aos
 text=$(printf '%s\n' "$line" | sed 1,2d)
 printf '%s\n' "$text" | "$AOS" req "$agent" agent say --from "$from"; rc=$?
 # a sender's root say does not take (exit 2: a usage error, nothing said): say it --from the agent itself

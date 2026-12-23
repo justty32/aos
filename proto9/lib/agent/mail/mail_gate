@@ -11,7 +11,8 @@
 #     Claude Code in the eca screen ends a turn (Stop, StopFailure, an Interrupt of the marked turn), whatever started
 #     it (a person typing in the screen, or a round of the agent put in by eca-a2a); when the agent is free then: mail
 #     ls --new -a -j; the letters not dropped and not told yet are said in one line: "[mail] N unread: #n ...; #m ....
-#     Read: mail show <n>"; nothing when there is none. A letter read meanwhile is not in --new, so it is never told.
+#     Read: <how>", <how> naming the tool mail_show when the agent has mail_show and mail_send, else the command "mail
+#     show <n>"; nothing when there is none. A letter read meanwhile is not in --new, so it is never told.
 # "Free" = line 1 of <agent>/agent/status is idle (busy, paused, stopping hold; an eca's round is busy) and no turn of the
 # CLI in the eca screen is running: <agent>/eca/busy (written by eca-a2a-hook at UserPromptSubmit, removed at Stop,
 # StopFailure, SessionStart and the Interrupt of that turn) is there, not older than BUSY_MAX_S, the screen is still

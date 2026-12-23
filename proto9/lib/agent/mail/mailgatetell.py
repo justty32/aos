@@ -6,8 +6,6 @@ import json, os, unicodedata
 from mailgatefree import context, free, req, say
 from mailgaterules import CTX_KEY, decide, load_rules, log
 
-READ = 'Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.'
-
 
 # ---------- the words (the same as builtin/mail_notify) ----------
 def short(r):
@@ -45,6 +43,15 @@ def item(l):
 def part(xs, more):
     s = '; '.join(item(l) for l in xs[:5])
     return s + (' (and %d more: %s)' % (len(xs) - 5, more) if len(xs) > 5 else '')
+
+
+def how(agent, xs, reply=True):
+    """How to read and reply, as mail_notify says it: in the tools' words when the agent has mail_show and mail_send, else in the commands'."""
+    rc, out = req(agent, ['agent', 'tools', 'ls'])
+    n = xs[0].get('n') if len(xs) == 1 else '<n>'
+    if rc == 0 and {'mail_show', 'mail_send'} <= {x.split('\t')[0] for x in out.splitlines()}:
+        return f'Read: call mail_show with n = {n} and keep = true' + (f' (without keep it is gone after reading). Reply: call mail_send with re = {n}.' if reply else '')
+    return 'Read: mail show <n>' + (' (gone after reading; add --keep to keep it). Reply: mail send --re <n>.' if reply else '')
 
 
 def sender(agent, xs):
@@ -96,7 +103,7 @@ def summary(agent, cfg, st, ctx=None):
     xs = ctx_hold(agent, st, xs, cfg, ctx)
     if not xs:
         return
-    text = '[mail] %d unread: %s. Read: mail show <n>' % (len(xs), part(xs, 'mail ls --new'))
+    text = '[mail] %d unread: %s. %s' % (len(xs), part(xs, 'mail ls --new'), how(agent, xs, reply=False))
     if say(agent, sender(agent, xs), text) == 0:
         st['told'] |= {l['n'] for l in xs}
 
@@ -122,7 +129,7 @@ def on_new_mail(agent, e, st, screen_open):
             tell = [l for l in tell if decide(rules, default, l) != 'hold']
             kept = True
     if tell:
-        text = '[mail] %d new: %s. %s' % (len(tell), part(tell, 'mail ls --new'), READ)
+        text = '[mail] %d new: %s. %s' % (len(tell), part(tell, 'mail ls --new'), how(agent, tell))
         if say(agent, sender(agent, tell), text) == 0:
             st['told'] |= {l.get('n') for l in tell}
     if kept or (un and (now or any(decide(rules, default, l) == 'now' for l in un))):

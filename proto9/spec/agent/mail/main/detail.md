@@ -50,6 +50,7 @@ An example line:
 [mail] 2 new: #7 from main/repo-aos/main (/…/run/main/kernel/procs/repo-aos/kernel/procs/main) [dept-1212]: <title>; #8 from bob (/…/bob): <title>. Read: mail show <n> (gone after reading; add --keep to keep it). Reply: mail send --re <n>.
 ```
 
+- The example is for an agent without the tools `mail_show` and `mail_send` (`X agent tools ls`), which reads its mail with commands. A model that has both tools may have no shell, so it is told the tools: `Read: call mail_show with n = <n> and keep = true (without keep it is gone after reading). Reply: call mail_send with re = <n>.` With a single letter in the line, write its number for `<n>`.
 - Write the sender as a short name, followed by the full, unshortened endpoint in parentheses. The short name: the one path part just before the first `kernel/procs` in the endpoint (only that part, not the whole prefix), followed by the part after each `kernel/procs`, joined with `/` (`main/repo-aos/main` above). If there is no `kernel/procs`, use the last two parts.
 - If the letter has `"topic"`, write `[topic]` after the sender. Print control characters in title and topic as spaces.
 - If there is `"unread"`, append `N unread from before:` with one item per letter in the same format. If `"letters"` is empty, print only this part.
