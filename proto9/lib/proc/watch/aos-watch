@@ -2,7 +2,7 @@
 # aos-watch: reports verdicts and, with --act, can restart crashed or unresponsive procs listed in the policy.
 # Usage: aos-watch K POLICY [--state FILE] [--act] [-j]
 # A proc is down when it ended by itself with a non-zero exit, a signal, or no known exit (a run its kernel took back after a
-# restart; "ctl stop" on such a run looks the same; "kernel kill" and "kernel sleep" of a running proc do not). "restart": "always" adds exit 0.
+# restart), unless the row says "clean" (an orderly stop, seen by its state file; a plain program has none). "restart": "always" adds exit 0 and clean.
 # Without --act it changes nothing; with --act it can also deliver incident notices.
 # AOS_WATCH_NOW, when set, supplies the current time in epoch seconds.
 # Not in any spec: a tool of this install, like install.
@@ -86,10 +86,11 @@ def verdict(row, restart, gave_up, at, grace, unresponsive):
     if row is None:
         return 'missing', '-'
     if row.get('status') != 'running':
-        # No exit: a run the kernel took back after a restart, so how it ended is unknown; that counts as a crash.
-        failed = row.get('exit') != 0
+        # No exit: a run the kernel took back after a restart, so how it ended is unknown; that counts as a crash unless it stopped in order.
+        clean = row.get('exit') is None and row.get('clean') is True
+        failed = row.get('exit') != 0 and not clean
         down = row.get('by') == 'self' and (restart == 'always' or failed)
-        detail = f'by {row.get("by", "-")} exit {row.get("exit", "-")} ran {row.get("ran", "-")}'
+        detail = f'by {row.get("by", "-")} exit {row.get("exit", "clean" if clean else "-")} ran {row.get("ran", "-")}'
         return ('down' if down else 'left'), detail
     if unresponsive:
         return 'unresponsive', '-'
@@ -135,7 +136,7 @@ def run_pass(a, state_path):
         if a.act:
             result, detail, told = watch.act(proc_id, row, entry, result, detail, restart_unresponsive, pending_fails, save)
             delivered = delivered and told
-            entry['checked'] = at
+            entry['checked'], entry['verdict'] = at, result
             entry['tries'] = {'used': watch.recent_starts(entry), 'max': budget['tries']}
         if result not in ('ok', 'left') or not delivered:
             rc = NEEDS_ATTENTION

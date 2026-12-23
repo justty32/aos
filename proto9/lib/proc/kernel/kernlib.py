@@ -21,7 +21,38 @@ PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # "exec", "AOS_KERNEL" 
 KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: kill waits 5 s after SIGTERM before SIGKILL
 KERNEL_WAIT = 20       # "kill lets it stop itself first" in aos-spec/proc/kernel/impl: a proc that is a kernel too (PROC/kernel/ is there) first puts its own to sleep, 5 s each
 BOX_WAIT = 3           # a shut-in proc taken back that ended: what was in its box is killed with it; wait at most 3 s for the last of it to be gone
+STATE_WAIT = 60        # a proc taken back while it was starting: how long its state file is waited for
 TAIL = 20              # "target exits right after start" in aos-spec/proc/kernel: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
+
+
+def wait_state(p, path):
+    """The live proc of handle p has its state file at path: one taken back while still starting gets STATE_WAIT s to write it."""
+    until = time.time() + STATE_WAIT
+    while not os.path.lexists(path):
+        if time.time() > until:
+            return False
+        try:
+            p.wait(0.5)
+            return False      # it ended without one
+        except subprocess.TimeoutExpired:
+            pass
+    return True
+
+
+def said_stop(path):
+    """The state file at path is gone, or its first word is stopping: its proc ended in order (one that cannot be read: no)."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    try:
+        return os.read(fd, 64).split()[:1] == [b'stopping']
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
 
 
 def is_kernel(proc):
@@ -257,7 +288,7 @@ class Kernel(KernelCalls):
             kernreg.stamp(e)
             e.pop('ending', None)
             e.pop('ns', None)
-            for key in ('ended', 'exit', 'ran', 'by', 'why', 'left'):
+            for key in ('ended', 'exit', 'ran', 'by', 'why', 'left', 'clean'):
                 e.pop(key, None)
             if ns:      # "ns in ls -j": the list files used, the shared one first
                 e['ns'] = ns[3]
@@ -301,11 +332,15 @@ class Kernel(KernelCalls):
     def watch(self, pid_, e, p, done):
         """The proc ended (on its own, kill, sleep, the kernel stopping, a crash, someone's SIGKILL): first take away the
         call entries it left ("Cleanup when a proc ends" in aos-spec/proc/kernel), then mark it (stopped, or sleeping when that is why it was ended)."""
-        p.wait()
+        # The exit of one taken back cannot be read; its own P/state tells whether it stopped in order. Read before the unlink below.
         root = os.path.join(self.pdir, pid_)
+        state = os.path.join(root, 'state')
+        had = getattr(p, 'adopted', False) and wait_state(p, state)
+        p.wait()
+        clean = had and not e.get('ns') and said_stop(state)      # one shut in was told to stop by its box, not by anyone (its kernel was gone)
         gone = cleanup_entries(root)
         try:      # one cut off (kill -9) leaves its PROC/state saying running; it ended, so it goes
-            os.unlink(os.path.join(root, 'state'))
+            os.unlink(state)
         except OSError:
             pass
         if is_kernel(root):
@@ -331,6 +366,8 @@ class Kernel(KernelCalls):
                     elif e.get('ns') and not self.closed:      # ns-run ends a shut-in proc because its kernel is gone, not by itself
                         ending, again = 'sleeping', True
                 self.mark_ended(e, p, ending or 'stopped')
+                if clean and e['by'] == 'self':
+                    e['clean'] = True
                 how = 'exit unknown (taken back from an earlier run)' if adopted else f'exit {p.returncode}'
                 self.log(f'{pid_} ended ({how}), now {e["status"]}' +
                          (f'; took away {len(gone)} call entr{"y" if len(gone) == 1 else "ies"} it left' if gone else ''))

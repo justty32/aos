@@ -65,7 +65,7 @@ def ls_json(i, e):
             if e.get('popen') is not None:
                 d['pid'] = e['popen'].pid
         else:
-            for x in ('exit', 'ran', 'by'):
+            for x in ('exit', 'ran', 'by', 'clean'):
                 if e.get(x) is not None:
                     d[x] = e[x]
     return json.dumps(d, ensure_ascii=False)

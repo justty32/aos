@@ -43,6 +43,7 @@ Keys of `-j`:
 | `"exit"` | Exit code or signal name | Stopped or sleeping exec procs, when recorded |
 | `"ran"` | `since` of the run that ended | Stopped or sleeping exec procs, when recorded |
 | `"by"` | Why the run ended | Stopped or sleeping exec procs, when recorded |
+| `"clean"` | `true` | Stopped exec procs, only when a run taken back ended by an orderly stop |
 | `"staging"` | `true` | Only for a staging proc (see "exec --staging" in [exec.md](exec.md)) |
 
 `since` is UTC in the form `YYYY-MM-DDTHH:MM:SS.mmmZ`. Record it on exec, start, wake, and when the run ends. Each new value for a proc id is later than its last one: if the clock would give the same or an earlier time, use the last value plus 1 ms. So a value never repeats.
@@ -51,11 +52,13 @@ Keys of `-j`:
 
 `exit` is the integer exit code or, if a signal ended the run, its name, such as `SIGTERM` or `SIGKILL`. Omit it for a run taken back after a restart (see "When the kernel stops and starts again" in [main-detail-restart.md](main-detail-restart.md)): the kernel cannot read that run's exit code.
 
+`clean` is `true` when the exit of a run taken back is unknown and it ended by an orderly stop; it is present only then, and never for a proc shut in.
+
 `ran` is the `since` of the run that ended, not the time it ended.
 
 `by` is `kill` for `kill` or `rm --kill`, `sleep` for `sleep`, and `shutdown` when the kernel stops and puts the proc to sleep. It is `self` when the proc ends on its own, including on `ctl stop`, a crash, or an exit.
 
-Keep these facts with the other registry fields. A registry without these keys still loads; omit unrecorded facts. Remove `exit`, `ran`, and `by` when the proc starts again. Added procs have none of these five keys.
+Keep these facts with the other registry fields. A registry without these keys still loads; omit unrecorded facts. Remove `exit`, `ran`, `by`, and `clean` when the proc starts again. Added procs have none of these six keys.
 
 - An implementation may add fields of its own.
 - The columns of `-l` follow "ls -l" and "Added procs in ls -l" in main, unchanged.

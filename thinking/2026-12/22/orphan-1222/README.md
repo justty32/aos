@@ -36,7 +36,7 @@ orphan-1222：kernel 被 kill -9 後還活著的 proc 正式調查與規劃；sc
 還沒做、留給下一個 session：
 - 活樹還沒換版（窗口換版後新行為才上線）。
 - （做完）四個邊緣測試：假的開機 id、pid 被重用、`--if-since` 對認回的 proc、只靠 `.sock` 認得出的舊行程，在 tails3-1222（91bacbb68）。
-- 認回的那支結束後根上還有活的（`left`）只記在記憶體：kernel 再重起一次就忘了，`start` 可能起第二支。要不要記進名冊，等看到再說。
+- （做完）認回的那支結束後根上還有活的（`left`），原本只記在記憶體，現在記進名冊，見 [code-tails-1223](../../23/code-tails-1223/README.md)。
 - （做完）看門狗：認回的那支自己結束時沒有 `exit`，原本判成 left；他 12-23 裁「當成掛了、照樣重起」，見 [code-tails-1223](../../23/code-tails-1223/README.md)。
 - plan.md「延後的」：Popen 後、存檔前被殺的那一瞬間，照 argon 不做。
 

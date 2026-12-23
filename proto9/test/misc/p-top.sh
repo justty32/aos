@@ -131,10 +131,12 @@ chk watch-default-no-match-quiet '^$' "$(cat "$W/watch.err")"
 # What a real acting pass writes over a state file from before these keys is read back; gone is no longer in the policy.
 echo '{"format": "watch.state/1", "procs": {"c1": {"fails": 0}, "gone": {"gave_up": true}}}' >"$W/pass/watch.json.state.json"
 aos req "$K" kernel exec --stopped --name gone --cwd "$W/work" "$H/src/fsm-text" >"$W/setup" 2>&1 || bad_setup exec-gone
-echo '{"format": "watch.policy/1", "procs": {"c1": {}}, "notify": {}, "timing": {"grace_sec": 60}}' >"$W/pass/watch.json"
+aos req "$K" kernel exec --stopped --name halted --cwd "$W/work" "$H/src/fsm-text" >"$W/setup" 2>&1 || bad_setup exec-halted
+echo '{"format": "watch.policy/1", "procs": {"c1": {}, "halted": {}}, "notify": {}, "timing": {"grace_sec": 60}}' >"$W/pass/watch.json"
 "$H/bin/aos-watch" "$K" "$W/pass/watch.json" --act >"$W/setup" 2>&1 || bad_setup watch-pass
 table=$("$H/bin/aos-top" --watch "$W/pass" "$R")
 chk watch-real-pass '^  c1 .* ok \([0-9]+[sm] ago\)$' "$table"
+chk watch-stopped-not-ok '^  halted .* left \([0-9]+[sm] ago\)$' "$table"
 chk watch-no-longer-listed '^  gone .* -$' "$table"
 
 silent=$(timeout 10 "$H/bin/aos-top" "$W/nope" 2>&1)

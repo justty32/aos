@@ -9,7 +9,9 @@ from datetime import datetime, timedelta, timezone
 from aos_path import HomeUnset, home_fold, home_unfold      # kept paths are written $AOS_HOME/<rest> ("Kept paths" in aos-spec/proc/portable)
 import kernold
 
-KEPT = ('kind', 'target', 'cwd', 'status', 'log', 'since', 'exit', 'ran', 'by', 'staging')      # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
+# left: processes of the run that ended were still alive on its root (nothing is started beside them, also after another cut)
+# log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
+KEPT = ('kind', 'target', 'cwd', 'status', 'log', 'since', 'exit', 'ran', 'by', 'clean', 'left', 'staging')
 PATHS = ('target', 'cwd')      # the kept keys that are paths: written $AOS_HOME/<rest> when they are under it, read back
 NS_KEYS = ('nsopt', 'ns')      # exec --ns files (kept with the proc); the list files of its last start (ls -j "ns")
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way

@@ -168,7 +168,7 @@ def watch_entries(given, top):
 
 def watch_word(entry):
     """What aos-watch last thought of the proc, the most pressing first."""
-    incident, fails, tries = entry.get('incident'), entry.get('fails'), entry.get('tries')
+    incident, fails, tries, verdict = (entry.get(k) for k in ('incident', 'fails', 'tries', 'verdict'))
     if entry.get('gave_up') is True:
         return 'gave_up'
     if isinstance(entry.get('pending'), dict):
@@ -177,11 +177,13 @@ def watch_word(entry):
         what = incident.get('what')
         if isinstance(what, str) and what.isprintable():
             return what
+    if isinstance(verdict, str) and verdict.isprintable() and verdict not in ('', 'ok', 'down'):
+        return verdict      # left: it is stopped, and the watchdog leaves it so
     if type(fails) is int and fails > 0:
         return f'{fails} failed probes'
     if isinstance(tries, dict) and type(tries.get('used')) is int and type(tries.get('max')) is int and tries['used'] > 0:
         return f'{tries["used"]}/{tries["max"]} tries'
-    return 'ok'
+    return 'down' if verdict == 'down' else 'ok'
 
 
 def watch_text(entry):
