@@ -46,3 +46,5 @@
 12-21 晚（家機，閒聊，第 751～767 段）：成本寫成 spec 型別（比大小、壓成數字、換算，收斂到錢與時間）；aos-C＝UTF-8 文字檔經可串聯的轉換器變成某版 aos spec 能 exec 的東西（aos-C26）；三個主打：使用者、token 等資源、自我成長；agent 的 top、看門狗、fork 進待辦，其餘分量排進 later。
 
 12-22（公司）：sol 代替 sonnet、opus 指揮；資源框架做到 spec/claim/，跟 rf-talk 談完同時、收拾、出錯、流程、新定義；Windows 樹長出沙盒 helpers 與 winhand，原生 eca 無畫面版做好；孤兒 proc、agy 插話、看門狗準備都交，明早換版。
+
+12-23（公司）：早上換版，樹收攏成 llms、peer 兩組，門牌改由服務自己掛；duet 定名、分擔重活與全套測試；他要 aos 給機制和預設、不要每次訂死，問他之前先分四類；中午下令停掉 aos-C 舊設計與不量化比對，改用 ~/repo/navbot 實作印證（kernel navbot、eca main 關進 namespace，2G、2 顆）；要 `aos call … eca open -a` 接得上關著的 eca，裁定經 agent 的 .sock 轉接；成本與上限他還沒細看，先不動；換版改明早。
