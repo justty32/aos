@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# This executable checks the ledger, "llm tokens" and the refused "llm usage" of an llm kernel, read-only; see tokens.md.
+# Every check is guarded by the probe `llm status`. The ledger ones pass when the object has no ledger yet.
+# Ledger: files are named YYYY-MM-DD (UTC); each line is JSON with t (of the file's date), from, preset, model, in, out, sec, rc.
+# llm tokens: each ledger day gives one 5-column line per (model, from) and a total line; a day with no ledger is a lone zero total;
+# no --day means today's UTC date. `llm usage` does not exist (2, English).
+# Not checked here: usage in a reply, one ledger line per call that reaches a model, appending only, the bad-lines line (see test/).
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+OK = 0
+FAIL = 1
+DAY = r'\d{4}-\d{2}-\d{2}'
+
+
+def llm(*words):
+    return subprocess.run(['aos', 'req', os.environ['AOS_OBJ'], 'llm', *words], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+
+def ledger():
+    return sorted(glob.glob(os.environ['AOS_OBJ'] + '/llm/ledger/*'))
+
+
+def is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def check_ledger():
+    for path in ledger():
+        day = os.path.basename(path)
+        assert re.fullmatch(DAY, day), day
+        with open(path, encoding='utf-8') as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                d = json.loads(line)
+                for key in ('t', 'from', 'preset', 'model', 'in', 'out', 'sec', 'rc'):
+                    assert key in d, key
+                assert re.fullmatch(DAY + r'T\d{2}:\d{2}:\d{2}Z', d['t']) and d['t'][:10] == day, d['t']
+                assert isinstance(d['from'], str) and d['from'] and ' ' not in d['from'] and '\t' not in d['from'], d['from']
+                assert d['preset'] is None or isinstance(d['preset'], str), d['preset']
+                assert isinstance(d['model'], str) and d['model'], d['model']
+                for key in ('in', 'out', 'rc'):
+                    assert d[key] is None or is_int(d[key]), key
+                assert isinstance(d['sec'], (int, float)) and d['sec'] >= 0, d['sec']
+
+
+def day_totals(path):
+    groups = {}
+    with open(path, encoding='utf-8') as stream:
+        for line in stream:
+            if line.strip():
+                d = json.loads(line)
+                count = groups.setdefault((d['model'], d['from']), [0, 0, 0])
+                count[0] += 1
+                count[1] += d['in'] or 0
+                count[2] += d['out'] or 0
+    return groups
+
+
+def check_day(path):
+    groups = day_totals(path)
+    got = llm('tokens', '--day', os.path.basename(path))
+    assert got.returncode == 0, got.stdout
+    rows = [line.split('\t') for line in got.stdout.splitlines()]
+    total = ['total', '-'] + [str(sum(c[i] for c in groups.values())) for i in (0, 1, 2)]
+    assert rows and rows[-1] == total, rows[-1:]
+    body = [r for r in rows[:-1] if not r[0].startswith('(')]
+    assert all(len(r) == 5 for r in body), body
+    assert {(r[0], r[1]): [int(r[2]), int(r[3]), int(r[4])] for r in body} == groups, body
+
+
+def check_totals():
+    days = [p for p in ledger() if re.fullmatch(DAY, os.path.basename(p))]
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(check_day, days))
+
+
+def today():
+    return datetime.now(timezone.utc).strftime('%Y-%m-%d')
+
+
+def check_no_day():
+    empty = llm('tokens', '--day', '2000-01-01')
+    assert empty.returncode == 0 and empty.stdout.rstrip('\n') == 'total\t-\t0\t0\t0', empty.stdout
+    before = today()
+    plain = llm('tokens').stdout.rstrip('\n')
+    if today() != before:
+        return
+    assert plain == llm('tokens', '--day', before).stdout.rstrip('\n'), plain
+    last = plain.split('\n')[-1].split('\t')
+    assert len(last) == 5 and last[:2] == ['total', '-'] and all(re.fullmatch(r'[0-9]+', x) for x in last[2:]), last
+
+
+def check_usage():
+    got = llm('usage')
+    assert got.returncode == 2 and not got.stderr, (got.returncode, got.stderr)
+    assert got.stdout.startswith(f'llm kernel {os.environ["AOS_OBJ"]}: '), got.stdout
+
+
+CHECKS = (('Ledger', check_ledger), ('llm tokens (totals)', check_totals),
+          ('llm tokens (no ledger day, no --day)', check_no_day), ('llm tokens (no "llm usage")', check_usage))
+
+
+def run(heading, fn):
+    try:
+        fn()
+    except Exception as exc:
+        print(f'{heading}: fail {" ".join(f"{type(exc).__name__}: {exc}".split())[:300]}', flush=True)
+        return False
+    print(f'{heading}: pass', flush=True)
+    return True
+
+
+def probe():
+    got = llm('status')
+    assert got.returncode == 0, got.returncode
+
+
+def main():
+    if not os.environ.get('AOS_OBJ') or not run('llm status', probe):
+        return FAIL
+    results = [run(heading, fn) for heading, fn in CHECKS]
+    return OK if all(results) else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

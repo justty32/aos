@@ -91,8 +91,25 @@ def projection():
     oldest.unlink()
     after = K.snapshots(str(root), 1767312001.5)[0]['epoch']
     check('deleting the oldest ledger day changes the epoch', True, lambda: after != before)
+    tokens = S.ops(SPEC / 'llm' / 'costs' / 'tokens')
+    gone = K.snapshots(str(root), 1767312001.5)[0]
     oldest.write_text(json.dumps(a) + '\n', encoding='utf-8')
-    check('adding an earlier ledger day keeps the epoch', after, lambda: K.snapshots(str(root), 1767312002.5)[0]['epoch'])
+    back = K.snapshots(str(root), 1767312002.5)[0]
+    check('adding an earlier ledger day changes the epoch', True, lambda: back['epoch'] != gone['epoch'])
+    check('no diff across the restore of an earlier day', None, S.diff, tokens.t, gone, back)
+    with (ledger / '2026-01-02').open('a', encoding='utf-8') as fh:
+        fh.write(json.dumps(b) + '\n')
+    later = K.snapshots(str(root), 1767312003.5)[0]
+    check('readings after the restore share one epoch', back['epoch'], lambda: later['epoch'])
+    want = {'format': TOKENS, 'from': back['at'], 'to': later['at'], 'value': value('fake', 1, 8, 9, 0)}
+    check('readings after the restore diff to the new line alone', want, S.diff, tokens.t, back, later)
+
+    root = W / 'no-day'
+    (root / 'ledger').mkdir(parents=True)
+    (root / 'ledger.epoch').write_text('feedface\n\n', encoding='utf-8')
+    (root / 'ledger' / '2026-01-01').write_text(json.dumps(a) + '\n', encoding='utf-8')
+    check('the first day under an empty recorded day keeps the token', 'feedface', lambda: K.snapshots(str(root), 1767312000.5)[0]['epoch'])
+    check('that first day is recorded', 'feedface\n2026-01-01\n', lambda: (root / 'ledger.epoch').read_text(encoding='utf-8'))
 
 
 def day_made_again():

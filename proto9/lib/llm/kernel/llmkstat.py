@@ -62,7 +62,9 @@ def day_begins(llm_dir, day):
 
 
 def epoch(llm_dir, oldest):
-    """Under the ledger lock, return the epoch for oldest day ('' for none) or raise OSError on I/O failure."""
+    """Under the ledger lock, return the epoch for oldest day ('' for none) or raise OSError on I/O failure.
+
+    A recorded day that is no longer the oldest (a later day, an earlier one, or none) renews it; with none recorded, the first day is recorded."""
     try:
         with open(os.path.join(llm_dir, EPOCH_FILE), encoding='utf-8') as fh:
             token = fh.readline().strip()
@@ -72,7 +74,7 @@ def epoch(llm_dir, oldest):
     except UnicodeError as e:
         raise OSError(f'{EPOCH_FILE} is not UTF-8') from e
     previous = recorded.strip()
-    if not token or (previous and (not oldest or oldest > previous)):
+    if not token or (previous and oldest != previous):
         return renew(llm_dir, oldest)
     if recorded != oldest + '\n':
         _write_epoch(llm_dir, token, oldest)

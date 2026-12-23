@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# This executable checks that refused calls stay out of an llm kernel's ledger and that "llm readings" answers; see tokens.md.
+# Every check is guarded by the probe `llm status`.
+# Ledger: calls L finds wrong (exit 2: unknown model, unknown flag, no model, bad stdin, bad agent) leave the ledger unchanged.
+# llm readings: bare readings exits 2 naming llm.tokens/v1 on kernel-prefixed stdout with no stderr; typed readings exits 0 with valid
+# snapshots in unique, sorted series order, allowing no lines when there is no ledger.
+from concurrent.futures import ThreadPoolExecutor
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+OK = 0
+FAIL = 1
+FORMAT = 'llm.tokens/v1'
+AT = r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z'
+EMPTY = '{"history": []}'
+
+
+def llm(*words, stdin=''):
+    return subprocess.run(['aos', 'req', os.environ['AOS_OBJ'], 'llm', *words], input=stdin, capture_output=True, text=True)
+
+
+def refused(got):
+    assert got.returncode == 2 and got.stdout.rstrip('\n') and not got.stderr, (got.returncode, got.stdout, got.stderr)
+    assert got.stdout.startswith(f'llm kernel {os.environ["AOS_OBJ"]}: '), got.stdout
+
+
+def ledger_lines():
+    data = b''
+    for path in sorted(glob.glob(os.environ['AOS_OBJ'] + '/llm/ledger/*')):
+        with open(path, 'rb') as stream:
+            data += stream.read()
+    return sum(1 for line in data.split(b'\n') if line)
+
+
+def check_wrong_calls():
+    before = ledger_lines()
+    model = llm('models').stdout.split('\n')[0].split('\t')[0]
+    calls = ((['--model', 'zz-no-such-model'], EMPTY), (['--model', 'zz', '--zz-flag'], EMPTY), ([], EMPTY),
+             (['--model', 'zz'], 'not json'), (['--model', model], '{"history": [], "agent": 123}'))
+    with ThreadPoolExecutor(len(calls)) as pool:
+        for got in pool.map(lambda c: llm('call', *c[0], stdin=c[1]), calls):
+            refused(got)
+    assert ledger_lines() == before, 'the ledger changed'
+
+
+def check_snapshot(line):
+    d = json.loads(line)
+    assert isinstance(d, dict) and d.get('format') == FORMAT, d
+    series = d.get('series')
+    assert isinstance(series, str), series
+    pair = json.loads(series)
+    assert isinstance(pair, list) and len(pair) == 2 and all(isinstance(x, str) for x in pair), pair
+    assert isinstance(d.get('epoch'), str) and d['epoch'], d
+    assert isinstance(d.get('at'), str) and re.fullmatch(AT, d['at']), d
+    value = d.get('value')
+    assert isinstance(value, dict) and isinstance(value.get('model'), str), value
+    for key in ('calls', 'unknown', 'in', 'out'):
+        assert type(value.get(key)) is int and value[key] >= 0, key
+    assert value['unknown'] <= value['calls'], value
+    return series
+
+
+def check_readings():
+    bare = llm('readings')
+    refused(bare)
+    assert FORMAT in bare.stdout.split(': ', 1)[1], bare.stdout
+    got = llm('readings', FORMAT)
+    assert got.returncode == 0, (got.returncode, got.stdout, got.stderr)
+    lines = got.stdout.removesuffix('\n').split('\n') if got.stdout else []
+    series = [check_snapshot(line) for line in lines]
+    assert series == sorted(set(series)), series
+
+
+CHECKS = (('Ledger (wrong calls)', check_wrong_calls), ('llm readings', check_readings))
+
+
+def run(heading, fn):
+    try:
+        fn()
+    except Exception as exc:
+        print(f'{heading}: fail {" ".join(f"{type(exc).__name__}: {exc}".split())[:300]}', flush=True)
+        return False
+    print(f'{heading}: pass', flush=True)
+    return True
+
+
+def probe():
+    got = llm('status')
+    assert got.returncode == 0, got.returncode
+
+
+def main():
+    if not os.environ.get('AOS_OBJ') or not run('llm status', probe):
+        return FAIL
+    results = [run(heading, fn) for heading, fn in CHECKS]
+    return OK if all(results) else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())
