@@ -151,7 +151,7 @@ Spec, a hook you can register: `spec/agent/compact/impl.md#/compact_auto`
 
 ## goal
 
-- Give X a goal it is reminded of until done:
+- Give X a goal it is reminded of until done (`--check <line>`: done once that exits 0):
   `aos req X agent goal set 'make the build pass'`
 - See the goal and its reminders:
   `aos req X agent goal`

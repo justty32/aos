@@ -13,4 +13,4 @@
 
 ## 模組
 
-- `agentgoal.py`：`agent goal set|clear|done|remind` 與 `agent goal` 的各呼叫（agent.Agent 的 mixin）；提醒次數預設 3（`agentbase.GOAL_NUDGES`）。
+- `agentgoal.py`：`agent goal set|clear|done|remind` 與 `agent goal` 的各呼叫（agent.Agent 的 mixin）；提醒次數預設 3（`agentbase.GOAL_NUDGES`）。`goal set --check` 的檢查也在這裡跑（`goal_check`，不持 agent 的鎖，最多 20 秒）。

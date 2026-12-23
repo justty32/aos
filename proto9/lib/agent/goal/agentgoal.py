@@ -1,7 +1,9 @@
 # agentgoal.py: the goal of a running agent (aos-spec/agent/goal): goal set/clear/done/remind and the "agent goal" calls; a mixin of agent.Agent.
 import json, os
 
+import aos_later
 import aos_lib as L
+from aos_wire import LineError, read_argv_line
 from agentbase import GOAL_HOOKS, GOAL_NUDGES, GOAL_TOOL, HOOK_TIMEOUT, read_text, reply
 
 
@@ -13,6 +15,24 @@ def same_prog(a, b):
 
 
 GOAL_DESC = 'Call this only when the current goal is reached. The goal: '      # then the goal's text: what the model reads for the tool goal_done
+
+CHECK_TIMEOUT = 20      # ours: seconds for the check of goal set --check; under the 30 s goal_done waits for goal done
+CHECK_SHOWN = 500       # characters of a failed check's output given back
+
+
+def check_words(line):
+    """The program of goal set --check, one line of text -> its words ("Programs to run later" in aos-spec/base/req; a target in
+    $AOS_HOME kept as $AOS_HOME/...: "Kept paths" in aos-spec/proc/portable). Raises UsageError."""
+    try:
+        words = read_argv_line(line.strip())
+    except LineError as e:
+        raise L.UsageError(f'agent goal set: --check cannot be split into words: {e}; no goal set') from None
+    if not words:
+        raise L.UsageError('agent goal set: --check is empty; no goal set')
+    words, bad = L.later_words('agent goal set --check', words, 'the agent runs it as a file (give an absolute path)')
+    if bad:
+        raise L.UsageError(f'{bad[1]}; no goal set')
+    return [L.home_fold(words[0])] + words[1:]
 
 
 class GoalMixin:
@@ -27,21 +47,60 @@ class GoalMixin:
         g = self.goal
         return '' if not g else (f'status: {g["status"]}\nreminders: {g["count"]}\nnudges: {g["nudges"]}\n'
                                  f'total: {g["total"]}\nmax: {g["max"] if g["max"] is not None else "none"}\n'
+                                 + (f'check: {aos_later.text(g["check"])}\n' if g.get('check') else '') +
                                  f'goal: {g["text"]}\n')
 
     def goal_emit(self, event):
         """goal_set / goal_done / goal_paused go out through emit ("The three goal events" in aos-spec/agent/goal); the content is the goal as JSON."""
+        self.emit(event, self.goal_json())
+
+    def goal_json(self):
+        """The current goal as JSON, in bytes: the content of the three events, and the stdin of a check."""
         with self.cv:
             g = dict(self.goal or {})
         data = {'agent': self.proc, 'status': g.get('status'), 'goal': g.get('text'), 'reminders': g.get('count'),
                 'nudges': g.get('nudges'), 'total': g.get('total'), 'max': g.get('max')}
-        self.emit(event, json.dumps(data, ensure_ascii=False).encode())
+        return json.dumps(data, ensure_ascii=False).encode()
 
-    def goal_set(self, text, nudges=GOAL_NUDGES, max_=None):
-        """A new goal ("goal set" in aos-spec/agent/goal); hangs one notify hook (done -> goal remind --tools K) and the goal_done tool,
-        whose description then holds the goal. A name someone else already has is left alone (not hung). nudges: -n N (in a row); max_: -m M (in all; None = no cap)."""
+    def goal_check(self, words):
+        """Run the goal's check ("goal set --check" in aos-spec/agent/goal), not under the lock -> None when it passed (exit 0), else the
+        English for why the goal is not done."""
+        ns = {}
+        try:
+            run = aos_later.replace(words)
+        except aos_later.CannotCall as e:
+            ns['why'] = str(e)
+        else:
+            rc, out = L.run_capture(run[0], run[1:], self.goal_json(), timeout=CHECK_TIMEOUT, env=self.tool_env(), procs=self.children,
+                                    cwd=self.cwd, nostart=ns)
+        if 'why' in ns:
+            return f'its check could not be called ({ns["why"]})'
+        return None if rc == 0 else f'its check did not pass (exit {rc}): {L.one_line(out, CHECK_SHOWN)}'
+
+    def goal_mark_done(self, force):
+        """goal done ("goal done and goal clear" in aos-spec/agent/goal): force skips the check -> (exit code, text)."""
         with self.cv:
-            self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges, 'total': 0, 'max': max_}
+            g = self.goal
+        if not g:
+            return 1, 'no goal'
+        why = self.goal_check(g['check']) if g.get('check') and g['status'] != 'done' and not force else None
+        if why:
+            return 1, f'the goal is not done: {why}'
+        with self.cv:
+            if self.goal is not g:
+                return 1, 'the goal was changed while its check ran; nothing marked'
+            changed, g['status'] = g['status'] != 'done', 'done'
+        if changed:
+            self.goal_emit('goal_done')
+        return 0, ''
+
+    def goal_set(self, text, nudges=GOAL_NUDGES, max_=None, check=None):
+        """A new goal ("goal set" in aos-spec/agent/goal); hangs one notify hook (done -> goal remind --tools K) and the goal_done tool,
+        whose description then holds the goal. A name someone else already has is left alone (not hung).
+        nudges: -n N (in a row); max_: -m M (in all; None = no cap); check: the words of --check."""
+        with self.cv:
+            self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges, 'total': 0, 'max': max_,
+                         **({'check': check} if check else {})}
             for ev, (name, target) in GOAL_HOOKS.items():
                 hs = self.hooks.setdefault(ev, {})
                 if name not in hs:
@@ -117,6 +176,7 @@ class GoalMixin:
             p = L.AP('agent goal set')
             p.add_argument('-n', '--nudges', type=int, default=GOAL_NUDGES)
             p.add_argument('-m', '--max', type=int)      # reminders in all; none = no cap
+            p.add_argument('--check', metavar='LINE')
             p.add_argument('text', nargs='*')
             a = L.parse_words(p, rest)     # flags among or after the words too, -- as say/ask
             if a.nudges < 1:
@@ -126,17 +186,12 @@ class GoalMixin:
             text = read_text(a.text, stdin)
             if not text.strip():
                 raise L.UsageError('agent goal set: empty goal')
-            self.goal_set(text, a.nudges, a.max)
+            self.goal_set(text, a.nudges, a.max, check_words(a.check) if a.check is not None else None)
             return 0
         if sub == 'done':
-            with self.cv:
-                if not self.goal:
-                    return reply(out, 1, 'no goal')
-                changed = self.goal['status'] != 'done'
-                self.goal['status'] = 'done'
-            if changed:
-                self.goal_emit('goal_done')
-            return 0
+            p = L.AP('agent goal done')
+            p.add_argument('--force', action='store_true')      # mark it done without the check
+            return reply(out, *self.goal_mark_done(p.parse_args(rest).force))
         if sub == 'clear':
             self.goal_clear()
             return 0
@@ -151,8 +206,8 @@ class GoalMixin:
 PLUG = {'name': 'goal', 'mixins': (GoalMixin,),     # this extension's plug (agent_plug.py)
         'calls': {('agent', 'goal'): 'h_goal'},
         'help': {'rows': {('agent',): ('tokens', [('goal', 'a goal it is reminded of until done: set, done, clear, remind')]),
-                          ('agent', 'goal'): (None, [('set [-n N] [-m M] <words>', 'the goal; -n reminders a round, -m in all'),
-                                                    ('done', 'mark the goal done'),
+                          ('agent', 'goal'): (None, [('set [-n N] [-m M] [--check LINE] <words>', 'the goal; -n reminders a round, -m in all; --check: a program that must exit 0'),
+                                                    ('done [--force]', 'mark the goal done, when its check passes; --force: without the check'),
                                                     ('clear', 'drop the goal'),
                                                     ('remind [--tools K]', 'remind the model of the goal now')])},
                  'here': {('agent', 'goal'): ('has_ext', 'goal')}},

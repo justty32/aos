@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# p-goal.sh: the goal extension on a running agent (fake llm): goal_done's description tells the goal from the first round on.
+# p-goal.sh: the goal extension on a running agent (fake llm): goal_done's description tells the goal from the first round on;
+# goal set --check decides goal done.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init goal "$1" "$2"
@@ -35,4 +36,33 @@ t someone-elses-tool-kept 0 mine '' desc
 goal clear
 t someone-elses-tool-stays 0 mine '' desc
 aos req "$X" agent tools rm goal_done
+
+# goal set --check: goal done runs it; only exit 0 marks the goal done, else what it printed goes back
+done_says() { local o rc; o=$(goal done "$@"); rc=$?; printf 'exit %s %s\n' "$rc" "$o"; state; }
+cat >"$W/check" <<'SH'; chmod +x "$W/check"
+#!/bin/sh
+grep -q '"goal": "write a.txt"' || { echo "stdin is not the goal"; exit 5; }
+[ -s "$1" ] || { echo "$1 is not there in $(basename "$PWD")"; exit 1; }
+[ -n "$AOS_AGENT_SELF" ] || { echo no agent; exit 1; }
+SH
+goal set --check "$W/check a.txt" write a.txt
+t check-shown 0 "check: $W/check a.txt" '' eval 'goal | grep ^check'
+t check-refuses 0 $'exit 1 error: the goal is not done: its check did not pass (exit 1): a.txt is not there in work\nactive' '' done_says
+# the model that calls goal_done reads it
+timeout 20 aos req "$X" agent ask -t 15 'use goal_done {}' >"$W/ask"
+t model-told 0 1 '' grep -c 'goal_done failed: .*a.txt is not there in work' "$W/ask"
+t still-active 0 active '' state
+echo hi >"$W/work/a.txt"
+t check-passes 0 $'exit 0 \ndone' '' done_says
+rm "$W/work/a.txt"; goal set --check "$W/check a.txt" write a.txt
+t force-skips 0 $'exit 0 \ndone' '' done_says --force
+goal set --check "$W/not-there" write a.txt
+t check-missing 0 $'exit 1 error: the goal is not done: its check could not be called\nactive' '' eval 'done_says | sed "s/called (.*/called/"'
+goal set kept
+t bad-check-sets-nothing 0 '2 2 2 goal: kept' '' eval 'r=; for c in "" "rel/check" "\"open"; do goal set --check "$c" new >/dev/null; r="$r$? "; done; echo "$r$(goal | tail -1)"'
+goal set --check "\$AOS_HOME/bin/aos stat ." 'saved'
+aos req "$R" kernel kill g >/dev/null; aos req "$R" kernel start g >/dev/null
+for i in $(seq 100); do aos req "$X" agent status >/dev/null 2>&1 && break; sleep 0.1; done
+t check-kept-over-restart 0 'check: $AOS_HOME/bin/aos stat .' '' eval 'goal | grep ^check'
+goal clear
 finish
