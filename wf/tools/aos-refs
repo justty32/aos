@@ -21,9 +21,8 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aos_refs_change as change      # noqa: E402
-from aos_refs_scan import CLASSES, HOME, Scan, under      # noqa: E402
+from aos_refs_scan import CLASSES, Scan, default_root, outside_places, srv_why, under      # noqa: E402
 
-PLACES = ('crontab:~/aos/watch:~/aos/peer:~/repo/aos:~/repo/aos-comp-wsl:~/repo/aos-private:~/repo/llm_proxy')
 ONE = ('--root', '--outside', '--to')
 MANY = ('--also', '--repo-history', '--only')
 FLAGS = ('--do', '--allow-stopped', '-j')
@@ -64,6 +63,8 @@ def arguments(argv):
     for name in ('AOS_REFS_ROOT', 'AOS_REFS_OUTSIDE', 'AOS_HOME'):
         if os.environ.get(name) == '':
             bad(f'${name} is set but empty: unset it for the default, or give it a value; nothing changed')
+    if srv_why():
+        bad(srv_why())
     if len(rest) != 1:
         bad('give one OLD path (see --help)')
     if not rest[0].startswith('/'):
@@ -81,26 +82,18 @@ def arguments(argv):
 def root_for(given, old):
     if given is not None:
         return os.path.abspath(os.path.expanduser(given))
-    root = os.environ.get('AOS_REFS_ROOT')
-    if not root:
-        root = os.path.join(HOME, 'aos', 'run', 'root')
-        if not os.path.isdir(os.path.join(root, 'kernel')):
-            root = os.path.dirname(root)
-    root = os.path.abspath(root)
+    root = default_root()
     if not under(old, root) and not under(old, os.path.realpath(root)) and '/kernel/procs/' in old:
         root = old.split('/kernel/procs/')[0] or '/'
     return root
 
 
 def places_for(o):
-    text = o['--outside']
-    if text is None:
-        text = os.environ.get('AOS_REFS_OUTSIDE', PLACES)
-    listed = [] if text == 'none' else text.split(':')
-    if '' in listed:
-        bad(f'an empty place in the list of outside places {json.dumps(text)}; nothing changed')
-    places = listed + o['--also']
-    return [p if p == 'crontab' else os.path.abspath(os.path.expanduser(p)) for p in places]
+    try:
+        places = outside_places(o['--outside'])
+    except ValueError as e:
+        bad(str(e))
+    return places + [p if p == 'crontab' else os.path.abspath(os.path.expanduser(p)) for p in o['--also']]
 
 
 def scan_tree(o, root, old, new):

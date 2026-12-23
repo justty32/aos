@@ -4,7 +4,7 @@ import os
 import sys
 import time
 
-from aos_refs_scan import aos_home, under, unfold
+from aos_refs_scan import aos_home, aos_srv, under, unfold
 
 sys.dont_write_bytecode = True
 
@@ -90,10 +90,11 @@ def set_llm(scan, holder, new, req):
 def set_link(h):
     path = h['link']
     folder = os.path.dirname(path)
-    if folder.endswith('/kernel/srv'):
-        kernel = os.path.dirname(os.path.dirname(folder))
+    place = aos_srv.place()
+    if folder.endswith('/' + place):
+        kernel = folder[:-len(place) - 1]
         if not under(os.path.normpath(h['abs']), kernel):
-            return False, f'a kernel/srv link may not leave its kernel {kernel}'
+            return False, f'a {place} link may not leave its kernel {kernel}'
     tmp = f'{path}.aos-refs-{os.getpid()}'
     try:
         os.symlink(h['new'], tmp)

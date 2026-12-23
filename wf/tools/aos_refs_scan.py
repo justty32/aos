@@ -1,4 +1,5 @@
 # aos_refs_scan.py: the finding half of aos-refs: every place in a tree, outside it and in /proc that names a proc's path.
+import importlib.util
 import json
 import os
 import re
@@ -9,8 +10,20 @@ import sys
 
 sys.dont_write_bytecode = True
 
+
+def _load_srv():
+    """aos_srv.py of the repo this file stands in: not the install's (it may lack it), and not through sys.path (it would shadow that)."""
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'proto9', 'lib', 'base', 'aos_srv.py')
+    spec = importlib.util.spec_from_file_location('aos_srv', os.path.normpath(path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+aos_srv = _load_srv()
 CLASSES = ('llm', 'link', 'hand', 'restart', 'via', 'content', 'unknown')
 BIG = 20 * 1024 * 1024
+PLACES = 'crontab:~/aos/watch:~/aos/peer:~/repo/aos:~/repo/aos-comp-wsl:~/repo/aos-private:~/repo/llm_proxy'
 HOME = os.path.expanduser('~')
 ID = r'A-Za-z0-9_.\-'      # the characters of a proc id
 END = r'(?!\.*[A-Za-z0-9_\-])'      # the id ends here: "sol" is not "sol2" nor "sol.x"; a full stop after it is no part of it
@@ -25,6 +38,35 @@ HAND_STORES = {'agent/timer/list.json': 'agent timer rm and add it again', 'llm/
 
 def note(text):
     print(f'aos-refs: note: {text}', file=sys.stderr)
+
+
+def srv_why():
+    """'' when $AOS_SRV can be used, else why not."""
+    try:
+        aos_srv.place()
+    except ValueError as e:
+        return f'{e}; nothing changed'
+    return ''
+
+
+def default_root():
+    """The tree when none is named: $AOS_REFS_ROOT, ~/aos/run/root when it has kernel/, else ~/aos/run."""
+    root = os.environ.get('AOS_REFS_ROOT')
+    if not root:
+        root = os.path.join(HOME, 'aos', 'run', 'root')
+        if not os.path.isdir(os.path.join(root, 'kernel')):
+            root = os.path.dirname(root)
+    return os.path.abspath(root)
+
+
+def outside_places(text=None):
+    """text (--outside), else $AOS_REFS_OUTSIDE, else PLACES -> the places; "none" is none; ValueError for an empty one."""
+    if text is None:
+        text = os.environ.get('AOS_REFS_OUTSIDE', PLACES)
+    listed = [] if text == 'none' else text.split(':')
+    if '' in listed:
+        raise ValueError(f'an empty place in the list of outside places {json.dumps(text)}; nothing changed')
+    return [p if p == 'crontab' else os.path.abspath(os.path.expanduser(p)) for p in listed]
 
 
 def under(path, top):
@@ -264,7 +306,7 @@ class Scan:
             return
         folder = os.path.dirname(path)
         holder, file = self.holder(path)
-        if folder.endswith('/kernel/srv'):
+        if folder.endswith('/' + aos_srv.place()):
             self.leading.append(path)
             self.add('link', 'yes', holder, file, '', f'link to {raw}', link=path, raw=raw, to=to)
         elif folder.endswith('/kernel/procs'):

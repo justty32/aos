@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+# aos-srv: lists, checks, makes and removes a kernel's fixed links K/<place>/<role> (kernel/srv), each leading to a proc under K.
+"""usage: aos-srv [--root K] ls
+       aos-srv [--root K] check [ROLE...]
+       aos-srv [--root K] [--allow-stopped] set ROLE PROC
+       aos-srv [--root K] rm ROLE
+  --root K          a kernel root (default $AOS_REFS_ROOT, ~/aos/run/root, ~/aos/run)
+  ls                role, link text, real path or "leads nowhere"; reads only
+  check             ok or bad for the named links, or all there are
+  set               make or repoint the link (relative text); PROC is an absolute path under K/kernel/procs/
+  --allow-stopped   set although PROC does not answer "state" or is not there
+  rm                remove the link, unless something still names it, in the tree, in a running process or in the
+                    outside places of aos-refs ($AOS_REFS_OUTSIDE, else its list) that are not git repos
+ROLE is a name of letters, digits, ".", "_" and "-". The folder is $AOS_SRV below K (default: proto9/lib/base/aos_srv.py).
+A value that is empty or starts with "-" is refused, never replaced by a default; so is an empty $AOS_REFS_*, $AOS_HOME.
+Exit: 0 done or all ok, 1 a link is bad or rm is refused, 2 bad use, nothing changed."""
+import json
+import os
+import re
+import shlex
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aos_refs_change as change      # noqa: E402
+from aos_refs_scan import Scan, aos_srv, default_root, outside_places, srv_why, under      # noqa: E402
+
+ROLE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
+COUNTS = {'ls': (0, 0), 'check': (0, None), 'set': (2, 2), 'rm': (1, 1)}      # how many words a command takes
+
+
+def bad(why):
+    print(f'aos-srv: error: {why}', file=sys.stderr)
+    sys.exit(2)
+
+
+def arguments(argv):
+    """-> (K or None, allow stopped, the command, its words)."""
+    root, allow, rest, i = None, False, [], 0
+    while i < len(argv):
+        a, eq, v = argv[i].partition('=') if argv[i].startswith('--') else (argv[i], '', '')
+        if a in ('-h', '--help'):
+            print(__doc__)
+            sys.exit(0)
+        if a == '--root':
+            if not eq:
+                i += 1
+                if i >= len(argv):
+                    bad('--root needs a value')
+                v = argv[i]
+            if not v or v.startswith('-'):
+                bad(f'--root needs a value: it got {json.dumps(v)}; nothing changed')
+            root = v
+        elif a == '--allow-stopped' and not eq:
+            allow = True
+        elif argv[i].startswith('-'):
+            bad(f'unknown option {argv[i]}')
+        else:
+            rest.append(argv[i])
+        i += 1
+    for name in ('AOS_REFS_ROOT', 'AOS_REFS_OUTSIDE', 'AOS_HOME'):
+        if os.environ.get(name) == '':
+            bad(f'${name} is set but empty: unset it for the default, or give it a value; nothing changed')
+    if srv_why():
+        bad(srv_why())
+    try:
+        outside_places()
+    except ValueError as e:
+        bad(str(e))
+    if not rest or rest[0] not in COUNTS:
+        bad('give ls, check, set or rm (see --help)')
+    cmd, words = rest[0], rest[1:]
+    low, high = COUNTS[cmd]
+    if len(words) < low or (high is not None and len(words) > high):
+        bad(f'wrong number of words for {cmd} (see --help)')
+    if allow and cmd != 'set':
+        bad('--allow-stopped goes with set only')
+    for role in words[:1] if cmd == 'set' else words:
+        if not ROLE.fullmatch(role):
+            bad(f'not a role name: {json.dumps(role)}; nothing changed')
+    return root, allow, cmd, words
+
+
+class Links:
+    def __init__(self, k):
+        self.k = k
+        self.place = aos_srv.place()
+        self.folder = os.path.join(k, self.place)
+        self.procs = os.path.join(k, 'kernel', 'procs')
+        self.real_procs = os.path.join(os.path.realpath(k), 'kernel', 'procs')
+
+    def path(self, role):
+        return os.path.join(self.folder, role)
+
+    def names(self):
+        try:
+            return sorted(n for n in os.listdir(self.folder) if not n.startswith('.'))
+        except FileNotFoundError:
+            return []
+        except OSError as e:
+            bad(f'cannot read {self.folder}: {e.strerror}')
+
+    def below_procs(self, path):
+        return any(path != top and under(path, top) for top in (self.procs, self.real_procs))
+
+    def bent(self):
+        """'' or why a relative text in the links folder would be read from another place than it is written for."""
+        if os.path.realpath(self.folder) == os.path.join(os.path.realpath(self.k), self.place):
+            return ''
+        return f'{self.folder} is, or lies behind, a symbolic link'
+
+    def command(self, *words):
+        return shlex.join([os.path.abspath(__file__), '--root', self.k, *words])
+
+    def why_bad(self, role):
+        """'' when the link of this role is good, else what is wrong with it."""
+        link = self.path(role)
+        if not os.path.lexists(link):
+            return f'missing; make it: {self.command("set", role)} <the proc\'s path>'
+        if not os.path.islink(link):
+            return 'not a link'
+        if self.bent():
+            return self.bent()
+        raw = os.readlink(link)
+        if os.path.isabs(raw):
+            return f'absolute link text {raw}'
+        if not self.below_procs(os.path.normpath(os.path.join(self.folder, raw))):
+            return f'link text {raw} leaves {self.procs}'
+        real = os.path.realpath(link)
+        if real == self.real_procs or not under(real, self.real_procs):
+            return f'leads out of {self.procs}, to {real}'
+        if not os.path.isdir(link):
+            return f'leads nowhere: {raw}'
+        why = change.answers_state(link)
+        return f'does not answer "state" ({why})' if why else ''
+
+    def ls(self):
+        found = [n for n in self.names() if os.path.islink(self.path(n))]
+        for n in found:
+            link = self.path(n)
+            print('\t'.join([n, os.readlink(link), os.path.realpath(link) if os.path.isdir(link) else 'leads nowhere']))
+        if not found:
+            print(f'aos-srv: no links in {self.folder}', file=sys.stderr)
+        return 0
+
+    def check(self, roles):
+        roles = roles or self.names()
+        if not roles:
+            print(f'aos-srv: no links in {self.folder}; make one: {self.command("set")} ROLE PROC', file=sys.stderr)
+            return 1
+        wrong = 0
+        for role in roles:
+            why = self.why_bad(role)
+            wrong += bool(why)
+            print('\t'.join(['bad', role, why] if why else ['ok', role, os.path.realpath(self.path(role))]))
+        return 1 if wrong else 0
+
+    def text_for(self, proc):
+        """The relative link text that leads to proc (a normal path below procs)."""
+        top = self.procs if under(proc, self.procs) else self.real_procs
+        return os.path.relpath(os.path.join('kernel', 'procs', os.path.relpath(proc, top)), self.place)
+
+    def undo(self, role, old):
+        """The command that gives the link back its text old (None: there was no link)."""
+        if old is None:
+            return self.command('rm', role)
+        to = os.path.normpath(os.path.join(self.folder, old))
+        if self.bent() or not self.below_procs(to) or self.text_for(to) != old or not under(os.path.realpath(to), self.real_procs):
+            return shlex.join(['ln', '-sfn', '--', old, self.path(role)])      # a text "set" would not write
+        allow = ['--allow-stopped'] if not os.path.isdir(to) or change.answers_state(to) else []
+        return self.command(*allow, 'set', role, to)
+
+    def set(self, role, given, allow):
+        link, proc = self.path(role), os.path.normpath(given)
+        if not os.path.isabs(given):
+            bad(f'PROC is not an absolute path: {given}')
+        if any(f'/{self.place}/' in p + '/' for p in (given, proc)):
+            bad(f'PROC goes through {self.place}: give the real path; nothing changed')
+        if not self.below_procs(proc):
+            bad(f'PROC is not under {self.procs}/: {proc}; nothing changed')
+        real = os.path.realpath(given)
+        if real == self.real_procs or not under(real, self.real_procs):
+            bad(f'PROC leads out of {self.procs}, to {real}; nothing changed')
+        if os.path.lexists(proc) and not os.path.isdir(proc):
+            bad(f'PROC is not a folder: {proc}; nothing changed')
+        if os.path.lexists(link) and not os.path.islink(link):
+            bad(f'{link} is there and is not a link; nothing changed')
+        if self.bent():
+            bad(f'{self.bent()}; nothing changed')
+        if not allow:
+            if not os.path.isdir(proc):
+                bad(f'no proc at {proc}; nothing changed')
+            why = change.answers_state(proc)
+            if why:
+                bad(f'PROC does not answer "state" ({why}); start it or give --allow-stopped; nothing changed')
+        text = self.text_for(proc)
+        old = os.readlink(link) if os.path.islink(link) else None
+        if old == text:
+            print(f'{link} is already -> {text}; nothing changed')
+            return 0
+        undo = self.undo(role, old)
+        tmp = f'{link}.aos-srv-{os.getpid()}'
+        try:
+            os.makedirs(self.folder, exist_ok=True)
+            os.symlink(text, tmp)
+            os.replace(tmp, link)
+        except OSError as e:
+            bad(f'cannot make {link}: {e.strerror}; nothing changed')
+        finally:
+            if os.path.islink(tmp):
+                os.unlink(tmp)
+        print(f'set {link} -> {text}')
+        print(f'undo: {undo}')
+        return 0
+
+    def way_back(self, role, top):
+        """How to turn the llm lines that name the link back to the proc."""
+        link = self.path(role)
+        if not os.path.isdir(link):      # aos-refs takes no target that is not there
+            print(f'it leads nowhere: first repoint it: {self.command("set", role)} <the proc\'s path>')
+            return
+        refs = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'aos-refs')
+        print(f'turn them back first: {shlex.join([refs, "--root", top, link, "--to", os.path.realpath(link), "--do"])}')
+
+    def rm(self, role):
+        link = self.path(role)
+        if not os.path.islink(link):
+            bad(f'no link at {link}; nothing changed')
+        top = self.k.split('/kernel/procs/')[0]      # the whole tree: a line above K may name a sub-kernel's link
+        places = [p for p in outside_places() if not os.path.exists(os.path.join(p, '.git'))]      # a doc there is no user
+        scan = Scan(top, link, places, ['thinking/', 'proto8/'])
+        hits = [h for h in scan.run() if h['cls'] not in ('via', 'content')]
+        if hits:
+            print(f'aos-srv: {link} is kept: {len(hits)} thing(s) still name it', file=sys.stderr)
+            for h in hits[:10]:
+                print('\t'.join([h['cls'], h['holder'], f'{h["file"]}#{h["key"]}', h['detail']]))
+            if any(h['cls'] == 'llm' for h in hits):
+                self.way_back(role, top)
+            return 1
+        undo = self.undo(role, os.readlink(link))
+        os.unlink(link)
+        print(f'removed {link}')
+        print(f'undo: {undo}')
+        return 0
+
+
+def main():
+    root, allow, cmd, words = arguments(sys.argv[1:])
+    k = os.path.abspath(os.path.expanduser(root)) if root is not None else default_root()
+    if not os.path.isdir(os.path.join(k, 'kernel')):
+        bad(f'no kernel at {k} (no kernel/ folder in it); nothing changed')
+    links = Links(k)
+    try:
+        if cmd == 'ls':
+            sys.exit(links.ls())
+        if cmd == 'check':
+            sys.exit(links.check(words))
+        if cmd == 'set':
+            sys.exit(links.set(words[0], words[1], allow))
+        sys.exit(links.rm(words[0]))
+    except ImportError as e:
+        bad(f'{e}; nothing changed')
+
+
+if __name__ == '__main__':
+    main()
