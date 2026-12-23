@@ -17,3 +17,4 @@
 | [review-1223](review-1223/README.md) | review-1223：把 12-23 交的程式重新審一遍（沒看過的人來看）：找到 30 個問題，修了 23 個；最重的是忘了給名字的 `aos-kernel --log`、`aos-boot --log --help` 仍會起 kernel（後者起的是活樹的根），和看門狗寫不了狀態檔時會無限重起。 |
 | [tree-tools-1223](tree-tools-1223/README.md) | tree-tools-1223：整理活樹的兩支工具做好了：`aos-refs` 查誰寫著一個 proc 的舊路徑並改掉 llm 行與連結，`aos-mv` 一行把 proc 搬到別的 kernel 或改名；計畫裡沒跑過的 `--staging` 順序跑過了，成立。 |
 | [csv-trial-1223](csv-trial-1223/README.md) | CSV 小試驗：把「叫 agent 做事」包成一個普通 Python 函數，用最便宜的模型（luna）跑四份小 CSV，看得到成功率、錯在哪幾列、花多少，改一處再跑就有前後對照；已經能自己跑。 |
+| [blueprint-trial-1223](blueprint-trial-1223/README.md) | blueprint-trial-1223：用藍圖在暫存樹建一隊臨時節點、讓最便宜的真模型（luna）做一件真的小任務、再拆掉，整條走得通：7 次呼叫、23 秒做完，四句引文都是原文，拆得乾淨。 |

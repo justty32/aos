@@ -50,11 +50,12 @@
       "他 12-20 約 13:45：「點子清單能派就派，剩下都按推薦，portable就用檢查。」",
       "他 12-21 選項框核准兩個名字：讀參數用 var('name')、destroy 對不在的印 not there（照 4bfb9fc81 已做的）。"
     ],
-    "next": "blueprint-cli、blueprint-tree 已登記進 test/run（test-reg-1222）；換版後可試建一隊臨時節點、做一件真任務、拆掉（token-cost-1219 小步走第 3 步）。",
+    "next": "真模型試跑過了（blueprint-trial-1223，token-cost-1219 小步走第 3 步做完）：建、做事、拆都成立，luna 7 次呼叫、23 秒。剩那份 README「不順手的地方」裡藍圖工具的四點（等一隊做完、再建時說信沒再寄、信的內文印太長、每次重給 --var），和在全新電腦走一次；都不急。",
     "see": [
       "[blueprint-gaps-1221](../thinking/2026-12/21/blueprint-gaps-1221/README.md)",
       "[template-portable-1217](../thinking/2026-12/17/template-portable-1217/README.md)",
-      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)"
+      "[ideas-plan-1220](../thinking/2026-12/20/ideas-plan-1220/README.md)",
+      "[blueprint-trial-1223](../thinking/2026-12/23/blueprint-trial-1223/README.md)"
     ],
     "since": "2026-12-20"
   },
