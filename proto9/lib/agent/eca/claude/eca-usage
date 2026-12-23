@@ -117,6 +117,8 @@ def main(argv):
         return fail(2, str(e).split('\n')[0])
     if not a.t > 0:
         return fail(2, f'-t wants seconds > 0, not {a.t:g}')
+    if not a.x:      # abspath('') is the current folder
+        return fail(2, 'X is empty; give the root of a running eca')
     x = os.path.abspath(a.x)
     rc, st = peek(x)
     if rc:

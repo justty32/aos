@@ -83,6 +83,7 @@ for c in "no-X:" "t-abc:-t abc X" "t-zero:-t 0 X" "t-neg:-t -1 X" "unknown-flag:
   chk "usage-$n-one-line" '^1$' "$(printf '%s\n' "$err" | wc -l)"
   chk "usage-$n-stdout-empty" '^$' "$(cat "$W/usage.out")"
 done
+chk usage-empty-x '^2 0 1$' "$(cd "$W" && aos-eca-usage '' 2>"$W/usage.err" >"$W/usage.out"; echo "$? $(wc -c <"$W/usage.out") $(grep -c '^error: .*X is empty' "$W/usage.err")")"
 chk usage-help-rc '^0$' "$(aos-eca-usage -h >/dev/null 2>&1; echo $?)"
 chk usage-help-stdout 'usage:' "$(aos-eca-usage --help 2>/dev/null)"
 # (f) aos-shutdown warns on stderr about a webchat that is busy (W/webchat/status), stops anyway, exit as before
