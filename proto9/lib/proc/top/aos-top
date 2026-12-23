@@ -23,6 +23,8 @@ GOAL_CHARS = 40
 HEADERS = ('ID', 'STATUS', 'AGENT', 'WAITS', 'GOAL', 'HELD', 'IN', 'OUT')
 USAGE = 'aos-top [-j] [-d DEPTH] [-q] [--attention U] [--watch FILE] [<kernel>]'
 WATCH_FORMAT = 'watch.state/1'
+# Where -q looks for the eca kernel, relative to <kernel>, in order.
+ECA_KERNEL_PLACES = ('kernel/procs/llms/kernel/procs/eca-kernel', 'kernel/procs/eca-kernel')
 
 
 def args(argv):
@@ -30,7 +32,7 @@ def args(argv):
     p.add_argument('-h', '--help', action='store_true', help='show this help')
     p.add_argument('-j', action='store_true', help='print one JSON object per proc')
     p.add_argument('-d', metavar='DEPTH', type=int, help='maximum depth (0 lists only the top kernel\'s procs)')
-    p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue')
+    p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue, at <kernel>/{}, else at <kernel>/{}'.format(*ECA_KERNEL_PLACES))
     p.add_argument('--attention', metavar='U', help='also read the open attention items at U')
     p.add_argument('--watch', metavar='FILE', help='also show what aos-watch keeps in its state FILE about the kernel\'s own procs')
     p.add_argument('kernel', nargs='?', help='kernel endpoint (default: $AOS_KERNEL or ~/aos/run/root)')
@@ -43,8 +45,12 @@ def args(argv):
 
 
 def queue_waits(kernel, rows):
-    endpoint = os.path.join(kernel, 'kernel', 'procs', 'eca-kernel')
-    if not any(r['path'] == endpoint for r in rows) and not os.path.isdir(endpoint):
+    for place in ECA_KERNEL_PLACES:
+        endpoint = os.path.join(kernel, place)
+        if any(r['path'] == endpoint for r in rows) or os.path.isdir(endpoint):
+            break
+    else:
+        print(f'! {kernel}: -q found no eca-kernel at {" or ".join(ECA_KERNEL_PLACES)}', file=sys.stderr)
         return set()
     try:
         rc, text = aos_req.capture(endpoint, ['eca-kernel', 'queue'], timeout=WAIT)
