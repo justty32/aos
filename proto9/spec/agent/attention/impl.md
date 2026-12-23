@@ -44,14 +44,18 @@ Every string meant for the user is in the standard's `words` and `marks`; none i
 
 | Words | Does |
 |---|---|
-| `me ls [--more]`, `me ls <id>` | `attention next --via terminal`, laid out; or one item again |
-| `me answer ...`, `me drop <id>`, `me later <id>` | The same calls of attention, with `--via terminal` |
+| `me ls [--more]`, `me ls <id>` | `attention next --via terminal`, laid out; or one item again. Options are printed as boxes (`[ ] a ...`) and the last line says which key to give. Rounds of `outside` are one more line: how many, their ids, how to answer one |
+| `me answer ...`, `me drop <id> [why]`, `me later <id>` | The same calls of attention, `answer` with `--via terminal` |
+| `me mode [ack \| park]` | What a spoken question gets on this node: `ack` a fixed line at once, `park` it is held for the user. No word: says which. Changes `--mode` in the node's `agent llm` line and nothing else in it; when the llm is not `human-llm`, changes nothing and exits 1 |
 | `me afk [note]`, `me back [note]` (`bak`) | Set user-state |
 | `me leave [HH:MM \| clear]` | Sets when the user will shut down and leave today; `clear` empties it (`none` is the same), no word shows it. Not attention's: runs the butler's `leave_set` (lib/agent/butler) for U's butler (`conf.json` `butler`, else the proc `butler` under U); with `butler` `null`, says so and exits 1 |
 | `me mail send ...` | `agent mail send` with the confirm text around the words |
 | anything else | passed on as `aos req <node> agent ...` |
 
-On a node without attention, `me ls` lists the butler's unread notes from the mailbox instead. `hu afk|back|bak` sets user-state as well.
+- An id is an item's (`u<n>`) or a spoken message's (`m<n>`). For `m<n>`, `me` asks `attention get`; when no open item has that message still waiting, or the node carries no attention, it works on the human desk itself (`human-llm` in aos-spec/llm/impl). A round takes one answer by either way: the first.
+- A dropped spoken round tells its asker only `cancelled`; `me` says so when a reason was given.
+- On a node without attention, `me ls` lists the parked rounds and then the new letters. It moves nothing.
+- A node that cannot be asked is reported as that, never as "nothing is waiting".
 
 ## The sweep
 

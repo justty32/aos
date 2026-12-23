@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # humandesk.py: the desk of "human-llm --mode park" (X/human-desk), where a parked round gets its one answer or is dropped: module and program.
 # "human-llm" in aos-spec/llm/impl. hu and attention both answer through here, so the first answer wins: answer/<key> is made
-# only when it is not there. As a program (hu runs it): humandesk.py <root> answer <id> <text...> | cancel <id>; exit 0, 1 refused, 2 usage.
+# only when it is not there. For me (waiting, answer_at, cancel_at) and, as a program (hu runs it):
+# humandesk.py <root> answer <id> <text...> | cancel <id>; exit 0, 1 refused, 2 usage.
+import json
 import os
 import re
 import subprocess
@@ -94,9 +96,66 @@ def agent(root, *argv):
 
 
 def parked(root):
-    """-> the ids of each parked round, from "agent status"; [] when it cannot be asked."""
+    """-> (the ids of each parked round, from "agent status", None), or (None, why it could not be asked)."""
     rc, out = agent(root, 'status')
-    return [] if rc else [ids.split() for ids in re.findall(r'^parked: ([^(]*) \(', out, re.M)]
+    if rc:
+        return None, out.removeprefix('error: ') or f'exit {rc}'
+    return [ids.split() for ids in re.findall(r'^parked: ([^(]*) \(', out, re.M)], None
+
+
+def entry(desk, ids):
+    """The round of the ids still parked, its words and speakers from its desk entry: waiting, or in done/ while it is rerun."""
+    said, at = {}, None
+    for sub in ('pending', 'done'):
+        key = next((k for k in (find(desk, sub, '.json', i) for i in ids) if k), None)
+        if key:
+            try:
+                with open(os.path.join(desk, sub, key + '.json'), encoding='utf-8') as fh:
+                    doc = json.load(fh)
+                said, at = {str(m.get('id')): m for m in doc['round']}, doc.get('at')
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):      # gone or unreadable: listed without words
+                pass
+            break
+    rows = [{'id': i, 'text': str(said.get(i, {}).get('text') or ''), 'from': said.get(i, {}).get('from')} for i in ids]
+    return {'ids': ids, 'round': rows, 'at': at}
+
+
+def waiting(root):
+    """-> (the parked rounds, None), or (None, why the agent could not be asked). Nothing is moved."""
+    rounds, why = parked(root)
+    if rounds is None:
+        return None, why
+    return [entry(os.path.join(root, 'human-desk'), ids) for ids in rounds], None
+
+
+def look(root, mid):
+    """-> (desk, the ids of the parked round with mid or None, the key of its waiting entry or None, why it could not be asked)."""
+    desk = os.path.join(root, 'human-desk')
+    rounds, why = parked(root)
+    live = next((ids for ids in rounds or () if mid in ids), None)      # one message dropped since it was parked: the key is shorter
+    return desk, live, pending(desk, mid), why
+
+
+def answer_at(root, mid, text):
+    """Answer the round with message mid -> (0, ''), or (rc, why); rc is ANSWERED when it has its answer already."""
+    desk, live, key, why = look(root, mid)
+    if why:      # not the same as not parked: done/ says nothing about a round that may be
+        return 1, why
+    if not live and find(desk, 'done', '', mid):      # a parked round can be answered, whatever done/ holds
+        return ANSWERED, f'round {find(desk, "done", "", mid)} is already answered'
+    if not (on_desk(desk, mid) if live else key):
+        return 1, f'no round with {mid} on the desk ({desk}/pending)'
+    return answer(desk, '+'.join(live) if live else key, text, lambda first: agent(root, 'ctl', 'retry', first))
+
+
+def cancel_at(root, mid):
+    """Drop the round with message mid -> (0, '') or (rc, why). No entry: still asked of the agent, which drops it or says why not."""
+    desk, live, key, why = look(root, mid)
+    if why:
+        return 1, why
+    # not listed as parked (put back by retry): the named one first, some of the others may be gone already
+    others = [] if live or not key else [i for i in key.split('+') if i != mid]
+    return drop(desk, live or [mid], lambda i: agent(root, 'ctl', 'cancel', i), others)
 
 
 def main(argv):
@@ -104,19 +163,7 @@ def main(argv):
     if not (word == 'answer' and len(argv) > 3 or word == 'cancel' and len(argv) == 3):
         print('error: usage: humandesk.py <root> answer <id> <text...> | cancel <id>')
         return 2
-    root, mid, desk = argv[0], argv[2], os.path.join(argv[0], 'human-desk')
-    live = next((ids for ids in parked(root) if mid in ids), None)      # one message dropped since it was parked: the key is shorter
-    key = pending(desk, mid)
-    if word == 'cancel':      # no entry: still asked of the agent, which drops it or says why not
-        # not listed as parked (put back by retry): the named one first, some of the others may be gone already
-        others = [] if live or not key else [i for i in key.split('+') if i != mid]
-        rc, why = drop(desk, live or [mid], lambda i: agent(root, 'ctl', 'cancel', i), others)
-    elif not live and find(desk, 'done', '', mid):      # a parked round can be answered, whatever done/ holds
-        rc, why = 1, f'round {find(desk, "done", "", mid)} is already answered'
-    elif not (on_desk(desk, mid) if live else key):
-        rc, why = 1, f'no round with {mid} on the desk ({desk}/pending)'
-    else:
-        rc, why = answer(desk, '+'.join(live) if live else key, ' '.join(argv[3:]), lambda first: agent(root, 'ctl', 'retry', first))
+    rc, why = cancel_at(argv[0], argv[2]) if word == 'cancel' else answer_at(argv[0], argv[2], ' '.join(argv[3:]))
     if rc:
         print(f'error: hu {word}: {why.removeprefix("error: ")}')
     return 1 if rc else 0

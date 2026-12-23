@@ -26,7 +26,25 @@
   "later": "{id} 放回隊伍了。",
   "afk": "記下了：你離開了（afk）。{note}",
   "back": "記下了：你回來了（back）。{note}",
-  "line": "待你 {asks}（急 {high}）",
-  "no_attention": "這個節點沒帶 attention；下面是執事篩過、你還沒看的條子："
+  "how_pick": "挑一個：me answer {id} {first}（或 {others}；打你自己的話也可以）",
+  "outside": "另外還有 {n} 個當面問在等你，沒排進上面：{ids}（有人直接問這個節點，正等你回話）。看一個：me ls <號碼>；回：me answer <號碼> <你的話>",
+  "no_round": "現在沒有當面問在等你（有人直接問這個節點、等著回話，才算）。",
+  "mail_new": "新信：",
+  "no_words": "（它問的話不在這個節點的桌上）",
+  "not_asked": "問不到這個節點：{why}",
+  "no_such": "{id}：沒有這個號碼的當面問在等你。",
+  "no_text": "{id}：你沒寫要回什麼；寫在號碼後面。",
+  "answered_already": "{id} 已經回過了，不能再回一次。要更正就寄信。",
+  "answered_held": "{id} 已經回過了，不能再回一次：以第一次的回答為準。它如果還在等，me ctl retry {mid} 會把那次回答送過去；要更正就寄信。",
+  "not_dropped": "{id} 沒拿掉：{why}",
+  "reason_not_sent": "你寫的話沒有轉過去：當面問的那邊只會知道「取消了」。",
+  "not_queued": "{id} 沒排在隊伍裡；它照樣在等你。",
+  "mode_ack": "ack：有人直接問這個節點，馬上回它一句固定的話，說明這不是回答。已經擱著的題照樣等你。",
+  "mode_park": "park：當面問（有人直接問這個節點、等著回話）會先擱著，等你回。",
+  "mode_other": "這個節點的 llm 那行寫的模式「{mode}」不存在；設一個：me mode ack 或 me mode park。",
+  "mode_model": "回答這個節點的是模型（{program}），不是你；什麼都沒改。",
+  "mode_none": "這個節點沒設 llm；什麼都沒改。",
+  "mode_usage": "「me mode」後面寫 ack 或 park；什麼都不寫是看現在的模式。",
+  "line": "待你 {asks}（急 {high}）"
  }
 }

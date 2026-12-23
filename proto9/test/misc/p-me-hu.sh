@@ -46,7 +46,17 @@ open='^(queued|shown) None$'
 st() { field "$1" 'd["state"]+" "+str((d.get("answer") or {}).get("text"))'; }
 
 hu mode park >/dev/null || die mode-park x
+M=$(h agent ask -t 10 --from "$BP" "asked before attention" | tail -1); await_parked "$M"
 out=$(h ext add attention) || die ext-add "$out"
+out=$(me ls); U=$(item_of "$M")
+chk I-import-ls "^${U:-none} .*asked before attention" "$out"
+h ext rm attention >/dev/null; h ext add attention >/dev/null
+chk I-import-once '^1$' "$(h attention ls | grep -c 'asked before attention')"
+h attention rm "$U"; out=$(me ls)
+chk I-outside "^Also waiting, not in the queue above: 1 spoken question.*$M" "$out"
+out=$(me answer "$M" 40); rc=$?
+chk I-outside-answer "^0 answered $M\.;40\$" "$rc $out;$(listen "$M")"
+clean
 
 # D1 letters: the asker is gone
 u=$(ask "$NOBODY" gone1)
@@ -184,4 +194,87 @@ print('bad', sum(1 for p in kids if os.waitpid(p, 0)[1]))
 PY
 )
 chk D7-userstate '^bad 0$' "$out"
+
+# me takes m<n> (a message of a spoken round) on a node with attention
+park m-answer; out=$(me answer "$M" 51); rc=$?
+chk M-answer "^0 answered $M\.\$" "$rc $out"
+chk M-answer-arrives '^51$' "$(listen "$M")"
+out=$(me answer "$M" 52); rc=$?
+chk M-answer-again '^1 .*already answered.*cannot be answered again.*letter' "$rc $out"
+clean
+park m-show; chk M-show "^$U " "$(me ls "$M")"
+chk M-later "^$M is back in the queue" "$(me later "$M")"
+out=$(me drop "$M" not now); rc=$?
+chk M-drop "^0 dropped $M\..*Your words were not passed on" "$rc $(printf '%s' "$out" | tr '\n' ' ')"
+chk M-drop-state '^dropped None$' "$(st "$U")"
+chk M-drop-arrives 'cancelled' "$(listen "$M")"
+clean
+two cut; h agent ctl cancel "$A" >/dev/null
+out=$(me drop "$A"); rc=$?
+chk M-cancelled-drop "^1 $A was not dropped" "$rc $out"
+chk M-cancelled-other-kept "^parked: .*\b$B\b" "$(h agent status)"
+chk M-cancelled-item-open "$open" "$(st "$U")"
+clean; rm -f "$DESK"/pending/*.json
+
+# node b carries no attention: me works on its desk
+b() { timeout 30 aos req "$BP" "$@" </dev/null 2>&1; }
+meb() { timeout 30 "$H/lib/agent/attention/me" -x "$BP" "$@" </dev/null 2>&1; }
+bwait() { for i in $(seq 100); do b agent status | grep -q "^parked: .*\b$1\b" && return; sleep 0.1; done; }
+bpark() { A=$(timeout 30 aos req "$BP" agent ask -t 10 --from "$HP" "$1" </dev/null 2>&1 | tail -1); bwait "$A"; }
+blisten() { timeout 10 aos req "$BP" agent listen "$1" </dev/null 2>&1; }
+chk N-mode-park '^park: a spoken question' "$(meb mode park)"
+chk N-mode-shown '^park:' "$(meb mode)"
+bpark 'plain question'; out=$(meb ls)
+chk N-ls "^$A .*plain question" "$out"
+chk N-ls-how "me answer $A <words>" "$out"
+chk N-ls-one "^$A .*plain question" "$(meb ls "$A")"
+chk N-later "$A is not in the queue" "$(meb later "$A")"
+out=$(meb answer "$A" 53); rc=$?
+chk N-answer "^0 answered $A\.\$" "$rc $out"
+chk N-answer-arrives '^53$' "$(blisten "$A")"
+out=$(meb answer "$A" 54); rc=$?
+chk N-answer-again '^1 .*already answered' "$rc $out"
+bpark 'to drop'; out=$(meb drop "$A" because); rc=$?
+chk N-drop "^0 dropped $A\..*Your words were not passed on" "$rc $(printf '%s' "$out" | tr '\n' ' ')"
+chk N-drop-arrives 'cancelled' "$(blisten "$A")"
+chk N-ls-none 'No spoken question is waiting' "$(meb ls)"
+b agent ctl pause -t 10 >/dev/null
+A=$(b agent say first | tail -1); B=$(b agent say second | tail -1)
+b agent ctl resume >/dev/null; bwait "$B"
+b agent ctl cancel "$A" >/dev/null
+out=$(meb drop "$A"); rc=$?
+chk N-cancelled-drop "^1 $A was not dropped" "$rc $out"
+chk N-cancelled-other-kept "^parked: .*\b$B\b" "$(b agent status)"
+chk N-other-drop "^dropped $B\." "$(meb drop "$B")"
+
+# me mode keeps the rest of the line; only human-llm is changed
+b agent llm set "$H/lib/llm/human-llm" --desk "$W/my desk" --mode park >/dev/null
+chk N-mode-set '^ack:' "$(meb mode ack)"
+chk N-mode-kept 'human-llm --mode ack --desk ".*/my desk"$' "$(b agent llm)"
+chk N-mode-now '^ack:' "$(meb mode)"
+b agent llm set /bin/true x >/dev/null
+out=$(meb mode park); rc=$?
+chk N-mode-model '^1 a model answers this node' "$rc $out"
+chk N-mode-unchanged '^/bin/true x$' "$(b agent llm)"
+
+# options are boxes to tick; rounds outside the queue are one line, never with "nothing is waiting"
+g=$(ask "$BP" boxes); chk B-boxes '\[ \] a A' "$(me ls "$g")"
+out=$(timeout 30 python3 -I - "$H/lib/agent/attention" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+import attention_show as show, attention_std
+std = attention_std.shipped()
+ask = {'id': 'u2', 'type': 'ask', 'doc': {'title': 't', 'options': [{'key': k, 'text': k} for k in 'abc']}}
+print(show.batch({'items': [ask]}, std))
+print(show.batch({'outside': [['m4', 'm5'], ['m7']]}, std))
+PY
+)
+chk B-how-pick 'pick one: me answer u2 a \(or b, c; your own words work too\)' "$out"
+chk B-outside 'not in the queue above: 2 spoken question\(s\), m4 m7 ' "$out"
+chk B-outside-not-empty '^0$' "$(printf '%s' "$out" | grep -c 'Nothing is waiting')"
+
+timeout 30 aos req "$R" kernel kill b </dev/null >/dev/null 2>&1
+out=$(meb ls); rc=$?
+chk N-stopped-rc '^[1-9]' "$rc"
+chk N-stopped-says '^0$' "$(printf '%s' "$out" | grep -Ec 'No spoken question|Nothing is waiting')"
 finish

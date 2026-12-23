@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-# me: what the user types on the node they are behind: me ls | answer | drop | later | afk | back | bak | leave; other words go on to "agent".
+# me: what the user types on the node they are behind: me ls | answer | drop | later | mode | afk | back | bak | leave; other words go to "agent".
 """aos-me: the user's short words for their own node ($AOS_AGENT_SELF, or aos-me -x <root> ...).
 
   aos-me ls [--more] | aos-me ls <id>   the next batch waiting for you (attention next --via terminal); or one again
+                                        <id> may be m<n>: a spoken question (someone asked this node and waits)
   aos-me answer <id> <words>            answer one; aos-me answer --recommended <id>... ; aos-me answer --all
   aos-me drop <id> [why] | later <id>   "do not ask me this"; or put it back in the queue
+  aos-me mode [ack | park]              spoken questions: ack answers each at once with a fixed "not an answer"
+                                        line, park holds it for you; no word: show the mode
   aos-me afk [note] | back [note]       say you are away, or back (bak = back); the note is kept as you wrote it
   aos-me mail send ...                  as "agent mail send", with the fixed confirm text put around your words
   aos-me leave [HH:MM | clear]          when you will shut down and leave today, set by you; the ports sail five
@@ -12,7 +15,7 @@
   aos-me <anything else>                passed on: aos req <your node> agent <the words>
 
 What is printed for you is in the words of your node's standard (attention/standard.json); a node that carries no
-attention lists the butler's notes for "aos-me ls" instead."""
+attention lists the spoken questions held for you, then new letters, for "aos-me ls"."""
 import json
 import os
 import re
@@ -25,13 +28,18 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
 sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402
+from aos_wire import LineError, read_argv_line  # noqa: E402
 import attention_show as show  # noqa: E402
 import attention_std as stdlib  # noqa: E402
 from attention_store import read_json  # noqa: E402
+import humandesk  # noqa: E402
 import userstate  # noqa: E402
 
 AOS = aos_path.AOS_BIN
 UNDELIVERED = re.compile(r'error: attention (?:answer|drop): (\S+) not delivered: (.*); it is still waiting(?:; (.*))?$')
+ALREADY = re.compile(r'error: attention answer: (\S+?)(?: not delivered)?: (?:that spoken round was already answered|round \S+ is already answered)')
+MID = re.compile(r'm\d+$')      # a message of a spoken round
+NO_ITEM = 'attention get: no item '
 
 
 def req(root, argv, data=None):
@@ -46,16 +54,80 @@ def standard(root):
         return stdlib.shipped()
 
 
+def say(std, key, **kw):
+    print(stdlib.word(std, key, **kw))
+
+
+def no_attention(rc, text):
+    return rc == 2 and 'unknown call "attention' in text
+
+
+def lookup(root, mid):
+    """The open item in whose round message mid is still waiting -> (item, None); (None, None): none, or a node with no
+    attention, so the desk is where to go; (None, what was printed): the node could not be asked."""
+    rc, text = req(root, ['attention', 'get', '-j', mid])
+    if rc == 0:
+        return json.loads(text), None
+    if no_attention(rc, text) or rc == 1 and NO_ITEM in text:
+        return None, None
+    return None, text
+
+
+def desk_item(r, std):
+    """A parked round laid out as an item."""
+    many = len(r['round']) > 1
+    text = '\n'.join(f'{m["id"]}: {m["text"]}' if many else m['text'] for m in r['round'])
+    title = r['round'][0]['text'].split('\n')[0][:60]
+    doc = {'title': title or stdlib.word(std, 'no_words'), 'text': text if many or text != title else ''}
+    return {'id': r['ids'][0], 'type': 'ask', 'kind': 'open', 'from': r['round'][0]['from'], 'doc': doc}
+
+
+def ls_round(root, mid, std):
+    rounds, why = humandesk.waiting(root)
+    if rounds is None:
+        say(std, 'not_asked', why=why)
+        return 1
+    r = next((r for r in rounds if mid in r['ids']), None)
+    if not r:
+        say(std, 'no_such', id=mid)
+        return 1
+    print('\n'.join(show.one(desk_item(r, std), std)))
+    return 0
+
+
+def ls_desk(root, std):
+    """me ls on a node with no attention: the spoken questions held, then the new letters."""
+    rounds, why = humandesk.waiting(root)
+    if rounds is None:
+        say(std, 'not_asked', why=why)
+        return 1
+    for r in rounds:
+        print('\n'.join(show.one(desk_item(r, std), std)) + '\n')
+    if rounds:
+        say(std, 'how', id=rounds[0]['ids'][0])
+    else:
+        say(std, 'no_round')
+    rc, text = req(root, ['agent', 'mail', 'ls', '--new'])
+    if text.strip():
+        say(std, 'mail_new')
+        sys.stdout.write(text)
+    return rc
+
+
 def ls(root, rest):
     std = standard(root)
     if rest and not rest[0].startswith('-'):      # me ls <id>: one item again, as it was shown
         rc, text = req(root, ['attention', 'get', '-j', rest[0]])
-        sys.stdout.write('\n'.join(show.one(json.loads(text), std)) + '\n' if rc == 0 else text)
+        if rc == 0:
+            print('\n'.join(show.one(json.loads(text), std)))
+        elif MID.match(rest[0]) and (no_attention(rc, text) or rc == 1 and NO_ITEM in text):
+            return ls_round(root, rest[0], std)
+        else:
+            sys.stdout.write(text)
         return rc
     rc, text = req(root, ['attention', 'next', '--via', 'terminal', '-j'] + rest)
-    if rc == 2 and 'unknown call "attention' in text:      # no attention on this node: the butler's notes, as before
-        print(stdlib.word(std, 'no_attention'))
-        return os.spawnv(os.P_WAIT, AOS, [AOS, 'req', root, 'agent', 'mail', 'ls', '--new', '--topic', 'butler'])
+    if no_attention(rc, text):
+        return ls_desk(root, std)
     if rc != 0:
         sys.stdout.write(text)
         return rc
@@ -66,26 +138,166 @@ def ls(root, rest):
 UNSURE = re.compile(r'error: attention (?:answer|drop): (\S+) may have arrived: (.*); it is still in the queue, check before answering again$')
 
 
-def tell(std, text):
-    """What attention printed, the lines meant for the user in the standard's words."""
+def already(std, iid, why):
+    """The refusal of a second answer; why carries "agent ctl retry <mid>" when the round may still be parked."""
+    held = re.search(r'"agent ctl retry (\S+?)"', why)
+    if held:
+        say(std, 'answered_held', id=iid, mid=held[1])
+    else:
+        say(std, 'answered_already', id=iid)
+
+
+def tell(std, text, typed=None):
+    """What attention printed, the lines meant for the user in the standard's words; typed: {item id: what the user typed}."""
+    name = (typed or {}).get
     for line in text.splitlines():
-        lost, maybe = UNDELIVERED.match(line), UNSURE.match(line)
-        if maybe:
-            print(stdlib.word(std, 'unsure_sent', id=maybe[1], why=maybe[2]))
+        lost, maybe, done = UNDELIVERED.match(line), UNSURE.match(line), ALREADY.match(line)
+        if done:
+            already(std, name(done[1], done[1]), line)
+        elif maybe:
+            say(std, 'unsure_sent', id=name(maybe[1], maybe[1]), why=maybe[2])
         elif lost:
-            print(stdlib.word(std, 'undelivered', id=lost[1], why=lost[2]) + (f'\n{lost[3]}' if lost[3] else ''))
+            print(stdlib.word(std, 'undelivered', id=name(lost[1], lost[1]), why=lost[2]) + (f'\n{lost[3]}' if lost[3] else ''))
         elif line.startswith('answered '):
-            print(stdlib.word(std, 'answered', id=line.split()[1].rstrip(':')))
+            iid = line.split()[1].rstrip(':')
+            say(std, 'answered', id=name(iid, iid))
         else:
             print(line)
 
 
+def desk_answer(root, mid, text):
+    std = standard(root)
+    if not text:
+        say(std, 'no_text', id=mid)
+        return 2
+    rc, why = humandesk.answer_at(root, mid, text)
+    if not rc:
+        say(std, 'answered', id=mid)
+    elif rc == humandesk.ANSWERED:
+        already(std, mid, why)
+    else:
+        say(std, 'undelivered', id=mid, why=why.removeprefix('error: '))
+    return 1 if rc else 0
+
+
 def answer(root, rest):
     words = [w for w in rest if not w.startswith('-')]      # an id alone: the words are on stdin (a long answer, a pasted one)
-    data = sys.stdin.buffer.read() if len(words) == 1 and not set(rest) & {'--recommended', '--all'} and not sys.stdin.isatty() else b''
+    batch = set(rest) & {'--recommended', '--all'}
+    data = sys.stdin.buffer.read() if len(words) == 1 and not batch and not sys.stdin.isatty() else b''
+    typed = {}
+    if words and MID.match(words[0]) and not batch:
+        it, failed = lookup(root, words[0])
+        if failed:
+            sys.stdout.write(failed)
+            return 1
+        i = rest.index(words[0])
+        if not it:
+            return desk_answer(root, words[0], ' '.join(rest[i + 1:]) or data.decode('utf-8', 'replace').strip())
+        typed, rest = {it['id']: words[0]}, rest[:i] + [it['id']] + rest[i + 1:]
     rc, text = req(root, ['attention', 'answer', '--via', 'terminal'] + rest, data)
-    tell(standard(root), text)
+    tell(standard(root), text, typed)
     return rc
+
+
+def desk_drop(root, mid, reason):
+    std = standard(root)
+    rc, why = humandesk.cancel_at(root, mid)
+    if rc:
+        say(std, 'not_dropped', id=mid, why=why.removeprefix('error: '))
+        return 1
+    say(std, 'dropped', id=mid)
+    if reason:
+        say(std, 'reason_not_sent')
+    return 0
+
+
+def drop(root, rest):
+    mid = rest[0] if rest and MID.match(rest[0]) else None
+    it, sent, typed = None, rest, {}
+    if mid or len(rest) > 1:      # the item: for m<n> its id; with words given, to know whether it is a spoken round
+        it, failed = lookup(root, rest[0])
+        if mid and failed:
+            sys.stdout.write(failed)
+            return 1
+        if mid and not it:
+            return desk_drop(root, mid, rest[1:])
+        if mid:
+            sent, typed = [it['id']] + rest[1:], {it['id']: mid}
+    rc, text = req(root, ['attention', 'drop'] + sent)
+    std = standard(root)
+    if rc or not rest:
+        tell(std, text, typed)
+        return rc
+    say(std, 'dropped_untold' if ': nobody was told: ' in text else 'dropped', id=rest[0])
+    if len(rest) > 1 and it and (it.get('src') or {}).get('kind') == 'talk':
+        say(std, 'reason_not_sent')
+    return 0
+
+
+def later(root, rest):
+    i = next((i for i, w in enumerate(rest) if MID.match(w) and rest[i - 1:i] != ['--until']), None)
+    typed, sent, std = {}, rest, standard(root)
+    if i is not None:
+        mid = rest[i]
+        it, failed = lookup(root, mid)
+        if failed:
+            sys.stdout.write(failed)
+            return 1
+        if not it:      # nothing to put back: it waits as long as it is parked
+            rounds, why = humandesk.waiting(root)
+            if rounds is None:
+                say(std, 'not_asked', why=why)
+                return 1
+            held = any(mid in r['ids'] for r in rounds)
+            say(std, 'not_queued' if held else 'no_such', id=mid)
+            return 0 if held else 1
+        typed, sent = {it['id']: mid}, rest[:i] + [it['id']] + rest[i + 1:]
+    rc, text = req(root, ['attention', 'later'] + sent)
+    if rc == 0 and rest:
+        say(std, 'later', id=rest[0])
+    else:
+        tell(std, text, typed)
+    return rc
+
+
+def mode(root, rest):
+    """me mode [ack|park]: the --mode of the human-llm line of this node; every other word of the line is kept."""
+    std = standard(root)
+    if rest not in ([], ['ack'], ['park']):
+        say(std, 'mode_usage')
+        return 2
+    rc, text = req(root, ['agent', 'llm'])
+    if rc:
+        sys.stdout.write(text)
+        return rc
+    try:
+        words = read_argv_line(text.strip())
+    except LineError as e:
+        print(f'me mode: {e}')
+        return 1
+    if not words or os.path.basename(words[0]) != 'human-llm':
+        say(std, 'mode_model' if words else 'mode_none', program=os.path.basename(words[0]) if words else '')
+        return 1
+    if not rest:
+        i = words.index('--mode') if '--mode' in words else len(words)
+        now = words[i + 1] if i + 1 < len(words) else 'ack'
+        known = now in ('ack', 'park')
+        say(std, f'mode_{now}' if known else 'mode_other', mode=now)
+        return 0 if known else 1
+    kept, skip = [], False
+    for w in words[1:]:
+        if skip and not w.startswith('-'):
+            skip = False
+            continue
+        skip = w == '--mode'
+        if not skip and not w.startswith('--mode='):
+            kept.append(w)
+    rc, text = req(root, ['agent', 'llm', 'set', words[0], '--mode', rest[0]] + kept)
+    if rc:
+        sys.stdout.write(text)
+        return rc
+    say(std, f'mode_{rest[0]}')
+    return 0
 
 
 def state(root, what, rest):
@@ -139,14 +351,8 @@ def main(argv):
         return ls(root, rest)
     if w == 'answer':
         return answer(root, rest)
-    if w in ('drop', 'later'):
-        rc, text = req(root, ['attention', w] + rest)
-        if rc == 0 and rest:
-            key = 'later' if w == 'later' else 'dropped_untold' if ': nobody was told: ' in text else 'dropped'
-            print(stdlib.word(standard(root), key, id=rest[0]))
-        else:
-            tell(standard(root), text)
-        return rc
+    if w in ('drop', 'later', 'mode'):
+        return {'drop': drop, 'later': later, 'mode': mode}[w](root, rest)
     if w in ('afk', 'back', 'bak'):
         return state(root, w, rest)
     if argv[:2] == ['mail', 'send']:
