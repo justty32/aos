@@ -83,16 +83,18 @@ def running_under(old):
 
 
 def busy_agents(old):
-    """-> (agent folder, first word of its status) of every busy or stopping one."""
+    """-> (agent folder, first word of its status, its "background:" line or '') of every one busy, stopping or with that line."""
     out = []
     for d in running_under(old):
         try:
-            with open(os.path.join(d, 'agent', 'status'), encoding='utf-8') as fh:
-                first = fh.readline().strip()
+            with open(os.path.join(d, 'agent', 'status'), encoding='utf-8', errors='replace') as fh:
+                lines = fh.read().split('\n')
         except OSError:
             continue
-        if first in ('busy', 'stopping'):
-            out.append((d, first))
+        # a CLI that stays leaves line 1 idle or paused, and moving the agent would end its background work
+        first, back = lines[0].strip(), next((x for x in lines[1:] if x.startswith('background:')), '')
+        if first in ('busy', 'stopping') or back:
+            out.append((d, first, back))
     return out
 
 
@@ -219,8 +221,12 @@ def check_running(c, e, bad):
         end = time.time() + c.args.wait
         while busy_agents(c.old) and time.time() < end:
             time.sleep(0.5)
-        for d, first in busy_agents(c.old):
+        for d, first, back in busy_agents(c.old):
             todo = 'wait, or --wait SEC'
+            if first not in ('busy', 'stopping'):
+                bad.append((f'{d} has background work, a move would end it: "{back[:200]}"',
+                            f'{todo}; or end that work on purpose: aos req {d} eca close'))
+                continue
             if first == 'busy':
                 todo += f'; if mail never leaves it a gap: aos req {d} agent ctl pause -t 600, then aos-mv again (aos-mv -h: "paused")'
             bad.append((f'in a round: {d} is {first}', todo))

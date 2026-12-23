@@ -10,6 +10,7 @@ paused: an agent that gets mail without end may never be free for --wait. "aos r
 lets the running step end and starts no new round; mail is still taken, and the moved agent starts not paused.
 A "round:" line in "agent status" then means paused inside a round: the move stops that round ("agent ctl retry"
 at NEW runs it again). No move after all: "agent ctl resume".
+background: an agent whose status has a "background:" line is refused too (--wait waits; "aos req X eca close" ends the work).
 Exit: 0 moved and nothing left, 1 something left or failed (the last line says which), 2 refused, nothing changed."""
 import argparse
 import json

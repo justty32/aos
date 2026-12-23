@@ -28,6 +28,33 @@ if command -v tmux >/dev/null; then
   refused screen 'a screen is open' M --stop "$P/v" "$N/v2"
   tmux -L "$sn" kill-server
 fi
+# Background work: a fsm-text agent has none, so its status file gets the line by hand (rewritten only when the status changes).
+new_agent "$R" bgw
+st=$P/bgw/agent/status
+line="background: only background work left since 2000-01-01T00:00:00Z: 1 (shell $(printf 'x%.0s' $(seq 300))TAIL)"
+echo "$line" >>"$st"
+refused background 'bgw has background work.*"background: only .*xxx.*--wait SEC.*aos req .*/bgw eca close' M --stop "$P/bgw" "$N/bgw"
+refused background-waited 'bgw has background work' M --stop --wait 2 "$P/bgw" "$N/bgw"
+chk background-cut '^0$' "$(M --stop "$P/bgw" "$N/bgw" | grep -c TAIL)"
+chk background-still-idle '^idle background: ' "$(head -1 "$st") $(grep '^background:' "$st")"
+A "$P/bgw" agent ctl pause -t 600 >/dev/null || die pause-bgw failed
+for i in $(seq 100); do [ "$(head -1 "$st")" = paused ] && break; sleep 0.1; done
+grep -q '^background:' "$st" || echo "$line" >>"$st"
+refused background-paused 'bgw has background work' M --stop "$P/bgw" "$N/bgw"
+sed -i '/^background:/d' "$st"
+chk background-gone '^0$' "$(M --stop --dry "$P/bgw" "$N/bgw" >/dev/null; echo $?)"
+A "$P/bgw" agent ctl resume >/dev/null
+for i in $(seq 100); do [ "$(head -1 "$st")" = idle ] && break; sleep 0.1; done
+echo "$line" >>"$st"
+{ sleep 3; sed -i '/^background:/d' "$st"; } &
+t0=$SECONDS
+out=$(M --stop --wait 60 "$P/bgw" "$N/bgw"); rc=$?
+chk background-wait-exit '^0$' "$rc"
+[ "$rc" = 0 ] || printf '%s\n' "$out" | sed 's/^/  | /'
+chk background-wait-waited '^yes$' "$([ $((SECONDS - t0)) -ge 2 ] && [ $((SECONDS - t0)) -lt 50 ] && echo yes)"
+wait $!
+chk background-wait-moved '^gone there$' "$(has "$P/bgw") $(has "$N/bgw")"
+
 new_agent "$R" wt      # --wait lets the round end, then moves
 A "$P/wt" agent say slow 3 >/dev/null || die say-wt failed
 for i in $(seq 100); do A "$P/wt" agent status | grep -q '^busy' && break; sleep 0.1; done
