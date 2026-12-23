@@ -10,11 +10,12 @@ import kernexec
 import kernold
 import kernreg
 import kernrename
+import kernsrv
 
 USAGE = ('usage: kernel exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [<target>] | '
          'kill [--if-since <since>] <id> | '
          'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
-         'procs <id> <argv...> | rename <id> <new id>')
+         'procs <id> <argv...> | rename <id> <new id> | srv <id> <role> | srv --rm <id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
 HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [<target>]',
          'start a target as a new proc and print its proc id', [
@@ -35,6 +36,8 @@ HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>]
         ('wake <id>', 'start a sleeping proc again'),
         ('procs <id> <argv...>', 'send the words after <proc id> to that proc as a request'),
         ('rename <id> <new id>', 'give a stopped or sleeping proc a new proc id'),
+        ('srv <id> <role>', 'give a proc a role: the link kernel/srv/<role> of the top kernel is up while it runs', [
+            ('--rm <id>', 'take the role and its link away')]),
         L.HELP_ROW]
 
 
@@ -56,6 +59,8 @@ def ls_json(i, e):
             d[x] = e[x] if x != 'ns' or isinstance(e[x], list) else [e[x]]
     if e.get('env'):
         d['env'] = sorted(e['env'])
+    if e.get('srv'):
+        d['srv'] = e['srv']
     if e['kind'] == 'exec':
         if e.get('staging'):
             d['staging'] = True
@@ -183,6 +188,8 @@ class KernelCalls:
             return rc
         if sub == 'rename':
             return kernrename.rename(self, rest, out)
+        if sub == 'srv':
+            return kernsrv.call(self, rest, out)
         raise L.unknown_word(sub, HELP, 'kernel')
 
     def c_start(self, i, e, out, expected=None):
@@ -318,6 +325,11 @@ class KernelCalls:
             return self.fail(out, f'{i} was not deleted: still alive under its root {path}: {what}; {change}. '
                                   f'To end them: "kernel start {i}", then "kernel kill {i}" (a kernel there takes back '
                                   f'its own), then "kernel rm --kill {i}" again')
+        why = kernsrv.leave(self, self.procs[i], path)
+        if why:
+            if stopped:
+                self.save()
+            return self.fail(out, f'{i} was not deleted: {why}; {"stopped, but nothing deleted" if stopped else "nothing changed"}')
         try:
             shutil.rmtree(path)
         except OSError as exc:

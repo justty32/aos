@@ -136,4 +136,4 @@ An added proc follows "add and rm" and "An added instance is a link": only the l
 
 ## Fixed links are in X/kernel/srv
 
-`X/kernel/srv` is an optional folder of symbolic links, one for each proc under X that many others call; the link's name is the role (`X/kernel/srv/eca-kernel`). A name there is not a proc id.
+`X/kernel/srv` is an optional folder of symbolic links, one for each proc under X that many others call; the link's name is the role (`X/kernel/srv/eca-kernel`). A name there is not a proc id. The link of a proc's role is the kernel's: branch [srv.md](srv.md).

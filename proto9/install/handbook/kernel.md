@@ -119,6 +119,16 @@ Spec: `spec/proc/kernel/main.md#/procs`
 Mind: a running one must be stopped or put to sleep first.
 Spec: `spec/proc/kernel/rename.md#/rename`
 
+## srv
+
+- Give proc `<id>` its role, so others call it at `kernel/srv/<role>` of the top root:
+  `aos req K kernel srv <id> <role>`
+- Take the role back:
+  `aos req K kernel srv --rm <id>`
+
+Mind: the link is there only while the proc runs.
+Spec: `spec/proc/kernel/srv.md#/srv`
+
 ## ext add kernel
 
 - Be a kernel yourself:

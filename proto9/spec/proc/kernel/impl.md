@@ -37,6 +37,10 @@ To find what is still alive under an instance, the kernel uses the same process 
 
 When the registry list is not JSON, not an object, or an entry lacks `kind`, `target`, `cwd`, or `status` or has the wrong type, the kernel exits 1 with one `error:` line and leaves the file as it is. This line and the lock's are printed before the output goes to the log or `/dev/null`, so whoever started it sees them.
 
+## srv
+
+The accepted roles are `ROLES` in `proto9/lib/base/aos_srv.py`: `eca-kernel`, `api-proxy`, `api-local`. The top kernel looks for links to remove once as it starts and then every 2 seconds. Kernels of one tree take `flock` on the folder `T/kernel` to change a link or a role, waiting at most 1 second.
+
 ## Inherited env is dropped
 
 When a kernel starts, it drops `AOS_AGENT_SELF`, `AOS_PROC_SELF`, `AOS_HOOK_EVENT`, and `AOS_KERNEL` from the env it inherited; its targets get only the `AOS_PROC_SELF` and `AOS_KERNEL` it sets.

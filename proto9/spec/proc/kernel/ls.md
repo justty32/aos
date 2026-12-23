@@ -38,6 +38,7 @@ Keys of `-j`:
 | `"cwd"` | Given by `--cwd` | Only if present |
 | `"log"` | The name given by `--log` | Only if present |
 | `"env"` | The variable names given by `--env`, as an array of strings sorted by name; no values | Only if present |
+| `"srv"` | The role given by `srv` ([srv.md](srv.md)) | Only if present |
 | `"since"` | UTC time when the current status began | Exec procs, when recorded |
 | `"pid"` | Process id (integer) | Running exec procs, when recorded |
 | `"exit"` | Exit code or signal name | Stopped or sleeping exec procs, when recorded |

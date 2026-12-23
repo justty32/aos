@@ -8,6 +8,7 @@ import aos_lib as L
 import kernexec
 import kernold
 import kernreg
+import kernsrv
 
 USAGE = 'usage: kernel rename <id> <new id>'
 
@@ -47,6 +48,9 @@ def rename(k, argv, out):
                 return k.fail(out, f'kernel rename: something under {old} is still alive ({alive}): not renamed while it '
                                    'runs on the old root (it did not end cleanly, or a kernel there was cut off and what it '
                                    'started still runs); stop that first. Nothing was changed')
+        why = kernsrv.leave(k, e, old)
+        if why:
+            return k.fail(out, f'kernel rename: {why}; nothing was changed')
         try:
             kernreg.journal(k, i, new)
         except OSError as x:
