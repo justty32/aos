@@ -3,8 +3,13 @@
 import errno, os, signal, sys, threading, time
 
 sys.dont_write_bytecode = True     # nothing written next to the program
-sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-import ctl, fuselow, rules, tree
+_P = os.path.dirname(os.path.realpath(__file__))
+for _B in ('../base', '../../lib/base'):      # installed lib/p9ft/ -> lib/base; in the repo tool/p9ft/ -> proto9/lib/base
+    if os.path.isfile(os.path.join(_P, _B, 'aos_srv.py')):
+        sys.path.insert(0, os.path.join(_P, _B))
+        break
+sys.path.insert(0, _P)
+import aos_srv, ctl, fuselow, rules, tree
 
 USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P2,P3=X,..]... [--cache S] MOUNTPOINT
   Mounts a read-only tree of the aos kernel K (default ~/aos/run/root) on MOUNTPOINT (an empty folder) and serves it
@@ -19,6 +24,8 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
   Fits interface N (any name: agent, kernel, eca, webchat, ..), nothing called: registered first -- N is in the
   "ext" list of X/meta.json (the register, "The list in the instance" in aos-spec/base/ext); else by the folder -- kernel: X/kernel/procs is a folder,
   any other N: X/N is a folder. A name no proc fits is logged as a warning (probably a typo).
+  At the top of the tree (of each top folder): @srv, when K/kernel/srv is a folder ($AOS_SRV renames both): the
+  fixed links, as links @real -> K/kernel/srv and NAME -> K/kernel/srv/NAME.
   A proc left out does not show; the procs under it are lifted up to its place (one whose name is taken there
   becomes NAME@P, P the proc it was lifted out of). A link back up to a folder on the way is not shown (no loops).
   In every node folder: the child procs; @state, a read-only copy of its state file; .sock -> its socket; and
@@ -130,6 +137,11 @@ def main(argv):
         print(f'error: the kernel root {root} is not a folder')
         return 2
     try:
+        place = aos_srv.place()
+    except ValueError as e:
+        print(f'error: {e}')
+        return 2
+    try:
         os.stat(mnt)
     except OSError as e:
         if e.errno == errno.ENOTCONN:
@@ -147,7 +159,7 @@ def main(argv):
         print('error: the mount point and the kernel root must not be inside each other')
         return 2
     flat = views[0][0] if len(views) == 1 else None      # one view: the mount point is its tree (no top folders)
-    t = tree.Tree(root, views, mnt, have, nohave, ttl, log, flat)     # before mounting: realpath(mnt) after it would wait on ourselves
+    t = tree.Tree(root, views, mnt, have, nohave, ttl, log, flat, srv=place)     # before mounting: realpath(mnt) after it would wait on ourselves
     t.warn_missing(list(dict.fromkeys(have + nohave + [i for _, i in views if i])))
     wd, wd_pipe = fuselow.watchdog(mnt)
     try:

@@ -1,4 +1,5 @@
-# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs), each view keeping only the nodes that fit what --have / --nohave / NAME=SPEC ask for; read from the disk through disk.py, each folder's list kept for a short time (--cache).
+# tree.py: what the p9ft mount shows -- views of one aos kernel tree (procs under X/kernel/procs).
+# Each view keeps only the nodes that fit what --have / --nohave / NAME=SPEC ask for; read from the disk through disk.py, each folder's list kept for a short time (--cache).
 """A view is (name, rule), rule = (have, nohave): a proc is kept when it fits every interface in have and none in nohave
 (both empty = every proc). The mount-wide --have / --nohave go into every view; NAME=SPEC adds SPEC to that view's have.
 With flat (mounted with just one view P) the mount point itself is P's root node, and the other views and the rule
@@ -23,6 +24,8 @@ and, not listed (found when looked up by name; ls shows what it showed before), 
               there (so `aos exec . eca open`, `aos exec eca open`, `aos req agent status` work from inside the
               node folder). A child node named N wins: then there is no small folder (the aspect is reached
               through @real/N).
+The node folder at the top of each view (not a child's) also lists @<last part of srv> (@srv: the root's fixed links)
+when <root>/<srv> is a folder: a small folder of links only, @real -> <root>/<srv> and NAME -> <root>/<srv>/NAME.
 The links point at X's path as joined from the root (not resolved), as @real does. Each node's list is kept for ttl
 seconds (0: read every time), its aspect folders with it: a change on the disk shows at most ttl seconds later."""
 import os, threading, time
@@ -36,9 +39,10 @@ HIDDEN = ('.exec', 'meta.json', '.decl')  # found by name only
 
 
 class Tree:
-    def __init__(self, root, views, mnt=None, have=(), nohave=(), ttl=1.0, log=None, flat=None):
+    def __init__(self, root, views, mnt=None, have=(), nohave=(), ttl=1.0, log=None, flat=None, srv=None):
         """views: [(name, spec_name or None)]; have / nohave: the mount-wide --have / --nohave, put into every folder;
-        flat: the name of the one view when mounted with one (no top folders). Made before mounting: it takes the real
+        flat: the name of the one view when mounted with one (no top folders); srv: where the fixed links are, relative to
+        a kernel root (None: no @srv folder). Made before mounting: it takes the real
         paths of root and mnt then."""
         self.disk = D.Disk(mnt, log)
         self.log = log
@@ -48,6 +52,8 @@ class Tree:
         self.have, self.nohave = tuple(have), tuple(nohave)
         self.ttl = ttl
         self.flat = flat
+        self.srv = srv
+        self.srvname = None if srv is None else '@' + os.path.basename(srv)
         self.views = {}               # name -> (spec_name or None, rule); order kept; changed by ctl while mounted
         self.lock = threading.Lock()
         self.cache = {}               # (rule, node path) -> (until, info); used by the serving thread only
@@ -178,9 +184,30 @@ class Tree:
                                for n, has in self.disk.aspects(nd[1]).items() if n not in nd[3]}
         return slot['aspects']
 
+    def srv_links(self, nd):
+        """{link name: target} for the @srv folder in the node folder of nd, or None (nd is not the root's node, or
+        <root>/<srv> is not a folder). Names starting with "." or "@" are left out."""
+        if self.srv is None or nd[0] != self.root:
+            return None
+        slot = nd[4]
+        if 'srv' not in slot:
+            d = self.disk.real(self.srv, self.rroot)
+            links = None
+            if d is not None and os.path.isdir(d):
+                try:
+                    names = sorted(os.listdir(d))
+                except OSError:
+                    names = []
+                base = os.path.join(self.root, self.srv)
+                links = {'@real': base}
+                links.update((n, os.path.join(base, n)) for n in names if not n.startswith(('.', '@')))
+            slot['srv'] = links
+        return slot['srv']
+
     def folder(self, path):
-        """('node', info) | ('aspect', {link name: target}) for the folder at path (not the top of a mount with top
-        folders), or None. An aspect folder is a name under a node folder that is not a child node."""
+        """('node', info) | ('links', {link name: target}) for the folder at path (not the top of a mount with top
+        folders), or None. A folder of links (@srv, an aspect folder) is a name under a node folder that is not a child
+        node."""
         if path and path[-1] in META:
             return None
         nd = self.node(path)
@@ -189,8 +216,8 @@ class Tree:
         up = self.node(path[:-1]) if path else None
         if up is None:
             return None
-        links = self.aspects(up).get(path[-1])
-        return None if links is None else ('aspect', links)
+        links = self.srv_links(up) if path[-1] == self.srvname else self.aspects(up).get(path[-1])
+        return None if links is None else ('links', links)
 
     def entries(self, path):
         """name -> ('dir', None) | ('link', target) | ('file', key for read()) in the folder at path, or None."""
@@ -199,7 +226,7 @@ class Tree:
         f = self.folder(path)
         if f is None:
             return None
-        if f[0] == 'aspect':
+        if f[0] == 'links':
             return {m: ('link', t) for m, t in f[1].items()}
         nd = f[1]
         ents = {n: ('dir', None) for n in nd[3]}
@@ -207,6 +234,8 @@ class Tree:
             e = self.meta(nd, m)
             if e is not None:
                 ents[m] = e
+        if self.srv_links(nd) is not None:
+            ents[self.srvname] = ('dir', None)
         if path == ():                 # flat: the other views at the top, as @-NAME
             ents.update(('@-' + v, ('dir', None)) for v, _ in self.list_views() if v != self.flat)
         return ents
@@ -214,13 +243,13 @@ class Tree:
     def lookup(self, path, name):
         """Like entries(path).get(name), but some names are there without being listed: a top folder named as a rule
         (with flat: @-RULE at the top; @-P, P the flat view itself, too); in a node folder HIDDEN and the aspect
-        folders. Order in a node folder: child nodes, then META / HIDDEN, then aspect folders."""
+        folders. Order in a node folder: child nodes, then META / HIDDEN, then @srv (root only), then aspect folders."""
         if path == () and (self.flat is None or name.startswith('@-')):
             return ('dir', None) if self.top_rule(name[2:] if self.flat else name) is not None else None
         f = self.folder(path)
         if f is None:
             return None
-        if f[0] == 'aspect':
+        if f[0] == 'links':
             t = f[1].get(name)
             return None if t is None else ('link', t)
         nd = f[1]
@@ -228,6 +257,8 @@ class Tree:
             return ('dir', None)
         if name in META or name in HIDDEN:
             return self.meta(nd, name)
+        if name == self.srvname:
+            return None if self.srv_links(nd) is None else ('dir', None)
         return ('dir', None) if name in self.aspects(nd) else None
 
     def read(self, key):

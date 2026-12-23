@@ -15,7 +15,13 @@ done
 if command -v fusermount3 >/dev/null && [ -e /dev/fuse ]; then
   out=$(timeout 60 aos-mount "$R" "$W/mnt" 2>&1) || die mount "$out"
   chk mount-procs '^yes$' "$([ -d "$W/mnt/llms/api-proxy" ] && echo yes || find "$W/mnt" -maxdepth 2)"
-  eq mount-no-links '' "$(find "$W/mnt" \( -name "${PLACE##*/}" -o -name eca-kernel -type l \) 2>&1)"
+  M=$W/mnt/@${PLACE##*/}
+  chk mount-srv-listed "^@${PLACE##*/}\$" "$(ls -A "$W/mnt" 2>&1)"
+  eq mount-srv-link "$R/$PLACE/api-proxy" "$(readlink "$M/api-proxy" 2>&1)"
+  eq mount-srv-real "$R/$PLACE" "$(readlink "$M/@real" 2>&1)"
+  eq mount-srv-names "$( (ls -A "$S"; echo @real) | LC_ALL=C sort)" "$(ls -A "$M" 2>&1 | LC_ALL=C sort)"
+  chk mount-srv-answers '^running$' "$(A "$M/api-proxy" state)"
+  eq mount-srv-top-only '' "$([ -d "$W/mnt/llms" ] || echo "no llms"; ls -d "$W/mnt/llms/@${PLACE##*/}" 2>/dev/null)"
   aos-unmount "$W/mnt" >/dev/null 2>&1; eq mount-unmounted 0 "$?"
 else
   echo "note: mounted view not checked: no fusermount3 or /dev/fuse here"

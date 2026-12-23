@@ -8,7 +8,7 @@ This file is the stand-in folder spec: a folder that stands for a real object fo
 
 A stand-in folder M is a folder that stands for a real folder T, usually a running object. M holds a symbolic link named `@real` whose target is the absolute path of T. Any folder with such a link counts; this spec does not ask what file system it is on.
 
-- What else M holds is up to whatever made it: copies, links into T, other stand-in folders. A mount made by p9ft is one maker: each node folder of the mount is a stand-in folder (see `proto9/tool/p9ft/README.md`).
+- What else M holds is up to whatever made it: copies, links into T, other stand-in folders. A mount made by p9ft is one maker: each node folder of the mount is a stand-in folder, and so is `@srv` in its top node folder, which holds links to the root's fixed links in `kernel/srv` (see `proto9/tool/p9ft/README.md`).
 - M may be read-only. Writing goes to T: through `M/@real`, or through a link M carries (`.sock`, `.exec`), which reaches T the same as calling T itself.
 - An `@real` whose target does not start with `/` is broken: M then stands for nothing.
 

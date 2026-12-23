@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# aos-mount: mounts a kernel root's tree flat and read-only (`aos-mount [--view <view>] [<root> [<mount point>]]`; none: ~/aos/run/root on ~/aos/mnt) through the p9ft next to it (lib/p9ft/p9ft); a tool of this install, in no spec.
+# aos-mount: mounts a kernel root's tree flat and read-only (none given: ~/aos/run/root on ~/aos/mnt).
+# `aos-mount [--view <view>] [<root> [<mount point>]]`, through the p9ft next to it (lib/p9ft/p9ft); a tool of this install, in no spec.
 """usage: aos-mount [--view <view>] [<root> [<mount point>]]
   Mounts the tree of <root> read-only on <mount point> and prints the mount point (one line on stdout, nothing else):
     cd "$(aos-mount ~/aos/run/root)"
@@ -22,7 +23,8 @@
           AOS_HOME (optional): when set, the mount point must be outside it, and --view looks in its spec/.
           AOS_SPEC_DEFS (optional): folders (absolute, split by commas) --view looks in before $AOS_HOME/spec/;
           AOS_IFACE_DEFS, its old name, is read when it is unset or empty.
-          The p9ft gets this env without any AOS_* (an agent's shell is not taken for a proc left by aos-shutdown).
+          The p9ft gets this env without any AOS_* but AOS_SRV (an agent's shell is not taken for a proc left by
+          aos-shutdown; AOS_SRV, a relative path, says where the fixed links @srv shows are).
   exit    0 mounted, or mounted already | 1 not mounted (or ~/aos/mnt busy) | 2 bad use, no such interface, no <root>
           given and ~/aos/run/root not there (nothing made or started)
   To unmount: aos-unmount <mount point>   (alone: ~/aos/mnt; add --lazy when a shell still sits inside)"""
@@ -175,7 +177,7 @@ def read_some(fd, buf, wait):
 
 def start(rroot, spec, mnt, made, busy):
     """Start p9ft in the background; wait until mnt is mounted. Exit 0 / 1. busy(): another aos-mount was first."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith('AOS_')}
+    env = {k: v for k, v in os.environ.items() if not k.startswith('AOS_') or k == 'AOS_SRV'}     # p9ft names @srv by it
     try:
         p = subprocess.Popen([sys.executable, P9FT, '--root', rroot, '--view', spec, mnt], cwd='/', env=env,
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
