@@ -1,0 +1,9 @@
+{"about": "what the words in the texts beside this file point to",
+ "names": {
+  "kernel": {"source": "$AOS_HOME/src/kernel"},
+  "person without a model": {"source": "$AOS_HOME/src/human"},
+  "cheap text agent": {"base": "$AOS_HOME/src/fsm-text", "model": "luna"},
+  "working folder": {"folder": "."},
+  "today's READMEs": {"copy": ["thinking/2026-12/22/agent-ops-1222/README.md",
+                               "thinking/2026-12/22/cost-step2-1222/README.md",
+                               "thinking/2026-12/22/cost-step3-1222/README.md"]}}}
