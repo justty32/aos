@@ -25,6 +25,7 @@ The role:
 - It stays through stops, restarts of the kernel, and `rename`; the next start links the new path. `exec --like` does not copy it.
 - Which names are accepted is up to the implementation.
 - Giving a proc the role it already has checks the link again, and fails if a running proc has none. Giving it another one removes the old link first.
+- A link that something else takes away (someone's `rm`) is not put back by itself while the proc runs. It comes back when the role is given again, or at the next start of the proc or of its kernel.
 
 Refused, with a non-zero exit code, a reason in English on stdout, and nothing changed:
 
