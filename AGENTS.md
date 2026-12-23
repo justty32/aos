@@ -18,7 +18,7 @@ aos 是基於unix哲學的，AI agent時代的奇異作業系統框架。現在�
 
 - 他要你動手做某件事 → [wf/WORKFLOWS.md](wf/WORKFLOWS.md)，依意圖派到工作流入口。
 - 碰原始碼 → [conventions](wf/workflows/common/conventions.md) 與 [proto9/spec/impl/](proto9/spec/impl/readme.md)（程式檔 900 行、24 KB 內，一行 200 字內；文件大小看誰讀，見 [STRUCTURE 觸發 A](wf/STRUCTURE/02-結構整理原則.md)）；環境與指令 → [dev-env](wf/workflows/dev-env.md)。
-- 改規範 → 只改英文 `proto9/spec/`；中文頁不進 repo，線不產（他 12-20「中文頁確實可以先不進repo沒問題，我大部份時候也是問agent，但當我需要時，必須做產生與同步。」）；他要時自己跑 `wf/tools/spec-zh sync`（整棵產生與同步，`--dry-run` 只列）或 `gen <英文頁>`，預設走 llm-proxy 的 sol 模型（非 12-21 移除的 sol agent；他 12-19 晚「乾脆上fsm sol好了」），`--model sonnet|haiku` 走 Claude CLI，`--via <根>` 給 spec-translator。
+- 改規範 → 只改英文 `proto9/spec/`；中文頁不進 repo，線不產（他 12-20「中文頁確實可以先不進repo沒問題，我大部份時候也是問agent，但當我需要時，必須做產生與同步。」）；他要時自己跑 `wf/tools/spec-zh sync`（整棵產生與同步，`--dry-run` 只列）或 `gen <英文頁>`，預設走 api-proxy 的 sol 模型（非 12-21 移除的 sol agent；他 12-19 晚「乾脆上fsm sol好了」），`--model sonnet|haiku` 走 Claude CLI，`--via <根>` 給 spec-translator。
 - 驗證 → [testing](wf/workflows/testing.md)。
 - 被派來當一條線、要派隊員、交 commit、回報 → [dispatch/aos-teams](wf/workflows/dispatch/aos-teams.md)；派哪級模型 → user.md「派工的模型」與 [team-model](wf/workflows/team-model.md)。
 - 要重構或整理結構 → [wf/STRUCTURE.md](wf/STRUCTURE.md)（被動參考，平時不讀）。

@@ -38,7 +38,7 @@
 
 這裡沒列的先問。不在 `~/` 底下新開夾或放檔。
 
-litellm（`localhost:4000`）歸 llm-proxy（`~/repo/llm_proxy`），12-19「以後litellm就給那個llm_proxy處理，我們這邊別動」；連不上就回報。
+litellm（`localhost:4000`）歸 api-proxy（`~/repo/llm_proxy`），12-19「以後litellm就給那個llm_proxy處理，我們這邊別動」；連不上就回報。
 
 ## 被派出去的 agent
 
@@ -58,10 +58,10 @@ litellm（`localhost:4000`）歸 llm-proxy（`~/repo/llm_proxy`），12-19「以
 - **新的函數介面先為 AI 設計**：參數明確、名字一致、小而正交、少暗中魔法；人要用再另做上層：「基本上人不太會再去碰code了」。
 - **一堆待裁做成桌面網頁**：每份計畫一個自含 HTML（圖多、只講結論、白話、細節摺疊、題號標好）放 `/mnt/c/Users/WG-Guanyu/Desktop/aos-待裁/`。
 - **派工的模型**：fable 管架構規劃與複雜設計（小東西不給；fable 的 fsm 12-22 拿掉（API 燒了 137 美元），要 fable 走 eca 或 Task 子 agent）；opus 主力帶隊指揮；sonnet 碼農與雜工（haiku 可收資料）。實作與小任務都 opus 帶隊、sonnet 做事，窗口不單派 sonnet、opus 不自己做完（12-19 晚他定）；fable 規劃完離場，漏洞由底下補，架構缺失才再請 fable。調查與大題的正規流程、三方做法、qwen4 指令見 [08](../dispatch/aos-teams/08-誰做什麼.md)。
-  - **sol**：家機 sol、sol2、sol3（`aos-private/sol`，12-21「讓sol做吧」）；公司 12-22 重起 sol、sol2～sol9（`aos-comp-wsl/fsm-sol`，llm 走 llm-proxy 的 work；12-22「讓sol代替sonnet，opus指揮」）：opus 只指揮審 diff，改檔給 sol（`wf/tools/aos-clean req <sol 的根> agent ask --queue -t 1800 …`）。GPT 系（如 astra）用 `agent goal set` 使喚，不然容易做一半停；任務寫明只做必要的測試（12-21）。要 shell 的（測試、git、scratch）派 sonnet，範圍窄。**wca（MaiGPT 網頁那隻）不參與 aos 開發**（不派 aos 的程式工作、不給 aos repo），可以用 aos 的功能（工具、信）。12-22「wca這塊，他可以使用aos功能，但不要參與aos開發」。
+  - **sol**：家機 sol、sol2、sol3（`aos-private/sol`，12-21「讓sol做吧」）；公司 12-22 重起 sol、sol2～sol9（`aos-comp-wsl/fsm-sol`，llm 走 api-proxy 的 work；12-22「讓sol代替sonnet，opus指揮」）：opus 只指揮審 diff，改檔給 sol（`wf/tools/aos-clean req <sol 的根> agent ask --queue -t 1800 …`）。GPT 系（如 astra）用 `agent goal set` 使喚，不然容易做一半停；任務寫明只做必要的測試（12-21）。要 shell 的（測試、git、scratch）派 sonnet，範圍窄。**wca（MaiGPT 網頁那隻）不參與 aos 開發**（不派 aos 的程式工作、不給 aos repo），可以用 aos 的功能（工具、信）。12-22「wca這塊，他可以使用aos功能，但不要參與aos開發」。
   - **公司（12-21 起）設計題三方一起做，opus 只主持**。
   - **重活交 duet**（12-23「這台電腦的負擔我希望能輕一些」）：吃 CPU、記憶體的能交就交，寫明模型、量效能。
-  - **qwen4（llm-local）**（12-21「這個qwen4我們就可以隨便用了」「可以做aos的工作」）；同事要用或變慢、斷線就停（「那就先停下來，以同事的為主」）。
+  - **qwen4（api-local）**（12-21「這個qwen4我們就可以隨便用了」「可以做aos的工作」）；同事要用或變慢、斷線就停（「那就先停下來，以同事的為主」）。
   - 任務書寫明檔與段；大檔先 `grep -n` 再讀要的段；一個 agent 一件事，約 60 輪或 context 約 10 萬就交接換人。所有 agent 守 `wf/`、spec 與程式規矩（`proto9/spec/impl/`）。
 - **真 CLI 測試用最便宜的模型隨便試**：haiku、luna、最便宜的 flash；貴的每次要他說；不在活樹、不抄登入資料：「允許。反正只要用最便宜的haiku或luna，那想試多少次都可以」。
 - **context 百分比**：自動 compact 在實際上限的 30%，`/context` 的 40% 是那 30% 裡的 40%，不急著交接。
