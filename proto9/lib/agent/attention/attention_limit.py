@@ -1,9 +1,9 @@
 # attention_limit.py: the limit table of one attention folder (limits.json): reading it, checking its form, judging one call against it.
 # "limits.json", "Judging", "A broken table lets nothing through" in aos-spec/impl/std/limit; the readings are named in
 # aos-spec/agent/attention. The shipped limits.json is used until FOLDER/limits.json is there, which replaces it whole.
-# A used reading is over when what is measured already is over max; a held or per-call one when it is over max with
-# this call counted. Only refuse blocks; warn is told to the caller's ledger; wait is taken as refuse here (a place in
-# the user's queue does not come back by itself soon).
+# A reading is over when its value with this call counted is over max; exactly max is allowed. The used readings here grow
+# by an amount known beforehand, except tr_chars, whose call adds 0 (measured only). Only refuse blocks; warn is told to
+# the caller's ledger; wait is taken as refuse here (a place in the user's queue does not come back by itself soon).
 import json
 import os
 
@@ -67,14 +67,14 @@ def name_of(i, row):
 
 def judge(limits, who, value):
     """One call by `who` against every limit. value(row, who) -> (used, counted): what is measured already for that row
-    and what this call adds (0 for a used reading). -> (blocked, warned): blocked = the first refusing limit over, as
+    and what this call adds (0 for tr_chars). -> (blocked, warned): blocked = the first refusing limit over, as
     (number, row, used, max) or None; warned = every warn limit over, the same tuples."""
     blocked, warned = None, []
     for i, row in enumerate(limits, 1):
         if row['who'].startswith('/') and row['who'] != who:
             continue
         used, add = value(row, who)
-        total = used if KIND[row['cost']] == 'used' else used + add
+        total = used + add
         if total <= row['max']:
             continue
         if row['then'] == 'warn':

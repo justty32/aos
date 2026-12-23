@@ -95,4 +95,6 @@ One `next` gives at most a number of asks, a number of notes, and a number of `c
 | `chars_used` | used | `chars` of the items taken |
 | `tr_chars` | used | characters translated for the user on this sender's account |
 
+What an item adds to `asks`, `notes`, `high`, `do` and `chars_used` is known beforehand, so they are judged including this item, and exactly `max` is allowed ("Judging" in aos-spec/impl/std/limit). `tr_chars` is judged on what is already measured.
+
 `who` is `all` or `each` (each asker, by `--origin` when given, else `--from`). A blocked call exits 5 with the first line of aos-spec/impl/std/limit; `then: wait` is treated as `refuse`. attention never lowers a level or shortens an item to make it fit: the caller does.

@@ -219,6 +219,30 @@ except OSError as e:
     got = e
 r(got == (0, ''), 'D5 a desk entry gone meanwhile is no error')
 humandesk.pending = real
+# used readings are judged including the item; a root of its own, so the ledger starts empty
+root2 = os.path.join(W, 'node2'); os.makedirs(root2)
+B = C.Attention(Host(root2))
+def put(frm, title, *argv, mode=(), text='one two three'):
+    o = Buf()
+    rc = B.call([*mode, 'ask', '--from', frm, *argv], io.BytesIO(json.dumps({'title': title, 'text': text}).encode()), o)
+    return rc, o.s
+def limit(cost, frm, mx, then):
+    with open(os.path.join(B.folder, 'limits.json'), 'w') as fh:
+        json.dump([{'cost': cost, 'who': frm, 'per': 'day', 'max': mx, 'then': then}], fh)
+def warns(frm): return [x for x in B.store.day() if x.get('ev') == 'warn' and x.get('from') == frm]
+limit('high', '/x/h', 0, 'warn')
+r(put('/x/h', 'h1', '--level', 'high')[0] == 3 and [(x['limit'], x['used']) for x in warns('/x/h')] == [(1, 1)],
+  'high max 0 warn: the first high ask warns')
+limit('asks', '/x/n', 1, 'refuse')
+r(put('/x/n', 'n1')[0] == 3 and put('/x/n', 'n2', mode=('check',))[0] == 5 and put('/x/n', 'n2')[0] == 5,
+  'asks max 1: the first is taken, check and the second call are blocked')
+n = json.loads(put('/x/c', 'c0', mode=('check',))[1].split('\n')[0][5:])['chars']
+limit('chars_used', '/x/c', 2 * n, 'refuse')
+r(n > 0 and put('/x/c', 'c1')[0] == 3 and put('/x/c', 'c2', mode=('check',))[0] == 3 and put('/x/c', 'c2')[0] == 3,
+  'chars_used: an item that brings the sum exactly to max is taken, check says so')
+limit('chars_used', '/x/c', 3 * n - 1, 'refuse')
+r(put('/x/c', 'c3', mode=('check',))[0] == 5 and put('/x/c', 'c3')[0] == 5, 'chars_used: one above max is blocked, check says so')
+B.close()
 A.close()
 PY
 out=$(python3 -I "$W/t.py" "$H" "$W" 2>&1)
