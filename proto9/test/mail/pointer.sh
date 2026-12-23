@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pointer.sh: harness mail-pointer: a letter to an agent whose .sock is a pointer file goes over TCP; a dead, wrong or no pointer spools it. No kernel.
+# pointer.sh: harness mail-pointer: a letter goes over TCP by a pointer .sock; a dead, wrong or no pointer spools it; a full unix .sock does not. No kernel.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init mail-pointer "$1" "$2"
@@ -62,4 +62,45 @@ mkroot "$W/x2"; cp "$W/dead.ptr" "$W/x2/agent/.sock"; ln -s "$H/lib/agent/mail/m
 out=$(printf '%s' "$LET" | "$W/x2/agent/mail/.exec" put 2>&1); rc=$?
 chk exec-pointer-dead-rc '^0$' "$rc"
 chk exec-pointer-dead '^1$' "$(ls_n "$W/x2/agent/mail/spool")"
+
+# X/agent/.sock a unix socket: one whose queue of callers is full (busy), one left behind (nobody there)
+unix_sock() {   # unix_sock DIR full|left: DIR/.sock bound; full: listened on and filled, held by a background job
+  python3 -I - "$1" "$2" >"$W/$2.log" 2>&1 <<'PY' &
+import errno, os, socket, sys, time
+os.chdir(sys.argv[1])      # the whole path may be over 107 bytes
+s = socket.socket(socket.AF_UNIX)
+s.bind('.sock')
+if sys.argv[2] == 'left':
+    print('ready', flush=True)
+    sys.exit(0)
+s.listen(0)
+held = []
+for _ in range(16):
+    c = socket.socket(socket.AF_UNIX)
+    c.setblocking(False)
+    try:
+        c.connect('.sock')
+    except OSError as e:
+        if e.errno != errno.EAGAIN:
+            raise
+        print('ready', flush=True)
+        time.sleep(60)
+        sys.exit(0)
+    held.append(c)
+sys.exit('the queue did not fill')
+PY
+  pids+=($!)
+  for i in $(seq 100); do grep -qx ready "$W/$2.log" 2>/dev/null && return 0; sleep 0.05; done; echo "unix sock $2 not ready"; cat "$W/$2.log"; return 1
+}
+mkroot "$W/x3"; unix_sock "$W/x3/agent" full || exit 1; ln -s "$H/lib/agent/mail/mail-exec" "$W/x3/agent/mail/.exec"
+out=$(printf '%s' "$LET" | timeout 30 "$W/x3/agent/mail/.exec" put 2>&1); rc=$?
+chk exec-full-rc '^126$' "$rc"
+chk exec-full-words '^error: mail put: .* is busy \(it lets no more callers wait now: .*the letter is not in; send it again' "$out"
+chk exec-full-one-line '^1$' "$(printf '%s\n' "$out" | wc -l)"
+chk exec-full-no-spool '^0$' "$(ls_n "$W/x3/agent/mail/spool")"
+
+mkroot "$W/x4"; unix_sock "$W/x4/agent" left || exit 1; ln -s "$H/lib/agent/mail/mail-exec" "$W/x4/agent/mail/.exec"
+out=$(printf '%s' "$LET" | timeout 30 "$W/x4/agent/mail/.exec" put 2>&1); rc=$?
+chk exec-left-rc '^0$' "$rc"
+chk exec-left-spooled '^1$' "$(ls_n "$W/x4/agent/mail/spool")"
 finish

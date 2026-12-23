@@ -4,8 +4,9 @@
 # .exec to it), put there by the agent when it first starts. Run by whoever calls, never by X; it takes only `put` and `help` (anything else:
 # usage, exit 2; other mail commands are requests: aos req X agent mail ...). When X's agent answers on X/agent/.sock, the
 # letter goes there as the request "mail put"; when it does not (X stopped or asleep), it checks the letter and puts it
-# in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line). No log (the caller runs it); a
-# failure says why in English on stdout ("error: " in front); nothing on stderr.
+# in X/agent/mail/spool/ for X to take in when it starts (exit 0, one English line). When X/agent/.sock is a unix socket
+# that lets no more callers wait (a full queue), X is busy, not away: exit 126, one English line, nothing spooled. No log
+# (the caller runs it); a failure says why in English on stdout ("error: " in front); nothing on stderr.
 import os, sys
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
@@ -17,6 +18,7 @@ import aos_path  # noqa: E402,F401
 import aos_lib as L
 import aos_sock
 from aos_mt import obj_of_self
+import mailput
 import mailspool as M
 
 MAIL = obj_of_self(sys.argv[0]) or (os.path.dirname(os.path.abspath(sys.argv[0])) if os.path.basename(sys.argv[0]) == '.exec'
@@ -29,13 +31,17 @@ X = os.path.dirname(os.path.dirname(MAIL))
 os.environ.pop('AOS_OBJ', None)
 os.environ.pop('AOS_OP', None)
 ASOCK = os.path.join(X, 'agent', '.sock')
+BUSY = 126      # exit code: X runs and the letter is surely not in (the same code as through the door)
 
 
 def running():
-    """X's agent answers on X/agent/.sock (a unix socket or a pointer file; one that refuses = nobody there: "Cannot connect" in aos-spec/base/req)."""
+    """X's agent answers on X/agent/.sock (a unix socket or a pointer file; one that refuses = nobody there: "Cannot connect" in aos-spec/base/req).
+    BlockingIOError when the unix socket's queue is full: it runs, and the letter cannot be handed in now."""
     try:
         aos_sock.connect(ASOCK).close()
         return True
+    except BlockingIOError:      # an OSError too: caught here, or it would read as "not running" and the letter would lie unread
+        raise
     except aos_sock.NoAnswer:      # it runs, too busy to say "ok" in time: not for the spool
         return True
     except (OSError, aos_sock.NotOk):
@@ -54,7 +60,12 @@ def main(argv):
         sys.stdout.write(f'usage: {X}/agent/mail/.exec put   (the letter on stdin; "put" in aos-spec/agent/mail). Other mail commands are '
                          f'requests to the agent: aos req {X} agent mail ...\n')
         return 2
-    if running():      # hand it to the agent on its .sock; its o frames to our stdout, e to our stderr, its N is ours
+    try:
+        up = running()
+    except BlockingIOError:
+        sys.stdout.write(L.err_text(f'mail put: {mailput.busy(X, "it lets no more callers wait now")}'))
+        return BUSY
+    if up:      # hand it to the agent on its .sock; its o frames to our stdout, e to our stderr, its N is ours
         def write(b):
             sys.stdout.buffer.write(b)
             sys.stdout.buffer.flush()
