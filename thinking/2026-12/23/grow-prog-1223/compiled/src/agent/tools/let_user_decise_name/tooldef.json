@@ -1,24 +1,14 @@
 {
  "name": "let_user_decise_name",
- "description": "Let the user pick one name. Give 2 to 4 names you thought of and the one you would pick. Taken: the last line printed is the item's id; the user's choice comes later as a letter (topic attention), so finish the round or go on with other work, and do not settle the name before it comes.",
+ "description": "Let the user pick one name. Another agent, picked for you, proposes 2 to 4 names; they go to the user's queue. Do not propose names yourself. The result says how far it got: when the other agent has not answered yet, call again with the same question; when the item is in the user's queue, their choice comes later as a letter (topic attention), so do not settle the name before it comes.",
  "inputSchema": {
   "type": "object",
-  "required": ["question", "candidates", "recommend", "why"],
+  "required": ["question", "context"],
   "additionalProperties": false,
   "properties": {
-   "question": {"type": "string", "description": "one line in the user's language: what is being named"},
-   "candidates": {
-    "type": "array", "minItems": 2, "maxItems": 4,
-    "items": {
-     "type": "object", "required": ["name", "then"],
-     "properties": {
-      "name": {"type": "string"},
-      "then": {"type": "string", "description": "one line in the user's language: what choosing this name leads to"}
-     }
-    }
-   },
-   "recommend": {"type": "string", "description": "the name you would pick; one of the candidates"},
-   "why": {"type": "string", "description": "one line in the user's language"}
+   "question": {"type": "string", "description": "one line in the user's language: what is being named. Use exactly the same line when you call again."},
+   "context": {"type": "string", "description": "what the proposing agent must know to name it well; it does not see this conversation"},
+   "knows": {"type": "array", "items": {"type": "string"}, "description": "file paths or exact words the naming is about; an agent whose conversation already holds them is preferred"}
   }
  }
 }

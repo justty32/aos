@@ -2,7 +2,7 @@ This file holds the detail behind the grow-prog-1223 answer: which aos parts the
 
 # grow-prog-1223: notes
 
-← [README](README.md)
+← [README](README.md)｜[pick.md](pick.md): any_agent() and the two waits
 
 Subject: [try-2225.txt](try-2225.txt) (sha256 `db9ca426…`, the user's file as of 22:25). Nothing was run. Spec pages are under `proto9/spec/`.
 
@@ -17,6 +17,7 @@ Subject: [try-2225.txt](try-2225.txt) (sha256 `db9ca426…`, the user's file as 
 | System text, tools | `S/agent/system`, `S/agent/tools/` | Exists |
 | A function | "A tool is a function" (`agent/main/llm.md`); a folder with `.exec` and `tooldef.json` | Exists |
 | `ask_user` | `attention ask --kind decide`, shipped tool `user_ask` | Exists; never returns the answer in the call |
+| `any_agent()` | See [pick.md](pick.md) | The reads exist; the picker is new |
 | Checks before `run()` | `started` notify hook that calls `ctl stop` | Exists; only notifies, and runs after the agent already accepts messages |
 | Cost and effect per function | `cost.json` self-claim; `touches`, `risks` (`claim/`) | Spec exists; no program reads `touches` or `risks` yet |
 | History | Events `llm` and `tool` carry `sec` and `usage`; the spec says to write your own ledger from a hook | Exists; where under `X` a hook may write is not said |
@@ -54,7 +55,7 @@ A merge reports `conflict` when the same item was also changed on the running ag
 
 ## The other two places to hang the function
 
-- On a plan step: the model must report steps through a tool (say `plan_step`), which keeps the step in a file and emits an event; the function is a notify hook on that event. With no model calling it, `any_agent()` must be a real one-shot call to another source, which costs a model call.
+- On a plan step: the model must report steps through a tool (say `plan_step`), which keeps the step in a file and emits an event; the function is a notify hook on that event. No model calls it then, so the job for `any_agent()` (what is being named, the context) must come from the hook's own event.
 - On a special word: a notify hook on `done` that looks for the word in `"answer"`. It runs after the round is answered, so its result reaches the model in a later round.
 
 ## Rejected
@@ -63,6 +64,8 @@ A merge reports `conflict` when the same item was also changed on the running ag
 - A blocking `ask_user`. A tool is killed after 300 seconds.
 - A program-kept plan as the default. More parts, and the user said either is fine.
 - Writing running changes back into try.txt. The file is the only place to edit.
+
+- `any_agent()` as "the calling agent itself": the user ruled it out. Also not taken: falling back to the caller, or to a poor agent, when nobody passes.
 
 ## What writing compiler.txt changed
 

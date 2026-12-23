@@ -1,12 +1,20 @@
 {
  "subject": {"object": ".", "op": "exec", "rev": "db9ca426"},
- "source": {"by": "grow-prog-1223, compiled by hand", "method": "source", "at": "2026-12-23T15:00:00Z"},
- "needs": {"env": ["AOS_HOME", "AOS_AGENT_SELF", "AOS_USER_KERNEL"], "grow.tools": ["$AOS_HOME/tool/base/user_ask"]},
- "traits": {"effects": ["user"], "idempotent": true, "grow.answer": "not returned by the call: it comes later as a letter"},
- "touches": {"read": [], "write": ["$AOS_USER_KERNEL/attention"]},
- "cost": {"run": {"cost.time/v1": {"sec": null}}},
+ "source": {"by": "grow-prog-1223, compiled by hand", "method": "source", "at": "2026-12-23T16:30:00Z"},
+ "needs": {"env": ["AOS_HOME", "AOS_AGENT_SELF", "AOS_KERNEL", "AOS_USER_KERNEL"], "grow.tools": ["$AOS_HOME/tool/base/user_ask", "../../../lib/any_agent"],
+  "grow.others": "at least one other agent running under the same kernel that passes any_agent"},
+ "traits": {"effects": ["agent", "user"], "idempotent": true,
+  "grow.answer": "not returned by the call: the user's choice comes later as a letter",
+  "grow.waits": ["the picked agent: at most 240 s in one call, then call again", "the user: never inside a call"]},
+ "touches": {"read": ["$AOS_KERNEL (kernel ls)", "every other agent's status, llm line, tools, system and history", "$AOS_LLM_KERNEL/llm/ledger"],
+  "write": ["the picked agent's conversation", "$AOS_USER_KERNEL/attention", "$AOS_AGENT_SELF/grow"]},
+ "cost": {"run": {"llm.tokens/v1": {"model": null, "calls": 1, "in": null, "out": null}, "cost.time/v1": {"sec": null}}},
+ "grow.paid_by": {"llm.tokens/v1": "the picked agent, not this program: its model, and its whole conversation as input"},
  "grow.attention": {"asks": 1, "options": "2 to 4", "reading": null},
  "risks": {
-  "answered-late": {"level": "undo", "p": null, "loss": {"cost.time/v1": {"sec": null}}, "detect": 0, "bearer": "$AOS_AGENT_SELF"}
+  "picked-agent-acts": {"level": "redo", "p": null, "loss": {}, "detect": null, "bearer": "the picked agent",
+   "grow.note": "it runs with its own tools and namespace; the message asks it only to answer, which is a request, not a bound"},
+  "nobody-wakes-the-caller": {"level": "undo", "p": null, "loss": {"cost.time/v1": {"sec": null}}, "detect": null, "bearer": "$AOS_AGENT_SELF",
+   "grow.note": "when the picked agent takes over 240 s, the names wait until the model calls this tool again"}
  }
 }

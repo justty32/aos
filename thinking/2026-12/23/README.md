@@ -45,4 +45,4 @@
 | [eca-attach-build-1223](eca-attach-build-1223/README.md) | `aos call P eca open -a` 對每隻 eca 都接得上，關進盒子的也行：畫面經那隻自己的 `.sock` 轉接（甲段 7c68e7615，乙段同本檔一起交）。 |
 | [fixed-addr-do-1223](fixed-addr-do-1223/README.md) | fixed-addr-do-1223：固定位址裁定的兩題做完了——兩棵暫存樹同名門牌各叫到自己的、拿掉一塊不會跑去另一棵（題 4 甲），`~/aos/mnt` 多一個 `@srv` 小夾（題 5 甲）；換版重掛後才看得到。 |
 | [eca-spawn-expand-1223](eca-spawn-expand-1223/README.md) | eca-spawn-expand-1223：systemd-run 起 eca CLI 和 mem/cpu 限制的 scope 時，systemd 254 起加 --expand-environment=no，參數裡的 $ 原樣傳；eca-stat 在家機不再不過。 |
-| [grow-prog-1223](grow-prog-1223/README.md) | grow-prog-1223：try.txt 編出來是一個現成格式的 agent source 夾，main() 整段沒變成任何程式，真的變成程式的只有 let_user_decise_name 一支；附第一版 compiler.txt；compiler 會問他四題，另有兩題等他定，都不擋第一步。 |
+| [grow-prog-1223](grow-prog-1223/README.md) | grow-prog-1223：try.txt 編出來是一個現成格式的 agent source 夾，main() 沒變成程式，變成程式的是 let_user_decise_name 和 any_agent（他裁：挑一隻合適的）；附第一版 compiler.txt；compiler 還有四題要問他、另兩題等他定，都不擋第一步。 |

@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# any_agent: picks one suitable running agent for a job and records why; compiled from the word any_agent() of try.txt. Example, never run.
+"""stdin: {"job": text, "tools": [tool names the job needs], "knows": [paths or words the job is about]}. stdout: one JSON line
+{"picked": endpoint or null, "why": text, "seen": [one row per agent looked at]}; the same line goes to <self>/grow/picks.jsonl.
+Passing is yes or no; only agents that pass are ranked; when none passes, picked is null and nobody is asked."""
+import calendar
+import json
+import os
+import subprocess
+import sys
+import time
+
+AOS = os.path.join(os.environ["AOS_HOME"], "bin", "aos")
+ME, KERNEL = os.environ["AOS_AGENT_SELF"], os.environ["AOS_KERNEL"]
+conf = json.load(open(os.path.realpath(__file__) + ".json"))
+job = json.load(sys.stdin)
+
+
+def req(*words):
+    r = subprocess.run([AOS, "req"] + list(words), capture_output=True, text=True, timeout=20)
+    return r.returncode, r.stdout
+
+
+def last_call(agent):     # seconds since its last model call ended, from today's ledger of the llm kernel; None when nobody recorded one
+    day = os.path.join(os.environ.get("AOS_LLM_KERNEL", ""), "llm", "ledger", time.strftime("%Y-%m-%d", time.gmtime()))
+    try:
+        t = [r["t"] for r in map(json.loads, open(day)) if r.get("from") == agent and r.get("rc") == 0]
+    except OSError:
+        return None
+    return int(time.time() - calendar.timegm(time.strptime(t[-1], "%Y-%m-%dT%H:%M:%SZ"))) if t else None
+
+
+def look(agent):          # the filters first, each a yes or no with its reason; then the three facts used to rank
+    rc, status = req(agent, "agent", "status")
+    state, llm = status.split("\n")[0], req(agent, "agent", "llm")[1]
+    have = [line.split("\t")[0] for line in req(agent, "agent", "tools", "ls")[1].splitlines()]
+    lack = [t for t in job.get("tools", []) if t not in have]
+    fail = ("does not answer agent status" if rc != 0 else "is " + state if state not in ("idle", "busy") else
+            "listed under never" if agent in conf["never"] else
+            "a human is behind it" if "human-llm" in llm or agent == os.environ.get("AOS_USER_KERNEL") else
+            "its llm line holds none of: " + ", ".join(conf["able"]) if conf["able"] and not any(w in llm for w in conf["able"]) else
+            "lacks tools: " + ", ".join(lack) if lack else None)
+    if fail:
+        return {"agent": agent, "fail": fail}
+    knows = job.get("knows", [])
+    said = req(agent, "agent", "system")[1] + req(agent, "agent", "history", "ls", "-l", "--tools", "full")[1] if knows else ""
+    return {"agent": agent, "free": state == "idle", "mentions": sum(k in said for k in knows), "of": len(knows), "warm_sec": last_call(agent)}
+
+
+def order(r):             # compared in the order conf["rank"] gives; an agent under "first" goes before the others; ties go to the first id
+    warm = r["warm_sec"] if r["warm_sec"] is not None and r["warm_sec"] < conf["warm_sec"] else conf["warm_sec"]
+    k = {"free": not r["free"], "knows": -r["mentions"], "warm": warm}
+    return [r["agent"] not in conf["first"]] + [k[name] for name in conf["rank"]] + [r["agent"]]
+
+
+procs = [json.loads(line) for line in req(KERNEL, "kernel", "ls", "-j")[1].splitlines()]
+seen = [look(os.path.join(KERNEL, "kernel", "procs", p["id"])) for p in procs if p["status"] in ("running", "added")]
+seen = [r for r in seen if r["agent"] != ME]
+ok = sorted((r for r in seen if "fail" not in r), key=order)
+if ok:
+    p = ok[0]
+    why = "%s; %d of %d named things appear in its conversation; last model call %s" % (
+        "idle" if p["free"] else "busy", p["mentions"], p["of"], "not recorded" if p["warm_sec"] is None else "%d s ago" % p["warm_sec"])
+else:
+    why = "; ".join("%s %s" % (os.path.basename(r["agent"]), r["fail"]) for r in seen) or "no other agent runs under this kernel"
+line = json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "job": job.get("job"),
+                   "picked": ok[0]["agent"] if ok else None, "why": why, "seen": seen}, ensure_ascii=False)
+os.makedirs(os.path.join(ME, "grow"), exist_ok=True)
+with open(os.path.join(ME, "grow", "picks.jsonl"), "a") as f:
+    f.write(line + "\n")
+print(line)

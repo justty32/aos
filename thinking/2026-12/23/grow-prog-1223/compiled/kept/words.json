@@ -28,7 +28,10 @@
    "said": "他插入的時機可以是用hook，掛在rough_plan,tool乃至特殊字詞觸發。或是做成工具讓ai用。", "at": "2026-12-23, line 38 of the file"},
   {"word": "let_user_decise_name: where it hangs here", "lines": "38-39", "read_as": "a tool", "status": "guess", "asked": "c2"},
   {"word": "decise", "lines": "39", "read_as": "decide; the name is kept as typed", "status": "guess"},
-  {"word": "any_agent()", "lines": "40", "read_as": "the agent that calls the function gives the candidates; no other agent is started", "status": "guess"},
+  {"word": "any_agent()", "lines": "40", "read_as": "one suitable agent, picked at call time by: warm kv cache, how well it knows what is needed, who is free, enough ability and tools, and so on; not the calling agent itself",
+   "status": "confirmed", "said": "乙。具體的話就是看kv cache，看agent對所需知識的掌握，看哪個agent有空，看哪個agent的能力足夠/工具足夠....等等", "at": "2026-12-23 late evening", "asked": "c5"},
+  {"word": "any_agent(): how the pick is made", "lines": "40", "read_as": "ability, tools, reachable, not a human: yes or no; free, knowledge, warm cache: rank those that pass; nobody passes: say so and ask nobody", "status": "guess"},
+  {"word": "any_agent(): the empty brackets", "lines": "40", "read_as": "the job comes from the function's name (propose names) and from what the caller passes (question, context, knows)", "status": "guess"},
   {"word": "ask_user(x)", "lines": "41", "read_as": "one decide item in the user's attention queue (the shipped user_ask); the answer comes later as a letter", "status": "guess", "asked": "c4"},
   {"word": ":= and =", "lines": "9, 40, 41", "read_as": "the same: assign", "status": "guess"},
   {"word": "who may change the file", "lines": "-", "read_as": "an agent may, once the user has told that agent so", "status": "confirmed", "said": "我如果跟agent說可以，那就可以", "at": "2026-12-23 evening"}

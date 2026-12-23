@@ -1,20 +1,72 @@
 #!/usr/bin/env python3
-# let_user_decise_name/.exec: compiled from try.txt lines 39-42; asks the user to pick one name through the shipped tool user_ask. Example, never run.
+# let_user_decise_name/.exec: compiled from try.txt lines 39-42; one picked agent proposes names, then the user picks one through user_ask. Example, never run.
+"""Two waits, neither held past the 300 s a tool may run. The agent: asked with a 240 s limit; when it is slower, this call ends and the
+next call with the same question listens for that same answer. The user: never waited for; their choice comes later as a letter.
+Where it stands is kept in <self>/grow/let_user_decise_name/<hash of the question>.json, so a call after a compact or a restart carries on."""
+import hashlib
 import json
 import os
 import subprocess
 import sys
 
 a = json.load(sys.stdin)
-names = [c["name"] for c in a["candidates"]]            # multi_answer := any_agent(): the calling agent's own candidates
-if a["recommend"] not in names:
-    print("let_user_decise_name: recommend must be one of the candidate names: %s" % ", ".join(names))
-    sys.exit(2)
-keys = "abcd"
-item = {"title": a["question"],
-        "options": [{"key": keys[i], "text": c["name"], "then": c["then"]} for i, c in enumerate(a["candidates"])],
-        "recommend": keys[names.index(a["recommend"])], "why": a["why"]}
-ask = os.path.join(os.environ["AOS_HOME"], "tool", "base", "user_ask", ".exec")     # answer = ask_user(multi_answer)
-r = subprocess.run([ask], input=json.dumps({"kind": "decide", "topic": "name", "item": item}), capture_output=True, text=True)
-print(r.stdout, end="")     # return answer: not here. user_ask exits 0 for "taken"; the choice comes later as a letter
-sys.exit(r.returncode)
+ME, HOME = os.environ["AOS_AGENT_SELF"], os.environ["AOS_HOME"]
+SRC = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", ".."))
+keep = os.path.join(ME, "grow", "let_user_decise_name")
+os.makedirs(keep, exist_ok=True)
+path = os.path.join(keep, hashlib.sha1(a["question"].encode()).hexdigest()[:8] + ".json")
+st = json.load(open(path)) if os.path.exists(path) else {"question": a["question"], "step": "pick"}
+TASK = """Propose 2 to 4 names. Only answer; do not use tools or change anything.
+What is being named: %s
+What you need to know: %s
+Answer in the language of the lines above. One name per line, the one you would pick first, each line as: name | what choosing it leads to
+Then one last line without a bar: why you would pick the first."""
+
+
+def run(argv, text="", limit=None):
+    try:
+        r = subprocess.run(argv, input=text, capture_output=True, text=True, timeout=limit)
+        return r.returncode, r.stdout.strip()
+    except subprocess.TimeoutExpired:
+        return 3, ""
+
+
+def end(text, code=0, **change):
+    st.update(change)
+    with open(path, "w") as f:
+        json.dump(st, f, ensure_ascii=False)
+    print(text)
+    sys.exit(code)
+
+
+if st["step"] == "pick":                                 # multi_answer := any_agent()
+    job = {"job": "propose names", "tools": [], "knows": a.get("knows", [])}
+    pick = json.loads(run([os.path.join(SRC, "lib", "any_agent")], json.dumps(job))[1])
+    if not pick["picked"]:
+        end("no suitable agent, so nobody was asked: " + pick["why"], 1)
+    st.update(agent=pick["picked"], why=pick["why"])
+    rc, out = run([HOME + "/bin/aos", "req", st["agent"], "agent", "ask", "-t", "240", "--from", ME], TASK % (a["question"], a["context"]))
+    if rc == 3:                                          # taken into a round, not answered yet: it will still be answered
+        end("asked %s (%s); no answer within 240 s. Call this tool again with the same question to carry on." % (st["agent"], st["why"]),
+            step="wait_agent", msg=out.split("\n")[-1])
+    if rc != 0:                                          # not taken: as if never asked; the next call picks again
+        end("%s did not take the question: %s" % (st["agent"], out), 1)
+    st.update(step="ask_user", names=out)
+if st["step"] == "wait_agent":                           # agent listen has no time limit of its own, so this call cuts its own wait
+    rc, out = run([HOME + "/bin/aos", "req", st["agent"], "agent", "listen", st["msg"]], limit=240)
+    if rc == 3:
+        end("still no answer from %s. Call again later with the same question." % st["agent"])
+    if rc != 0:
+        end("%s ended with no answer: %s. Call again to ask another agent." % (st["agent"], out), 1, step="pick")
+    st.update(step="ask_user", names=out)
+if st["step"] == "ask_user":                             # answer = ask_user(multi_answer)
+    rows = [[w.strip() for w in line.split("|", 1)] for line in st["names"].splitlines() if "|" in line]
+    if not 2 <= len(rows) <= 4:
+        end("could not read 2 to 4 names in what %s said; call again to ask anew:\n%s" % (st["agent"], st["names"]), 1, step="pick")
+    item = {"title": a["question"], "options": [{"key": "abcd"[i], "text": r[0], "then": r[1]} for i, r in enumerate(rows)],
+            "recommend": "a", "why": st["names"].splitlines()[-1]}
+    rc, out = run([os.path.join(HOME, "tool", "base", "user_ask", ".exec")], json.dumps({"kind": "decide", "topic": "name", "item": item}))
+    if rc != 0:                                          # the next call asks the user again without asking the agent again
+        end(out, rc)
+    end("%s\nnames proposed by %s (%s)" % (out, st["agent"], st["why"]), step="asked_user", item=out.split("\n")[-1])
+end("already put to the user as item %s; their choice comes as a letter." % st["item"])     # return answer: not in this call

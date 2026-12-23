@@ -16,14 +16,16 @@ src/                              the program: start it with `kernel exec <src>`
     tools/
       read_file  list_dir  write_file          some_tools
       let_user_decise_name/                    the function of lines 39-42
-        tooldef.json  .exec  cost.json
+        tooldef.json  .exec  cost.json         .exec keeps where it stands in <X>/grow/let_user_decise_name/
     hooks/
       llm/notify/record           one line per model call into <X>/grow/ledger.jsonl
       tool/notify/record          a link to the same program
+  lib/
+    any_agent  any_agent.json     any_agent() of line 40: picks one suitable agent, records why in <X>/grow/picks.jsonl
 kept/                             what the compiler keeps; the running agent never reads it
   map.json                        each piece of try.txt: what it became, and when an edit to it takes effect
   words.json                      how each made-up word was read: confirmed or guess
-  asked.json                      the four questions for the user, as attention items
+  asked.json                      the questions for the user, as attention items: four open, one answered
 ```
 
 Read `kept/map.json` first. `<X>` is the running agent's own folder.

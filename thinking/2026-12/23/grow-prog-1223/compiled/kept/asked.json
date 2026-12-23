@@ -1,32 +1,137 @@
 {
- "_note": "What the compiler asks the user about this try.txt: each item is ready for `attention ask --kind decide` (aos-spec/agent/attention), in the user's language. state: open (not put to the user; the compile went on with recommend). The program runs on the guesses meanwhile.",
+ "_note": "What the compiler asks the user about this try.txt: each item is ready for `attention ask --kind decide` (aos-spec/agent/attention), in the user's language. state: open (not put to the user; the compile went on with recommend) or answered (answer holds the key and the user's words). The program runs on the guesses meanwhile.",
  "rev": "db9ca426",
  "questions": [
-  {"id": "c1", "lines": "9", "state": "open", "ask_because": "the two answers cost different things: tokens, or an eca slot held while it runs",
-   "item": {"title": "這個 agent 的腦用哪一種？",
+  {
+   "id": "c1",
+   "lines": "9",
+   "state": "open",
+   "ask_because": "the two answers cost different things: tokens, or an eca slot held while it runs",
+   "item": {
+    "title": "這個 agent 的腦用哪一種？",
     "text": "try.txt 只寫 be<agent>，沒寫是哪種 agent。",
     "options": [
-     {"key": "a", "text": "fsm：走 llm kernel 叫模型", "then": "花 token，不佔 eca 名額"},
-     {"key": "b", "text": "eca：一個 CLI 畫面當腦", "then": "跑著就一直佔一個 eca 名額"}],
-    "recommend": "a", "why": "先量得到 token；要換只改 agent/llm 一行，跑到一半也能換"}},
-  {"id": "c2", "lines": "38-39", "state": "open", "ask_because": "the file itself offers several ways and picks none",
-   "item": {"title": "let_user_decise_name 掛在哪？",
+     {
+      "key": "a",
+      "text": "fsm：走 llm kernel 叫模型",
+      "then": "花 token，不佔 eca 名額"
+     },
+     {
+      "key": "b",
+      "text": "eca：一個 CLI 畫面當腦",
+      "then": "跑著就一直佔一個 eca 名額"
+     }
+    ],
+    "recommend": "a",
+    "why": "先量得到 token；要換只改 agent/llm 一行，跑到一半也能換"
+   }
+  },
+  {
+   "id": "c2",
+   "lines": "38-39",
+   "state": "open",
+   "ask_because": "the file itself offers several ways and picks none",
+   "item": {
+    "title": "let_user_decise_name 掛在哪？",
     "options": [
-     {"key": "a", "text": "做成工具", "then": "AI 自己決定什麼時候叫"},
-     {"key": "b", "text": "掛在 plan 的某一步", "then": "「現在第幾步」要改由程式記，多一支工具"},
-     {"key": "c", "text": "回答裡出現某個字就跑", "then": "那一輪答完才觸發，結果下一輪才進來"}],
-    "recommend": "a", "why": "現成、最少東西；之後要改掛別處只動這一段"}},
-  {"id": "c3", "lines": "36", "state": "open", "ask_because": "one answer lets the program change files, the other does not",
-   "item": {"title": "some_tools 先給哪些工具？",
+     {
+      "key": "a",
+      "text": "做成工具",
+      "then": "AI 自己決定什麼時候叫"
+     },
+     {
+      "key": "b",
+      "text": "掛在 plan 的某一步",
+      "then": "「現在第幾步」要改由程式記，多一支工具"
+     },
+     {
+      "key": "c",
+      "text": "回答裡出現某個字就跑",
+      "then": "那一輪答完才觸發，結果下一輪才進來"
+     }
+    ],
+    "recommend": "a",
+    "why": "現成、最少東西；之後要改掛別處只動這一段"
+   }
+  },
+  {
+   "id": "c3",
+   "lines": "36",
+   "state": "open",
+   "ask_because": "one answer lets the program change files, the other does not",
+   "item": {
+    "title": "some_tools 先給哪些工具？",
     "options": [
-     {"key": "a", "text": "讀檔、列目錄、寫檔", "then": "它能寫檔，只能寫在自己的工作夾裡"},
-     {"key": "b", "text": "只給讀檔、列目錄", "then": "它什麼都改不了，spec 只能貼在對話裡"}],
-    "recommend": "a", "why": "設計 spec 總要寫下來；寫檔是這支程式唯一會改東西的地方"}},
-  {"id": "c4", "lines": "41", "state": "open", "ask_because": "only one of the two is counted as your attention",
-   "item": {"title": "ask_user 問在哪裡？",
+     {
+      "key": "a",
+      "text": "讀檔、列目錄、寫檔",
+      "then": "它能寫檔，只能寫在自己的工作夾裡"
+     },
+     {
+      "key": "b",
+      "text": "只給讀檔、列目錄",
+      "then": "它什麼都改不了，spec 只能貼在對話裡"
+     }
+    ],
+    "recommend": "a",
+    "why": "設計 spec 總要寫下來；寫檔是這支程式唯一會改東西的地方"
+   }
+  },
+  {
+   "id": "c4",
+   "lines": "41",
+   "state": "open",
+   "ask_because": "only one of the two is counted as your attention",
+   "item": {
+    "title": "ask_user 問在哪裡？",
     "options": [
-     {"key": "a", "text": "進你的佇列（me）", "then": "每題的大小和你多久才答都有紀錄；答案下一輪才回到 AI"},
-     {"key": "b", "text": "就在跟它的對話裡問", "then": "比較順，但不算進佇列，要另外記一筆才量得到"}],
-    "recommend": "a", "why": "你說要算問使用者的成本，佇列本來就在算"}}
+     {
+      "key": "a",
+      "text": "進你的佇列（me）",
+      "then": "每題的大小和你多久才答都有紀錄；答案下一輪才回到 AI"
+     },
+     {
+      "key": "b",
+      "text": "就在跟它的對話裡問",
+      "then": "比較順，但不算進佇列，要另外記一筆才量得到"
+     }
+    ],
+    "recommend": "a",
+    "why": "你說要算問使用者的成本，佇列本來就在算"
+   }
+  },
+  {
+   "id": "c5",
+   "lines": "40",
+   "state": "answered",
+   "ask_because": "the readings differ in who pays and whose conversation is touched; the first compile guessed this one without asking, which was a slip of the rule",
+   "item": {
+    "title": "any_agent() 是找誰？",
+    "options": [
+     {
+      "key": "a",
+      "text": "同時問好幾隻",
+      "then": "答案疊在一起；每隻都花一次模型"
+     },
+     {
+      "key": "b",
+      "text": "挑一隻合適的來問",
+      "then": "花那一隻的一次模型，會動到它的對話"
+     },
+     {
+      "key": "c",
+      "text": "叫這個 func 的那隻自己想",
+      "then": "不多花，也不動到別人"
+     }
+    ],
+    "recommend": "c",
+    "why": "最省（第一次編譯的猜測）"
+   },
+   "answer": {
+    "key": "b",
+    "said": "乙。具體的話就是看kv cache，看agent對所需知識的掌握，看哪個agent有空，看哪個agent的能力足夠/工具足夠....等等",
+    "at": "2026-12-23 late evening"
+   }
+  }
  ]
 }

@@ -1,0 +1,8 @@
+{
+ "_note": "Settings of any_agent, read at each call; the user corrects a pick here. never: agents not to ask. first: agents to prefer among those that pass. able: when not empty, an agent passes only if its llm line holds one of these words. rank: the order in which those that pass are compared. warm_sec: a last model call older than this is not counted as a warm cache; nobody records how long a provider keeps its cache.",
+ "never": [],
+ "first": [],
+ "able": [],
+ "rank": ["free", "knows", "warm"],
+ "warm_sec": 300
+}
