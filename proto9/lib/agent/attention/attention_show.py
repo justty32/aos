@@ -67,8 +67,9 @@ def one(it, std):
     for f in d.get('figures') or ():
         out += ['    ' + line for line in f.get('text', '').split('\n')]
     for o in d.get('options') or ():
-        rec = '   ' + word(std, 'recommend', why=d.get('why', '')) if o.get('key') == d.get('recommend') else ''
-        out.append(f'    [ ] {o.get("key")} {o.get("text")} -> {o.get("then")}{rec}')
+        rec = '   ' + word(std, 'recommend', why=d.get('why', '')) if o.get('key') and o['key'] == d.get('recommend') else ''
+        key, then = f'{o["key"]} ' if o.get('key') else '', f' -> {o["then"]}' if o.get('then') else ''      # only a decide must have them
+        out.append(f'    [ ] {key}{o.get("text")}{then}{rec}')
     out += ['    ' + word(std, 'step', n=i, text=s) for i, s in enumerate(d.get('steps') or (), 1)]
     if d.get('detail'):
         out.append('    ' + word(std, 'detail', path=d['detail'], size=size(d['detail'])))
@@ -102,7 +103,7 @@ def batch(doc, std):
     rec = [it['id'] for it in asks if (it.get('doc') or {}).get('recommend')]
     if first:
         keys = [str(o.get('key')) for o in (first.get('doc') or {}).get('options') or ()]
-        if len(keys) > 1:
+        if len(keys) > 1 and all(o.get('key') for o in first['doc']['options']):
             out.append(word(std, 'how_pick', id=first['id'], first=keys[0], others=', '.join(keys[1:])))
         else:
             out.append(word(std, 'how', id=first['id']))

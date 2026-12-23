@@ -82,6 +82,12 @@ def take(A, typ, argv, stdin, out, mode='real'):
     notes = item.notes(doc, typ, kind, cost, std)
     it = {'type': typ, 'kind': kind, 'level': a.level, 'from': frm, 'origin': origin, 'topic': a.topic, 'by': a.by, 'due': a.by is not None,
           'doc': doc, 'cost': cost, 'notes': [n for n, _ in notes]}
+    head = f'cost {json.dumps(cost)}\n' + ''.join(f'note {n}: {s}\n' for n, s in notes) + state_line(A, True) + '\n'
+    same = None if mode != 'real' else next((x for x in A.store.open_items() if x['state'] != 'proxied' and x['from'] == frm and x['type'] == typ
+                                             and all(x['doc'].get(k) == doc.get(k) for k in ('title', 'text'))), None)
+    if same:        # sent twice: the one queued answers for both, and nothing more is used, so no limit is judged
+        out.write(head + same['id'] + '\n')
+        return TAKEN if typ == 'ask' else 0
     blocked, warned = limit.judge(limits, w, lambda row, who: A.measure(row, who, it))
     nums = dict(cost, **{'from': frm, 'origin': origin, 'type': typ, 'kind': kind, 'level': a.level})
     if blocked:
@@ -91,7 +97,6 @@ def take(A, typ, argv, stdin, out, mode='real'):
         out.write(limit.over_text(blocked, ts((now() // 86400 + 1) * 86400)) + '\n'
                   'sending the same again will not help: merge, shorten, move detail into "detail", or decide as you recommend\n')
         return OVER
-    head = f'cost {json.dumps(cost)}\n' + ''.join(f'note {n}: {s}\n' for n, s in notes) + state_line(A, True) + '\n'
     if mode == 'check':
         out.write(head + '(check: well formed and within the limits; nothing queued)\n')
         return TAKEN if typ == 'ask' else 0
@@ -102,11 +107,6 @@ def take(A, typ, argv, stdin, out, mode='real'):
         A.count_in(it)
         out.write(head + '(recorded: counted, not queued)\n')
         return 0
-    same = next((x for x in A.store.open_items() if x['state'] != 'proxied' and x['from'] == frm and x['type'] == typ and x['doc'].get('title') ==
-                 doc.get('title') and x['doc'].get('text') == doc.get('text')), None)
-    if same:        # sent twice: the one queued answers for both
-        out.write(head + same['id'] + '\n')
-        return TAKEN if typ == 'ask' else 0
     if typ == 'notify':
         it['by'] = a.by or ts(now() + std['notify_days'] * 86400)
         if a.replace:

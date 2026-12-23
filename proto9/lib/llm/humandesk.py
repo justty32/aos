@@ -10,6 +10,7 @@ import threading
 LIB = os.path.dirname(os.path.realpath(__file__))
 AOS = os.path.join(LIB, '..', 'base', 'cmd', 'aos')
 ANSWERED = 'answered'      # the rc of a refusal because the round has its answer already
+GONE = 'gone'      # the rc of answer_at when the message is not waiting any more, or never was
 
 
 def find(desk, sub, end, mid):
@@ -134,15 +135,19 @@ def look(root, mid):
 
 
 def answer_at(root, mid, text):
-    """Answer the round with message mid -> (0, ''), or (rc, why); rc is ANSWERED when it has its answer already."""
+    """Answer the round with message mid -> (0, ''), or (rc, why); rc is ANSWERED when it has its answer already, GONE when
+    it is not waiting: no such round, dropped, or ended with the fixed line."""
     desk, live, key, why = look(root, mid)
     if why:      # not the same as not parked: done/ says nothing about a round that may be
         return 1, why
     if not live and find(desk, 'done', '', mid):      # a parked round can be answered, whatever done/ holds
         return ANSWERED, f'round {find(desk, "done", "", mid)} is already answered'
-    if not (on_desk(desk, mid) if live else key):
+    if not live and not key:
+        return GONE, f'no round with {mid} on the desk ({desk}/pending)'
+    if live and not on_desk(desk, mid):
         return 1, f'no round with {mid} on the desk ({desk}/pending)'
-    return answer(desk, '+'.join(live) if live else key, text, lambda first: agent(root, 'ctl', 'retry', first))
+    rc, why = answer(desk, '+'.join(live) if live else key, text, lambda first: agent(root, 'ctl', 'retry', first))
+    return (GONE if rc == 1 and re.search(r'\((no such id|already answered or dropped)\)', why) else rc), why
 
 
 def cancel_at(root, mid):

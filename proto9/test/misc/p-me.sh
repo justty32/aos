@@ -63,7 +63,7 @@ chk I-import-ls "^${U:-none} .*asked before attention" "$out"
 h ext rm attention >/dev/null; h ext add attention >/dev/null
 chk I-import-once '^1$' "$(h attention ls | grep -c 'asked before attention')"
 h attention rm "$U"; out=$(me ls)
-chk I-outside "^Also waiting, not in the queue above: 1 spoken question.*$M" "$out"
+chk I-outside "^Waiting, but not in the queue: 1 spoken question.*$M" "$out"
 out=$(me answer "$M" 40); rc=$?
 chk I-outside-answer "^0 answered $M\.;40\$" "$rc $out;$(listen "$M")"
 clean
@@ -182,6 +182,9 @@ chk D6-says 'cannot be answered again.*letter' "$out"
 chk D6-kept '^answered 42$' "$(st "$U")"
 
 # D7: no silent exits; many writers of user-state
+chk D7-answer-gone '^m9: no spoken question with that number is waiting' "$("$H/lib/agent/attention/me" -x "$BP" answer m9 x </dev/null 2>&1)"
+chk D7-no-item '^u99: nothing with that number' "$(me answer u99 x)"
+chk D7-no-item-drop '^u99: nothing with that number' "$(me drop u99)"
 for w in "answer m9 x" "drop m9"; do
   out=$(timeout 30 "$H/lib/agent/attention/me" -x "$BP" $w </dev/null 2>&1); rc=$?
   chk "D7-${w%% *}-says" '^1 .+' "$rc $out"
@@ -214,6 +217,7 @@ chk M-answer-again '^1 .*already answered.*cannot be answered again.*letter' "$r
 clean
 park m-show; chk M-show "^$U " "$(me ls "$M")"
 chk M-later "^$M is back in the queue" "$(me later "$M")"
+chk M-later-until "^$M is back in the queue" "$(me later --until 2020-01-01T00:00:00Z "$M")"
 out=$(me drop "$M" not now); rc=$?
 chk M-drop "^0 dropped $M\..*Your words were not passed on" "$rc $(printf '%s' "$out" | tr '\n' ' ')"
 chk M-drop-state '^dropped None$' "$(st "$U")"
@@ -244,6 +248,10 @@ chk N-answer "^0 answered $A\.\$" "$rc $out"
 chk N-answer-arrives '^53$' "$(blisten "$A")"
 out=$(meb answer "$A" 54); rc=$?
 chk N-answer-again '^1 .*already answered' "$rc $out"
+bpark 'a number'; meb answer "$A" --once -- -5 >/dev/null; chk N-answer-dash '^-5$' "$(blisten "$A")"
+bpark 'dropped first'; b agent ctl cancel "$A" >/dev/null
+chk N-answer-gone "^$A: no spoken question with that number is waiting" "$(meb answer "$A" 1)"
+bpark $'\nafter a blank line'; chk N-title "^$A \[ask\] after a blank line" "$(meb ls)"; meb drop "$A" >/dev/null
 bpark 'to drop'; out=$(meb drop "$A" because); rc=$?
 chk N-drop "^0 dropped $A\..*Your words were not passed on" "$rc $(printf '%s' "$out" | tr '\n' ' ')"
 chk N-drop-arrives 'cancelled' "$(blisten "$A")"
@@ -262,13 +270,14 @@ b agent llm set "$H/lib/llm/human-llm" --desk "$W/my desk" --mode park >/dev/nul
 chk N-mode-set '^ack:' "$(meb mode ack)"
 chk N-mode-kept 'human-llm --mode ack --desk ".*/my desk"$' "$(b agent llm)"
 chk N-mode-now '^ack:' "$(meb mode)"
+b agent llm set "$H/lib/llm/human-llm" --mode >/dev/null; chk N-mode-bare 'does not exist' "$(meb mode)"
 b agent llm set /bin/true x >/dev/null
 out=$(meb mode park); rc=$?
 chk N-mode-model '^1 a model answers this node' "$rc $out"
 chk N-mode-unchanged '^/bin/true x$' "$(b agent llm)"
 
 # options are boxes to tick; rounds outside the queue are one line, never with "nothing is waiting"
-g=$(ask "$BP" boxes); chk B-boxes '\[ \] a A' "$(me ls "$g")"
+g=$(ask "$BP" boxes); chk B-boxes '^    \[ \] a A   \(recommended: w\)$' "$(me ls "$g")"
 out=$(timeout 30 python3 -I - "$H/lib/agent/attention" 2>&1 <<'PY'
 import sys
 sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
@@ -276,11 +285,14 @@ import attention_show as show, attention_std
 std = attention_std.shipped()
 ask = {'id': 'u2', 'type': 'ask', 'doc': {'title': 't', 'options': [{'key': k, 'text': k} for k in 'abc']}}
 print(show.batch({'items': [ask]}, std))
+ask['doc']['options'] = [{'text': 'A'}, {'text': 'B'}]
+print(show.batch({'items': [ask]}, std))
 print(show.batch({'outside': [['m4', 'm5'], ['m7']]}, std))
 PY
 )
 chk B-how-pick 'pick one: me answer u2 a \(or b, c; your own words work too\)' "$out"
-chk B-outside 'not in the queue above: 2 spoken question\(s\), m4 m7 ' "$out"
+chk B-no-key '^    \[ \] A$' "$out"; chk B-no-none '^0$' "$(printf '%s' "$out" | grep -c None)"
+chk B-outside 'not in the queue: 2 spoken question\(s\), m4 m7 ' "$out"
 chk B-outside-not-empty '^0$' "$(printf '%s' "$out" | grep -c 'Nothing is waiting')"
 
 timeout 30 aos req "$R" kernel kill b </dev/null >/dev/null 2>&1

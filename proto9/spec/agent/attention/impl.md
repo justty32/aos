@@ -28,7 +28,7 @@ Ids are `u1`, `u2`, ... and are never used again. Ended items are kept 30 days a
 
 `standard.zh-hant.json` in the same folder is a ready overlay for a reader of Traditional Chinese: it turns on the language rule at 0.6, and gives the marks and every word shown to the user in Chinese. Copy it to `X/attention/standard.json` and edit.
 
-Every string meant for the user is in the standard's `words` and `marks`; none is in the code. What agents read (stdout of the calls, the log, letters the program writes) is English.
+Every string meant for the user is in the standard's `words` and `marks`; only what is said of a wrong call (its usage) is English in the code. What agents read (stdout of the calls, the log, letters the program writes) is English.
 
 ## Simplified characters
 

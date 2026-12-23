@@ -273,6 +273,11 @@ r(n > 0 and put('/x/c', 'c1')[0] == 3 and put('/x/c', 'c2', mode=('check',))[0] 
   'chars_used: an item that brings the sum exactly to max is taken, check says so')
 limit('chars_used', '/x/c', 3 * n - 1, 'refuse')
 r(put('/x/c', 'c3', mode=('check',))[0] == 5 and put('/x/c', 'c3')[0] == 5, 'chars_used: one above max is blocked, check says so')
+limit('asks', '/x/n', 1, 'refuse')
+o1, o2 = put('/x/s', 's1'), None
+limit('asks', '/x/s', 1, 'refuse')
+o2 = put('/x/s', 's1')
+r(o2[0] == 3 and o1[1].split()[-1] == o2[1].split()[-1], 'the same ask sent again at a full limit gets its first id')
 B.close()
 A.close()
 # parked rounds: the import, one item a round, what is outside

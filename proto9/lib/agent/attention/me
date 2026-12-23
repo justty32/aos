@@ -38,6 +38,7 @@ import userstate  # noqa: E402
 AOS = aos_path.AOS_BIN
 UNDELIVERED = re.compile(r'error: attention (?:answer|drop): (\S+) not delivered: (.*); it is still waiting(?:; (.*))?$')
 ALREADY = re.compile(r'error: attention answer: (\S+?)(?: not delivered)?: (?:that spoken round was already answered|round \S+ is already answered)')
+NOT_WAITING = re.compile(r'error: attention (?:answer|drop|later): (.+?)(?:: no such ask waiting| is not waiting; nothing done)')
 MID = re.compile(r'm\d+$')      # a message of a spoken round
 NO_ITEM = 'attention get: no item '
 
@@ -77,7 +78,7 @@ def desk_item(r, std):
     """A parked round laid out as an item."""
     many = len(r['round']) > 1
     text = '\n'.join(f'{m["id"]}: {m["text"]}' if many else m['text'] for m in r['round'])
-    title = r['round'][0]['text'].split('\n')[0][:60]
+    title = text.strip().split('\n')[0][:60]
     doc = {'title': title or stdlib.word(std, 'no_words'), 'text': text if many or text != title else ''}
     return {'id': r['ids'][0], 'type': 'ask', 'kind': 'open', 'from': r['round'][0]['from'], 'doc': doc}
 
@@ -151,8 +152,10 @@ def tell(std, text, typed=None):
     """What attention printed, the lines meant for the user in the standard's words; typed: {item id: what the user typed}."""
     name = (typed or {}).get
     for line in text.splitlines():
-        lost, maybe, done = UNDELIVERED.match(line), UNSURE.match(line), ALREADY.match(line)
-        if done:
+        lost, maybe, done, none = UNDELIVERED.match(line), UNSURE.match(line), ALREADY.match(line), NOT_WAITING.match(line)
+        if none:
+            say(std, 'no_item', id=' '.join(name(i, i) for i in none[1].split()))
+        elif done:
             already(std, name(done[1], done[1]), line)
         elif maybe:
             say(std, 'unsure_sent', id=name(maybe[1], maybe[1]), why=maybe[2])
@@ -165,6 +168,14 @@ def tell(std, text, typed=None):
             print(line)
 
 
+def own_words(rest):
+    """The words of an answer as attention reads them: its flags before the text, and the first "--", are not part of it."""
+    rest = list(rest)
+    while rest and (rest[0] in ('--once', '--via') or rest[0].startswith('--via=')):
+        del rest[:2 if rest[0] == '--via' else 1]
+    return rest[1:] if rest[:1] == ['--'] else rest
+
+
 def desk_answer(root, mid, text):
     std = standard(root)
     if not text:
@@ -175,6 +186,8 @@ def desk_answer(root, mid, text):
         say(std, 'answered', id=mid)
     elif rc == humandesk.ANSWERED:
         already(std, mid, why)
+    elif rc == humandesk.GONE:
+        say(std, 'no_such', id=mid)
     else:
         say(std, 'undelivered', id=mid, why=why.removeprefix('error: '))
     return 1 if rc else 0
@@ -192,7 +205,7 @@ def answer(root, rest):
             return 1
         i = rest.index(words[0])
         if not it:
-            return desk_answer(root, words[0], ' '.join(rest[i + 1:]) or data.decode('utf-8', 'replace').strip())
+            return desk_answer(root, words[0], ' '.join(own_words(rest[i + 1:])) or data.decode('utf-8', 'replace').strip())
         typed, rest = {it['id']: words[0]}, rest[:i] + [it['id']] + rest[i + 1:]
     rc, text = req(root, ['attention', 'answer', '--via', 'terminal'] + rest, data)
     tell(standard(root), text, typed)
@@ -236,9 +249,8 @@ def drop(root, rest):
 
 def later(root, rest):
     i = next((i for i, w in enumerate(rest) if MID.match(w) and rest[i - 1:i] != ['--until']), None)
-    typed, sent, std = {}, rest, standard(root)
-    if i is not None:
-        mid = rest[i]
+    typed, sent, std, mid = {}, rest, standard(root), None if i is None else rest[i]
+    if mid:
         it, failed = lookup(root, mid)
         if failed:
             sys.stdout.write(failed)
@@ -253,8 +265,8 @@ def later(root, rest):
             return 0 if held else 1
         typed, sent = {it['id']: mid}, rest[:i] + [it['id']] + rest[i + 1:]
     rc, text = req(root, ['attention', 'later'] + sent)
-    if rc == 0 and rest:
-        say(std, 'later', id=rest[0])
+    if rc == 0:
+        say(std, 'later', id=mid or next(w for j, w in enumerate(rest) if not w.startswith('--') and rest[j - 1:j] != ['--until']))
     else:
         tell(std, text, typed)
     return rc
@@ -280,7 +292,7 @@ def mode(root, rest):
         return 1
     if not rest:
         i = words.index('--mode') if '--mode' in words else len(words)
-        now = words[i + 1] if i + 1 < len(words) else 'ack'
+        now = words[i + 1] if i + 1 < len(words) else '' if i < len(words) else 'ack'      # a bare --mode: human-llm refuses it
         known = now in ('ack', 'park')
         say(std, f'mode_{now}' if known else 'mode_other', mode=now)
         return 0 if known else 1
