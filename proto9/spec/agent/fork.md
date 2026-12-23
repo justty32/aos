@@ -51,7 +51,7 @@ With `--start`, ask K for `kernel start NEW` after the rename. A failed start is
 | Cwd | Copy `cwd_set` unless `--cwd DIR` is given. With that flag, drop `cwd_set` so the kernel's cwd takes effect. |
 | Message numbering | Copy `n` so new message ids continue from the saved counter. |
 | Usage and messages | Reset `usage` as for a fresh agent. Set `groups`, `inbox`, `known`, `answers`, and `heard` to empty. |
-| Goal, mail, and log | Do not copy the goal, mailbox, or log. |
+| Goal, mail, and log | Do not copy the goal, mailbox, or log; the description of `goal_done` holds no goal in the child. |
 | Other files | Under `agent/`, write only `save.json`, the ext list, and the media and timer files described here. |
 
 Reset `usage` to `{"last": null, "calls": 0, "known": 0, "in": 0, "out": 0}`. In `agent/save.json`, record `"forked": {"from": "<ID>", "at": "<UTC time>"}`. The `at` value is the fork time in ISO format. Keep this record across saves and restarts.

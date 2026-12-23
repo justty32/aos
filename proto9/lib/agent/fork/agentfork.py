@@ -135,6 +135,7 @@ def _registers(parent):
 def prepare(parent, row, final, cwd=None, recap=None):
     """Read one listed parent's save and prepare child files and preview lines; raise ValueError or OSError on refusal."""
     from agent import Agent
+    from agentgoal import GOAL_DESC
 
     proc_id = row['id']
     source = row.get('target')
@@ -158,6 +159,8 @@ def prepare(parent, row, final, cwd=None, recap=None):
     history = child.get('history', [])
     if not isinstance(history, list) or not all(isinstance(entry, dict) for entry in history):
         raise ValueError(f'{proc_id}: history is not an array of entries')
+    if isinstance(child.get('descs'), dict):      # goal set put the parent's goal there; the goal is not copied
+        child['descs'] = {k: v for k, v in child['descs'].items() if k != 'goal_done' or not str(v).startswith(GOAL_DESC)}
     now = time.time()
     at = utc_iso(now)
     eca_recap = None

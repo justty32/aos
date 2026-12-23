@@ -12,6 +12,9 @@ def same_prog(a, b):
     return isinstance(a, str) and isinstance(b, str) and os.path.realpath(a) == os.path.realpath(b)
 
 
+GOAL_DESC = 'Call this only when the current goal is reached. The goal: '      # then the goal's text: what the model reads for the tool goal_done
+
+
 class GoalMixin:
     """goal (extension goal) and "agent goal ...": a mixin of agent.Agent."""
 
@@ -35,8 +38,8 @@ class GoalMixin:
         self.emit(event, json.dumps(data, ensure_ascii=False).encode())
 
     def goal_set(self, text, nudges=GOAL_NUDGES, max_=None):
-        """A new goal ("goal set" in aos-spec/agent/goal); hangs one notify hook (done -> goal remind --tools K) and the goal_done tool.
-        A name someone else already has is left alone (not hung). nudges: -n N (in a row); max_: -m M (in all; None = no cap)."""
+        """A new goal ("goal set" in aos-spec/agent/goal); hangs one notify hook (done -> goal remind --tools K) and the goal_done tool,
+        whose description then holds the goal. A name someone else already has is left alone (not hung). nudges: -n N (in a row); max_: -m M (in all; None = no cap)."""
         with self.cv:
             self.goal = {'status': 'active', 'text': text, 'count': 0, 'nudges': nudges, 'total': 0, 'max': max_}
             for ev, (name, target) in GOAL_HOOKS.items():
@@ -45,6 +48,8 @@ class GoalMixin:
                     hs[name] = {'target': target, 'blockable': False, 'timeout': HOOK_TIMEOUT}
             if 'goal_done' not in self.tools:
                 self.tools['goal_done'] = GOAL_TOOL
+            if same_prog(self.tools['goal_done'], GOAL_TOOL):      # the model knows the goal from its first round on, not from the first reminder
+                self.descs['goal_done'] = GOAL_DESC + text
         self.goal_emit('goal_set')
 
     def goal_clear(self):

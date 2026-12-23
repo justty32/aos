@@ -44,7 +44,7 @@ goal follows "Carry on from the instance" in aos-spec/agent: after a stop and a 
 Also register one notify hook and one tool:
 
 - `done` event → call `X agent goal remind`, passing the event's `"tools"` (nudge).
-- Tool `goal_done` → call `X agent goal done`, so the agent can say it is done. The tool finds the agent through `AOS_AGENT_SELF` in env.
+- Tool `goal_done` → call `X agent goal done`, so the agent can say it is done. The tool finds the agent through `AOS_AGENT_SELF` in env. The description sent to the model holds the goal's content, so the model knows the goal from its next round on, before any reminder. A new `goal set` replaces it.
 
 ### goal done and goal clear
 

@@ -405,4 +405,28 @@ t ext-preview 0 'ext differing from original: +kernel, agent -goal' '' ext_previ
 setup fork-changed fork changed changed-child --apply --start
 setup changed-child-ready ready "$P/changed-child"
 t ext-lists-kept 0 "$(exts "$P/changed" 2>&1)" '' exts "$P/changed-child"
+
+# The goal is not copied, so the child's goal_done does not name it.
+setup exec-aim k exec --name aim --cwd "$W/work" "$H/src/fsm-text"
+setup aim-ready ready "$P/aim"
+setup aim-goal aos req "$P/aim" agent goal set 'only the parent does this'
+setup fork-aim fork aim aim-child --apply --start
+setup aim-child-ready ready "$P/aim-child"
+no_goal() { aos req "$1" agent goal && aos req "$1" agent tools ls | grep -c 'only the parent does this'; }
+t goal-words-of-parent 0 1 '' eval 'no_goal "$P/aim" | tail -1'
+t goal-words-not-copied 1 0 '' no_goal "$P/aim-child"
+
+# Someone else's goal_done keeps the words given for it.
+cat >"$W/own" <<'SH'
+#!/bin/sh
+[ "$1" = tooldef ] && echo '{"name":"goal_done","description":"mine","inputSchema":{"type":"object"}}'
+SH
+setup chmod-own chmod +x "$W/own"
+setup exec-own k exec --name own --cwd "$W/work" "$H/src/fsm-text"
+setup own-ready ready "$P/own"
+setup own-tool aos req "$P/own" agent tools add --desc 'words of their own' "$W/own"
+setup fork-own fork own own-child --apply --start
+setup own-child-ready ready "$P/own-child"
+own_desc() { aos req "$1" agent tools ls | sed -n 's/^goal_done\t//p'; }
+t others-goal-done-words-kept 0 'words of their own' '' own_desc "$P/own-child"
 finish
