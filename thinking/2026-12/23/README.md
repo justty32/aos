@@ -12,3 +12,4 @@
 | [leftovers-1223](leftovers-1223/README.md) | leftovers-1223：昨天（12-22）留下的：成本兩個小錯修好（錢的 basis 只收 api、型別檢查照規範給每支程式 5 秒），其餘整理成六題，他裁「六題都甲」。 |
 | [rulings-1223](rulings-1223/README.md) | rulings-1223：把他 12-23「六題都甲」落實到規範、程式與測試（第 2 題看門狗歸 code-tails-1223）。 |
 | [code-tails-1223](code-tails-1223/README.md) | code-tails-1223：程式尾巴收完：看門狗把不知道怎麼結束的 proc 當成掛了重起（他 12-23 裁），aos-top 的 WATCH 欄看得到每個 kernel 的；剩兩題要他定（ctl stop 分不出來、cgroup 做不做）。 |
+| [me-hu-1223](me-hu-1223/README.md) | me-hu-1223：正規調查 me 和 hu 這兩個指令能不能合併；第 1 段收料做完，兩個指令在帶 attention 的節點上已經有四處重疊，三方草稿進行中。 |
