@@ -16,6 +16,9 @@ class LedgerMixin:
         d = {'t': utc_iso(now), 'from': row['from'], 'preset': row['preset'],
              'model': row['model'], 'in': usage['in'] if ok else None, 'out': usage['out'] if ok else None,
              'sec': round(now - t0, 3), 'rc': rc}
+        for k in ('cache_read', 'cache_write') if ok else ():      # recorded only: nothing here reads them
+            if type(usage.get(k)) is int and usage[k] >= 0:
+                d[k] = usage[k]
         if not sent:
             d['sent'] = False      # never sent to a model: nothing was spent (no key: sent, or a line that does not say)
         ld = os.path.join(self.dir, 'ledger')

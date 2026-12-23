@@ -140,6 +140,28 @@ def day_made_again():
     check("today's ledger file made again changes the epoch", True, lambda: epoch() != before)
 
 
+def cache_keys():
+    """Which cache counts the ledger line takes from a usage: non-negative ints only, and only beside a readable in and out."""
+    import threading
+    import llmkledger
+    root = W / 'cache'
+    root.mkdir()
+    led = llmkledger.LedgerMixin()
+    led.dir, led.ledger_lock = str(root), threading.Lock()
+
+    def line(usage):
+        for day in (root / 'ledger').glob('*'):
+            day.unlink()
+        led.ledger({'from': 'probe', 'preset': None, 'model': 'fake'}, 0, usage, 0)
+        d = json.loads(next((root / 'ledger').iterdir()).read_text(encoding='utf-8'))
+        return {k: v for k, v in d.items() if k.startswith('cache')}
+
+    check('cache counts are copied into the line', {'cache_read': 9, 'cache_write': 0}, line, {'in': 7, 'out': 3, 'cache_read': 9, 'cache_write': 0})
+    check('a bad cache count is left out', {}, line, {'in': 7, 'out': 3, 'cache_read': -1, 'cache_write': True})
+    check('a cache count that is no integer is left out', {'cache_write': 2}, line, {'in': 7, 'out': 3, 'cache_read': '9', 'cache_write': 2})
+    check('no cache count beside an unreadable usage', {}, line, {'in': -1, 'out': 3, 'cache_read': 9})
+
+
 def load_one(name):
     rows = [json.loads(line) for line in (W / name).read_text(encoding='utf-8').splitlines()]
     if len(rows) != 1 or rows[0]['series'] != SERIES or rows[0]['format'] != TOKENS:
@@ -210,6 +232,13 @@ def unsent():
         got = [s for s in rows if s['series'] == json.dumps([caller, model])]
         return {k: got[0][k] for k in ('format', 'value')}
 
+    def cache_of(caller):
+        lines = [json.loads(x) for p in sorted((W / 'r/kernel/procs/L/llm/ledger').iterdir()) for x in p.read_text(encoding='utf-8').splitlines()]
+        return [{k: v for k, v in d.items() if k.startswith('cache')} for d in lines if d['from'] == caller]
+
+    check('the cache counts of a reply are in its ledger line', [{'cache_read': 9, 'cache_write': 4}], cache_of, 'cached')
+    check('a reply without cache counts gives a line without them', [{}], cache_of, 'plain')
+    check('a reading has the same value keys with cache counts in the ledger', value('fake', 1, 7, 3, 0), lambda: reading('cached')['value'])
     check('a refused call is booked as never sent', [(5, None, None, False)], ledger_of, 'refused')
     check('a refused call is a call with nothing unknown', value('fake', 1, 0, 0, 0), lambda: reading('refused')['value'])
     check('a call dropped while it waited is booked as never sent', [(5, None, None, False)], ledger_of, 'held')
@@ -223,7 +252,7 @@ def unsent():
 
 
 def main(argv):
-    for step in {'fixture': (projection, day_made_again), 'live': (live,), 'unsent': (unsent,)}[argv[0]]:
+    for step in {'fixture': (projection, day_made_again, cache_keys), 'live': (live,), 'unsent': (unsent,)}[argv[0]]:
         step()
     return OK
 
@@ -296,6 +325,12 @@ rm -rf "$L/llm/ledger" || die remove-ledger 'Could not remove the scratch ledger
 out=$(call 10 20 2>&1) || die reset-call "$out"
 capture reset
 driver live
+
+usage_call() {
+  printf '{"history":[{"role":"user","text":"%s"}]}\n' "$2" | timeout 30s aos req "$L" llm call --model fake --from "$1"
+}
+out=$(usage_call cached 'usage 7 3 cache_read=9 cache_write=4' 2>&1) || die cached-call "$out"
+out=$(usage_call plain 'usage 7 3' 2>&1) || die plain-call "$out"
 
 # Never sent: refused by a limit, dropped while waiting, a model that cannot be started. Dropped while the model works on it: sent.
 echo '[{"cost": "stdin", "who": "refused", "per": "call", "max": 0, "then": "refuse"}]' > "$L/llm/limits.json"
