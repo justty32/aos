@@ -107,6 +107,9 @@ def open_log(path, domain='kernel', target=''):
 def log_name_why(name):
     """--log takes one file name in the root's top level (relative, no "/"), never a path ("exec --log" in aos-spec/proc/kernel/log). -> '' when
     name is one, else why not (English)."""
+    if name.startswith('-'):
+        return (f'--log {name}: looks like an option; a log name does not start with "-"; --log takes one file name in '
+                'the root\'s top level (e.g. --log log.txt)')
     if name.startswith('/'):
         return (f'--log {name}: an absolute path is not taken; --log takes one file name in the root\'s top level '
                 '(e.g. --log log.txt)')

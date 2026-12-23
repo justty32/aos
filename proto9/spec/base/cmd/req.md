@@ -10,6 +10,8 @@ Request, endpoint, and frame: see aos-spec/base/req. "Its own output and exit co
 
 `aos req X [argv…]`: send a request to X per aos-spec/base/req.
 
+X is required. An empty X is a usage error: exit code 2, nothing sent; write the current folder as `.`.
+
 ### Find where requests are accepted
 
 Look in this order:
@@ -52,7 +54,7 @@ Look at the files:
 - Only the req side: use `aos req X [argv…]`, including "When aos req fails".
 - Both sides: choose neither. Exit code 2, nothing sent or run; one line on stderr names the file each side rests on and asks for `aos exec X [argv…]` or `aos req X [argv…]` (see "aos call" in Details below).
 - Neither side: if X is a folder, exit code 126 (see "aos call" in Details below); otherwise use `aos exec X [argv…]`.
-- X is required; omission is a usage error (exit code 2). `aos` does not parse words after X.
+- X is required; omission is a usage error (exit code 2), and so is an empty X: nothing sent or run; write the current folder as `.`. `aos` does not parse words after X.
 
 ### aos call chooses once
 

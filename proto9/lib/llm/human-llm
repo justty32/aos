@@ -21,11 +21,11 @@ ACK = ('Automatic acknowledgement from a human agent, not an answer. This call i
 
 
 def value(args, flag):
-    """The word after flag, None when flag is not given; a flag given last has no word: a bad call."""
+    """The word after flag, None when flag is not given; a flag with no word after it (last, or before another "-"): a bad call."""
     if flag not in args:
         return None
     i = args.index(flag)
-    if i + 1 >= len(args):
+    if i + 1 >= len(args) or args[i + 1].startswith('-'):
         raise ValueError(f'{flag} needs a value')
     return args[i + 1]
 

@@ -88,6 +88,8 @@ def _plan(op, args, env):
     if not paths and op in ('stat', 'ls'):
         paths = ['.']
         args = args + paths      # the program that runs (stat has no default) gets cwd too
+    if not paths and op == 'write' and opts:
+        return _write_opt(opts)
     if not paths:
         return _refuse(2, '%s needs a path' % op)
     if op == 'write' and len(paths) > 1:
@@ -110,7 +112,7 @@ def _plan(op, args, env):
     if mop == 'read' and op != 'ls':
         return _cmd(['ls'] + args, s) if os.path.isdir(p) else _bi('cat', [p], s)
     if op == 'write':
-        return _plan_write(p, env, s)
+        return _write_opt(opts, s) if opts else _plan_write(p, env, s)
     return _cmd(_default_cmd(op, args), s)
 
 
@@ -130,6 +132,10 @@ def _default_cmd(op, args):
             return ['mkdir'] + ([a for a in args if a != '-d'] if op == 'create' else args)
         return ['touch'] + args
     return [CMDS[op]] + args
+
+
+def _write_opt(opts, s=()):      # without a metatable write takes no options: taken and dropped, the file would be replaced
+    return _refuse(2, 'write: unknown option %s; nothing written (a path starting with "-" goes after --)' % opts[0], s)
 
 
 def _plan_write(p, env, s):

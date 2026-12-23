@@ -57,7 +57,11 @@ def hold_or_go(conf, argv, env):
         if seconds is None and len(argv) > 1 and argv[1][:1].isdigit():      # meant as a time: not taken as a reason
             return BAD, [f'error: hold: "{peernode.plain(argv[1])}" is not a time: write a whole number with s, m, h or '
                          'd (30m, 2h); nothing changed (usage: hold [<time>] [why...])']
-        why = ' '.join(argv[2:] if seconds is not None else argv[1:])
+        words = argv[2:] if seconds is not None else argv[1:]
+        if words and words[0].startswith('-'):      # an option (--help): not taken as a reason, nothing held
+            return BAD, [f'error: hold: "{peernode.plain(words[0])}" is not a time or a reason; nothing changed '
+                         '(usage: hold [<time>] [why...])']
+        why = ' '.join(words)
         code, lines, report = peerhold.place(conf, env, seconds, peernode.plain(why), now)
     if report:
         lock = peerconf.take_lock(conf)      # the state file is a sync's while one runs: then nothing is kept in it

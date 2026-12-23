@@ -35,6 +35,8 @@ def args(argv):
     p.add_argument('--apply', action='store_true')
     p.add_argument('--start', action='store_true')
     a = p.parse_args(argv)
+    if not a.kernel:
+        raise UsageError('K is empty; write . for the current folder')
     if a.start and not a.apply:
         raise UsageError('--start requires --apply')
     if len(a.new) > MAX_NAME:

@@ -20,6 +20,8 @@ class QuotesError(Exception):
 
 def find_root(given=None):
     """The folder holding aos-原話/ (with its README.md): given (--root), else $QUOTES_ROOT, else thinking/quotes of the repo this file is in."""
+    if given == "":
+        raise QuotesError("RootMissing", "--root is empty; write . for the current folder")
     root = given or os.environ.get("QUOTES_ROOT") or ""
     if not root:
         d = os.path.dirname(os.path.realpath(__file__))

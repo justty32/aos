@@ -29,7 +29,7 @@ def main(argv):
         n, why = mailcopy.mark_seen(os.path.normpath(argv[1]))
         print(f'error: mail_copy: {why}' if why else f'marked {n} letters as handled')
         return 1 if why else 0
-    if len(argv) not in (2, 3) or not argv[0].startswith('/') or not argv[1]:
+    if len(argv) not in (2, 3) or not argv[0].startswith('/') or not argv[1] or argv[1].startswith('-'):
         print('usage: mail_copy <butler root> <topic> [<copies of one sender an hour>] | mail_copy --mark-seen <user root>')
         return 2
     limit = mailcopy.PER_HOUR

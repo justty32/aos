@@ -8,6 +8,7 @@
 
 - `aos`：裝好在 `bin/aos`。不帶參數、又不是終端機時印子指令清單、退 2；`aos help` 印同一張清單，`aos help <子指令>` 印那一行，`aos help X [字…]` 問 X 收什麼。
   - 七個操作（stat、read、write、create、remove、wstat、exec，與 `ls`、`cat`、`rm`、`mv` 這些別名）照 metatable 的找法轉派，找不到就做檔案系統原本的事；`aos exec X <字> …` 在 X 沒有 exec 的 metatable 時跑附的 `X/<字>/.exec`。
+  - 沒有 metatable 時 `write` 不收任何選項（退 2、什麼都不寫；`-` 開頭的路徑放 `--` 後）；`req`、`call` 的 X 是空字串退 2，目前的夾寫 `.`。
   - `req`、`call`、`which`、`help` 見規範。發請求的那半在 [base/req](../req/README.md)，metatable 的找法在 `base/aos_mt.py`。
   - 不帶參數、stdin 與 stdout 都是終端機：進互動模式（下面兩個檔）。
 

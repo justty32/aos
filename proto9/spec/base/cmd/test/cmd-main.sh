@@ -15,6 +15,14 @@ printf 'x' | "$A" write "$D/c/new" >/dev/null 2>&1; [ $? -eq 2 ] && [ ! -e "$D/c
 touch "$D/c/old"; printf 'x' | "$A" write "$D/c/old" || fail "write of an existing file in a folder with a create metatable failed"; same "$D/c/old" 'x'
 python3 "$FAKEEP" stale "$D/s.sock"; printf 'x' | "$A" write "$D/s.sock" >/dev/null 2>&1; [ $? -eq 2 ] || fail "write to a sock did not exit 2"
 
+# write and options: without a metatable any option is exit 2 and nothing is written; after -- a "-" word is a path; a write metatable still gets the option
+mkdir "$tmp/wo" "$tmp/wm"; printf 'keep' > "$tmp/wo/f"
+printf 'x' | "$A" write --append "$tmp/wo/f" >/dev/null 2>&1; [ $? -eq 2 ] || fail "write --append of an existing file did not exit 2"; same "$tmp/wo/f" 'keep'
+printf 'x' | "$A" write --append "$tmp/wo/new" >/dev/null 2>&1; [ $? -eq 2 ] && [ ! -e "$tmp/wo/new" ] || fail "write --append of a missing file did not exit 2 and stop"
+(cd "$tmp/wo" && printf 'y' | "$A" write -- -x) || fail "write -- -x failed"; same "$tmp/wo/-x" 'y'
+mt "$tmp/wm" write 'echo "got:$*" > "$AOS_OBJ/wopt"'
+"$A" write --append "$tmp/wm" </dev/null || fail "write --append with a write metatable failed"; same "$tmp/wm/wopt" 'got:--append\n'
+
 # create, touch, mkdir, remove, rm: the ordinary commands, options kept
 "$A" create "$D/n1" && "$A" touch "$D/n2" && [ -f "$D/n1" ] && [ -f "$D/n2" ] || fail "create or touch did not make a file"
 "$A" create -d "$D/d1" && "$A" mkdir "$D/d2" && "$A" mkdir -p "$D/p/q/r" && [ -d "$D/d1" ] && [ -d "$D/d2" ] && [ -d "$D/p/q/r" ] || fail "create -d, mkdir or mkdir -p did not make a folder"

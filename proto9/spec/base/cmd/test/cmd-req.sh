@@ -63,4 +63,12 @@ rm "$D/.sock"; mkdir "$tmp/c2"; python3 "$FAKEEP" stale "$tmp/c2/.sock"; prog "$
 rc 126 "call chose the request: cannot connect is 126" "$A" call "$tmp/c2" q; [ ! -e "$tmp/ran4" ] || fail "call ran X after the request failed to connect"
 mkdir "$tmp/c3"; ep unix "$tmp/c3/.sock" "$tmp/rep-bad" "$tmp/l-c3"; rc 125 "call chose the request: incomplete reply is 125" "$A" call "$tmp/c3" q
 prog "$tmp/c4/.exec" 'echo "run:$*"'; want "$("$A" call "$tmp/c4" 1 '2 3' 2>&1)" "run:1 2 3" "call with only the exec side runs"
+
+# an empty X is exit 2 and nothing is sent, also from inside a folder that takes requests; "." there does get through
+mkdir "$tmp/c5"; ep unix "$tmp/c5/.sock" "$tmp/rep-ok" "$tmp/l-c5"
+for op in req call; do
+  (cd "$tmp/c5" && rc 2 "$op with an empty X" "$A" "$op" "" q) || exit 1
+done
+want "$(hits "$tmp/l-c5")" 0 "requests sent with an empty X"
+want "$(cd "$tmp/c5" && "$A" req . q 2>&1)" ok "req . sends"
 exit 0

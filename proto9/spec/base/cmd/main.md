@@ -51,7 +51,7 @@ Main defines the model; `aos` is the shipped command that follows it. It is a to
 For stat, ls, read, cat, remove, rm, create, touch, mkdir: everything not starting with `-` is a path; everything after `--` is a path; the rest are options, kept in their original order.
 
 - With no path given, ls and stat target cwd.
-- write takes only one path; more than one is a usage error.
+- write takes only one path; more than one is a usage error. Without a metatable, write takes no options: any option is a usage error (exit code 2) and nothing is written.
 - wstat takes P plus one `name=…` or `mode=…`.
 - For mv see "aos mv"; for exec see "aos exec".
 

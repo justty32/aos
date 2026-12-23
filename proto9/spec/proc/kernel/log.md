@@ -20,7 +20,7 @@ When the target exits right after start (see "target exits right after start" in
 
 `exec --log <name> <target>`: this proc's stdout and stderr go to `P/<name>` at the top level of its instance. Without `--log`, no log is written.
 
-- `<name>` accepts only a single file name at the endpoint's top level.
+- `<name>` accepts only a single file name at the endpoint's top level. A name that starts with `-` is refused.
 - `--log` stays with the proc: `start`, `wake`, and waking when the kernel starts again all keep it. It cannot be changed after start.
 
 ## Opening the file before start

@@ -105,6 +105,8 @@ def do_req(args):
     """aos req X [WORDS...]."""
     if not args:
         return misuse('req needs X')
+    if not args[0]:
+        return misuse('req: X is empty; nothing sent (write . for the current folder)')
     for i, a in enumerate(args[1:], 1):     # bytes that are not UTF-8 arrive as lone surrogates; the request line is UTF-8
         try:
             a.encode()
@@ -144,6 +146,8 @@ def do_call(args, env):
     """aos call X [WORDS...] ("aos call" in aos-spec/base/cmd/req): aos_call -- only one side answers, that side; both, exit 2."""
     if not args:
         return misuse('call needs X')
+    if not args[0]:
+        return misuse('call: X is empty; nothing sent or run (write . for the current folder)')
     return check_mtpp(env) or aos_call.main(args, env, say, do_req)
 
 
