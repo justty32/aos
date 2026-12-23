@@ -31,3 +31,4 @@
 | [aos-c-1223](aos-c-1223/README.md) | aos-c-1223：正規規劃 aos-C（文字經轉換器變成 aos 能跑的東西）：固定五個介面，從一隻 agent 做本 repo 的一件真事開始，第二步就做「文字變 aos 樹、樹變回文字」，量得出需要才長成多 agent；三方一致，沒有要他裁的設計題，開工等他點頭。 |
 | [unfix-tail-1223](unfix-tail-1223/README.md) | unfix-tail-1223：「不要訂死」留下的四處字收掉了：新名字他看得到的才問、llm kernel 的先來先送改稱預設、成本型別不用說好壞方向、attention 的順序改稱預設；只改字，程式沒動。 |
 | [aos-mv-flaky-1223](aos-mv-flaky-1223/README.md) | aos-mv-flaky-1223：aos-mv 的測試不再搶快，修好後連跑 8 次全過；一直有信、等不到空檔的 agent 不用新功能，先 `agent ctl pause` 再搬就行，aos-mv 被拒絕時會這樣說。 |
+| [aos-c1-1223](aos-c1-1223/README.md) | aos-C 第 1 步：讓一隻便宜的 agent 在暫存夾裡做本 repo 的一件真事，旁邊放「小程式加人選切點」當對照；施工中，先交兩條線共用的紀錄格式。 |
