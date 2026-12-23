@@ -1,4 +1,4 @@
-This file covers cost and limits in the standard implementation: resource managers' cost decisions, our implementation's rules, and alternatives.
+This file covers cost and limits in the standard implementation: resource managers' cost decisions, our implementation's rules, what a kernel chooses, and alternatives.
 
 # limit: cost and limits
 
@@ -20,7 +20,7 @@ aos costs include tokens, calls, storage, and human attention, not only memory a
 
 | Group | Name | What it is |
 |---|---|---|
-| Main | [main.md](main.md) | Cost as differences between readings, three reading kinds, `limit`, `limits.json`, decisions, blocked calls, broken tables; details at the end |
+| Main | [main.md](main.md) | Cost as differences between readings, three reading kinds, `limit`, `limits.json`, decisions, blocked calls, broken tables, what a kernel chooses; details at the end |
 | Branch | [ways.md](ways.md) | Advice: tables, hooks, cost interfaces, measurement, running things, predictable decisions, stacked levels |
 
 Runnable files: none.

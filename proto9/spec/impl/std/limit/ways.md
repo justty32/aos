@@ -20,6 +20,8 @@ These can be combined. An implementation may also have no limits.
 
 A blocking hook on a `before_` event reads numbers (from `llm tokens`, for example) and allows or blocks the call.
 
+The numbers it reads may include a forecast, or a cost the table does not know. The kernel's owner chooses this by registering the hook.
+
 An uncallable hook lets the call through (aos-spec/proc/hook). A hook therefore cannot guarantee a limit; a limit table can.
 
 ## A cost interface
@@ -50,16 +52,21 @@ An object can report readings by answering `readings` with one JSON line on stdo
 A proc passes through a kernel only at start or stop. While it runs, the kernel must poll.
 
 - Before `exec`, `start`, and `wake`, an exceeded limit prevents startup and returns 5.
+
+What to do with a running proc over a used limit is the kernel's choice: put it to sleep (the default suggested here), stop it, tell it to wrap up first, or pause it and ask. The standard kernel has no limits on procs, so none of this section is built in it; the `mem` and `cpu` limits of the standard eca kernel only make new callers wait, or log a line.
+
+For the suggested default:
+
 - While procs run, poll at a fixed interval. Put a proc exceeding a used limit to sleep (`sleep`, state `sleeping`) and retain the reason for `ls -j`. A proc can go over a limit by at most what it uses in one interval.
 - Do not wake it automatically when the window changes; someone must call `wake`. Nothing starts unexpectedly.
 
 ## Rules for judging
 
-Keep decisions predictable and visible.
+These keep decisions predictable and visible. Most are what the shipped table does; the rest is advice (`limit status` and `limit check` are not built). A kernel may choose otherwise (see "What a kernel chooses" in main).
 
 - Use only limits, readings, call words, and time as inputs.
-- Anyone, including an agent, may write a rule. Once written, it is fixed: ask no model during decisions.
-- Block using measurements. Record estimates only. State the maximum possible overshoot.
+- Anyone, including an agent, may write a rule. The table applies a written rule as it stands and asks no model.
+- By default, block using measurements and only record estimates. A kernel that blocks on a forecast says in the blocked line that the number is a forecast. Either way, state the maximum possible overshoot.
 - Use fixed window boundaries so anyone can tell when a limit resets. Sliding windows give different answers at each moment.
 - Do not silently change the request. Use cheaper substitutes only where explicitly configured.
 - For every blocked call, name the limit and give both numbers.

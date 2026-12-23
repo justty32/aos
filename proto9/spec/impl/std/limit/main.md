@@ -1,4 +1,4 @@
-This file contains main of standard implementation cost and limits: readings, `limit`, `limits.json`, decisions, blocked calls, and broken tables; details are at the end.
+This file contains main of standard implementation cost and limits: readings, `limit`, `limits.json`, decisions, blocked calls, broken tables, and what a kernel chooses; details are at the end.
 
 # limit: main
 
@@ -60,13 +60,15 @@ Store limits in `R/D/limits.json` as a JSON array, one object per limit.
 
 ## Judging
 
-Judge calls one at a time in arrival order. Use only limits, readings, call words, and time. Ask no model and use no randomness: identical inputs give identical outcomes.
+The rules here are the shipped table's defaults: what our managers do today, except where a manager's own spec says otherwise (attention treats `wait` as `refuse`). Which of them a kernel may choose differently is in "What a kernel chooses".
+
+The table judges calls one at a time. The default order is arrival order (first in, first out). It uses only limits, readings, call words, and time. It asks no model and uses no randomness: identical inputs give identical outcomes.
 
 - Check every limit. If any limit over its `max` specifies `refuse`, block the call. Otherwise, if any specifies `wait`, wait. `warn` only logs a line.
 - A held or per-call reading is over when its value including this call is over `max`; exactly `max` is allowed.
 - A manager's spec may name used readings whose increase by a call is known beforehand. Those are judged including this call; exactly `max` is allowed. Every other used reading is over when its measured value is over `max`.
 - The blocking action depends on the kind. Held readings allow `wait` or `refuse`. Used readings allow `refuse`, not `wait`: usage does not return until the window changes. Per-call readings allow `refuse`. Any kind allows `warn`.
-- Block using measured numbers and increases known beforehand, not estimated future usage.
+- By default, block using measured numbers and increases known beforehand, not estimated future usage.
 
 ## Blocked by a limit
 
@@ -83,6 +85,21 @@ If `limits.json` is unreadable, has the wrong form per "limits.json", contains u
 - Exit code 1. Explain the file and reason in English on stdout.
 - Do not silently skip invalid limits and apply the rest.
 - Continue answering read-only calls (`limit ls`, `status`, `help`) and `limit set`.
+
+## What a kernel chooses
+
+The points below are choices of the kernel that judges, not rules for every kernel; the list is not complete. Each has a default, which is what our managers do today.
+
+| Choice | Default, built today | Other choices, not built in the table |
+|---|---|---|
+| Order of judging | Arrival order; where there is `move_to`, any caller may move a waiting call | Another order |
+| Whether a forecast may block | No: only measured numbers and increases known beforehand | Yes: an estimate of what the call will use may block it |
+| Whether a call may run when its cost can be measured but not stopped | Yes: the table judges before the call starts and does not cut it afterwards | No; or only after someone approves it |
+| What happens when a cap is reached while a call runs | The call runs to its end; the calls after it are judged with the new reading | Stop it at once; tell it to wrap up first; pause it and ask |
+
+- Not settable yet: no key of `limits.json` selects another choice. A kernel that makes one says so in its implementation file.
+- A blocking hook can already block on a forecast, or block a call whose cost cannot be stopped, in a manager that has such a hook, for example `before_call` of the llm kernel (see "Blocking with a hook" in ways).
+- What can be set today without editing code is the table itself: whoever owns `R/D` writes `limits.json`, or calls `limit set` where the manager has it. `limit ls` shows what is in force.
 
 ## Details
 
