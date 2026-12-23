@@ -32,7 +32,7 @@ A costly require or one not for every reader is optional, especially one that ma
 
 The first require of a kind is its positive probe: a read-only word of the kind's own domain that exits 0. Examples: `aos req "$AOS_OBJ" state` for a proc, `agent timer help add` for timer.
 
-For "takes requests", use the base/req sub-check: `"$AOS_DECL_CHECKER" "$AOS_OBJ" --spec "$AOS_SPEC/<rel>/base/req"`. A spec does not sub-check its whole parent kind; it uses the parent's probe.
+For "takes requests", use the base/req sub-check: `"$AOS_DECL_CHECKER" "$AOS_OBJ" --spec "$AOS_SPEC/<rel>/base/req"`. A spec does not sub-check its whole parent kind; it uses the parent's probe. That is about the domain above it; an interface that inherits another (see aos-spec/base main) sub-checks that one whole. Write that check as a stdin-way require in a decl file, not as an executable, with a `timeout_ms` long enough for all the other's requires.
 
 ## Guard every negative
 

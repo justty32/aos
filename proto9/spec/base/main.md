@@ -33,7 +33,23 @@ The difference: in Godot, adding a child node gives that ability and removing it
 
 An interface is the decl files, the spec pages and the program of one spec folder, kept together in the spec tree (see [decl.md](decl.md)). Its name is its address, the path of that folder: `aos-spec/<path>`.
 
-An object fits an interface when every required require of its decl files passes on it and no decl file is bad (see "A spec folder" in [decl.md](decl.md)). The check runs only when someone asks; whoever relies on a fit bears the risk, as with any record (see "Objects have domains"). A new meaning is a new interface at a new address; an address that carries a version writes it `<name>-x.y.z` on the folder's name, for example `aos-spec/agent/timer-1.0.0`.
+An object fits an interface when every required require and every executable check of it passes on the object and no decl file is bad (see "A spec folder" in [decl.md](decl.md)). The check runs only when someone asks; whoever relies on a fit bears the risk, as with any record (see "Objects have domains"). A new meaning is a new interface at a new address; adding to a text is covered in "An address without a version".
+
+#### Inheriting
+
+An interface inherits another when it keeps every rule of the other, checked or prose only, so whatever fits it also fits the other. It requires the other one whole, then adds. What it adds binds the object, never the caller: everything a caller of the other one could do still works. An interface that drops or loosens a rule, or accepts less from a caller, does not inherit.
+
+#### An address without a version
+
+An address without a version names the text now in that folder; it does not point at the newest version. Before the official release of aos, new required requires and checks may be added there directly, with no new address, as long as the old text's rules all stay (see "Inheriting"). Callers are not affected. An object that fitted before may stop fitting until it does what was added; a check then says so, and no object is exempt.
+
+#### An address with a version
+
+An address that carries a version writes it `<name>-x.y.z` on the folder's name, for example `aos-spec/agent/timer-1.0.0`. A version that inherits the one before it raises `y`; one that does not raises `x`; one that changes only wording, and no rule, raises `z`.
+
+#### A variant
+
+A variant is one version plus something of its own. It is written `<name>-x.y.z-<word>`, for example `aos-spec/agent/timer-1.2.0-cron`, and it inherits `<name>-x.y.z`. The word is only a name. It does not mark a pre-release, as the same spelling does in Semantic Versioning: `timer-1.2.0-cron` is not an early `timer-1.2.0`, and neither it nor another variant comes before or after it.
 
 ## .aosm and meta
 

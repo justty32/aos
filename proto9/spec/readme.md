@@ -2,7 +2,7 @@ This folder (spec) holds the new specs: spec/ says how specs are written; base (
 
 # spec
 
-Version: 0.1.0. All of spec shares one version. Individual specs do not state their own version or which version of another spec they need.
+Version: 0.1.0. All of spec shares one version. Individual specs state no version, own or needed; only the name of a folder kept at a version does.
 
 This English version is the master; edit only this tree. The Chinese tree `proto9/spec-zh` is made on demand by `wf/tools/spec-zh` (`sync` for the whole tree), kept out of git, with its record `.gen` beside the pages. Programs, `decl.json` and `test/` are in this tree only.
 
