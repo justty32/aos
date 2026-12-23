@@ -152,32 +152,69 @@ chk queue-none-exit "^$OK$" "$?"
 chk queue-none-one-line '^1$' "$(grep -c '' "$W/q.err")"
 chk queue-none-note "$note" "$(cat "$W/q.err")"
 
+OLD_EK=$R/kernel/procs/eca-kernel
 aos req "$R" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-old
-ready "$R/kernel/procs/eca-kernel" eca-kernel queue || bad_setup eca-old-ready
-"$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
+ready "$OLD_EK" eca-kernel queue || bad_setup eca-old-ready
+
+queued() {   # queued EK REGEX: wait until the first line of that eca kernel's queue matches
+  local until=$((SECONDS + 10))
+  while (( SECONDS < until )); do
+    timeout 1 aos req "$1" eca-kernel queue 2>&1 | tee "$W/setup" | head -1 | grep -q "$2" && return "$OK"
+    sleep 0.1
+  done
+  return "$NO_KERNEL"
+}
+# One slot: a sleep holds it, then a second caller, named as a1, waits. "pi" is only the slot's label; no CLI is run.
+hold() {   # hold EK
+  echo '[{"cost": "running", "cli": "pi", "who": "all", "per": "now", "max": 1, "then": "wait"}]' >"$1/eca-kernel/limits.json"
+  AOS_AGENT_SELF= aos-eca-run --eca-kernel "$1" pi -- sleep 60 >/dev/null 2>&1 & BG=$!
+  queued "$1" '^running 1' || bad_setup slot-held
+  AOS_AGENT_SELF=$A aos-eca-run --eca-kernel "$1" pi -- true >/dev/null 2>&1 & BG="$! $BG"
+  queued "$1" 'waiting 1' || bad_setup slot-waiting
+}
+release() {   # release EK
+  kill $BG 2>/dev/null; wait $BG 2>/dev/null; BG=
+  queued "$1" '^running 0.* waiting 0' || bad_setup slot-released
+}
+slot='\{"on": "slot", "src": "queue"\}'
+top_q() {   # top_q ARG...: aos-top -q -j; rows to q.jsonl, stderr to q.err
+  "$H/bin/aos-top" -q -j "$@" >"$W/q.jsonl" 2>"$W/q.err"
+}
+a1_row() { grep '"id": "a1"' "$W/q.jsonl"; }
+
+hold "$OLD_EK"
+top_q "$R"
 chk queue-old-no-note '^$' "$(cat "$W/q.err")"
+chk queue-old-slot-wait "$slot" "$(a1_row)"
+release "$OLD_EK"
 
 aos req "$R" kernel exec --name llms --cwd "$W/work" "$H/src/kernel" >"$W/setup" 2>&1 || bad_setup exec-llms
 ready "$R/kernel/procs/llms" kernel ls -j || bad_setup llms-ready
 aos req "$R/kernel/procs/llms" kernel exec --name eca-kernel --cwd "$W/work" --log k.log "$H/src/eca-kernel" >"$W/setup" 2>&1 || bad_setup exec-eca-new
 NK=$R/kernel/procs/llms/kernel/procs/eca-kernel
 ready "$NK" eca-kernel queue || bad_setup eca-new-ready
-# One slot: a sleep holds it, then a second caller, named as a1, waits. "pi" is only the slot's label; no CLI is run.
-echo '[{"cost": "running", "cli": "pi", "who": "all", "per": "now", "max": 1, "then": "wait"}]' >"$NK/eca-kernel/limits.json"
-queued() {   # queued REGEX: wait until the first line of the new eca kernel's queue matches
-  local until=$((SECONDS + 10))
-  while (( SECONDS < until )); do
-    timeout 1 aos req "$NK" eca-kernel queue 2>&1 | tee "$W/setup" | head -1 | grep -q "$1" && return "$OK"
-    sleep 0.1
-  done
-  return "$NO_KERNEL"
-}
-AOS_AGENT_SELF= aos-eca-run --eca-kernel "$NK" pi -- sleep 60 >/dev/null 2>&1 & BG=$!
-queued '^running 1' || bad_setup slot-held
-AOS_AGENT_SELF=$A aos-eca-run --eca-kernel "$NK" pi -- true >/dev/null 2>&1 & BG="$! $BG"
-queued 'waiting 1' || bad_setup slot-waiting
-"$H/bin/aos-top" -q -j "$R" >"$W/q.jsonl" 2>"$W/q.err"
+hold "$NK"
+top_q "$R"
 chk queue-new-no-note '^$' "$(cat "$W/q.err")"
-chk queue-new-slot-wait '\{"on": "slot", "src": "queue"\}' "$(grep '"id": "a1"' "$W/q.jsonl")"
-kill $BG 2>/dev/null; wait $BG 2>/dev/null; BG=
+chk queue-new-slot-wait "$slot" "$(a1_row)"
+release "$NK"
+
+# The new one stopped: the old one is read, and nothing is said.
+aos req "$R/kernel/procs/llms" kernel kill eca-kernel >"$W/setup" 2>&1 || bad_setup kill-eca-new
+hold "$OLD_EK"
+top_q "$R"
+chk queue-fallback-no-note '^$' "$(cat "$W/q.err")"
+chk queue-fallback-slot-wait "$slot" "$(a1_row)"
+top_q --eca-kernel "$NK" "$R"
+chk queue-given-stopped-exit "^$OK$" "$?"
+chk queue-given-stopped-one-line '^1$' "$(grep -c '' "$W/q.err")"
+chk queue-given-stopped-note '^! .*llms/kernel/procs/eca-kernel: eca-kernel queue: ' "$(cat "$W/q.err")"
+top_q --eca-kernel "$OLD_EK" "$R"
+chk queue-given-old-slot-wait "$slot" "$(a1_row)"
+"$H/bin/aos-top" --eca-kernel "$OLD_EK" "$R" >/dev/null 2>"$W/q.err"
+chk queue-given-without-q "^$BAD_ARGS$" "$?"
+ln -s "$R" "$W/link"
+top_q "$W/link"
+chk queue-symlink-slot-wait "$slot" "$(a1_row)"
+release "$OLD_EK"
 finish
