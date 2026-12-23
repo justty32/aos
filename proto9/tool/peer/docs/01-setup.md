@@ -12,9 +12,9 @@ AOS_HOME=~/aos/home aos-peer-setup manjaro --self comp-wsl --root ~/aos/run/root
 aos exec ~/aos/peer/manjaro/peer sync                                          # 第一班：公布這台的清單
 ```
 
-`--eca-kernel <K>` 指定 eca kernel 的根（絕對路徑）；重跑時不給這個選項，就沿用正在跑的 agent 的 llm 行裡的 K。
+`--eca-kernel <K>` 指定 eca kernel 的根（絕對路徑）；重跑時不給這個選項，就沿用正在跑的 agent 的 llm 行裡的 K；那一行讀不到就什麼都不改、退 1。
 
-`--under <kernel>`（預設 `--root`）指定 agent 起在哪個 kernel 底下：根，或根底下正在跑的 kernel（真實路徑）；`--name <proc>`（預設 `peer-<機器名>`）是它的 proc 名。例如再加 `--under ~/aos/run/root/kernel/procs/peer --name comp-duet`。用它們架的港口，重跑要給一樣的兩個；不然它什麼都還沒起就停（退 1），印出該給哪兩個。
+`--under <kernel>`（預設 `--root`）指定 agent 起在哪個 kernel 底下：根，或根底下正在跑的 kernel（真實路徑）；`--name <proc>`（預設 `peer-<機器名>`）是它的 proc 名。例如再加 `--under ~/aos/run/root/kernel/procs/peer --name comp-duet`。用它們架的港口，重跑要給一樣的兩個；不然它什麼都還沒起就停（退 1），印出該給哪兩個（連結拿掉了也會在樹裡找到那隻；連結指到的夾不在了，它會叫你先刪掉連結）。
 
 它做五件事，都不寫進 `$AOS_HOME`；用到的檔都從 `$AOS_HOME/lib/peer/` 拿（跑 repo 裡那支 `peer-setup` 也一樣），不連進 repo，做出來的夾也不含連進安裝的連結：
 
