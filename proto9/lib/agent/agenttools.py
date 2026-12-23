@@ -136,6 +136,7 @@ class ToolsMixin:
             text = out if ok else f'error (exit {rc}): {out.rstrip()}'
         self.fire('tool', {'name': name, 'args': args2, **({'orig_args': orig} if orig is not None else {}), 'id': cid,
                            'ok': ok, 'exit': rc, 'result': text, 'sec': sec})     # "sec": as in "The llm event" in aos-spec/agent/tokens
+        agent_plug.call(self, self.PLUGS, 'tool_ran', name, ok)
         return text, ok
 
     def tools_call(self, name, data, conn=None):

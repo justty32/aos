@@ -16,6 +16,9 @@ def same_prog(a, b):
 
 GOAL_DESC = 'Call this only when the current goal is reached. The goal: '      # then the goal's text: what the model reads for the tool goal_done
 
+SEND_BACKS = 1        # how often goal_done before any work is sent back for one goal (0: never)
+NOT_YET = ('the goal is not marked done: no tool has worked since it was set. Do the goal with your tools first, then call goal_done. '
+           'If the goal needs no tool, call goal_done again.')
 CHECK_TIMEOUT = 20      # ours: seconds for the check of goal set --check; under the 30 s goal_done waits for goal done
 CHECK_SHOWN = 500       # characters of a failed check's output given back
 
@@ -83,6 +86,9 @@ class GoalMixin:
             g = self.goal
         if not g:
             return 1, 'no goal'
+        why = self.goal_first_ask(g) if not force else None
+        if why:
+            return 1, why
         why = self.goal_check(g['check']) if g.get('check') and g['status'] != 'done' and not force else None
         if why:
             return 1, f'the goal is not done: {why}'
@@ -93,6 +99,22 @@ class GoalMixin:
         if changed:
             self.goal_emit('goal_done')
         return 0, ''
+
+    def goal_first_ask(self, g):
+        """"goal_done before any work" in aos-spec/agent/goal: the model of this agent calls goal_done, and no other tool of its
+        rounds has worked since goal set -> why it is sent back, at most SEND_BACKS times for a goal; else None. Only a round of our own is looked
+        at (its phase says goal_done runs now): an eca's CLI has tools of its own, which we do not see."""
+        with self.cv:
+            if g['status'] == 'done' or g.get('worked') or g.get('sent_back', 0) >= SEND_BACKS or (self.phase or {}).get('phase') != 'tool goal_done':
+                return None
+            g['sent_back'] = g.get('sent_back', 0) + 1
+        return NOT_YET
+
+    def goal_tool_ran(self, name, ok):
+        """PLUG 'at' tool_ran: a tool of a round ran; one that worked, goal_done apart, is work on the goal."""
+        with self.cv:
+            if self.goal and ok and name != 'goal_done':
+                self.goal['worked'] = True
 
     def goal_set(self, text, nudges=GOAL_NUDGES, max_=None, check=None):
         """A new goal ("goal set" in aos-spec/agent/goal); hangs one notify hook (done -> goal remind --tools K) and the goal_done tool,
@@ -214,4 +236,4 @@ PLUG = {'name': 'goal', 'mixins': (GoalMixin,),     # this extension's plug (age
         'saved': {'goal': 'hooks'},
         'ext': {'names': {'agent': (None, ('goal',))},
                 'switch': {('agent', 'goal'): {'rm_locked': 'goal_take_off'}}},     # under the lock: no goal set between clearing it and the rm
-        'at': {'init': 'goal_init'}}
+        'at': {'init': 'goal_init', 'tool_ran': 'goal_tool_ran'}}

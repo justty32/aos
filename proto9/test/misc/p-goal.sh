@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # p-goal.sh: the goal extension on a running agent (fake llm): goal_done's description tells the goal from the first round on;
-# goal set --check decides goal done.
+# goal set --check decides goal done; goal_done before any work is sent back once.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init goal "$1" "$2"
@@ -49,7 +49,7 @@ goal set --check "$W/check a.txt" write a.txt
 t check-shown 0 "check: $W/check a.txt" '' eval 'goal | grep ^check'
 t check-refuses 0 $'exit 1 error: the goal is not done: its check did not pass (exit 1): a.txt is not there in work\nactive' '' done_says
 # the model that calls goal_done reads it
-timeout 20 aos req "$X" agent ask -t 15 'use goal_done {}' >"$W/ask"
+timeout 20 aos req "$X" agent ask -t 15 $'use now {}\nuse goal_done {}' >"$W/ask"
 t model-told 0 1 '' grep -c 'goal_done failed: .*a.txt is not there in work' "$W/ask"
 t still-active 0 active '' state
 echo hi >"$W/work/a.txt"
@@ -64,5 +64,21 @@ goal set --check "\$AOS_HOME/bin/aos stat ." 'saved'
 aos req "$R" kernel kill g >/dev/null; aos req "$R" kernel start g >/dev/null
 for i in $(seq 100); do aos req "$X" agent status >/dev/null 2>&1 && break; sleep 0.1; done
 t check-kept-over-restart 0 'check: $AOS_HOME/bin/aos stat .' '' eval 'goal | grep ^check'
+goal clear
+
+# goal_done before any work: the model is sent back once; after a tool that worked, or when it calls again, it goes through
+twice() { timeout 20 aos req "$X" agent ask -t 15 "$1" >/dev/null; state; }
+tell='no tool has worked since it was set'
+goal set 'say hello'
+timeout 20 aos req "$X" agent ask -t 15 'use goal_done {}' >"$W/ask"
+t no-work-sent-back 0 1 '' grep -c "$tell" "$W/ask"
+t no-work-still-active 0 active '' state
+t second-call-goes 0 done '' twice 'use goal_done {}'
+goal set 'look at the time'
+t failed-tool-is-no-work 0 active '' twice $'use read_file {"path": "not-there"}\nuse goal_done {}'
+goal set 'look at the time'
+t work-first-goes 0 done '' twice $'use now {}\nuse goal_done {}'
+goal set 'by hand'
+t by-hand-goes 0 $'exit 0 \ndone' '' done_says
 goal clear
 finish

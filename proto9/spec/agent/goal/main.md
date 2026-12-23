@@ -52,6 +52,10 @@ Also register one notify hook and one tool:
 - `goal done [--force]`: mark the goal done; stop reminders. If the goal has a check, run it first (exec, in the agent's cwd, with a tool's env, the current goal as JSON on stdin). Exit code 0 passes. Otherwise change nothing: return a non-zero exit code and say in English why, with what the check printed, so the model that called `goal_done` reads what is missing. `--force` marks it done without the check. For the time limit, see [impl.md](impl.md).
 - `goal clear`: delete the goal and remove its hook and tool. The implementation handles a hook or tool already removed by someone else.
 
+### goal_done before any work
+
+When the agent's own model calls `goal_done` in a round and no other tool of its rounds has worked (exit code 0) since `goal set`, do not mark the goal done: the tool fails and says to do the goal first, or to call again if the goal needs no tool. This happens at most once for a goal; the next call goes through (and runs the check, if there is one). `goal done` by a person, and an eca, whose CLI has tools of its own that the agent does not see, are not affected.
+
 ### goal remind
 
 `goal remind [--tools K]`: intended for the hook; people can call it too (without `--tools`, K is 0).
