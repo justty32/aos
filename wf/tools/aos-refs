@@ -4,7 +4,7 @@
                 [--only CLASS]... [--allow-stopped] [-j] OLD
   OLD                  the absolute path of a proc (it need not exist)
   --root R             the tree (default $AOS_REFS_ROOT, ~/aos/run/root, ~/aos/run; taken from OLD when OLD is elsewhere)
-  --outside LIST       colon-separated places outside the tree, "crontab" for crontab -l; "" for none
+  --outside LIST       colon-separated places outside the tree, "crontab" for crontab -l; the one word none for none
                        (default $AOS_REFS_OUTSIDE, else the usual watch, peer and repo places)
   --also PATH          one more place
   --repo-history P     repo-relative prefix whose hits are records (default thinking/ and proto8/)
@@ -12,6 +12,7 @@
   --only CLASS         llm, link, hand, restart, via, content, unknown (repeatable)
   --allow-stopped      --do although NEW does not answer "state"
   -j                   one JSON object per hit, then {"summary": ...}
+A value that is empty or starts with "-" is refused, never replaced by a default; so is an empty $AOS_REFS_*, $AOS_HOME.
 Exit: 0 nothing left to do, 1 something is left or a change failed, 2 bad use."""
 import json
 import os
@@ -47,6 +48,8 @@ def arguments(argv):
                 if i >= len(argv):
                     bad(f'{a} needs a value')
                 v = argv[i]
+            if not v or v.startswith('-'):
+                bad(f'{a} needs a value: it got {json.dumps(v)}; nothing changed')
             if a in ONE:
                 o[a] = v
             else:
@@ -58,6 +61,9 @@ def arguments(argv):
         else:
             rest.append(argv[i])
         i += 1
+    for name in ('AOS_REFS_ROOT', 'AOS_REFS_OUTSIDE', 'AOS_HOME'):
+        if os.environ.get(name) == '':
+            bad(f'${name} is set but empty: unset it for the default, or give it a value; nothing changed')
     if len(rest) != 1:
         bad('give one OLD path (see --help)')
     if not rest[0].startswith('/'):
@@ -73,7 +79,7 @@ def arguments(argv):
 
 
 def root_for(given, old):
-    if given:
+    if given is not None:
         return os.path.abspath(os.path.expanduser(given))
     root = os.environ.get('AOS_REFS_ROOT')
     if not root:
@@ -90,7 +96,10 @@ def places_for(o):
     text = o['--outside']
     if text is None:
         text = os.environ.get('AOS_REFS_OUTSIDE', PLACES)
-    places = [p for p in text.split(':') if p] + o['--also']
+    listed = [] if text == 'none' else text.split(':')
+    if '' in listed:
+        bad(f'an empty place in the list of outside places {json.dumps(text)}; nothing changed')
+    places = listed + o['--also']
     return [p if p == 'crontab' else os.path.abspath(os.path.expanduser(p)) for p in places]
 
 

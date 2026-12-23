@@ -29,6 +29,10 @@ wf/tools/aos-mv --stop OLD NEW              # 真搬；搬回來是 aos-mv --sto
 
 `proto9/test/run <home> --only aos-refs aos-mv`。活樹只用 `aos-refs` 讀過兩次，不到一秒；沒有在活樹搬過、改過。
 
+## 審查後的修正
+
+review-1223 的 R30：`aos-refs --root ""`（變數沒設好就會這樣）被當成沒給，退回預設的活樹，加了 `--do` 會真的改。現在兩支工具的選項，值是空的或以 `-` 開頭一律拒絕（結束碼 2，什麼都不動），`AOS_HOME`、`AOS_REFS*` 設了卻是空的也一樣；`--outside` 要表示「都不看」改寫 `none`。`aos-mv` 另外拒絕不是正常秒數的 `--wait`、`--timer-margin`（`nan` 原本會讓鐘的檢查失效），並在動手前先試跑一次 `aos-refs`，選項有錯不會等到搬完才發現。
+
 ## 剩下
 
 - 沒測到：真的 CLI 與開著的畫面被 `--close-screen` 關掉、`--wait` 等到、有人在排隊的 eca-kernel、兩個 kernel 的 `ns.json` 不同、改名失敗、改名後發現有東西活著、Windows。

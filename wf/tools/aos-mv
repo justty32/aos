@@ -4,6 +4,7 @@
               [--staging-name NAME] [--also PATH]... [--root R] [--outside LIST] [--dry] OLD NEW
 OLD, NEW: K/kernel/procs/<id>, absolute. Modules from $AOS_HOME/lib; aos-refs beside this file, or $AOS_REFS.
 --dry checks, changes nothing and prints the move as a sh script.
+An option value that is empty or starts with "-" is refused, never replaced by a default.
 Exit: 0 moved and nothing left, 1 something left or failed (the last line says which), 2 refused, nothing changed."""
 import argparse
 import json
@@ -36,7 +37,21 @@ def arguments(argv):
         p.add_argument(f)
     p.add_argument('old')
     p.add_argument('new')
-    return p.parse_args(argv)
+    a = p.parse_args(argv)
+    bad = []
+    given = [('--staging-name', a.staging_name), ('--root', a.root), ('--outside', a.outside)]
+    for f, v in given + [('--also', v) for v in a.also]:
+        if v is not None and (not v or v.startswith('-')):
+            bad.append((f'{f} got {json.dumps(v)}', 'give a value, or leave the option out for its default'))
+    for f, v in (('--wait', a.wait), ('--timer-margin', a.timer_margin)):
+        if not 0 <= v < float('inf'):
+            bad.append((f'{f} got {v}', 'give a number of seconds, 0 or more'))
+    for name in ('AOS_HOME', 'AOS_REFS', 'AOS_REFS_ROOT', 'AOS_REFS_OUTSIDE'):
+        if os.environ.get(name) == '':
+            bad.append((f'${name} is set but empty', 'unset it for the default, or give it a value'))
+    if bad:
+        refuse(bad)
+    return a
 
 
 class Move:
@@ -47,7 +62,7 @@ class Move:
             refuse([('OLD and NEW must be absolute K/kernel/procs/<id> paths', 'give the real path, not a link to it')])
         (self.ko, self.a), (self.kn, self.b) = o, n
         self.old, self.new = ch.proc_path(*o), ch.proc_path(*n)
-        self.staging = args.staging_name or f'{self.b}.mv'
+        self.staging = f'{self.b}.mv' if args.staging_name is None else args.staging_name
         self.tmp = ch.proc_path(self.kn, self.staging)
         self.overrides = {}
         for n_, pair in enumerate(args.env, 1):
@@ -253,7 +268,7 @@ class Move:
     # ----- --dry -----
     def script(self, stage):
         """The move as a sh script: no env value in it."""
-        root = os.path.realpath(self.args.root) if self.args.root else self.old.split('/kernel/procs/')[0]
+        root = os.path.realpath(self.args.root) if self.args.root is not None else self.old.split('/kernel/procs/')[0]
         home = ch.aos_home()
 
         def v(path, top=root, name='ROOT'):
@@ -341,6 +356,9 @@ def main():
         stage, bad = ch.check_all(move)
     except (OSError, ch.M['kernreg'].Unreadable) as e:
         refuse([(f'cannot read the tree: {e}', 'look at it')])
+    rc, _, err = move.refs(move.old, '--to', move.new)      # its options are used after the move: bad ones must show now
+    if rc == 2:
+        bad.append((f'aos-refs refuses: {ch.last_line(err)}', 'mend --root, --outside or --also'))
     if args.dry:
         sys.exit(move.dry(stage, bad))
     if bad:

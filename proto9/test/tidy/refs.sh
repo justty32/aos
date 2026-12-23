@@ -95,6 +95,8 @@ refs --only nope "$O"; eq bad-class 2 "$RC"
 refs --to "$P/absent" --do "$O"; eq bad-new-missing 2 "$RC"
 before=$(snap); refs --to "$P/b" --do "$O"; eq bad-new-no-state 2 "$RC"; eq bad-new-nothing-changed "$before" "$(snap)"
 
+. "$HERE/refs_args.sh"
+
 # ----- part 2: a real root -----
 out=$(aos-boot "$R" 2>&1) || die boot "$out"
 R=$(realpath "$R"); P=$R/kernel/procs; S1=$P/s1; S2=$P/s2; X=$P/a
@@ -107,7 +109,7 @@ aos req "$X" agent llm set "$H/bin/aos" req "$S1" llm call '' "it's \"quoted\"" 
 line() { python3 "$HERE/refs.py" llm "$X"; }
 for i in $(seq 50); do line | grep -q quoted && break; sleep 0.1; done
 was=$(line)
-real() { "$REFS" --root "$R" --outside '' "$@" >"$W/.out" 2>"$W/.err"; RC=$?; OUT=$(cat "$W/.out"); ERR=$(cat "$W/.err"); }
+real() { "$REFS" --root "$R" --outside none "$@" >"$W/.out" 2>"$W/.err"; RC=$?; OUT=$(cat "$W/.out"); ERR=$(cat "$W/.err"); }
 real --to "$S2" --do "$S1"
 chk do-changed "^changed $X: 2 word\(s\) of the llm line\$" "$OUT"
 nochk do-no-llm-left '^llm\t' "$OUT"
