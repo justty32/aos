@@ -362,6 +362,8 @@ class Move:
         rc, out, err = self.refs(self.old, '--to', self.new)
         lines += ['', f'# then by hand or by aos-refs {self.old} --to {self.new} --do (aos-refs, exit {rc}):']
         lines += ['# ' + x for x in (out + err).splitlines()]
+        for link in sorted(ch.role_links(self)) if self.entry else []:
+            lines.append(f'# {link}: leave it, its role moves along and the kernel there puts it up')
         print('\n'.join(lines))
         return 2 if bad else 0
 

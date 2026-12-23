@@ -11,6 +11,7 @@ out=$(M --dry --stop "$P/p" "$N/p2"); rc=$?
 eq role-dry-exit 0 "$rc"
 printf '%s\n' "$out" >"$W/role.sh"
 chk role-dry-line 'kernel srv p2\.mv api-local </dev/null$' "$out"
+chk role-dry-leave "^# $S/api-local: leave it, its role moves along" "$out"
 eq role-dry-no-ln 0 "$(grep -c '^ln .*srv/api-local' "$W/role.sh")"
 out=$(timeout 300 sh "$W/role.sh" 2>&1); rc=$?
 eq role-script-exit 0 "$rc"; [ "$rc" = 0 ] || printf '%s\n' "$out" | sed 's/^/  | /'
