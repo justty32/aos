@@ -12,3 +12,4 @@ tree-tidy-1223：規劃怎麼讓整理活樹（把 proc 搬到別的 kernel、�
 | [collect-paths](collect-paths.md) | proc 的位址存在哪些檔、誰寫誰讀、怎麼改（sonnet 收） |
 | [collect-abilities](collect-abilities.md) | kernel、藍圖、信、看門狗現在能做什麼、搬了會掉什麼（sonnet 收） |
 | [01-summary](01-summary.md) | 給設計者的匯總：案例、根因、可重用的東西、要答的題 |
+| [02-design](02-design.md) | fable 的設計：查誰寫著這個路徑、角色連結、kernel 之間的搬移、薄薄一支 aos-mv |
