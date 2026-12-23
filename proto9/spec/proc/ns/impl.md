@@ -26,7 +26,7 @@ With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own)
 
 ## mem and cpu: usage limits
 
-On Linux: cgroup v2 with a cgroup delegated to this account (for example a systemd user session). Without one, these limits are unavailable. Past `mem` the system kills the biggest process of the unit; the unit's others go on (the scope is made with `OOMPolicy=continue`: by default systemd stops the whole unit). On Windows: a job object.
+On Linux: cgroup v2 with a cgroup delegated to this account (for example a systemd user session). Without one, these limits are unavailable. Past `mem` the system kills the biggest process of the unit; the unit's others go on (the scope is made with `OOMPolicy=continue`: by default systemd stops the whole unit). On systemd 254 and later the scope's command is passed with `--expand-environment=no`, so a `$` in a path is not expanded. On Windows: a job object.
 
 ## Only narrower
 

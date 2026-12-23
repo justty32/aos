@@ -52,9 +52,10 @@ When K ends the connection with 0, another connection adopted the slot: eca-run 
 eca-run starts the CLI in a systemd scope of its own:
 
 ```
-systemd-run --user --scope --quiet --collect --slice=aos-eca.slice --unit=aos-eca-<number>-<pid of eca-run> -- …
+systemd-run --user --scope --quiet --collect [--expand-environment=no] --slice=aos-eca.slice --unit=aos-eca-<number>-<pid of eca-run> -- …
 ```
 
+- On systemd 254 and later, eca-run adds `--expand-environment=no`, so a `$` in the CLI's arguments reaches the CLI unchanged; older systemd-run has no such option and never expands in a scope.
 - A small sh between systemd-run and the CLI tells eca-run that the CLI is in the scope, and gives the CLI back the real stderr: systemd-run's own words go nowhere.
 - Without `XDG_RUNTIME_DIR` in the env, eca-run gives systemd-run `/run/user/<uid>`; the CLI does not get it.
 - No scope when there is no `systemd-run`, when systemd-run fails or says nothing within 10 seconds, or for a Windows program (its file starts with `MZ`). The CLI then starts without one, and the slot is not measured.

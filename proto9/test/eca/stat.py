@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -50,11 +51,13 @@ def cpu(path):
 
 @contextmanager
 def scope(work):
+    from aos_sdrun import no_expand      # main put the home's lib/base on sys.path
     unit = f'aos-ecastat-{os.getpid()}-1.scope'
     marker = work / 'scope-pid'
     marker.unlink(missing_ok=True)
     try:
-        p = subprocess.Popen(['systemd-run', '--user', '--scope', '--quiet', '--collect', f'--unit={unit}', '--',
+        sd = shutil.which('systemd-run') or 'systemd-run'
+        p = subprocess.Popen([sd, '--user', '--scope', '--quiet', '--collect', *no_expand(sd), f'--unit={unit}', '--',
                               'sh', '-c', 'echo $$ > "$1"; while :; do :; done', 'scope', str(marker)],
                              start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     except FileNotFoundError as exc:
@@ -81,6 +84,39 @@ def scope(work):
             p.communicate(timeout=WAIT)
         if path is not None:
             until(lambda: not path.exists())
+
+
+def dollar_literal(work, spawner):
+    """The CLI gets "$" in its arguments as written, also through the scope eca-run puts it in."""
+    name = 'spawn-dollar-literal'
+    stub = work / 'spawn-stub'
+    said = work / 'spawn-stub.argv'
+    said.unlink(missing_ok=True)
+    # it stays a moment after writing, so its cgroup can still be read
+    stub.write_text(f'#!{sys.executable}\nimport json, sys, time\nwith open(sys.argv[0] + ".argv", "w") as f:\n'
+                    '    json.dump(sys.argv[1:], f)\ntime.sleep(1)\n', encoding='utf-8')
+    stub.chmod(0o755)
+    want = ['${HOME}', '$HOME', '$$', 'a$$b']
+    unit = f'aos-ecastat-{os.getpid()}-spawn'
+    pid, cgroup = spawner.start(str(stub), ['stub', *want], unit)
+    done = False
+    try:
+        until(lambda: os.waitpid(pid, os.WNOHANG)[0])
+        done = True
+    finally:
+        if not done:
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        if cgroup is not None:
+            cmd('systemctl', '--user', 'stop', unit + '.scope')
+    if cgroup is None:
+        print(f'SKIP {name}: no scope', flush=True)
+        return
+    got = json.loads(said.read_text(encoding='utf-8'))
+    if got == want:
+        passed(name)
+    else:
+        print(f'FAIL {name}\n  want {want}\n  got  {got}', flush=True)
 
 
 def project(fn):
@@ -221,6 +257,7 @@ def main(argv):
     import aos_path  # noqa: F401  (adds installed module paths)
     import aos_stat
     import ecakconn
+    import ecakspawn
     import ecakstat
 
     signal.signal(signal.SIGTERM, interrupted)
@@ -228,6 +265,7 @@ def main(argv):
     spec = home / 'spec' if (home / 'spec').is_dir() else home / 'iface'
     try:
         project(ecakstat.project)
+        dollar_literal(work, ecakspawn)
         trial(work, *argv[2:], spec, aos_stat, ecakconn.Conn)
     except ScopeUnavailable as exc:
         print('SKIP cgroup cases: ' + ' '.join(str(exc).splitlines()), flush=True)

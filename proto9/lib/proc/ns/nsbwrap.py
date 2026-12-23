@@ -5,6 +5,8 @@
 # be done"); command() gives the argv. Paths, fds and what is always given come from the one that starts it (kernns.py).
 import os, shutil, subprocess, sys
 
+from aos_sdrun import no_expand
+
 PROBE_WAIT = 10          # seconds a probe of bwrap or systemd-run may take
 CPU_PERIOD_PCT = 100     # systemd CPUQuota: 100% is one CPU
 _probed = {}             # probe key -> '' (works here) or why not; a kernel asks each once
@@ -38,7 +40,8 @@ def scope_prefix(m):
     if 'mem' not in m and 'cpu' not in m:
         return []
     import nslist
-    a = [shutil.which('systemd-run') or 'systemd-run', '--user', '--scope', '--quiet', '--collect']
+    sd = shutil.which('systemd-run') or 'systemd-run'
+    a = [sd, '--user', '--scope', '--quiet', '--collect', *no_expand(sd)]
     if 'mem' in m:      # no swap either: past mem the system kills the biggest process; OOMPolicy=continue: the unit's others live on
         a += ['-p', f'MemoryMax={nslist.mem_bytes(m["mem"])}', '-p', 'MemorySwapMax=0', '-p', 'OOMPolicy=continue']
     if 'cpu' in m:

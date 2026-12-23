@@ -1,11 +1,12 @@
 # ecakspawn.py: eca-run starting its CLI -- found on PATH, put in a systemd scope of its own when it can be, as a child.
-# "Starting the CLI in a scope" in aos-spec/agent/eca/kernel/impl/run and "Measuring" in aos-spec/agent/eca/kernel/impl: systemd-run --user --scope --slice=aos-eca.slice
-# --unit=aos-eca-<number>-<pid>; stdin, stdout, stderr and the terminal are the CLI's as they are (eca-run never reads
+# "Starting the CLI in a scope" in aos-spec/agent/eca/kernel/impl/run and "Measuring" in aos-spec/agent/eca/kernel/impl: systemd-run --user --scope
+# [--expand-environment=no] --slice=aos-eca.slice --unit=aos-eca-<number>-<pid>; stdin, stdout, stderr and the terminal are the CLI's as they are (eca-run never reads
 # or writes them). systemd-run's own words go nowhere: a small sh between it and the CLI says "in the scope" on fd 3
 # and gives the CLI back the real stderr (fd 4); no word on fd 3 = no scope (no user manager here): the CLI is started
 # without one and the slot is not measured. A Windows program (its file starts with "MZ") runs outside Linux: no scope.
 import os, select, shutil, signal
 
+from aos_sdrun import no_expand
 from ecakbase import CANNOT_RUN, NOT_FOUND
 from ecakmeasure import CGROUP
 
@@ -50,8 +51,8 @@ def start(path, argv, unit):
     r, w = os.pipe()
     fa = [(os.POSIX_SPAWN_DUP2, w, 3), (os.POSIX_SPAWN_DUP2, 2, 4), (os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)]
     try:
-        pid = spawn(sd, [sd, '--user', '--scope', '--quiet', '--collect', f'--slice={SLICE}', f'--unit={unit}', '--',
-                         '/bin/sh', '-c', SH, 'sh', keep, path] + argv[1:], env, fa)
+        pid = spawn(sd, [sd, '--user', '--scope', '--quiet', '--collect', *no_expand(sd), f'--slice={SLICE}', f'--unit={unit}',
+                         '--', '/bin/sh', '-c', SH, 'sh', keep, path] + argv[1:], env, fa)
     except OSError:
         os.close(r)
         os.close(w)

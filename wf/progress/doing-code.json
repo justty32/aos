@@ -226,17 +226,5 @@
       "[關進 namespace 的試驗](../thinking/2026-12/23/ns-eca-1223/README.md)",
       "[接畫面的調查](../thinking/2026-12/23/eca-attach-ns-1223/README.md)"
     ]
-  },
-  "eca-spawn-expand": {
-    "title": "起 eca CLI 的 systemd-run 沒加 --expand-environment=no：參數裡的 ${VAR}、$$ 在 systemd 262 會被改掉",
-    "status": "open",
-    "what": [
-      "12-23 家機換版關卡（保險）發現：lib/agent/eca/kernel/ecakspawn.py start 呼叫 systemd-run 沒加 --expand-environment=no；eca-stat driver 測試因此 4/4 不過（測試讀到 $ 當 pid），測試副本加旗標後 12 過。57bd13459 就是這樣，不是新壞的。系統提示裡單獨的 $AOS_AGENT_SELF 沒被改，${VAR}、$$ 在長參數裡有風險。"
-    ],
-    "next": "開小線修程式與測試（先問他）",
-    "see": [
-      "~/aos/scratch/reinstall-guard-1223/gate.md"
-    ],
-    "since": "2026-12-23"
   }
 }

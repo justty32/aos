@@ -44,3 +44,4 @@
 | [small-model-merge-1223](small-model-merge-1223/README.md) | small-model-merge-1223：Duet 的八份小模型補丁全併進 main 了，一份一個 commit；沒有一份動到現有的成本、上限、帳本；真的 1.5B 小模型這邊沒試。 |
 | [eca-attach-build-1223](eca-attach-build-1223/README.md) | `aos call P eca open -a` 對每隻 eca 都接得上，關進盒子的也行：畫面經那隻自己的 `.sock` 轉接（甲段 7c68e7615，乙段同本檔一起交）。 |
 | [fixed-addr-do-1223](fixed-addr-do-1223/README.md) | fixed-addr-do-1223：固定位址裁定的兩題做完了——兩棵暫存樹同名門牌各叫到自己的、拿掉一塊不會跑去另一棵（題 4 甲），`~/aos/mnt` 多一個 `@srv` 小夾（題 5 甲）；換版重掛後才看得到。 |
+| [eca-spawn-expand-1223](eca-spawn-expand-1223/README.md) | eca-spawn-expand-1223：systemd-run 起 eca CLI 和 mem/cpu 限制的 scope 時，systemd 254 起加 --expand-environment=no，參數裡的 $ 原樣傳；eca-stat 在家機不再不過。 |

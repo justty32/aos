@@ -34,7 +34,7 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 - `adopt` 成功：原本那條連線由 K 結束、退 0（交棒成功的訊號）；只收 `held`。eca-run 的 `adopt` 被拒一律 125。
 - eca-run：先在 PATH 找指令，找不到 127、不能跑 126，都不向 K 拿；拿名額時連不上每 1 秒重試，連續 30 秒才放棄；CLI 跑著時 K 斷了每 3 秒 `take --again`；K 結束連線且退 0（被 adopt 走）就不再拿。`AOS_AGENT_SELF` 含空白或超過 256 字（K 拒絕的長度）時不帶 `--from`（K 那邊顯示 `-`），免得每一輪都被拒成 125；agent 端 `slot_take` 同一條（`ecakbase.from_ok`）。
 - 訊號：SIGTERM、SIGHUP 一定轉給 CLI；SIGINT、SIGQUIT 只轉別的行程送的（`si_code` 不是 SI_KERNEL）：終端機的 Ctrl-C 已經送到同一組的 CLI，再轉一次 Claude Code 會當成按兩次而退出。CLI 被訊號 N 結束，eca-run 退 128+N。
-- scope：`systemd-run --user --scope --quiet --collect --slice=aos-eca.slice --unit=aos-eca-<號碼>-<pid>`，中間夾一小段 sh：在 fd 3 說「進去了」、把真的 stderr（fd 4）還給 CLI；systemd-run 自己的字丟掉。沒說「進去了」＝沒 scope，直接起、不量。環境沒有 `XDG_RUNTIME_DIR` 時只給 systemd-run，CLI 拿不到（同 `nsbwrap`）。
+- scope：`systemd-run --user --scope --quiet --collect --slice=aos-eca.slice --unit=aos-eca-<號碼>-<pid>`（systemd 254 起加 `--expand-environment=no`，CLI 參數裡的 `$` 原樣傳），中間夾一小段 sh：在 fd 3 說「進去了」、把真的 stderr（fd 4）還給 CLI；systemd-run 自己的字丟掉。沒說「進去了」＝沒 scope，直接起、不量。環境沒有 `XDG_RUNTIME_DIR` 時只給 systemd-run，CLI 拿不到（同 `nsbwrap`）。
 - 沒有 `--eca-kernel`：exec 前把 Python 忽略的 SIGPIPE、SIGXFSZ 還成預設，跟殼起的一樣。
 - `<cli>`：小寫英數與 `-`，1～64 字。`--from` 照 llm kernel：1～256 字、不能有空白；eca-run 用 `AOS_AGENT_SELF`。
 - K 的拒絕第一行 `eca kernel <K>: …`，不加 `error: `（所以不用 `proclib.reply`，自己的 `say()`）。

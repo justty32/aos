@@ -16,6 +16,7 @@
 | `aos_box` | 關進 namespace 的實例：哪些路徑在裡面、外面可以跑什麼、連哪個 socket |
 | `aos_log` | proc 的 log：一行的格式、修剪、開檔 |
 | `aos_logfind` | 找 X 的 log、加一行、看尾巴 |
+| `aos_sdrun` | 給 `systemd-run` 的字，讓指令參數裡的 `$` 原樣傳下去（254 起才給）；不 import aos 的東西 |
 | `aos_time` | aos 寫的 UTC 時間：2026-12-07T14:46:38Z |
 | `aos_file` | 寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫 |
 | `aos_limit` | eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num` |
