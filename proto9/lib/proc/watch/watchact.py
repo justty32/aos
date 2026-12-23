@@ -7,6 +7,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime
@@ -26,7 +27,7 @@ MAX_STARTS = 8   # start epochs retained per proc
 STATE_FORMAT = 'watch.state/1'
 TIMING = {'grace_sec': 60, 'probe_gap_sec': 30, 'probe_fails': 3, 'overdue_grace_sec': 60}
 BUDGET = {'tries': 3, 'window_sec': 600, 'wait_sec': [0, 30, 120]}
-TELL_ONLY = ('overdue', 'stalled', 'parked', 'unresponsive', 'missing', 'gave_up')
+TELL_ONLY = ('overdue', 'stalled', 'parked', 'unresponsive', 'missing', 'gave_up', 'not_woken')
 STAMP = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{3})?Z')
 
 
@@ -106,6 +107,14 @@ def state_lock(path, act):
 
 
 def read_state(path):
+    """Return the state object, or an empty state when absent; an unreadable or malformed one gives an empty state marked 'damaged'."""
+    try:
+        return _checked_state(path)
+    except ValueError as e:
+        return {'format': STATE_FORMAT, 'procs': {}, 'damaged': {'why': str(e)}}
+
+
+def _checked_state(path):
     """Return the state object, or an empty state when absent; raise ValueError for unreadable or malformed state."""
     data = read_object(path, missing_ok=True)
     if data.get('format', STATE_FORMAT) != STATE_FORMAT:
@@ -124,11 +133,17 @@ def read_state(path):
         fails = entry.get('fails', 0)
         if type(fails) is not int or fails < 0 or ('fail_at' in entry and not _finite(entry['fail_at'])):
             raise ValueError(f'{path}: invalid probe history for proc {i!r}')
+        if 'unwoken_at' in entry and not _finite(entry['unwoken_at']):
+            raise ValueError(f'{path}: invalid unwoken time for proc {i!r}')
         inc = entry.get('incident')
         if inc is not None and (not isinstance(inc, dict) or inc.get('what') not in TELL_ONLY or not _finite(inc.get('at'))):
             raise ValueError(f'{path}: invalid incident for proc {i!r}')
         if inc is not None and not all(_finite(inc[key]) for key in ('ended', 'unsure_at') if key in inc):
             raise ValueError(f'{path}: invalid incident for proc {i!r}')
+    note = data.get('damaged')
+    if 'damaged' in data and not (isinstance(note, dict) and isinstance(note.get('why'), str)
+                                  and all(_finite(note[key]) for key in ('at', 'unsure_at') if key in note)):
+        raise ValueError(f'{path}: invalid damaged record')
     data['format'] = STATE_FORMAT
     return data
 
@@ -140,6 +155,8 @@ def write_state(path, data):
         try:
             json.dump(data, f, ensure_ascii=True, indent=2)
             f.write('\n')
+            f.flush()
+            os.fsync(f.fileno())
             f.close()
             os.replace(tmp, path)
         finally:
@@ -198,6 +215,31 @@ class WatchPass:
         self.notify = notify
         self.at = at
 
+    def state_damage(self, state, path, act):
+        """Report a damaged state file and, on an acting pass, move it aside and tell once; return false while a notice is untold."""
+        bad = path + '.bad'
+        note = state.get('damaged')
+        found = note is not None and 'at' not in note
+        if not found:
+            if not os.path.lexists(bad):      # never damaged, or a person has cleaned up
+                state.pop('damaged', None)
+                return True
+            if note is None:
+                note = state['damaged'] = {'why': 'moved aside by an earlier pass', 'at': self.at, 'told': False}
+        why = ' '.join(note['why'].split())
+        doing = 'the pass goes on with an empty state' if found else f'the old file is kept as {bad}, remove it to end this notice'
+        print(f'! state-file damaged: {why}; {doing}', file=sys.stderr)
+        if not act:
+            return not found and note.get('told') is True
+        if found:
+            note['at'], note['told'] = self.at, False
+            os.replace(path, bad)
+        if note.get('told') is not True:
+            text = (f'Kernel {self.kernel}, state file {path}: damaged. Why: {why}. Restart counts and gave_up marks were lost, '
+                    f'and the watch went on with an empty state. The old file is {bad}; removing it ends this notice.')
+            note['told'] = self._deliver('state-file', 'damaged', note, note['at'], text)
+        return note['told']
+
     def probe(self, row, entry):
         """Update this proc's probe history in memory; return whether the current run is unresponsive."""
         running = row is not None and row.get('status') == 'running'
@@ -241,6 +283,22 @@ class WatchPass:
             return pending.get('fails', 0)
         entry.pop('pending', None)
         return None
+
+    def not_woken(self, row, entry):
+        """Return a detail string once a proc its kernel did not wake after a restart has been seen so past grace, else ''."""
+        status = by = None
+        if row is not None and row.get('kind') == 'exec' and not row.get('staging'):
+            status, by = row.get('status'), row.get('by')
+        # No by: the kernel was cut off. Stopped by sleep: a wake failed; a proc still sleeping by it was asked to.
+        if not (status in ('sleeping', 'stopped') and (by in (None, 'shutdown') or (status, by) == ('stopped', 'sleep'))):
+            entry.pop('unwoken_at', None)
+            return ''
+        # Grace runs from when this watch first saw it, not from since: a kernel long down may be waking its procs right now.
+        if entry.get('unwoken_at', math.inf) > self.at:
+            entry['unwoken_at'] = self.at
+        if self.at - entry['unwoken_at'] <= self.timing['grace_sec']:
+            return ''
+        return f'{status}, by {by or "-"}: its kernel did not wake it after a restart'
 
     def recent_starts(self, entry):
         """How many of the proc's starts fall inside the budget window."""
@@ -342,6 +400,8 @@ class WatchPass:
             outcome, action = self._start(proc_id, row, entry, save)
             if outcome == 'gave_up':
                 verdict, detail = 'gave_up', '-'
+        if verdict == 'left' and 'unwoken_at' in entry and 'ended' not in (entry.get('incident') or {}):
+            return verdict, detail, True      # still in grace: an open incident has not ended
         if verdict in ('ok', 'left'):
             return verdict, detail, self._recover(proc_id, entry)
         inc = entry.get('incident')
@@ -351,7 +411,8 @@ class WatchPass:
         if verdict in TELL_ONLY and (inc is None or inc['what'] != verdict):
             inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
         if inc is not None and inc.get('told') is not True:
-            if not self._deliver(proc_id, inc, inc['what'], inc['at'], detail if inc['what'] == verdict else '-', action):
+            text = self._proc_text(proc_id, inc['what'], detail if inc['what'] == verdict else '-', action)
+            if not self._deliver(proc_id, inc['what'], inc, inc['at'], text):
                 return verdict, detail, False
             inc['told'] = True
         return verdict, detail, True
@@ -367,37 +428,40 @@ class WatchPass:
             inc['ended'] = self.at
             inc.pop('unsure_at', None)
         # The incident stays until its recovery is told, so a letter that could not be sent is sent by a later pass.
-        if not self._deliver(proc_id, inc, 'recovered', inc['ended'], f'{inc["what"]} has ended', 'closed the incident'):
+        text = self._proc_text(proc_id, 'recovered', f'{inc["what"]} has ended', 'closed the incident')
+        if not self._deliver(proc_id, 'recovered', inc, inc['ended'], text):
             return False
         del entry['incident']
         return True
 
-    def _deliver(self, proc_id, inc, what, at, detail, action):
+    def _proc_text(self, proc_id, what, detail, action):
+        return (f'Kernel {self.kernel}, proc {proc_id}: {what}. Detail: {" ".join(detail.split())}. '
+                f'Watch: {action}. To clear a latch, run "kernel start {proc_id}" by hand.')
+
+    def _deliver(self, about, what, inc, at, text):
         """Tell it once. A notice that may have arrived (no answer in time, or a broken-off one) is not sent again on every pass."""
         last = inc.get('unsure_at')
         if last is not None and 0 <= self.at - last < RESEND_WAIT:
-            print(f'! {proc_id} {what}: sent, but not known to have arrived; sent again {RESEND_WAIT} s after the last try')
+            print(f'! {about} {what}: sent, but not known to have arrived; sent again {RESEND_WAIT} s after the last try', file=sys.stderr)
             return False
-        told, unsure = self._tell(proc_id, what, at, detail, action)
+        told, unsure = self._tell(about, what, at, text)
         inc.pop('unsure_at', None)
         if unsure:
             inc['unsure_at'] = self.at
         return told
 
-    def _tell(self, proc_id, what, at, detail, action):
+    def _tell(self, about, what, at, text):
         """-> (whether it was told, whether it may have arrived all the same)."""
         unsure = False
-        title = f'aos-watch: {proc_id} {what}'
-        topic = f'watch:{proc_id}'
-        text = (f'Kernel {self.kernel}, proc {proc_id}: {what}. Detail: {" ".join(detail.split())}. '
-                f'Watch: {action}. To clear a latch, run "kernel start {proc_id}" by hand.')
+        title = f'aos-watch: {about} {what}'
+        topic = f'watch:{about}'
         notify = self.notify
         if not isinstance(notify, dict) or not isinstance(notify.get('from'), str) or not notify['from']:
             why = 'no notification destination and sender configured'
         elif isinstance(notify.get('mail'), str) and notify['mail']:
             root = notify['mail']
             ms = math.floor(at) * 1000 + int((at % 1) * 1000)
-            letter = {'id': f'watch-{proc_id}-{ms}', 'from': notify['from'], 'to': root, 'title': title, 'topic': topic, 'text': text}
+            letter = {'id': f'watch-{about}-{ms}', 'from': notify['from'], 'to': root, 'title': title, 'topic': topic, 'text': text}
             try:
                 p = subprocess.run([self.mail_put, root], input=json.dumps(letter).encode('utf-8'),
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=MAIL_WAIT)
@@ -419,5 +483,5 @@ class WatchPass:
             why = _why(code, out)
         else:
             why = 'no notification destination configured'
-        print(f'! {proc_id} {what}: not told: {" ".join(why.split())}')
+        print(f'! {about} {what}: not told: {" ".join(why.split())}', file=sys.stderr)
         return False, unsure

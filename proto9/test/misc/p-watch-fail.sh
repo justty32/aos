@@ -179,7 +179,7 @@ for i in {1..50}; do [[ -S $box/agent/mail/door/.sock ]] && break; sleep 0.1; do
 letters() { grep -c "$1" "$box/letters"; }
 began=$(date +%s)
 policy gone "$box"
-table=$(AOS_WATCH_NOW=$began act)
+table=$(AOS_WATCH_NOW=$began act 2>&1)
 chk hang-not-told '^! gone missing: not told:' "$table"
 for n in 60 120; do AOS_WATCH_NOW=$((began + n)) act >/dev/null; done
 chk hang-one-letter '^1$' "$(letters 'gone missing')"
@@ -194,10 +194,162 @@ aos req "$R" kernel exec --name gone "$W/long" >"$W/setup" 2>&1 || bad_setup exe
 mkdir -p "$R/kernel/procs/gone/agent"
 sed -i 's/"grace_sec": 0/"grace_sec": 100000/' "$W/act.json"
 mv "$box/agent/mail" "$box/agent/away"
-chk recovered-not-sent '^! gone recovered: not told:' "$(act)"
+chk recovered-not-sent '^! gone recovered: not told:' "$(act 2>&1)"
 mv "$box/agent/away" "$box/agent/mail"
 act >/dev/null
 chk recovered-sent-later '^1$' "$(letters 'gone recovered')"
 act >/dev/null
 chk recovered-once '^1$' "$(letters 'gone recovered')"
+
+# A damaged state file does not stop the watch: it is moved aside, told of once, and said on stderr until a person removes it.
+aos req "$R" kernel exec --name lv "$W/long" >"$W/setup" 2>&1 || bad_setup exec-lv
+aos req "$R" kernel exec --stopped --name dn "$W/dies" >"$W/setup" 2>&1 || bad_setup exec-dn
+aos req "$R" kernel start dn >"$W/setup" 2>&1
+runs() { awk 'END {print NR}' "$R/kernel/procs/dn/runs"; }
+ended() { for i in {1..50}; do [[ $(fact dn status) = stopped ]] && break; sleep 0.1; done; }
+damaged() {   # damaged CASE: the policy for lv and dn, with its own state file
+  S=$W/dmg-$1.state
+  python3 -I -c '
+import json, sys
+json.dump({"format": "watch.policy/1", "procs": {"dn": {}, "lv": {}}, "notify": {"mail": sys.argv[1], "from": "aos-watch"},
+           "budget": {"tries": 3, "window_sec": 600, "wait_sec": [0, 0, 0]}, "timing": {"grace_sec": 100000}}, sys.stdout)
+' "$box" >"$W/act.json"
+}
+same() { cmp -s "$1" "$2" && echo same || echo differs; }
+parsed() { python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); print(d["format"], "damaged" in d)' "$S" 2>&1; }
+said() { printf '%s\n' "$1" | grep -c '^! state-file damaged:'; }
+
+for c in empty cut format; do
+  damaged "$c"
+  case $c in
+    empty) : >"$S" ;;
+    cut) printf '{"format":' >"$S" ;;
+    format) printf '{"format":"watch.state/0","procs":{}}\n' >"$S" ;;
+  esac
+  cp "$S" "$W/dmg-$c.before"
+  ended
+  err=$(aos-watch "$R" "$W/act.json" --state "$S" 2>&1 >/dev/null)
+  chk "damaged-look-said-$c" '^1$' "$(said "$err")"
+  chk "damaged-look-untouched-$c" '^same$' "$(same "$S" "$W/dmg-$c.before")"
+  chk "damaged-look-not-moved-$c" '^absent$' "$([[ -e $S.bad ]] && echo present || echo absent)"
+  chk "damaged-look-no-letter-$c" '^0$' "$(letters "$S")"
+  was=$(runs)
+  table=$(act 2>"$W/dmg.err"); rc=$?
+  ended
+  chk "damaged-exit-$c" '^[01]$' "$rc"
+  chk "damaged-row-$c" $'^lv\tok\t' "$table"
+  chk "damaged-said-$c" '^1$' "$(said "$(cat "$W/dmg.err")")"
+  chk "damaged-kept-$c" '^same$' "$(same "$S.bad" "$W/dmg-$c.before")"
+  chk "damaged-new-state-$c" '^watch.state/1 True$' "$(parsed)"
+  chk "damaged-started-$c" "^$((was + 1))$" "$(runs)"
+  for n in 2 3; do
+    err=$(act 2>&1 >/dev/null)
+    chk "damaged-said-again-$c-$n" '^1$' "$(said "$err")"
+    chk "damaged-one-letter-$c-$n" '^1$' "$(letters "$S")"
+  done
+  rm "$S.bad"
+  err=$(act 2>&1 >/dev/null)
+  chk "damaged-cleared-quiet-$c" '^0$' "$(said "$err")"
+  chk "damaged-cleared-state-$c" '^watch.state/1 False$' "$(parsed)"
+done
+
+damaged held
+: >"$S"
+mv "$box/agent/mail" "$box/agent/away"
+chk damaged-not-told '^! state-file damaged: not told:' "$(act 2>&1)"
+mv "$box/agent/away" "$box/agent/mail"
+act >/dev/null 2>&1
+chk damaged-sent-later '^1$' "$(letters "$S")"
+act >/dev/null 2>&1
+chk damaged-sent-once '^1$' "$(letters "$S")"
+
+# A proc its kernel could not wake after a restart is told of once, after grace; the watch never starts it.
+R=$W/r2
+trap 'kill "$door" 2>/dev/null; aos-shutdown "$W/r" >/dev/null 2>&1; aos-shutdown "$W/r2" >/dev/null 2>&1; true' EXIT
+cat >"$W/noted" <<'SH'
+#!/bin/sh
+echo run >>"$AOS_PROC_SELF/runs"
+exec sleep 300
+SH
+chmod +x "$W/noted"
+up() {   # up ID STATUS: wait until the kernel answers with that status
+  for i in {1..50}; do [[ $(fact "$1" status 2>/dev/null) = "$2" ]] && return 0; sleep 0.1; done
+  echo "$1 did not become $2" >>"$W/setup"; return 1
+}
+ran() { awk 'END {print NR}' "$R/kernel/procs/$1/runs"; }
+noted() {   # noted ID: run a proc with its own copy of the target, and wait for its first run
+  cp "$W/noted" "$W/t-$1"
+  aos req "$R" kernel exec --name "$1" "$W/t-$1" >"$W/setup" 2>&1 || bad_setup "exec-$1"
+  for i in {1..50}; do [[ -s $R/kernel/procs/$1/runs ]] && return; sleep 0.1; done
+  bad_setup "run-$1"
+}
+unwoken() {   # unwoken NAME ID...: the policy for these procs, with its own state file
+  S=$W/$1.state; shift
+  python3 -I -c '
+import json, sys
+mail, *procs = sys.argv[1:]
+json.dump({"format": "watch.policy/1", "procs": {p: {} for p in procs}, "notify": {"mail": mail, "from": "aos-watch"},
+           "timing": {"grace_sec": 60}}, sys.stdout)
+' "$box" "$@" >"$W/act.json"
+}
+look() { AOS_WATCH_NOW=$((T + $1)) act; }
+aos-boot "$R" >"$W/setup" 2>&1 || bad_setup boot-r2
+for p in wk1 wk2 sl kl; do noted "$p"; done
+aos req "$R" kernel kill kl >"$W/setup" 2>&1 || bad_setup kill-kl
+aos-shutdown "$R" >"$W/setup" 2>&1 || bad_setup shutdown-r2
+chmod -x "$W/t-wk1" "$W/t-wk2"
+aos-boot "$R" >"$W/setup" 2>&1 || bad_setup reboot-r2
+up wk1 stopped && up wk2 stopped && up sl running || bad_setup not-woken
+aos req "$R" kernel sleep sl >"$W/setup" 2>&1 && up sl sleeping || bad_setup sleep-sl
+
+unwoken unwoken wk1 wk2 sl kl
+T=$(date +%s)
+for n in 0 30; do
+  chk "unwoken-grace-$n" $'^wk1\tleft\t' "$(look "$n")"
+  chk "unwoken-grace-quiet-$n" '^0$' "$(letters 'aos-watch: wk1 ')"
+done
+chk unwoken-told $'^wk1\tnot_woken\t' "$(look 90)"
+chk unwoken-one-letter '^1$' "$(letters 'wk1 not_woken')"
+table=$(look 150)
+chk unwoken-stays $'^wk1\tnot_woken\t' "$table"
+chk unwoken-still-one-letter '^1$' "$(letters 'wk1 not_woken')"
+chk unwoken-not-run '^1$' "$(ran wk1)"
+chk unwoken-not-started '^0$' "$(state wk1 'len(e.get("starts", []))')"
+chk unwoken-still-stopped '^stopped$' "$(fact wk1 status)"
+chk unwoken-asleep-left $'^sl\tleft\t' "$table"
+chk unwoken-killed-left $'^kl\tleft\t' "$table"
+chk unwoken-asleep-quiet '^0$' "$(letters 'aos-watch: sl ')"
+chk unwoken-killed-quiet '^0$' "$(letters 'aos-watch: kl ')"
+
+unwoken unwoken-open wk1
+printf '{"format":"watch.state/1","procs":{"wk1":{"incident":{"what":"unresponsive","at":%s,"told":true}}}}\n' "$T" >"$S"
+chk unwoken-open-left $'^wk1\tleft\t' "$(look 0)"
+chk unwoken-open-not-closed '^0$' "$(letters 'wk1 recovered')"
+chk unwoken-open-kept '^unresponsive$' "$(state wk1 '(e.get("incident") or {}).get("what")')"
+
+unwoken unwoken wk1 wk2 sl kl
+chmod +x "$W/t-wk1"
+aos req "$R" kernel start wk1 >"$W/setup" 2>&1 && up wk1 running || bad_setup start-wk1
+chk unwoken-runs-again $'^wk1\tok\t' "$(look 210)"
+chk unwoken-recovered '^1$' "$(letters 'wk1 recovered')"
+chk unwoken-mark-gone '^False$' "$(state wk1 '"unwoken_at" in e')"
+
+# The same after a kernel that was cut off: the row says no "by".
+noted wk3
+kpid=$(cat "$R/kernel/pid")
+[[ $kpid =~ ^[1-9][0-9]*$ ]] && cat "/proc/$kpid/cmdline" "/proc/$kpid/environ" | tr '\0' '\n' | grep -Fq -- "$R" || bad_setup kernel-pid
+pid=$(fact wk3 pid)
+[[ $pid =~ ^[1-9][0-9]*$ ]] && tr '\0' '\n' <"/proc/$pid/environ" | grep -Fxq -- "AOS_PROC_SELF=$R/kernel/procs/wk3" || bad_setup wk3-pid
+kill -9 "$kpid" "$pid"
+chmod -x "$W/t-wk3"
+for i in {1..50}; do kill -0 "$kpid" 2>/dev/null || break; sleep 0.1; done
+aos-boot "$R" >"$W/setup" 2>&1 || bad_setup boot-cut
+up wk3 stopped || bad_setup cut-not-woken
+chk unwoken-cut-no-by '^-$' "$(fact wk3 by)"
+unwoken unwoken-cut wk3
+T=$(date +%s)
+chk unwoken-cut-grace $'^wk3\tleft\t' "$(look 0)"
+chk unwoken-cut-told $'^wk3\tnot_woken\t' "$(look 90)"
+chk unwoken-cut-one-letter '^1$' "$(letters 'wk3 not_woken')"
+chk unwoken-cut-not-run '^1$' "$(ran wk3)"
 finish

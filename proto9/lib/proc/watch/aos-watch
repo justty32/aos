@@ -3,6 +3,8 @@
 # Usage: aos-watch K POLICY [--state FILE] [--act] [-j]
 # A proc is down when it ended by itself with a non-zero exit, a signal, or no known exit (a run its kernel took back after a
 # restart), unless the row says "clean" (an orderly stop, seen by its state file; a plain program has none). "restart": "always" adds exit 0 and clean.
+# A proc its kernel could not wake after a restart is not_woken once grace_sec has passed: told of by letter, never started here.
+# A damaged state file is moved to FILE.bad, told of once, and the pass goes on with an empty one.
 # Without --act it changes nothing; with --act it can also deliver incident notices.
 # AOS_WATCH_NOW, when set, supplies the current time in epoch seconds.
 # Not in any spec: a tool of this install, like install.
@@ -124,7 +126,7 @@ def run_pass(a, state_path):
     def save():
         watchact.write_state(state_path, state)
 
-    rc = OK
+    rc = OK if watch.state_damage(state, state_path, a.act) else NEEDS_ATTENTION
     for proc_id in sorted(procs):
         row = rows.get(proc_id)
         entry = state['procs'].setdefault(proc_id, {})
@@ -133,6 +135,9 @@ def run_pass(a, state_path):
         delivered = watch.unlatch(proc_id, row, entry, a.act)
         unresponsive = watch.probe(row, entry)
         result, detail = verdict(row, restart, entry.get('gave_up') is True, at, timing['overdue_grace_sec'], unresponsive)
+        asleep = watch.not_woken(row, entry)
+        if asleep and result == 'left':
+            result, detail = 'not_woken', asleep
         if a.act:
             result, detail, told = watch.act(proc_id, row, entry, result, detail, restart_unresponsive, pending_fails, save)
             delivered = delivered and told

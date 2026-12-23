@@ -204,10 +204,11 @@ table=$(act)
 verdict gave-up-stays c1 gave_up "$table"
 chk gave-up-no-extra-letter '^1$' "$(mail_count c1)"
 
-# The manual-start case needs the latch left by the crash loop.
+# The manual-start case needs the latch left by the crash loop; the run started by hand must still be there when the watch looks.
+cp "$W/long" "$W/crash" >"$W/setup" 2>&1 || bad_setup manual-target
 aos req "$R" kernel start c1 >"$W/setup" 2>&1 || bad_setup manual-start
 table=$(act)
-chk manual-start-clears-latch $'^c1\t(ok|down)\t' "$table"
+chk manual-start-clears-latch $'^c1\tok\t' "$table"
 
 S=$W/sleep.state
 act_policy r1 "$win"
@@ -234,10 +235,18 @@ kill "$lock_pid" 2>/dev/null; wait "$lock_pid" 2>/dev/null
 
 S=$W/retry.state
 act_policy nope "$W/no-mail-root"
-table=$(act)
+table=$(act 2>"$W/retry.err")
 chk delivery-failure-exit "^$FINDINGS$" "$?"
-chk delivery-failure '^! nope missing: not told:' "$table"
+chk delivery-failure '^! nope missing: not told:' "$(cat "$W/retry.err")"
+chk delivery-stdout-clean '^0$' "$(printf '%s\n' "$table" | grep -c '^!')"
 chk delivery-not-told '^False$' "$(state_value nope told)"
+"$WATCH" "$R" "$W/act.json" --state "$W/retry-json.state" --act -j >"$W/retry.jsonl" 2>"$W/retry-json.err"
+chk delivery-json-notice '^! nope missing: not told:' "$(cat "$W/retry-json.err")"
+chk delivery-json-stdout '^ok$' "$(python3 -I -c '
+import json, sys
+rows = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]
+print("ok" if rows and all(isinstance(row, dict) for row in rows) else rows)
+' "$W/retry.jsonl" 2>&1)"
 act_policy nope "$win"
 table=$(act)
 verdict delivery-retry nope missing "$table"
