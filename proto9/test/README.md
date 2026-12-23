@@ -1,6 +1,6 @@
 # proto9/test
 
-Regression harnesses: `decl/` (the internal checker `checker/`, used by `fit`), `ns/` (namespace start), `eca/`, `llm/` (llm client, hook seal, `help`), `base/` (spec points the code had missed), `fit/` (spec x object cross table), `mail/` (letters), `tidy/` (moving procs). Not installed (install copies lib, src, tool only).
+Regression harnesses: `decl/` (the internal checker `checker/`, used by `fit`), `ns/` (namespace start), `eca/`, `llm/` (llm client, hook seal, `help`), `base/` (spec points the code had missed), `fit/` (spec x object cross table), `mail/`, `tidy/`. Not installed.
 
 ## Run
 
@@ -43,7 +43,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 ## Harnesses in `eca/`
 
-`eca-*`: see [eca/README.md](eca/README.md).
+See [eca/README.md](eca/README.md).
 
 ## Add a test
 
@@ -81,7 +81,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 ## Harnesses in `fit/`
 
-`fit` and `fit-test` cross every spec folder with decl files against live objects; see [fit/README.md](fit/README.md) for builders, tables and how to add a row.
+`fit`, `fit-test` (every spec folder with decl files against live objects): see [fit/README.md](fit/README.md).
 
 
 ## Harnesses in `portable/`
@@ -98,11 +98,7 @@ Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented
 
 ## Harnesses in `tidy/`
 
-They test `wf/tools/` programs, taken from the repo this folder is in.
-
-| Name | Files | What |
-|---|---|---|
-| aos-refs | refs.sh, refs.py | `wf/tools/aos-refs`: each class on a made-up tree and outside places (fake crontab, watch policies, a git repo), look-alike ids not hit, env values never printed, nothing changed without `--do`, links repointed and put back; then on a root at `<work>/r` an agent's llm line repointed and put back with its odd words, a stopped holder left and named |
+See [tidy/README.md](tidy/README.md).
 
 ## Harnesses in `misc/`
 
@@ -112,4 +108,4 @@ They test `wf/tools/` programs, taken from the repo this folder is in.
 
 ## Harnesses in `mail/`
 
-`mail`, `mail-pointer`: see [mail/README.md](mail/README.md).
+See [mail/README.md](mail/README.md).

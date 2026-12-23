@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+# aos-mv: moves a proc (its folder, its kernel entry, the links and llm lines that name it) to another kernel or name.
+"""usage: aos-mv [--stop] [--wait SEC] [--timer-margin SEC] [--close-screen] [--ns-change] [--env NAME=VALUE]...
+              [--staging-name NAME] [--also PATH]... [--root R] [--outside LIST] [--dry] OLD NEW
+OLD, NEW: K/kernel/procs/<id>, absolute. Modules from $AOS_HOME/lib; aos-refs beside this file, or $AOS_REFS.
+--dry checks, changes nothing and prints the move as a sh script.
+Exit: 0 moved and nothing left, 1 something left or failed (the last line says which), 2 refused, nothing changed."""
+import argparse
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import aos_mv_checks as ch      # noqa: E402
+
+
+def refuse(bad):
+    for why, todo in bad:
+        print(f'aos-mv: refused: {why}; {todo}', file=sys.stderr)
+    sys.exit(2)
+
+
+def arguments(argv):
+    p = argparse.ArgumentParser(prog='aos-mv', usage=__doc__[7:], allow_abbrev=False)
+    for f in ('--stop', '--close-screen', '--ns-change', '--dry'):
+        p.add_argument(f, action='store_true')
+    p.add_argument('--wait', type=float, default=0)
+    p.add_argument('--timer-margin', type=float, default=60)
+    p.add_argument('--env', action='append', default=[])
+    p.add_argument('--also', action='append', default=[])
+    for f in ('--staging-name', '--root', '--outside'):
+        p.add_argument(f)
+    p.add_argument('old')
+    p.add_argument('new')
+    return p.parse_args(argv)
+
+
+class Move:
+    def __init__(self, args):
+        self.args = args
+        o, n = ch.split_proc(args.old), ch.split_proc(args.new)
+        if not o or not n:
+            refuse([('OLD and NEW must be absolute K/kernel/procs/<id> paths', 'give the real path, not a link to it')])
+        (self.ko, self.a), (self.kn, self.b) = o, n
+        self.old, self.new = ch.proc_path(*o), ch.proc_path(*n)
+        self.staging = args.staging_name or f'{self.b}.mv'
+        self.tmp = ch.proc_path(self.kn, self.staging)
+        self.overrides = {}
+        for n_, pair in enumerate(args.env, 1):
+            name, eq, value = pair.partition('=')
+            if not eq:
+                refuse([(f'--env number {n_} has no "="', 'give NAME=VALUE')])
+            self.overrides[name] = value
+        self.ran, self.failed = False, []
+        self.entry = self.env = None
+        self.ko_reg = self.kn_reg = {}
+
+    def refs_path(self):
+        return os.environ.get('AOS_REFS') or os.path.join(os.path.dirname(os.path.realpath(__file__)), 'aos-refs')
+
+    def refs(self, *words):
+        """-> (exit code, stdout, stderr) of aos-refs with --root, --outside, --also passed on."""
+        cmd = [self.refs_path()]
+        if self.args.root is not None:
+            cmd += ['--root', self.args.root]
+        if self.args.outside is not None:
+            cmd += ['--outside', self.args.outside]
+        for p in self.args.also:
+            cmd += ['--also', p]
+        try:
+            r = subprocess.run(cmd + list(words), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return 2, '', f'aos-refs did not run: {e}\n'
+        return r.returncode, r.stdout, r.stderr
+
+    def rerun(self):
+        """This command again, the --env values left out."""
+        words, hide = [], False
+        for w in sys.argv[1:]:
+            if hide or w.startswith('--env='):
+                w = ('' if hide else '--env=') + w.removeprefix('--env=').split('=')[0] + '=VALUE'
+            hide = w == '--env'
+            words.append(w)
+        return 'aos-mv ' + shlex.join(words)
+
+    def step(self, n, what):
+        print(f'{n}/9 {what}', flush=True)
+        if os.environ.get('AOS_MV_STOP_AFTER') == str(n):      # test only: a cut right after step n
+            print(f'aos-mv: cut after step {n} (AOS_MV_STOP_AFTER)')
+            sys.exit(1)
+
+    def fail(self, state, todo):
+        print(f'aos-mv: failed: {state}; {todo}', flush=True)
+        sys.exit(1)
+
+    def start_a(self):
+        """Start the old proc again after a step that left it in place. -> English for what came of it."""
+        if not self.ran:
+            return f'{self.a} is stopped, as it was'
+        rc, text = ch.req(self.ko, 'kernel', 'start', self.a)
+        if rc:
+            return f'{self.a} did not start again ({ch.last_line(text)}): aos req {self.ko} kernel start {self.a}'
+        return f'{self.a} was started again'
+
+    # ----- the order -----
+    def stop_old(self):
+        status = self.entry['status']
+        self.ran = status == 'running'
+        if status != 'stopped':
+            rc, text = ch.req(self.ko, 'kernel', 'kill', self.a, timeout=120)
+            if rc:
+                self.fail(f'kill refused ({ch.last_line(text)}); nothing was moved', f'look, then: {self.rerun()}')
+        alive = ch.left_alive(self.old)
+        if alive:
+            self.fail(f'still alive under OLD: {alive}; nothing was moved; {self.start_a()}', f'end it, then: {self.rerun()}')
+        self.step(2, f'stopped {self.a}' if self.ran else f'{self.a} was not running ({status}); it will not be started')
+
+    def make_staging(self):
+        e = self.entry
+        words = ['kernel', 'exec', '--stopped', '--staging', '--name', self.staging]
+        if e.get('cwd'):
+            words += ['--cwd', e['cwd']]
+        if e.get('log') is not None:
+            words += ['--log', e['log']]
+        for n, v in self.env.items():
+            words += ['--env', f'{n}={v}']
+        for f in e.get('nsopt') or []:
+            words += ['--ns', f]
+        rc, text = ch.req(self.kn, *words, e['target'])
+        if rc:
+            self.fail(f'no staging entry ({ch.last_line(text)}); OLD is where it was; {self.start_a()}', f'then: {self.rerun()}')
+        self.step(3, f'staging entry {self.staging} in {self.kn}')
+
+    def move_folder(self):
+        ino = os.stat(self.old).st_ino
+        try:
+            os.rename(self.old, self.tmp)
+        except OSError as x:
+            empty = os.path.isdir(self.tmp) and not os.listdir(self.tmp)
+            gone = 'the staging entry was left: look at it'
+            if empty and os.path.isdir(self.old):
+                rc, text = ch.req(self.kn, 'kernel', 'rm', '--kill', self.staging)
+                gone = 'staging entry removed' if rc == 0 else f'staging entry left ({ch.last_line(text)})'
+            self.fail(f'cannot rename the folder ({x.strerror}); {gone}; {self.start_a()}', f'then: {self.rerun()}')
+        return ino
+
+    def check_moved(self, ino):
+        alive = ch.left_alive(self.old, self.tmp)
+        if alive:
+            if os.path.lexists(self.old):
+                self.fail(f'alive after the rename: {alive}; {self.old} exists again, content is at {self.tmp}',
+                          f'look at both (ls -A {self.old} {self.tmp}) before touching either')
+            os.rename(self.tmp, self.old)
+            rc, text = ch.req(self.kn, 'kernel', 'rm', '--kill', self.staging)
+            gone = '' if rc == 0 else f', staging entry left ({ch.last_line(text)})'
+            self.fail(f'alive after the rename: {alive}; folder put back at OLD{gone}',
+                      f'find who started it (aos req {self.ko} kernel ls -l), then: {self.rerun()}')
+        if os.path.lexists(self.old) or (ino is not None and os.stat(self.tmp).st_ino != ino):
+            self.fail(f'OLD is there again, or {self.tmp} is not the folder that was at OLD',
+                      f'nothing removed: ls -di {self.old} {self.tmp}')
+        self.step(4, f'folder renamed to {self.tmp}, nothing alive')
+
+    def publish(self):
+        if self.a in ch.registry(self.ko):
+            rc, text = ch.req(self.ko, 'kernel', 'rm', '--kill', self.a)
+            if rc:
+                self.fail(f'the old entry was not removed ({ch.last_line(text)}); content is at {self.tmp}',
+                          f'go on: {self.rerun()}')
+        self.step(5, f'old entry {self.a} removed')
+        rc, text = ch.req(self.kn, 'kernel', 'rename', self.staging, self.b)
+        if rc:
+            self.fail(f'not published ({ch.last_line(text)}); content is at {self.tmp}', f'go on: {self.rerun()}')
+        self.step(6, f'published as {self.new}')
+
+    def links(self):
+        rc, out, err = self.refs(self.old, '--to', self.new, '--do', '--only', 'link', '--allow-stopped')
+        sys.stdout.write(out + err)
+        if rc:
+            self.failed.append(f'links (aos-refs exit {rc})')
+        self.step(7, 'links repointed' if not rc else 'links: something is left')
+
+    def answers(self):
+        end = time.time() + 15
+        while True:
+            rc, text = ch.req(self.new, 'state', timeout=5)
+            if rc == 0 or time.time() > end:
+                return '' if rc == 0 else ch.last_line(text)
+            time.sleep(0.2)
+
+    def start_new(self, resumed):
+        running = ch.registry(self.kn).get(self.b, {}).get('status') == 'running'
+        start = f'aos req {self.kn} kernel start {self.b}'
+        if running or not self.ran:
+            self.step(8, 'it runs' if running else 'left stopped' + (f'; to start it: {start}' if resumed else ''))
+            return running
+        rc, text = ch.req(self.kn, 'kernel', 'start', self.b, timeout=120)
+        why = ch.last_line(text) if rc else self.answers()
+        if why:
+            self.fail(f'{self.b} does not start ({why}); it is moved, llm lines are not repointed',
+                      f'go on: {start}, then {self.rerun()} (back: aos-mv {self.new} {self.old})')
+        self.step(8, f'started {self.b}')
+        return True
+
+    def repoint(self, running):
+        words = [self.old, '--to', self.new, '--do'] + ([] if running else ['--allow-stopped'])
+        rc, out, err = self.refs(*words)
+        sys.stdout.write(out + err)
+        if rc:
+            self.failed.append(f'aos-refs exit {rc}: see its lines above, then aos-refs {self.old} --to {self.new} --do')
+        self.step(9, 'references repointed' if not rc else 'references: something is left')
+
+    def reminders(self):
+        print('reminder: watch policies and crontab name a proc by id and kernel: check them, or the watch says missing')
+        print('reminder: tell the agents that write to it; letters are not rewritten')
+        if self.ko != self.kn and '/kernel/procs/' in self.ko and not ch.registry(self.ko):
+            print(f'reminder: kernel {self.ko} is empty now; deleting it needs the user\'s word')
+
+    def run(self, stage):
+        resumed = stage != 'new'
+        if resumed:
+            print(f'resume: a cut move found ({stage}); going on')
+        self.step(1, 'checks passed')
+        if stage == 'new':
+            if self.entry.get('cwd') is None and os.path.isdir(os.path.join(self.old, 'agent')):
+                print('note: cwd is null, so a CLI starts a new conversation after the move')
+            self.stop_old()
+            self.make_staging()
+        elif stage == 'staged':
+            self.stop_old()
+        if stage in ('new', 'staged'):
+            self.check_moved(self.move_folder())
+        elif stage == 'moved':
+            self.check_moved(None)
+        if stage != 'published':
+            self.publish()
+        self.links()
+        running = self.start_new(resumed)
+        self.repoint(running)
+        self.reminders()
+        if self.failed:
+            print(f'aos-mv: moved; left: {"; ".join(self.failed)}')
+            return 1
+        if resumed and not running and not self.ran:
+            print(f'aos-mv: moved; not started (a resumed move cannot know whether it ran): aos req {self.kn} kernel start {self.b}')
+        else:
+            print(f'aos-mv: moved {self.old} to {self.new}')
+        return 0
+
+    # ----- --dry -----
+    def script(self, stage):
+        """The move as a sh script: no env value in it."""
+        root = os.path.realpath(self.args.root) if self.args.root else self.old.split('/kernel/procs/')[0]
+        home = ch.aos_home()
+
+        def v(path, top=root, name='ROOT'):
+            for base, var in ((top, name), (home, 'AOS_HOME')):
+                if base and ch.under(path, base):
+                    rest = path[len(base):]
+                    return f'"${var}"' + (shlex.quote(rest) if rest else '')
+            return shlex.quote(path)
+
+        def aos(k, *words):
+            return ' '.join(['"$AOS"', 'req', k, *words, '</dev/null'])
+
+        out = ['#!/bin/sh', f'# the move {self.old} -> {self.new}, printed by aos-mv --dry; run it with sh or bash',
+               f': "${{AOS_HOME:={home if home != os.path.expanduser("~/aos/home") else "$HOME/aos/home"}}}"',
+               ': "${AOS:=$AOS_HOME/bin/aos}"', f': "${{ROOT:={root}}}"', 'export AOS_HOME', 'set -e']
+        if stage not in ('new', 'staged') or self.entry is None:
+            out.append(f'# no script for this state ({stage}); run aos-mv without --dry to go on with a cut move')
+            return out
+        e, a, b, s = self.entry, shlex.quote(self.a), shlex.quote(self.b), shlex.quote(self.staging)
+        out += [f'KO={v(self.ko)}', f'KN={v(self.kn)}', f'OLD="$KO"/kernel/procs/{a}',
+                f'NEW="$KN"/kernel/procs/{b}', f'T="$KN"/kernel/procs/{s}', 'I=$(stat -c %i "$OLD")']
+        if e['status'] != 'stopped':
+            out.append(aos('"$KO"', 'kernel', 'kill', a))
+        if stage == 'new':
+            words = ['kernel', 'exec', '--stopped', '--staging', '--name', s]
+            if e.get('cwd'):
+                words += ['--cwd', v(e['cwd'])]
+            if e.get('log') is not None:
+                words += ['--log', shlex.quote(e['log'])]
+            if self.env:
+                out.append('# each --env value comes from MV_<name>, set by whoever runs this: the values are not printed here')
+            for n in self.env:
+                words += ['--env', f'"{n}=${{MV_{n}:?set it to the value of {n} the proc has}}"']
+            for f in e.get('nsopt') or []:
+                words += ['--ns', v(f)]
+            out.append(aos('"$KN"', *words, v(e['target'])))
+        out += ['python3 -c \'import os,sys; os.rename(*sys.argv[1:])\' "$OLD" "$T"   # never cp or mv',
+                'if [ -e "$OLD" ] || [ -L "$OLD" ] || [ "$(stat -c %i "$T")" != "$I" ]; then',
+                '  echo "OLD is there again or T is another folder: nothing removed" >&2; exit 1', 'fi',
+                aos('"$KO"', 'kernel', 'rm', '--kill', a), aos('"$KN"', 'kernel', 'rename', s, b)]
+        out += self.script_links(v)
+        if e['status'] == 'running':
+            out.append(aos('"$KN"', 'kernel', 'start', b))
+        return out
+
+    def script_links(self, v):
+        rc, text, err = self.refs(self.old, '--to', self.new, '-j')
+        out = []
+        for line in text.splitlines():
+            try:
+                h = json.loads(line)
+            except ValueError:
+                continue
+            if h.get('class') == 'link' and h.get('do') == 'yes':
+                path = h['file'] if h['holder'] == '-' else os.path.join(h['holder'], h['file'])
+                out.append(f'ln -sfn {v(h["new"]) if h["new"].startswith("/") else shlex.quote(h["new"])} {v(path)}')
+        if rc == 2:
+            out.append('# aos-refs failed, links not listed: ' + ch.last_line(err))
+        return out
+
+    def dry(self, stage, bad):
+        lines = [f'# refused now: {why}; {todo}' for why, todo in bad]
+        if stage is None or (stage == 'new' and self.entry is None):
+            print('\n'.join(lines))
+            return 2
+        script = self.script(stage)
+        lines = script[:1] + lines + script[1:]
+        rc, out, err = self.refs(self.old, '--to', self.new)
+        lines += ['', f'# then by hand or by aos-refs {self.old} --to {self.new} --do (aos-refs, exit {rc}):']
+        lines += ['# ' + x for x in (out + err).splitlines()]
+        print('\n'.join(lines))
+        return 2 if bad else 0
+
+
+def main():
+    args = arguments(sys.argv[1:])
+    move = Move(args)
+    try:
+        ch.load()
+    except ImportError as e:
+        refuse([(str(e), 'set AOS_HOME')])
+    if not os.access(move.refs_path(), os.X_OK):
+        refuse([(f'no aos-refs at {move.refs_path()}', 'put it beside aos-mv or set AOS_REFS')])
+    try:
+        stage, bad = ch.check_all(move)
+    except (OSError, ch.M['kernreg'].Unreadable) as e:
+        refuse([(f'cannot read the tree: {e}', 'look at it')])
+    if args.dry:
+        sys.exit(move.dry(stage, bad))
+    if bad:
+        refuse(bad)
+    try:
+        sys.exit(move.run(stage))
+    except (OSError, ch.M['kernreg'].Unreadable, KeyboardInterrupt) as e:
+        move.fail(f'stopped by {type(e).__name__}: {e}; see what was done above (ls -A {move.old} {move.tmp})',
+                  f'go on: {move.rerun()}')
+
+
+if __name__ == '__main__':
+    main()
