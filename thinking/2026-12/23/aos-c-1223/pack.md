@@ -30,6 +30,7 @@ Said on alt's screen today, in this order, verbatim:
 | i | 「包括他編譯出來後變成aos樹」 | the output tree's state too, and the link from a node back to its source lines |
 | j | 「還有aos樹逆反變回文字」 | decompile: a tree, also one changed since, back to source text |
 | k | 「不一定要城市語法，也可以是敘述」 (程式語法) | both texts may be prose; no fixed syntax; compare trees, not texts |
+| l | 「以介面為重點。」 (said while the drafts were being written) | interfaces are the spine: target, node contract, inside the network, both directions, readings and state; implementations stay open |
 
 What binds today: `direction-1223/rulings.md` (his seven rulings), `unfix-1223/agreed.md`, `wf/workflows/dispatch/aos-teams/11-問他之前.md` (the four bins).
 
