@@ -28,3 +28,4 @@
 | [unfix-1223](unfix-1223/README.md) | unfix-1223：正規調查「為什麼每次都訂死」：三方一致，aos 給機制和一個能用的預設，怎麼選留給用的人；問他之前先分四類，能不訂死的不問；沒有非他裁不可的題，一題可勾可不勾，看「給他看」。 |
 | [alt-backup-1223](alt-backup-1223/README.md) | alt-backup-1223：alt 的備援 `alt-backup` 準備好了：平時睡著幾乎不用 CPU，看門狗講 alt 的信改寄給它；它先看、告訴他、請 ops 與 comp-wsl 先等，alt 當掉才起一次。活樹還沒動，照 runbook 做。 |
 | [unfix-do-1223](unfix-do-1223/README.md) | unfix-do-1223：「不要訂死」的前兩步做完：問他之前先分四類寫進做事的規矩，上限規範改成「現在的做法是預設，kernel 可以另選」；只改字，程式沒動。 |
+| [aos-c-1223](aos-c-1223/README.md) | aos-c-1223：正規規劃 aos-C（用文字描述、經轉換器變成 aos 能跑的東西），第一個題目是本 repo 自己的開發；收料做完，三方正在各寫草稿。 |
