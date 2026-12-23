@@ -74,12 +74,18 @@ out=$(me answer "$u" yes); rc=$?
 chk D1-answer-rc '^1$' "$rc"
 chk D1-answer-says "$u.*(did not arrive|not delivered)" "$out"
 chk D1-answer-open "$open" "$(st "$u")"
+chk D1-answer-ways "^$u did not arrive: nothing is at .*nowhere any more\. It is still waiting\..*me mail send --to .*me drop $u\$" "$out"
+out=$(h attention answer "$u" yes)
+chk D1-answer-raw "$u not delivered: .*; it is still waiting; nothing is at .*nowhere now: .*agent mail send --to <new root>; to end the ask: aos req .* attention drop $u\$" "$out"
+chk D1-answer-raw-open "$open" "$(st "$u")"
 out=$(h attention drop "$u"); rc=$?
 chk D1-drop-rc '^0$' "$rc"
 chk D1-drop-says "dropped $u: nobody was told: nothing is at .*nowhere now" "$out"
 chk D1-drop-state '^dropped None$' "$(st "$u")"
 u=$(ask "$NOBODY" gone3); chk D1-drop-me "^dropped $u\. Nobody was told" "$(me drop "$u")"
 mkdir -p "$W/noagent"; u=$(ask "$W/noagent" gone2)
+out=$(me answer "$u" yes)
+chk D1-answer-there "^$u did not arrive: .*It is still waiting; try again\.\$" "$out"
 out=$(me drop "$u"); rc=$?
 chk D1-drop-kept-rc '^1$' "$rc"
 chk D1-drop-kept-says "$u.*(did not arrive|not delivered).*attention rm $u" "$(printf '%s' "$out" | tr '\n' ' ')"
@@ -89,6 +95,7 @@ out=$(me answer --recommended "$g" "$u"); rc=$?
 chk D1-batch-rc '^1$' "$rc"
 chk D1-batch-good '^answered a$' "$(st "$g")"
 chk D1-batch-bad-open "$open" "$(st "$u")"
+chk D1-batch-bad-ways "$u did not arrive: nothing is at .*me drop $u" "$out"
 # D1 rounds: the entry is on another desk
 park d1; mv "$DESK/pending/$M.json" "$W/elsewhere.json"
 out=$(me answer "$U" yes); rc=$?

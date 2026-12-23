@@ -23,6 +23,8 @@
   "dropped_untold": "{id} 拿掉了。沒有通知到人：問的那隻已經不在。",
   "unsure_sent": "{id} 不確定有沒有送到：{why}。還留在隊伍裡，先問過對方再回，免得它收到兩次。",
   "undelivered": "{id} 沒送到：{why}。還在等你，請再試一次。",
+  "undelivered_gone": "{id} 沒送到：{root} 那裡已經沒有東西了，題還留著。它搬走了就寄信給新的位置：me mail send --to <新的根>；真的不在了就拿掉：me drop {id}",
+  "undelivered_gone_answered": "{id} 沒送到：{root} 那裡已經沒有東西了，之前回的照舊。它搬走了就寄信給新的位置：me mail send --to <新的根>",
   "later": "{id} 放回隊伍了。",
   "afk": "記下了：你離開了（afk）。{note}",
   "back": "記下了：你回來了（back）。{note}",

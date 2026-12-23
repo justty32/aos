@@ -37,6 +37,7 @@ import userstate  # noqa: E402
 
 AOS = aos_path.AOS_BIN
 UNDELIVERED = re.compile(r'error: attention (?:answer|drop): (\S+) not delivered: (.*); it is still waiting(?:; (.*))?$')
+GONE = re.compile(r'error: attention answer: (\S+) not delivered: .*; (?:it is still waiting|the earlier answer stands); nothing is at (.+?) now: ')
 ALREADY = re.compile(r'error: attention answer: (\S+?)(?: not delivered)?: (?:that spoken round was already answered|round \S+ is already answered)')
 NOT_WAITING = re.compile(r'error: attention (?:answer|drop|later): (.+?)(?:: no such ask waiting| is not waiting; nothing done)')
 MID = re.compile(r'm\d+$')      # a message of a spoken round
@@ -153,7 +154,11 @@ def tell(std, text, typed=None):
     name = (typed or {}).get
     for line in text.splitlines():
         lost, maybe, done, none = UNDELIVERED.match(line), UNSURE.match(line), ALREADY.match(line), NOT_WAITING.match(line)
-        if none:
+        gone = GONE.match(line)
+        if gone:      # before "lost": trying again cannot help. No drop named: the ask was answered before, nothing to drop
+            key = 'undelivered_gone' if '; to end the ask: ' in line else 'undelivered_gone_answered'
+            say(std, key, id=name(gone[1], gone[1]), root=gone[2])
+        elif none:
             say(std, 'no_item', id=' '.join(name(i, i) for i in none[1].split()))
         elif done:
             already(std, name(done[1], done[1]), line)

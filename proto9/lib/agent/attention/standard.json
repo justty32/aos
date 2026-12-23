@@ -38,6 +38,8 @@
   "dropped_untold": "dropped {id}. Nobody was told: whoever asked is not there any more.",
   "unsure_sent": "{id} may have arrived: {why}. It is still in the queue; ask first before answering again, or it may get it twice.",
   "undelivered": "{id} did not arrive: {why}. It is still waiting; try again.",
+  "undelivered_gone": "{id} did not arrive: nothing is at {root} any more. It is still waiting. Moved: me mail send --to <its new root>; gone for good: me drop {id}",
+  "undelivered_gone_answered": "{id} did not arrive: nothing is at {root} any more. What was answered before stands. Moved: me mail send --to <its new root>",
   "later": "{id} is back in the queue.",
   "afk": "you are away (afk) from now on: {note}",
   "back": "you are back from now on: {note}",

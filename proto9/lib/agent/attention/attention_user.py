@@ -179,14 +179,25 @@ def answer_one(A, it, text, via=None):
     return ok, line
 
 
-def not_delivered(word, it, ok, why):
-    """The line for what deliver did not do (ok False or UNSURE); an answered item keeps the answer it had."""
+def ways_out(A, it, ok):
+    """The tail for an answer that surely did not arrive because nothing is at the asker's address (trying again cannot
+    help): write to where it moved, or, for an ask still open, drop it. '' otherwise."""
+    gone = asker_gone(A, it) if ok is False else None
+    if gone is None:
+        return ''
+    way = f'; nothing is at {gone} now: if the asker was moved, write to its new root: aos req {A.root} agent mail send --to <new root>'
+    return way + (f'; to end the ask: aos req {A.root} attention drop {it["id"]}' if it['state'] in OPEN else '')
+
+
+def not_delivered(word, it, ok, why, way=''):
+    """The line for what deliver did not do (ok False or UNSURE), way added at its end; an answered item keeps the answer
+    it had."""
     stands = 'the earlier answer stands' if it['state'] == 'answered' else None
     if ok == UNSURE:
         tail = f'may have arrived: {why}; {stands or "it is still in the queue"}, check before answering again'
     else:
         tail = f'not delivered: {why}; {stands or "it is still waiting"}'
-    return L.err_text(f'attention {word}: {it["id"]} {tail}')
+    return L.err_text(f'attention {word}: {it["id"]} {tail}{way}')
 
 
 def answer(A, argv, stdin, out):
@@ -240,7 +251,7 @@ def answer(A, argv, stdin, out):
         if ok is None:
             out.write(L.err_text(f'attention answer: {it["id"]}: {line}; nothing answered'))
         else:
-            out.write(f'answered {it["id"]}: {line}\n' if ok is True else not_delivered('answer', it, ok, line))
+            out.write(f'answered {it["id"]}: {line}\n' if ok is True else not_delivered('answer', it, ok, line, ways_out(A, it, ok)))
         failed += ok is not True
     if a.via == 'terminal':
         A.store.state['last_terminal'] = ts()
@@ -267,7 +278,7 @@ def drop(A, argv, stdin, out):
                     A.host.mail_seen(n)
         elif ok is not True:      # nobody was told, or maybe: the item stays; "rm" is the way out when there is nobody left to tell
             way = '' if ok == UNSURE else f'; if the asker is gone for good: aos req {A.root} attention rm {it["id"]}'
-            out.write(not_delivered('drop', it, ok, line).rstrip('\n') + way + '\n')
+            out.write(not_delivered('drop', it, ok, line, way))
             return 1
     A.end(it, 'dropped', why)
     if it['type'] == 'ask':
