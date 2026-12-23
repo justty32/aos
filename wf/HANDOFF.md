@@ -34,7 +34,7 @@
 - **tree-tools-1223**：`wf/tools/aos-refs`、`aos-mv`（整理樹計畫第 1、2 步）；第 3～5 步（`srv` 連結）他還沒裁。
 - **leftovers-1223**：修 C4、C7；把昨天沒問的題做成桌面網頁 `aos-待裁/leftovers-1223.html`。
 - **duet**：#487 修 `kernold.sock_answers`（路徑超過 107 位元組連不上，p-orphan 三個不過的根因）、#519 全套測試、#522 補流程與模型要求。**它今天還沒回過信**（hub 上最後一筆是 12-22 19:24）。
-- **comp-wsl**（#523）：Windows 樹換到 1b5ec4bac、win-eca 畫面那步，已放行；#463 三題他還沒裁，先照安全的做。
+- **comp-wsl**（#523）：Windows 樹換到 1b5ec4bac、win-eca 畫面那步，已放行，兩件都動工了；win-eca 的權限他 12-22 裁過（全開、Store 路徑留著、畫面那步做完才上活樹），照舊。
 - **ops**（#521）：comp-duet 港口的計畫我審過了，六點要它改；港口我在下次換版後架（hub 是本機 bare repo `~/aos/peer/.hub/comp-duet.git`，指令在 `~/aos/scratch/comp-duet-1223/review.md` 第 5 節）；港口的 agent 用哪個帳號要問他。
 
 ### 等他的
