@@ -217,7 +217,7 @@ class WatchPass:
             entry.pop('fail_at', None)
             return False
         last = entry.get('fail_at')
-        if last is None or self.at - last >= self.timing['probe_gap_sec']:
+        if last is None or not 0 <= self.at - last < self.timing['probe_gap_sec']:  # a time in the future counts as none
             entry['fails'] = entry.get('fails', 0) + 1
             entry['fail_at'] = self.at
         began = utc_epoch(since)
@@ -252,11 +252,11 @@ class WatchPass:
         if count >= self.budget['tries']:
             return 'gave_up'
         wait = self.budget['wait_sec']
-        if starts and self.at - starts[-1] < wait[min(count, len(wait) - 1)]:
+        if starts and 0 <= self.at - starts[-1] < wait[min(count, len(wait) - 1)]:
             return 'wait'
         return 'ready'
 
-    def _start(self, proc_id, row, entry):
+    def _start(self, proc_id, row, entry, save):
         budget = self._start_budget(entry)
         if budget == 'gave_up':
             entry['gave_up'] = True
@@ -268,6 +268,7 @@ class WatchPass:
             return 'down', 'no since value; no start requested'
         # Every request counts: a proc that ends at once makes a start fail, and must still use up the budget.
         entry['starts'] = (entry.get('starts', []) + [self.at])[-MAX_STARTS:]
+        save()      # a try that cannot be recorded is not made
         code, _ = _capture(self.kernel, ['kernel', 'start', '--if-since', since, proc_id])
         if code == OK:
             return 'started', 'requested a guarded start; the kernel accepted it'
@@ -288,8 +289,8 @@ class WatchPass:
             return 'not restarted: cannot read agent/status'
         return ''
 
-    def _finish_restart(self, proc_id, row, entry, fails):
-        outcome, action = self._start(proc_id, row, entry)
+    def _finish_restart(self, proc_id, row, entry, fails, save):
+        outcome, action = self._start(proc_id, row, entry, save)
         if outcome in ('started', 'gave_up'):
             entry.pop('pending', None)
         if outcome == 'started':
@@ -299,8 +300,11 @@ class WatchPass:
         return ('gave_up' if outcome == 'gave_up' else 'unresponsive'), action
 
     def _restart(self, proc_id, row, entry, save):
-        # Leave the proc running while the budget delays its next start.
-        if self._start_budget(entry) == 'wait':
+        # Leave the proc running while the budget delays its next start or allows none.
+        budget = self._start_budget(entry)
+        if budget == 'gave_up':
+            return 'unresponsive', 'not restarted: start budget exhausted'
+        if budget == 'wait':
             return 'unresponsive', 'not restarted: waiting for the restart delay'
         since = row.get('since')
         if not isinstance(since, str) or not since:
@@ -323,19 +327,19 @@ class WatchPass:
         if not _killed_run(stopped, since):
             entry.pop('pending', None)
             return 'unresponsive', 'not restarted: the stop no longer matches this run'
-        return self._finish_restart(proc_id, stopped, entry, entry.get('fails', 0))
+        return self._finish_restart(proc_id, stopped, entry, entry.get('fails', 0), save)
 
     def act(self, proc_id, row, entry, verdict, detail, restart, pending_fails, save):
-        """Act on the verdict and deliver incidents; return (verdict, detail, delivered). Save before killing."""
+        """Act on the verdict and deliver incidents; return (verdict, detail, delivered). Save before killing or starting."""
         action = 'no start requested'
         if pending_fails is not None:
-            verdict, action = self._finish_restart(proc_id, row, entry, pending_fails)
+            verdict, action = self._finish_restart(proc_id, row, entry, pending_fails, save)
             detail = action
         elif verdict == 'unresponsive' and restart:
             verdict, action = self._restart(proc_id, row, entry, save)
             detail = action
         elif verdict == 'down':
-            outcome, action = self._start(proc_id, row, entry)
+            outcome, action = self._start(proc_id, row, entry, save)
             if outcome == 'gave_up':
                 verdict, detail = 'gave_up', '-'
         if verdict in ('ok', 'left'):

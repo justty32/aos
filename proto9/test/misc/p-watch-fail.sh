@@ -4,7 +4,7 @@
 init watch-fail "$1" "$2"
 rm -rf "$W"; mkdir -p "$W"
 R=$W/r
-trap 'aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
+trap 'chmod u+w "$W/ro" 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
 
 chk() {   # chk NAME WANT-REGEX GOT
   if printf '%s\n' "$3" | grep -Eq "$2"; then
@@ -98,6 +98,48 @@ chmod -x "$W/stuck"
 for n in 1 2 3; do act >/dev/null; done
 chk refused-start-gave-up $'^s2\tgave_up\t' "$(act)"
 chk refused-start-told-of '^gave_up$' "$(state s2 '(e.get("incident") or {}).get("what")')"
+
+# A try that cannot be recorded is not made: with the state file's folder read-only, nothing is started.
+aos req "$R" kernel exec --stopped --name u1 "$W/dies" >"$W/setup" 2>&1 || bad_setup exec-u1
+aos req "$R" kernel start u1 >"$W/setup" 2>&1
+policy u1
+mkdir "$W/ro"; S=$W/ro/state
+echo '{}' >"$S"; : >"$S.lock"
+chmod a-w "$W/ro"
+act >/dev/null 2>&1; rc=$?
+chmod u+w "$W/ro"
+sleep 0.5
+chk unwritable-state-exit '^2$' "$rc"
+chk unwritable-state-no-start '^1$' "$(awk 'END {print NR}' "$R/kernel/procs/u1/runs")"
+
+# A hung proc is not killed when the budget allows no start after it.
+aos req "$R" kernel exec --name b1 "$W/long" >"$W/setup" 2>&1 || bad_setup exec-b1
+policy b1
+sed -i 's/"tries": 3/"tries": 0/' "$W/act.json"
+sleep 0.1
+was=$(fact b1 since)/$(fact b1 pid)
+chk spent-budget-said $'^b1\tunresponsive\tnot restarted: start budget exhausted' "$(act)"
+chk spent-budget-running '^running$' "$(fact b1 status)"
+chk spent-budget-same-run '^same$' "$([[ $(fact b1 since)/$(fact b1 pid) = "$was" ]] && echo same || echo "was $was")"
+
+# A clock stepped back: a start or a failed probe recorded in the future does not hold anything up.
+aos req "$R" kernel exec --stopped --name c1 "$W/dies" >"$W/setup" 2>&1 || bad_setup exec-c1
+aos req "$R" kernel start c1 >"$W/setup" 2>&1
+policy c1
+sed -i 's/"wait_sec": \[0, 0, 0\]/"wait_sec": [0, 600, 600]/' "$W/act.json"
+began=$(date +%s)
+AOS_WATCH_NOW=$began act >/dev/null
+sleep 0.5
+AOS_WATCH_NOW=$((began - 3600)) act >/dev/null
+sleep 0.5
+chk clock-back-start '^3$' "$(awk 'END {print NR}' "$R/kernel/procs/c1/runs")"
+aos req "$R" kernel exec --name c2 "$W/long" >"$W/setup" 2>&1 || bad_setup exec-c2
+policy c2
+sed -i 's/"probe_gap_sec": 0/"probe_gap_sec": 30/; s/"probe_fails": 1/"probe_fails": 2/' "$W/act.json"
+began=$(date +%s)
+AOS_WATCH_NOW=$began act >/dev/null
+AOS_WATCH_NOW=$((began - 3600)) act >/dev/null
+chk clock-back-probe '^2$' "$(state c2 'e.get("fails")')"
 
 # A recipient that hangs for some passes gets one letter, not one a pass; its letters are counted in the file the fake door writes.
 cat >"$W/door" <<'PY'
