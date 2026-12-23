@@ -23,7 +23,11 @@ class Host:
     def mail_seen(self, n): self.seen.add(n)
     def mail_read(self, n): return n in self.seen
     def talk_round(self, ids): return [{'from': '/x/asker', 'text': 'please decide the thing'}]
-    def parked_ids(self): return set(self.parked)
+    outcomes, words = {}, []
+    def talk_parked(self, ids): return bool(set(ids) & self.parked)
+    def talk_forget(self, ids): pass
+    def talk_answer(self, ids, text): self.words.append(text); return 0, ''
+    def talk_outcome(self, ids): return self.outcomes.get('+'.join(ids))
     def req(self, *a): return 1, ''
     def mail_send(self, **k):
         if not self.sending: return None, 'no'
@@ -185,6 +189,22 @@ for i in range(100):
 rc, o = call('answer', 'w1', 'yes')
 th.join(30)
 r(rc == 0 and 'a waiting listen' in o and got == [(0, 'yes\n')], 'D1 a waiting listen counts as delivery')
+A.host.stopping = lambda: False
+# an answered item whose round is parked again: the answer goes once more, then the item comes back
+def talk(): call('forward', 'talk', stdin=json.dumps({'ids': ['m9']}).encode()); return A.store.get(A.store.state['talk']['m9'])
+it = talk(); A.end(it, 'answered'); it['answer'] = {'text': 'w'}; A.store.put(it); A.host.parked.add('m9')
+r(talk()['state'] == 'answered', 'D4 a late parked event does not reopen an item')
+A.sweep()
+r(A.host.words == ['w'] and A.store.get(it['id'])['state'] == 'answered', 'D4 a parked round of an answered item gets the answer again')
+A.sweep()
+got = A.store.get(it['id'])
+r(A.host.words == ['w'] and got['state'] == 'queued' and not got.get('answer') and not got.get('redelivered'),
+  'D4 parked again after that, the item is back in the queue')
+A.sweep()
+r(A.store.get(it['id'])['state'] == 'queued', 'D4 a round with no outcome yet keeps its item')
+A.host.parked.discard('m9')
+A.host.outcomes['m9'] = 'answered'; A.sweep()
+r(A.store.get(it['id'])['state'] == 'answered' and talk()['state'] == 'answered', 'D4 a round with an answer ends its item')
 A.close()
 PY
 out=$(python3 -I "$W/t.py" "$H" "$W" 2>&1)

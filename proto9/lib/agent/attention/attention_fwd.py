@@ -199,7 +199,7 @@ def talk(A, stdin, out):
         raise L.UsageError('attention forward talk: stdin is not the parked event (JSON)')
     ids = [str(i) for i in ev.get('ids') or []]
     key = '+'.join(ids)
-    if not ids or key in A.store.state['talk']:
+    if not ids or key in A.store.state['talk']:      # known: a late "parked" must not reopen an item; the sweep looks (redeliver)
         return 0
     rnd = A.host.talk_round(ids)
     text = '\n'.join(str(r.get('text') or '') for r in rnd).strip() or '(nothing was said)'
@@ -248,9 +248,28 @@ def copy_to_butler(A, it, hold=True):
     A.store.put(it)
 
 
+def redeliver(A, it):
+    """An answered item whose round is parked again: the node ended before the round ran with the answer. The stored words
+    go once more; with none, when that fails or it is parked yet again, the item is back in the queue."""
+    ids, text = it['src']['ids'], (it.get('answer') or {}).get('text')
+    A.host.talk_forget(ids)      # the answer still on the desk would refuse the next one
+    if text and not it.get('redelivered'):
+        it['redelivered'] = True
+        A.store.put(it)      # first: whatever happens now, it is tried once
+        if A.host.talk_answer(ids, text)[0] == 0:
+            A.store.ledger('redelivered', id=it['id'])
+            return
+    it.update(state='queued', shown=None)
+    for k in ('ended', 'answer', 'redelivered'):
+        it.pop(k, None)
+    A.store.put(it)
+    A.store.ledger('requeued', id=it['id'])
+    A.changed()
+
+
 def sweep(A):
     """What time brings: letters and asks the butler did not look at in time come in marked unscreened; a letter whose
-    copy it read without writing a note stays out; a round answered with hu ends its item; a letter read in the mailbox
+    copy it read without writing a note stays out; a round the agent has an outcome for ends its item; a letter read in the mailbox
     marks its item shown."""
     c, t, unread = conf(A), now(), False
     for n, at in list(A.store.state['held'].items()):
@@ -272,7 +291,7 @@ def sweep(A):
             unread = unread_at(A, c['butler']) if unread is False and c['butler'] and running(c['butler']) else unread
             it.update(hold=None, unscreened=True if unread in (None, False) or it.get('copy') in unread else None)
             A.store.put(it)
-        if (src.get('kind') == 'talk' and t - (parse_ts(it['at']) or t) > 10 and not set(src['ids']) & A.host.parked_ids()):
+        if src.get('kind') == 'talk' and A.host.talk_outcome(src['ids']):
             it.update(state='answered', answer={'at': ts(), 'text': None, 'via': 'hu'}, ended=ts())
             A.store.put(it)
             A.store.ledger('answer', id=it['id'], kind=it.get('kind'), via='hu')
@@ -281,4 +300,8 @@ def sweep(A):
             if it['type'] == 'notify':      # done; "letter_read" keeps a later "later" from being undone by the next sweep
                 it.update(ended=ts(), letter_read=True)
             A.store.put(it)
+    for it in [] if A.host.stopping() else A.store.all():      # stopping: its rounds are being put away, not parked for good
+        src = it.get('src') or {}
+        if src.get('kind') == 'talk' and it['state'] == 'answered' and A.host.talk_parked(src['ids']):
+            redeliver(A, it)
     A.store.save_state()

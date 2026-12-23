@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-me-hu.sh: me, hu and attention on one human node: nothing not delivered counts as answered, one answer a parked round, cancels are told apart.
+# p-me-hu.sh: me, hu and attention on a human node: delivery first, one answer a round, cancels told apart.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init me-hu "$1" "$2"
@@ -21,10 +21,10 @@ HP=$R/kernel/procs/h; BP=$R/kernel/procs/b; DESK=$HP/human-desk; NOBODY=$W/nowhe
 h() { timeout 30 aos req "$HP" "$@" </dev/null 2>&1; }
 hu() { timeout 30 "$H/lib/llm/hu" -x "$HP" "$@" </dev/null 2>&1; }
 me() { timeout 30 "$H/lib/agent/attention/me" -x "$HP" "$@" </dev/null 2>&1; }
-field() {   # field ITEM PYTHON-EXPRESSION-OF-d
+field() {   # ITEM EXPRESSION-of-d
   h attention get -j "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1]))' "$2" 2>&1
 }
-item_of() {   # item_of MID -> the id of the item of the spoken round with that message
+item_of() {   # MID -> its item's id
   h attention ls -j --state all | python3 -c '
 import json, sys
 for l in sys.stdin:
@@ -33,12 +33,12 @@ for l in sys.stdin:
 }
 await_item() { for i in $(seq 100); do U=$(item_of "$1"); [ -n "$U" ] && return; sleep 0.1; done; die await-item "no item for $1"; }
 await_parked() { for i in $(seq 100); do h agent status | grep -q "^parked: .*\b$1\b" && return; sleep 0.1; done; }
-park() {   # a fresh parked round: M its message, U its item
+park() {   # a parked round: M message, U item
   M=$(h agent ask -t 10 --from "$BP" "question $1" | tail -1); await_parked "$M"; await_item "$M"
 }
 clean() { h agent ctl resume >/dev/null; h agent ctl cancel >/dev/null; }
-ask() {   # ask FROM TITLE -> the id
-  printf '{"title":"%s","text":"pick","options":[{"key":"a","text":"A"},{"key":"b","text":"B"}],"recommend":"a","why":"w"}' "$2" |
+ask() {   # FROM TITLE -> id
+  printf '{"title":"%s","options":[{"key":"a","text":"A"},{"key":"b","text":"B"}],"recommend":"a","why":"w"}' "$2" |
     timeout 30 aos req "$HP" attention ask --from "$1" 2>&1 | tail -1
 }
 listen() { timeout 10 aos req "$HP" agent listen "$1" </dev/null 2>&1; }
@@ -63,7 +63,7 @@ out=$(me answer --recommended "$g" "$u"); rc=$?
 chk D1-batch-rc '^1$' "$rc"
 chk D1-batch-good '^answered a$' "$(st "$g")"
 chk D1-batch-bad-open "$open" "$(st "$u")"
-# D1 rounds: the desk entry is elsewhere (human-llm --desk)
+# D1 rounds: the entry is on another desk
 park d1; mv "$DESK/pending/$M.json" "$W/elsewhere.json"
 out=$(me answer "$U" yes); rc=$?
 chk D1-desk-rc '^1$' "$rc"
@@ -85,7 +85,7 @@ for first in hu me; do
   clean
 done
 
-# cut off during its rerun, a round comes back parked with done/ written: it can still be answered
+# cut off in its rerun: parked again with done/ written
 for by in me hu me-moved hu-moved; do
   park cut-$by; mkdir -p "$DESK/done"; echo old > "$DESK/done/$M"
   case $by in *-moved) mv "$DESK/pending/$M.json" "$DESK/done/$M.json";; esac
@@ -93,5 +93,24 @@ for by in me hu me-moved hu-moved; do
   chk D2-cut-$by '^0 new-'"$by"'$' "$rc $(listen "$M")"
   clean
 done
+
+# D4: a round put back by retry and not yet run stays in the queue
+park d4; sleep 11; h agent ctl pause -t 10 >/dev/null; h agent ctl retry "$M" >/dev/null; h attention sweep >/dev/null
+chk D4-open-while-paused "$open" "$(st "$U")"
+h agent ctl resume >/dev/null; await_parked "$M"; sleep 1
+chk D4-still-listed "(^|[[:space:]])$U[[:space:]]" "$(h attention ls)"
+out=$(me answer "$U" 44); rc=$?
+chk D4-answerable '^0 44$' "$rc $(listen "$M")"
+clean
+
+# accepted, but the node ended before the rerun: delivered again
+park d4r; h agent ctl pause -t 10 >/dev/null; me answer "$U" 45 >/dev/null
+timeout 30 aos req "$R" kernel kill h </dev/null >/dev/null 2>&1
+out=$(timeout 30 aos req "$R" kernel start h 2>&1 </dev/null) || die restart "$out"
+for i in $(seq 100); do h agent status >/dev/null && break; sleep 0.1; done
+h agent ctl resume >/dev/null; h attention sweep >/dev/null
+out=$(listen "$M"); rc=$?
+chk D4-restart '^0 45$' "$rc $out"
+clean
 
 finish

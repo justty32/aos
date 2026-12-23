@@ -66,9 +66,24 @@ class Host:
         except (OSError, ValueError):
             return []
 
-    def talk_answer(self, ids, text):
+    def talk_live(self, ids):
+        """-> the ids of the round parked now that has one of ids, or None."""
         with self.a.cv:
-            live = next((list(g['ids']) for g in self.a.parked if set(g['ids']) & set(ids)), None)
+            return next((list(g['ids']) for g in self.a.parked if set(g['ids']) & set(ids)), None)
+
+    def talk_parked(self, ids):
+        return self.talk_live(ids) is not None
+
+    def talk_forget(self, ids):
+        """Take away an answer left on the desk for this round."""
+        for key in {'+'.join(ids), '+'.join(self.talk_live(ids) or ids)}:
+            try:
+                os.unlink(os.path.join(self.desk, 'answer', key))
+            except FileNotFoundError:
+                pass
+
+    def talk_answer(self, ids, text):
+        live = self.talk_live(ids)
         key = '+'.join(live or ids)
         if not live and humandesk.answered(self.desk, key):      # a parked round can be answered, whatever done/ holds
             return humandesk.ANSWERED, f'round {key} is already answered'
@@ -80,6 +95,10 @@ class Host:
     def talk_cancel(self, ids):
         return self.a.ctl('cancel', mid=ids[0])
 
-    def parked_ids(self):
+    def talk_outcome(self, ids):
+        """What the agent recorded of a spoken round: None while one of its messages is still without an outcome (parked,
+        put back by retry, running), else 'answered' when an answer went out, or 'cancelled' (an id it no longer knows too)."""
         with self.a.cv:
-            return {i for g in self.a.parked for i in g['ids']}
+            if any(i in self.a.known and i not in self.a.answers for i in ids):
+                return None
+            return 'answered' if any(self.a.answers.get(i, (1,))[0] == 0 for i in ids) else 'cancelled'
