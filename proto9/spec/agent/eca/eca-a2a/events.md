@@ -26,4 +26,4 @@ This file is the "event file" branch of the eca-a2a extension: the lines in `X/e
 - If adding a line would exceed 1 MiB, restart the file too: first write the last `start` line with `"carried": true` added, then the new line.
 - To restart, write the whole file alongside the old one, then rename it into place. The writing hook does this only while holding the lock `X/eca/a2a/.lock`.
 - A reader following the file must handle replacement: read the old file to the end, then the new file from the start. Skip `carried` lines, which it has already seen.
-- eca open deletes `events.jsonl` and `waiting`.
+- eca open deletes `events.jsonl`, `waiting`, and `compacting`.

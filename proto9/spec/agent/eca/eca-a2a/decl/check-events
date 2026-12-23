@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# Read-only checks of the eca AOS_OBJ against eca-a2a's events.md, one line a check; both files are optional (absent = pass).
+# Not checked: the line kinds start, prompt, stop and interrupt and the deletion at eca open (need an open screen and a real CLI);
+# the key names of the lines (impl.md). No screen is opened here, so the optional files have no positive control.
+import json
+import os
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+LIMIT = 1048576     # bytes: "The a2a event file's limit"
+OK = 0
+FAIL = 1
+
+
+def req(*words):
+    p = subprocess.run(['aos', 'req', OBJ, *words], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def carried():
+    """The probe: X is an eca whose ext list has eca-a2a."""
+    if not OBJ or req('eca', 'help')[0] != 0:
+        return False
+    return 'eca-a2a' in req('eca', 'ext', 'ls')[1].split('\n')
+
+
+def within_limit(path):
+    if not os.path.exists(path):
+        return True
+    try:
+        with open(path, 'rb') as fh:
+            data = fh.read(LIMIT + 1)
+        if len(data) > LIMIT:
+            return False
+        return all(isinstance(json.loads(line), dict) for line in data.decode('utf-8').split('\n') if line.strip())
+    except (OSError, ValueError, RecursionError):
+        return False
+
+
+def main():
+    if not report('Which eca carries it (main.md "Adding and removing eca-a2a")', carried()):
+        return FAIL
+    a2a = os.path.join(OBJ, 'eca', 'a2a')
+    ok = report("The a2a event file's limit", within_limit(os.path.join(a2a, 'events.jsonl')))
+    waiting = os.path.exists(os.path.join(a2a, 'waiting'))
+    ok = report('The a2a event file, waiting', not waiting or req('agent', 'status')[1].split('\n')[0] != 'idle') and ok
+    return OK if ok else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

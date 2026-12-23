@@ -87,15 +87,17 @@ def mark_stopped(root, rids):
 
 def answer(root, tail, ids, wait, screen_alive):
     """run()'s wait, after the words were put into the inbox: the receipts, then the turns' ends, from the events.
-    T (wait) counts from the moment they were put in, busy or not ("Delivered" in aos-spec/agent/eca/eca-a2a). Once all
+    T (wait) is the time the CLI was not busy (ecaa2a.working: a turn runs or it compacts) since they were put in,
+    summed over the wait: a busy spell pauses the count, it does not reset it ("Delivered" in aos-spec/agent/eca/eca-a2a:
+    a busy CLI takes words in only when it gets to them, so only an idle one that does not has failed). Once all
     are taken in and a turn has ended, the answers are joined in order until the CLI goes idle: a turn that starts within
     IDLE_S of the last end (a queued word, a person typing in the screen) is waited for and joined too ("Getting the
     answer"). Idle = no busy mark (X/eca/busy, taken off by the Stop hook before it writes the stop line)."""
     want, acked, turns, started, done = set(ids), set(), [], False, False
     ours = set()                          # the prompt_ids of the turns that took our words in
-    put_at = time.time()
+    idle, looked = 0.0, time.monotonic()     # seconds not busy since the words were put in; the last look
     ended = None                          # when the last turn after all were taken in ended; None: none yet, or one runs
-    next_screen = put_at + SCREEN_EVERY_S
+    next_screen = time.time() + SCREEN_EVERY_S
     late = []                             # read when the screen was found gone: gone through first
     while True:
         new, late = late + tail.read(), []
@@ -122,14 +124,18 @@ def answer(root, tail, ids, wait, screen_alive):
                 if acked == want:
                     ended, done = time.time(), True
         now = time.time()
+        look = time.monotonic()
+        if not A.working(root, now):
+            idle += look - looked
+        looked = look
         if ended is not None:
             if A.is_busy(root):
                 ended = None              # another turn runs: its stop line comes later
             elif now - ended >= IDLE_S:
                 return 0, joined(turns)
-        if acked != want and now - put_at >= wait:
+        if acked != want and idle >= wait:
             return 1, (f'blocked: put into the CLI\'s inbox, but it did not take {len(want - acked)} of {len(want)} in '
-                       f'within {wait:g} s of being put in ("Delivered" in eca-a2a: no receipt from its UserPromptSubmit '
+                       f'within {wait:g} s of the CLI being idle ("Delivered" in eca-a2a: no receipt from its UserPromptSubmit '
                        'hook; it may still answer later)')
         if now >= next_screen:
             next_screen = now + SCREEN_EVERY_S

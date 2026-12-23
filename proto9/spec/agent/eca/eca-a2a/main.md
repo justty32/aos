@@ -45,7 +45,7 @@ The name is text supplied by the side putting in the message, not proof of ident
 
 ### Delivered
 
-Delivered means the CLI has taken the message into the conversation (for example its hook has seen it). If the CLI has not taken it in within T seconds after it is put in, delivery has failed. T counts from the moment it is put in, whether the CLI is busy or not. T has a default and can be changed; how is up to the implementation.
+Delivered means the CLI has taken the message into the conversation (for example its hook has seen it). T counts only the time the CLI is idle since the message was put in: if the CLI has been idle for T seconds in all and has not taken it in, delivery has failed. While the CLI is busy (running a turn, or compacting its conversation), T does not count, and the call waits; the llm time limit still ends it (see the branch timeout of aos-spec/agent/eca). T has a default and can be changed; how, and how the adapter sees that the CLI is busy, are up to the implementation.
 
 ### Put in even while the CLI answers
 
@@ -78,7 +78,7 @@ A call put into the screen gets no usage response from the CLI, so record nothin
 
 ### Blocked when it cannot put in
 
-If messages cannot be put in (this kind of CLI has no inbox, this CLI version does not recognize the format, its settings reject them, it cannot connect, or T seconds in "Delivered" have elapsed), block per eca's "Blocked while the screen is open". Return a non-zero exit code, with one English sentence on stdout explaining that delivery failed and why. Do not fall back to typing into the screen or start another CLI.
+If messages cannot be put in (this kind of CLI has no inbox, this CLI version does not recognize the format, its settings reject them, it cannot connect, or delivery has failed per "Delivered"), block per eca's "Blocked while the screen is open". Return a non-zero exit code, with one English sentence on stdout explaining that delivery failed and why. Do not fall back to typing into the screen or start another CLI.
 
 ### Slash messages are not put in
 

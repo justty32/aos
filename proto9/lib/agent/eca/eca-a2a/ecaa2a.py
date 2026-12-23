@@ -1,4 +1,4 @@
-# ecaa2a.py: what eca-a2a's two sides share: the busy mark, the receipt id, the marks' names; the rest is re-imported here.
+# ecaa2a.py: what eca-a2a's two sides share: the busy and compaction marks, the receipt id, the marks' names; the rest is re-imported here.
 # eca-a2a: while an eca's screen is open, eca-llm puts the round's words into the inbox of the CLI in it (Claude Code's
 # cross-session socket; only Claude Code has an inbox here) and answers with the turn the CLI finished; putting in and
 # waiting is ecaa2arun.py. The events file is ecaa2aevents.py, the screen's settings and hooks ecaa2aset.py; callers still
@@ -19,6 +19,21 @@ from ecaa2aset import (HOOK, HOOK_EVENTS, SESSION_ONLY, SESSION_SETTINGS, SETTIN
 
 STOPPED = 'stopped'            # X/eca/a2a/stopped: a person's Escape stopped the turn on a round's words ({"ids", "at"}; ecaa2aesc.stopped)
 BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>, "prompt"?}; read by mail_gate)
+BUSY_MAX_S = 3 * 3600          # an older busy mark is a CLI that died or hung in a turn (the number mail_gate uses)
+COMPACTING = 'compacting'      # X/eca/a2a/compacting: the screen's CLI is compacting ({"at"}; put at PreCompact: mark_compacting)
+
+
+def _seconds(name, default):
+    """The env variable name as a number of seconds > 0, else default."""
+    try:
+        v = float(os.environ.get(name, ''))
+    except ValueError:
+        return default
+    return v if v > 0 else default
+
+
+# how long the compaction mark counts: a compaction that fails or is stopped has no hook to take it off
+COMPACT_MAX_S = _seconds('AOS_A2A_COMPACT_MAX', 600.0)
 STOP_EVENT = 'eca_stop'       # emitted on the agent (agent emit) when the screen's CLI ends a turn (Stop, StopFailure, Interrupt)
 ENVELOPE_FROM = '<cross-session-message from="aos-'     # how our envelope starts (ecaa2arun.envelope, ack_id)
 HAS_INBOX = E.A2A_CLIS          # eca-a2a: which CLIs have an inbox is the implementation's (codex and pi: none here)
@@ -27,7 +42,8 @@ HAS_INBOX = E.A2A_CLIS          # eca-a2a: which CLIs have an inbox is the imple
 def reset(root):
     """eca open: what an earlier screen left (its socket, its receipts, its marks) does not count."""
     d = a2a_dir(root)
-    for f in (os.path.join(d, EVENTS), os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(root, 'eca', BUSY)):
+    for f in (os.path.join(d, EVENTS), os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(d, COMPACTING),
+              os.path.join(root, 'eca', BUSY)):
         try:
             os.remove(f)
         except OSError:
@@ -37,8 +53,8 @@ def reset(root):
 
 def mark_busy(root, on, prompt=None, only=None):
     """Task 004 (builtin/mail_gate): X/eca/busy while a turn of the screen's CLI runs -- put at its UserPromptSubmit
-    ({"at": now}), taken off at its Stop, StopFailure, Interrupt (a turn ended by an Esc) and SessionStart; an older
-    mark than 3 h counts for none (mail_gate). prompt: the turn's prompt_id, kept so that an Interrupt takes off only
+    ({"at": now}), taken off at its Stop, StopFailure, Interrupt (a turn ended by an Esc) and SessionStart (not a
+    compaction's, source "compact"); an older mark than 3 h counts for none (mail_gate). prompt: the turn's prompt_id, kept so that an Interrupt takes off only
     its own turn's mark: only=that prompt_id (busy_prompt). The put and that check-and-take-off hold X/eca/a2a/.lock, so
     a queued prompt's mark put in between is not taken off. -> whether the mark was taken off (on False)."""
     f = os.path.join(root, 'eca', BUSY)
@@ -74,6 +90,46 @@ def is_busy(root):
     """Is a turn of the screen's CLI running: the mark X/eca/busy (mark_busy) is there. Not read from events.jsonl: a
     prompt that is not ours is not written there."""
     return os.path.lexists(os.path.join(root, 'eca', BUSY))
+
+
+
+def mark_compacting(root, on):
+    """X/eca/a2a/compacting while the screen's CLI compacts: put at its PreCompact ({"at": now}), taken off at its
+    PostCompact, SessionStart, UserPromptSubmit, Stop,
+    StopFailure or Interrupt (an Esc ends a compaction too), whichever comes first. OSError when it cannot put."""
+    if on:
+        write_json(os.path.join(a2a_dir(root), COMPACTING), {'at': round(time.time(), 3)}, ensure_ascii=True)
+        return
+    try:
+        os.remove(os.path.join(root, 'eca', 'a2a', COMPACTING))
+    except OSError:
+        pass
+
+
+
+def _fresh(f, max_s, now):
+    """Is the mark f there and not older than max_s: by its "at", or its mtime when that cannot be read."""
+    try:
+        at = os.stat(f).st_mtime
+    except OSError:
+        return False
+    try:
+        with open(f) as fh:
+            v = json.load(fh).get('at')
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            at = v
+    except (OSError, ValueError, AttributeError):
+        pass
+    return now - at <= max_s
+
+
+
+def working(root, now=None):
+    """Is the screen's CLI busy, as far as our hooks can see: a turn runs (the busy mark, not older than BUSY_MAX_S)
+    or it compacts (the compaction mark, not older than COMPACT_MAX_S). now: s since the epoch (None: the clock's)."""
+    now = time.time() if now is None else now
+    return (_fresh(os.path.join(root, 'eca', BUSY), BUSY_MAX_S, now)
+            or _fresh(os.path.join(root, 'eca', 'a2a', COMPACTING), COMPACT_MAX_S, now))
 
 
 

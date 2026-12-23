@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+# Read-only checks of the eca AOS_OBJ against eca-a2a's main.md, one line a check; the probe is "eca help" and "eca ext ls" listing eca-a2a.
+# Not checked: the switch on by default ("eca peek status" gives it only in impl/); putting into the screen, "Delivered" (needs a real
+# screen), the answer, delivery failures, slash messages, the switch turned off and interrupt.md (need an open screen and a real CLI);
+# adding and removing at run time (changes the object); the reminder and media rules (a round with a model).
+import os
+import subprocess
+import sys
+
+OBJ = os.environ.get('AOS_OBJ', '')
+OK = 0
+FAIL = 1
+
+
+def req(*words):
+    p = subprocess.run(['aos', 'req', OBJ, *words], stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='replace')
+    return p.returncode, p.stdout
+
+
+def report(heading, ok):
+    print(f'{heading}: {"pass" if ok else "fail"}', flush=True)
+    return ok
+
+
+def carried():
+    """The probe: X is an eca whose ext list has eca-a2a."""
+    if not OBJ or req('eca', 'help')[0] != 0:
+        return False
+    return 'eca-a2a' in req('eca', 'ext', 'ls')[1].split('\n')
+
+
+def main():
+    if not report('Adding and removing eca-a2a', carried()):
+        return FAIL
+    ok = report('Who can add eca-a2a', 'eca-a2a' not in req('eca', 'claude', 'ext', 'ls')[1].split('\n'))
+    ok = report("Where eca-a2a's things are", req('eca', 'a2a')[0] == 2) and ok
+    return OK if ok else FAIL
+
+
+if __name__ == '__main__':
+    sys.exit(main())

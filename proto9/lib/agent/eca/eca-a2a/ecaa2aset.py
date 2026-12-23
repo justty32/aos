@@ -18,7 +18,8 @@ SESSION_SETTINGS = 'screen-settings.json'     # X/eca/: the settings of a screen
 SESSION_ONLY = 'session'                      # eca-a2a-hook's second word then: keep the session id, write no events
 # StopFailure (a turn ended by an API error; Claude Code runs no Stop then): only the busy mark is taken off for it
 # Interrupt (one Escape ended a turn; no Stop then; Claude Code 2.1.352, 2.1.353): the busy mark of that turn goes, eca_stop too
-HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt')
+# PreCompact and PostCompact: the compaction mark, so the wait for a receipt does not count a compaction (ecaa2a.working)
+HOOK_EVENTS = ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt', 'PreCompact', 'PostCompact')
 
 
 def steps_hooks(root):
@@ -47,7 +48,7 @@ def add_hooks(hooks, root):
 def write_settings(root, cl=False):
     """The settings the screen's Claude Code is started with (--settings <this file>; nothing of the user's own settings
     is written): crossSessionInbound accept (a message from outside is taken in, not held for a person to approve) and
-    the hooks that tell us its inbox, the receipts and the answers, and when a turn runs (for mail_gate); and the
+    the hooks that tell us its inbox, the receipts and the answers, and when a turn runs (for mail_gate) or it compacts; and the
     steps (steps_hooks) and the guard (guard_hooks); claude's (ecaclaude.screen_merge) when the eca carries it (cl, the
     agent's claude_on), which
     raises ecaclaude.Blocked (eca open fails, nothing started) when S/eca/claude/hooks.json cannot be read. -> the file's path."""

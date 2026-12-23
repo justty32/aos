@@ -9,7 +9,7 @@ Nothing in this file is required by the spec: another implementation may support
 ## Put into the screen first
 
 - Only Claude Code has an inbox here; codex and pi have none, so for them the switch is in effect off.
-- The inbox is the socket Claude Code names in `CLAUDE_CODE_MESSAGING_SOCKET` in the env of its `SessionStart` hook. The screen's hooks are given with `--settings X/eca/a2a/settings.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `StopFailure`, and `Interrupt`, each running `eca-a2a-hook X`, with `"crossSessionInbound": "accept"`.
+- The inbox is the socket Claude Code names in `CLAUDE_CODE_MESSAGING_SOCKET` in the env of its `SessionStart` hook. The screen's hooks are given with `--settings X/eca/a2a/settings.json`: `SessionStart`, `UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt`, `PreCompact`, and `PostCompact`, each running `eca-a2a-hook X`, with `"crossSessionInbound": "accept"`.
 - When the CLI has told no inbox yet (no `SessionStart` seen), eca-llm looks once at the screen's visible text (`tmux capture-pane`, a few seconds at most). If Claude Code's "trust this folder" question is on it ("Trust this folder?", older: "Do you trust the files in this folder?"; matched case-insensitively), the blocked reason says the CLI waits on that question and gives the attach command; a failed capture keeps the general reason. Only the reason text changes, not the exit code.
 
 ## Each message names its sender
@@ -22,6 +22,13 @@ Each message is one JSON line on the socket, `{"type": "user", "message": {"role
 ## Delivered
 
 T defaults to 30 seconds. `eca-llm --a2a-wait S` changes it.
+
+The CLI is busy while either mark of its hooks is there:
+
+- `X/eca/busy`, a turn is running: put at `UserPromptSubmit`, taken off at `Stop`, `StopFailure`, `SessionStart` (except the one a compaction causes), and the `Interrupt` of that turn. One older than 3 hours counts for nothing.
+- `X/eca/a2a/compacting`, it is compacting: put at `PreCompact`, taken off at `PostCompact` or at the next of the other hooks. Claude Code runs no hook when a compaction fails or is stopped, so one older than 600 seconds counts for nothing; `AOS_A2A_COMPACT_MAX` in the adapter's env changes that number.
+
+A busy spell pauses the count of T; it does not start it again. A command a person types with a leading `/` that runs no turn and does not compact is not seen, and counts as idle.
 
 ## The eca-a2a switch
 
