@@ -211,6 +211,14 @@ r(A.store.get(it['id'])['state'] == 'answered' and talk()['state'] == 'answered'
 A.end(it, 'answered'); it.update(state='queued'); A.store.put(it)
 A.host.outcomes['m9'] = 'cancelled'; A.sweep()
 r(A.store.get(it['id'])['state'] == 'dropped', 'D3 a cancelled round ends its item as dropped')
+import humandesk
+real, humandesk.pending = humandesk.pending, lambda desk, mid: 'm1'
+try:
+    got = humandesk.drop(os.path.join(W, 'desk'), ['m1'], lambda i: (0, ''))
+except OSError as e:
+    got = e
+r(got == (0, ''), 'D5 a desk entry gone meanwhile is no error')
+humandesk.pending = real
 A.close()
 PY
 out=$(python3 -I "$W/t.py" "$H" "$W" 2>&1)

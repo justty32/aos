@@ -93,7 +93,11 @@ class Host:
         return humandesk.answer(self.desk, key, text, lambda first: self.a.ctl('retry', mid=first))
 
     def talk_cancel(self, ids):
-        return self.a.ctl('cancel', mid=ids[0])
+        with self.a.cv:
+            waiting = [i for i in ids if i in self.a.known and i not in self.a.answers]
+        if not waiting:
+            return 1, f'round {"+".join(ids)} has no message waiting (already answered or cancelled)'
+        return humandesk.drop(self.desk, waiting, lambda mid: self.a.ctl('cancel', mid=mid))
 
     def talk_outcome(self, ids):
         """What the agent recorded of a spoken round: None while one of its messages is still without an outcome (parked,

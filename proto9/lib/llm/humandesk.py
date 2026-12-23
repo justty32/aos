@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# humandesk.py: the desk of "human-llm --mode park" (X/human-desk), where a parked round gets its one answer: module and program.
+# humandesk.py: the desk of "human-llm --mode park" (X/human-desk), where a parked round gets its one answer or is dropped: module and program.
 # "human-llm" in aos-spec/llm/impl. hu and attention both answer through here, so the first answer wins: answer/<key> is made
-# only when it is not there. As a program (hu answer runs it): humandesk.py <root> answer <id> <text...>; 0, 1 refused, 2 usage.
+# only when it is not there. As a program (hu runs it): humandesk.py <root> answer <id> <text...> | cancel <id>; exit 0, 1 refused, 2 usage.
 import os
 import re
 import subprocess
@@ -65,6 +65,29 @@ def answer(desk, key, text, retry):
     return rc, why
 
 
+def drop(desk, ids, cancel, others=()):
+    """Drop the messages ids of a round: cancel(id) -> (rc, why) for each; when none is refused, its entry leaves the desk.
+    others: cancelled after them, a refusal of one of these not counting (it may be gone already)."""
+    for mid in ids:
+        rc, why = cancel(mid)
+        if rc:
+            return rc, why
+    for mid in others:
+        cancel(mid)
+    for key in {k for k in (pending(desk, mid) for mid in [*ids, *others]) if k}:
+        done = os.path.join(desk, 'done')
+        os.makedirs(done, exist_ok=True)
+        try:
+            os.replace(os.path.join(desk, 'pending', key + '.json'), os.path.join(done, key + '.json.cancelled'))
+        except FileNotFoundError:      # gone meanwhile
+            pass
+        try:
+            os.unlink(os.path.join(desk, 'answer', key))      # an answer not taken yet goes with its round
+        except FileNotFoundError:
+            pass
+    return 0, ''
+
+
 def agent(root, *argv):
     p = subprocess.run([AOS, 'req', root, 'agent', *argv], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     return p.returncode, p.stdout.decode('utf-8', 'replace').strip()
@@ -77,22 +100,25 @@ def parked(root):
 
 
 def main(argv):
-    if len(argv) < 4 or argv[1] != 'answer':
-        print('error: usage: humandesk.py <root> answer <id> <text...>')
+    word = argv[1] if len(argv) > 2 else None
+    if not (word == 'answer' and len(argv) > 3 or word == 'cancel' and len(argv) == 3):
+        print('error: usage: humandesk.py <root> answer <id> <text...> | cancel <id>')
         return 2
     root, mid, desk = argv[0], argv[2], os.path.join(argv[0], 'human-desk')
     live = next((ids for ids in parked(root) if mid in ids), None)      # one message dropped since it was parked: the key is shorter
-    done = None if live else find(desk, 'done', '', mid)      # a parked round can be answered, whatever done/ holds
-    if done:
-        print(f'error: hu answer: round {done} is already answered')
-        return 1
     key = pending(desk, mid)
-    if not (on_desk(desk, mid) if live else key):
-        print(f'error: hu answer: no round with {mid} on the desk ({desk}/pending)')
-        return 1
-    rc, why = answer(desk, '+'.join(live) if live else key, ' '.join(argv[3:]), lambda first: agent(root, 'ctl', 'retry', first))
+    if word == 'cancel':      # no entry: still asked of the agent, which drops it or says why not
+        # not listed as parked (put back by retry): the named one first, some of the others may be gone already
+        others = [] if live or not key else [i for i in key.split('+') if i != mid]
+        rc, why = drop(desk, live or [mid], lambda i: agent(root, 'ctl', 'cancel', i), others)
+    elif not live and find(desk, 'done', '', mid):      # a parked round can be answered, whatever done/ holds
+        rc, why = 1, f'round {find(desk, "done", "", mid)} is already answered'
+    elif not (on_desk(desk, mid) if live else key):
+        rc, why = 1, f'no round with {mid} on the desk ({desk}/pending)'
+    else:
+        rc, why = answer(desk, '+'.join(live) if live else key, ' '.join(argv[3:]), lambda first: agent(root, 'ctl', 'retry', first))
     if rc:
-        print(f'error: hu answer: {why.removeprefix("error: ")}')
+        print(f'error: hu {word}: {why.removeprefix("error: ")}')
     return 1 if rc else 0
 
 

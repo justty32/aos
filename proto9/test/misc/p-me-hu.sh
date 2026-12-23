@@ -121,4 +121,31 @@ out=$(listen "$M"); rc=$?
 chk D4-restart '^0 45$' "$rc $out"
 clean
 
+# D5: dropping a round drops all of its messages
+two() {   # round of A and B, item U
+  rm -f "$DESK"/pending/*.json      # left by a bare cancel
+  h agent ctl pause -t 10 >/dev/null
+  A=$(h agent say "first $1" | tail -1); B=$(h agent say "second $1" | tail -1)
+  h agent ctl resume >/dev/null; await_parked "$B"; await_item "$B"
+  chk D5-$1-one-round "^$A\+$B\.json$" "$(ls "$DESK/pending")"
+}
+for by in me hu; do
+  two $by
+  if [ $by = me ]; then out=$(me drop "$U"); rc=$?; else out=$(hu cancel "$B"); rc=$?; fi
+  chk D5-$by-rc '^0$' "$rc"
+  chk D5-$by-first 'cancelled' "$(listen "$A")"
+  chk D5-$by-second 'cancelled' "$(listen "$B")"
+  chk D5-$by-desk-empty '^0$' "$(ls "$DESK/pending" | wc -l)"
+  clean; rm -f "$DESK"/pending/*.json
+done
+
+# one message cancelled bare: hu wait, cancel
+two wait; h agent ctl cancel "$A" >/dev/null; out=$(hu wait)
+chk D5-wait-keeps "^$A\+$B\.json$" "$(ls "$DESK/pending")"
+clean; two retry; h agent ctl cancel "$A" >/dev/null
+h agent ctl pause -t 10 >/dev/null; h agent ctl retry "$B" >/dev/null; out=$(hu cancel "$B"); rc=$?
+chk D5-retried-cancel '^0 0$' "$rc $(ls "$DESK/pending" | wc -l)"
+h agent ctl resume >/dev/null; chk D5-retried-gone 'cancelled' "$(listen "$B")"
+clean
+
 finish

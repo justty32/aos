@@ -15,8 +15,6 @@ LIB=$(dirname "$(realpath "$0")")
 E=$LIB
 AOS=$E/../base/cmd/aos
 cmd=${1:-}; [ $# -gt 0 ] && shift
-# key <id>: the desk entry (ids joined with +) that has message <id>
-key() { [ -d "$D/pending" ] && (cd "$D/pending" && ls | sed -n "s/\.json\$//; /\(^\|+\)$1\(+\|\$\)/p" | head -1); }
 off() { mkdir -p "$D/done"; mv "$D/pending/$1.json" "$D/done/$1.json.$2"; }   # off <key> <why>: take it off the desk
 case $cmd in
   wait)
@@ -26,11 +24,9 @@ case $cmd in
     parked=$(printf '%s\n' "$st" | sed -n 's/^parked: \([^(]*\) (.*/\1/p' | tr '\n' ' ')
     for f in "$D"/pending/*.json; do
       [ -e "$f" ] || continue
-      k=$(basename "$f" .json); first=${k%%+*}
-      case " $parked " in
-        *" $first "*) echo "talk: $k"; cat "$f";;
-        *) if [ -n "$st" ]; then off "$k" cancelled; else echo "talk: $k"; cat "$f"; fi;;
-      esac
+      k=$(basename "$f" .json); on=
+      for i in $(printf '%s' "$k" | tr + ' '); do case " $parked " in *" $i "*) on=1;; esac; done   # any message of the round
+      if [ -n "$on" ] || [ -z "$st" ]; then echo "talk: $k"; cat "$f"; else off "$k" cancelled; fi
     done
     "$AOS" req "$X" agent mail ls --new </dev/null ;;
   answer)
@@ -38,8 +34,7 @@ case $cmd in
     exec python3 "$LIB/humandesk.py" "$X" answer "$@" ;;
   cancel)
     [ $# = 1 ] || { echo "hu: usage: hu cancel <id>"; exit 2; }
-    k=$(key "$1"); "$AOS" req "$X" agent ctl cancel "$1"
-    [ -z "$k" ] || off "$k" cancelled ;;
+    exec python3 "$LIB/humandesk.py" "$X" cancel "$1" ;;
   mode)
     case "${1:-}" in ack|park) ;; *) echo "hu: usage: hu mode ack|park"; exit 2;; esac
     "$AOS" req "$X" agent llm set "$LIB/human-llm" --mode "$1" ;;

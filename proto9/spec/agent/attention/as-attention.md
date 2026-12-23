@@ -32,7 +32,7 @@ Every letter that arrives becomes an ask of kind `open`, except a reply to a let
 
 ## Spoken rounds are passed on
 
-While attention is carried, a notify hook `talk_to_user` is on `parked`. When somebody speaks to the user node directly (`X agent ask`) and the round is parked waiting for the human, the round becomes one ask of kind `open`, from the speaker. Answering the item answers the round and releases it; dropping the item cancels the round. Nothing is blocked: the speaker's call goes through as before.
+While attention is carried, a notify hook `talk_to_user` is on `parked`. When somebody speaks to the user node directly (`X agent ask`) and the round is parked waiting for the human, the round becomes one ask of kind `open`, from the speaker. Answering the item answers the round and releases it; dropping the item cancels every message of the round still waiting and takes it off the desk (a refusal leaves the item). Nothing is blocked: the speaker's call goes through as before.
 
 A round answered the old way (written on the human's desk directly) ends its item as answered; a round cancelled there (`hu cancel`, `agent ctl cancel`) ends its item as `dropped`. An item does not end while its round has no outcome yet, whether it is parked, put back by retry or running. When the round of an answered item is found parked (the node ended before it ran with the answer), the stored answer is delivered once more; if that fails, or it is found parked again, the item goes back in the queue. A `parked` event for a round that already has its item changes nothing.
 
