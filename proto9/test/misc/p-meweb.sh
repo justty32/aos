@@ -103,9 +103,10 @@ correct=$(printf '{"id":%s,"text":"a","correct":true}' "$id_json")
 chk answer '^200$' "$(post /api/answer "$answer")"
 chk answer-again '^409$' "$(post /api/answer "$answer")"
 chk answer-correction '^200$' "$(post /api/answer "$correct")"
-# an asker that is gone: what cannot be delivered is not ok, the reason is in "out", the item stays open
+# an asker that cannot get a letter (a folder, no agent): what cannot be delivered is not ok, the reason is in "out", the item stays open
 body() { http -H "X-Aos-Me: $KEY" -H 'Content-Type: application/json' --data "$2" "$URL$1"; }
-gone=$(printf '%s' "${ask/t1/t2}" | aos req "$X" attention ask --from "$W/nowhere" 2>&1 | tail -1)
+mkdir -p "$W/noagent"
+gone=$(printf '%s' "${ask/t1/t2}" | aos req "$X" attention ask --from "$W/noagent" 2>&1 | tail -1)
 verdict() {   # verdict BODY -> ok-or-not, and whether "out" gives the reason
   printf '%s' "$1" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d.get("ok") is not True, "not delivered" in str(d.get("out")))' 2>&1
 }
@@ -115,6 +116,8 @@ for act in answer drop; do
   out=$(aos req "$X" attention ls 2>&1 </dev/null)
   chk D1-web-$act-open "(^|[[:space:]])$gone[[:space:]]" "$out"
 done
+gone=$(printf '%s' "${ask/t1/t3}" | aos req "$X" attention ask --from "$W/nowhere" 2>&1 | tail -1)      # nobody is left to tell
+chk web-drop-gone 'nobody was told' "$(body /api/drop "{\"id\":\"$gone\"}")"
 chk post-afk '^200$' "$(post /api/state '{"state":"afk","note":"x"}')"
 state=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["state"])' 2>&1 <"$X/user-state.json")
 chk state-file-afk '^afk$' "$state"

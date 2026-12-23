@@ -20,6 +20,7 @@
   "how_rec": "照推薦回：me answer --recommended {id}",
   "answered": "已回 {id}。",
   "dropped": "{id} 不用問了。",
+  "dropped_untold": "{id} 拿掉了。沒有通知到人：問的那隻已經不在。",
   "unsure_sent": "{id} 不確定有沒有送到：{why}。還留在隊伍裡，先問過對方再回，免得它收到兩次。",
   "undelivered": "{id} 沒送到：{why}。還在等你，請再試一次。",
   "later": "{id} 放回隊伍了。",

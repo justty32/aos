@@ -54,9 +54,15 @@ out=$(me answer "$u" yes); rc=$?
 chk D1-answer-rc '^1$' "$rc"
 chk D1-answer-says "$u.*(did not arrive|not delivered)" "$out"
 chk D1-answer-open "$open" "$(st "$u")"
+out=$(h attention drop "$u"); rc=$?
+chk D1-drop-rc '^0$' "$rc"
+chk D1-drop-says "dropped $u: nobody was told: nothing is at .*nowhere now" "$out"
+chk D1-drop-state '^dropped None$' "$(st "$u")"
+u=$(ask "$NOBODY" gone3); chk D1-drop-me "^dropped $u\. Nobody was told" "$(me drop "$u")"
+mkdir -p "$W/noagent"; u=$(ask "$W/noagent" gone2)
 out=$(me drop "$u"); rc=$?
-chk D1-drop-rc '^1$' "$rc"
-chk D1-drop-says "$u.*(did not arrive|not delivered).*attention rm $u" "$(printf '%s' "$out" | tr '\n' ' ')"
+chk D1-drop-kept-rc '^1$' "$rc"
+chk D1-drop-kept-says "$u.*(did not arrive|not delivered).*attention rm $u" "$(printf '%s' "$out" | tr '\n' ' ')"
 chk D1-drop-open "$open" "$(st "$u")"
 g=$(ask "$BP" batch-good); u=$(ask "$NOBODY" batch-bad)
 out=$(me answer --recommended "$g" "$u"); rc=$?

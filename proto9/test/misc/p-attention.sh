@@ -48,6 +48,8 @@ def mk(i, **kw):
     it.update(kw); A.store.put(it)
 for i in ('u1', 'u2', 'u3', 'u4'): mk(i)
 mk('u4', by='2020-01-01T00:00Z')
+there = os.path.join(W, 'asker'); os.makedirs(there)
+mk('u2', **{'from': there})
 mk('u5', state='proxied', level='low', reported=None)
 r = lambda ok, name: print(('PASS ' if ok else 'FAIL ') + name)
 r('waiting 4 asks' in call('status')[1], 'status counts proxied asks as waiting')
@@ -55,6 +57,29 @@ r(call('rm', 'u1')[0] == 0 and A.store.get('u1')['state'] == 'withdrawn', 'rm wi
 rc, o = call('drop', 'u2', 'no')
 r(rc == 1 and A.store.get('u2')['state'] == 'proxied' and 'not delivered' in o and 'attention rm u2' in o,
   'D1 a drop whose letter cannot be sent leaves the item and names rm')
+def drop_of(i, frm, **kw):
+    mk(i, state='queued', proxy=None, **{'from': frm}, **kw)
+    rc, o = call('drop', i, 'no')
+    st = A.store.get(i)['state']
+    listed = i in call('ls')[1].split()
+    A.store.drop(i)
+    return rc, o, st, listed
+gone = os.path.join(W, 'gone')
+rc, o, st, listed = drop_of('g1', gone)
+r((rc, o, st, listed) == (0, f'dropped g1: nobody was told: nothing is at {gone} now\n', 'dropped', False),
+  'drop with nothing at the asker\'s root ends the item and says nobody was told')
+drop_of('g5', gone, src={'kind': 'mail', 'n': 900})
+r(900 in A.host.seen, 'the letter behind a dropped item is read, told or not')
+rc, o, st, _ = drop_of('g2', os.path.join(W, 'x/kernel/srv/a'))
+r(rc == 1 and st == 'queued' and 'attention rm g2' in o, 'drop keeps an item whose asker is under kernel/srv/')
+A.host.talk_cancel = lambda ids: (1, 'no message waiting')
+rc, o, st, _ = drop_of('g3', gone, src={'kind': 'talk', 'ids': ['m5']})
+r(rc == 1 and st == 'queued', 'drop keeps a spoken round whose cancel is refused, asker or no asker')
+del A.host.talk_cancel
+A.host.mail_send = lambda **k: ('unsure', 'no reply')
+rc, o, st, _ = drop_of('g4', gone)
+r(rc == 1 and st == 'queued' and 'may have arrived' in o, 'drop keeps an item whose letter may have arrived')
+del A.host.mail_send
 A.host.sending = True
 r(call('drop', 'u2', 'no')[0] == 0 and A.store.get('u2')['state'] == 'dropped', 'drop drops a proxied ask')
 A.host.sending = False

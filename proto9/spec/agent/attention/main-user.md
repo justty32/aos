@@ -33,7 +33,7 @@ How the batch is laid out for the user to read, and in which language, is the ca
 
 ## drop and later
 
-- `U attention drop <id> [reason]` ends an ask as `dropped`: "do not ask me this". The asker is told, with the reason. When the asker cannot be told, the ask stays, the exit code is 1, and the line also names `attention rm <id>`, the way out when the asker is gone for good.
+- `U attention drop <id> [reason]` ends an ask as `dropped`: "do not ask me this". The asker is told, with the reason. When the letter was not sent and nothing is at any address it could go to, the ask ends as `dropped` all the same (exit 0, `nobody was told: nothing is at <root> now`); this never applies to a spoken round or to an address under `kernel/srv/`. Otherwise, when the asker cannot be told or may not have been, the ask stays and the exit code is 1; if the letter was surely not sent, the line also names `attention rm <id>`, the way out when the asker is gone for good.
 - `U attention later <id> [--until T]` puts a shown item back in the queue, hidden until T when given.
 
 ## How an answer travels

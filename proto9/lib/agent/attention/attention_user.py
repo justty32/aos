@@ -5,6 +5,7 @@
 # of the user's mailbox with the fixed confirm text around it, an answer's with one more sentence (MORE) after that;
 # what the program itself tells (expired) has none.
 import json
+import os
 
 import aos_lib as L
 import humandesk
@@ -105,6 +106,36 @@ def one_why(why):
     return L.one_line((why or '').strip().removeprefix('error: ') or 'no reason given', 200)
 
 
+def orig_of(it):
+    """The number of the letter in the user's mailbox a letter about item it answers, or None."""
+    src = it.get('src') or {}
+    return src.get('n') if src.get('kind') == 'mail' else src.get('orig') if src.get('kind') == 'note' else None
+
+
+def nothing_at(path):
+    """Surely nothing at this address: what cannot be told counts as something there."""
+    if not isinstance(path, str) or not path.startswith('/') or '/kernel/srv/' in path:      # a service's link is away while it is stopped
+        return False
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return False
+
+
+def asker_gone(A, it):
+    """-> the asker's address when nothing is at any address a letter about item it could go to, else None."""
+    if (it.get('src') or {}).get('kind') == 'talk':      # a round that cannot be cancelled is running, not without an asker
+        return None
+    orig = orig_of(it)
+    to = queue.who(it) if orig is not None else it['from']
+    letter = A.host.mail_letter(orig) if orig is not None else None
+    reply_to = (letter or {}).get('reply_to')
+    return to if all(map(nothing_at, [to] + ([reply_to] if reply_to else []))) else None
+
+
 def deliver(A, it, text, what='answer', again=False):
     """Bring the user's words on item it to whoever asked: a spoken round is answered in place; a letter is answered by
     a reply to it (and marked read); an ask gets a letter. -> (True, a line saying where it went), (False, why it did
@@ -118,7 +149,7 @@ def deliver(A, it, text, what='answer', again=False):
         if rc == humandesk.ANSWERED:
             return None, one_why(why)
         return (False, one_why(why or f'exit {rc}')) if rc else (True, f'round {"+".join(src["ids"])}')
-    orig = src.get('n') if src.get('kind') == 'mail' else src.get('orig') if src.get('kind') == 'note' else None
+    orig = orig_of(it)
     n, why = send(A, it, title, text, what, True, re=orig, to=queue.who(it) if orig is not None else it['from'])
     lost = n is None or n == UNSURE
     if lost and not A.waiting[it['id']]:      # a listen waiting right now gets the words: that is arriving too
@@ -227,7 +258,13 @@ def drop(A, argv, stdin, out):
     why = ' '.join(argv[1:])
     if it['type'] == 'ask':
         ok, line = deliver(A, it, why or '(no reason given)', 'dropped')
-        if ok is not True:      # nobody was told, or maybe: the item stays; "rm" is the way out when there is nobody left to tell
+        gone = asker_gone(A, it) if ok is False else None
+        if gone is not None:
+            line = f'nobody was told: nothing is at {gone} now'
+            for n in (orig_of(it), it['src'].get('n') if (it.get('src') or {}).get('kind') == 'note' else None):
+                if n is not None:
+                    A.host.mail_seen(n)
+        elif ok is not True:      # nobody was told, or maybe: the item stays; "rm" is the way out when there is nobody left to tell
             way = '' if ok == UNSURE else f'; if the asker is gone for good: aos req {A.root} attention rm {it["id"]}'
             out.write(not_delivered('drop', it, ok, line).rstrip('\n') + way + '\n')
             return 1

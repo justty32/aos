@@ -142,7 +142,8 @@ def main(argv):
     if w in ('drop', 'later'):
         rc, text = req(root, ['attention', w] + rest)
         if rc == 0 and rest:
-            print(stdlib.word(standard(root), 'dropped' if w == 'drop' else 'later', id=rest[0]))
+            key = 'later' if w == 'later' else 'dropped_untold' if ': nobody was told: ' in text else 'dropped'
+            print(stdlib.word(standard(root), key, id=rest[0]))
         else:
             tell(standard(root), text)
         return rc
