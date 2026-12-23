@@ -55,7 +55,7 @@ On a node without attention, `me ls` lists the butler's unread notes from the ma
 
 ## The sweep
 
-A thread in the agent looks every 15 s, and every call looks first when the last look is older than 2 s: items past `--by` expire (an ask's sender gets the notice); letters and asks held for the butler past the wait come in; a spoken round ends its item once the agent has recorded an outcome for each of its messages (a round parked, put back by retry or running stays); an answered item whose round is parked is answered once more, then queued again (`redelivered`, `requeued` in the ledger); an original letter read in the mailbox marks its item shown (a notice is then done); a change of user-state is written to the ledger; old items and ledger files are pruned once a day.
+A thread in the agent looks every 15 s, and every call looks first when the last look is older than 2 s: items past `--by` expire (an ask's sender gets the notice); letters and asks held for the butler past the wait come in; a spoken round ends its item once the agent has recorded an outcome for each of its messages: `answered` when an answer went out, else `dropped` (a round parked, put back by retry or running stays); an answered item whose round is parked is answered once more, then queued again (`redelivered`, `requeued` in the ledger); an original letter read in the mailbox marks its item shown (a notice is then done); a change of user-state is written to the ledger; old items and ledger files are pruned once a day.
 
 ## Choices of ours
 

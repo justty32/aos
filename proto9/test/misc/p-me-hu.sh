@@ -94,6 +94,14 @@ for by in me hu me-moved hu-moved; do
   clean
 done
 
+# D3: a cancel is not an answer
+park d3; hu cancel "$M" >/dev/null; sleep 11; h attention sweep >/dev/null
+chk D3-dropped '^dropped None$' "$(st "$U")"
+chk D3-ledger "\"ev\": ?\"dropped\".*\"$U\"|\"$U\".*\"ev\": ?\"dropped\"" "$(cat "$HP"/attention/ledger/*.jsonl)"
+out=$(h attention listen -t 2 "$U"); rc=$?
+chk D3-listen '^1 dropped' "$rc $out"
+clean
+
 # D4: a round put back by retry and not yet run stays in the queue
 park d4; sleep 11; h agent ctl pause -t 10 >/dev/null; h agent ctl retry "$M" >/dev/null; h attention sweep >/dev/null
 chk D4-open-while-paused "$open" "$(st "$U")"

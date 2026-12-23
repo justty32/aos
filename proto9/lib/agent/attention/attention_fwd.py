@@ -291,10 +291,15 @@ def sweep(A):
             unread = unread_at(A, c['butler']) if unread is False and c['butler'] and running(c['butler']) else unread
             it.update(hold=None, unscreened=True if unread in (None, False) or it.get('copy') in unread else None)
             A.store.put(it)
-        if src.get('kind') == 'talk' and A.host.talk_outcome(src['ids']):
+        outcome = A.host.talk_outcome(src['ids']) if src.get('kind') == 'talk' else None
+        if outcome == 'cancelled':
+            A.end(it, 'dropped', 'the round was cancelled outside attention')
+            A.changed()
+        elif outcome:
             it.update(state='answered', answer={'at': ts(), 'text': None, 'via': 'hu'}, ended=ts())
             A.store.put(it)
             A.store.ledger('answer', id=it['id'], kind=it.get('kind'), via='hu')
+            A.changed()
         if src.get('kind') == 'mail' and it['state'] == 'queued' and not it.get('letter_read') and A.host.mail_read(src['n']):
             it.update(state='shown', shown={'at': ts(), 'via': 'mailbox'})
             if it['type'] == 'notify':      # done; "letter_read" keeps a later "later" from being undone by the next sweep
