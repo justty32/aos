@@ -50,7 +50,7 @@ aos 是基於unix哲學的，AI agent時代的奇異作業系統框架。現在�
 
 ## 開發環境
 
-家機（Manjaro）與公司 WSL（Ubuntu）輪流開發，repo 都在 `~/repo/aos`；跑起來的東西各台各有、不跟 git 走。現在跑的是 proto9：安裝在 `~/aos/home`，活樹在 `~/aos/run`（根：公司 `~/aos/run/root`、家機 `~/aos/run`）。`proto9/install/install <夾>` 裝、`aos-boot`／`aos-shutdown <根>` 起停；換版＝停 → 刪 home → 同路徑重裝 → 起，由窗口做。被派出去的 agent 不碰活樹與安裝，要跑 aos 就用 `wf/tools/scratch up`。步驟見 [proto9/install](proto9/install/README.md)，指令見 [dev-env](wf/workflows/dev-env.md)。
+家機（Manjaro）與公司 WSL（Ubuntu）輪流開發，repo 都在 `~/repo/aos`；跑起來的東西各台各有、不跟 git 走。現在跑的是 proto9：安裝在 `~/aos/home`，活樹在 `~/aos/run`（根：公司 `~/aos/run/root`、家機 `~/aos/run`）。`proto9/install/install <夾>` 裝、`aos-boot`／`aos-shutdown <根>` 起停；換版＝停 → 搬 home → 同路徑重裝 → 起，由窗口做。被派出去的 agent 不碰活樹與安裝，要跑 aos 就用 `wf/tools/scratch up`。步驟見 [proto9/install](proto9/install/README.md)，指令見 [dev-env](wf/workflows/dev-env.md)。
 
 ## 活狀態
 

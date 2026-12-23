@@ -21,22 +21,20 @@
     "since": "2026-12-19"
   },
   "next-reinstall": {
-    "title": "換版後剩的活樹動作：12-20～12-21 交的程式兩台都裝了（公司 12-22 08:08 裝 5770aa8e0、家機 12-21 19:11 裝 57bd13459），換完看都對過；剩下面三件",
+    "title": "換版後剩的活樹動作：公司 12-23 08:46 換到 1b5ec4bac，換完看都對過；剩家機抽看與 ~/aos/mnt 重掛",
     "status": "open",
     "what": [
       "reinstall-tidy-1222（12-22）逐一對過：本條原列的 commit 全是 5770aa8e0 的祖先；57bd13459 只缺 cf583838b（decl-exec-1221，規範）與 0cd336bb4（chores-move-1221，文件），都不必另看。公司活樹唯讀看過：eca-kernel limits claude 10、agy 3；每隻 eca 的 llm 行有 --eca-kernel；沒有一隻帶 --from；每隻 agent/mail/.exec 是小程式；沒有舊 X/.decl；alt、butler 的 peek status 有 a2a 行，從 ~/aos/mnt/repo-aos/alt 打也對；全部 running、沒有 timer 警告；presets 四欄；aos decl、aos cost 退 2。家機 12-21 晚窗口做完（見 HANDOFF 與 thinking/2026-12/22/reinstall-tidy-1222/README.md）。",
       "他 12-20 定的上限照做了兩台：「claude code允許同時十個，agy允許同時三個」。以後換版開保險 session 的原話已在 wf/workflows/dev-env/04。"
     ],
     "next": [
-      "公司（窗口 alt）：webchats-maigpt 的 W 與 test 帶 --log 重起（webchat-pageerr-1221）；W 現在 offline、換版後沒分頁輪詢過，要他開著 MaiGPT 分頁。",
       "家機（窗口 main）：peer-comp-wsl 的 a2a、timer 抽看（12-21 晚留下的）。",
-      "公司（可不做）：重跑 aos-peer-setup 才會把 ~/aos/peer/.src/eca-peer-manjaro 與 peer-manjaro/peer/.exec 的絕對連結換成小程式；現在照常能用。"
+      "公司（窗口 alt）：他的殼離開後重掛：aos-unmount ~/aos/mnt; aos-mount ~/aos/run/root ~/aos/mnt（步驟見 wf/workflows/dev-env/07-換版.md）。"
     ],
     "see": [
       "[reinstall-tidy-1222](../thinking/2026-12/22/reinstall-tidy-1222/README.md)"
     ],
-    "since": "2026-12-20",
-    "wca-sandbox-1221": "06ae3fa7d（hook 的 python3 -c 改 -I：工作夾裡的 json.py 不再被載入）、f518db5a7（被關起來的 agent，shell 在箱內再關一層；mem 超過只殺吃記憶體的那支）。換完照 thinking/2026-12/21/wca-sandbox-1221/07-live.md 第三段給 test-2 shell。"
+    "since": "2026-12-20"
   },
   "chores-live": {
     "title": "樹自己跑雜事（點子 1）：兩台的 chores 都從自己的 source folder 起了（家機 chores-home 12-21 晚、公司 chores-wsl 12-22），剩跑一週看",
@@ -133,9 +131,6 @@
       "他在瀏覽器載入 maigpt.user.js 0.3.13（comp-wsl d090642）並開著 MaiGPT 分頁：12-22 08:50 W 還是 offline、換版後沒分頁輪詢過",
       "窗口 alt：W 與 test 帶 --log 重起，下次出錯才查得到時間與間隔（12-22 kernel ls 兩隻都沒有 log）"
     ],
-    "live_steps_for_alt": [
-      "W 與 test 重起時帶 --log（新程式與 conf gap 5 已隨 12-22 換版生效，不必為此再重起）"
-    ],
     "later_not_this_line": [
       "有界的唯讀搜尋工具（文字與檔名，限根目錄、筆數、大小），不給 shell",
       "mail_send 寄到掛載路徑（~/aos/mnt/…）報 no mail door：錯誤加「可能是掛載入口，看 @real」或工具自己解開",
@@ -170,7 +165,8 @@
     "next": "12-23 上線了：公司 WSL 換版到 1b5ec4bac 後，窗口寫了 ~/aos/watch/{root,llms,peer,repo-aos}.json 四份政策並掛 crontab 每分鐘（pause 檔在就不跑）；顧 user、api-proxy、api-local、eca-kernel（不回應只通知）、manjaro、chores。llms、peer 兩個 kernel 本身與 duet 沒顧，等他說。家機還沒掛。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
-      "[aos-outcomes](progress/later.json)"
+      "[aos-outcomes](progress/later.json)",
+      "[dev-env/08-看門狗](workflows/dev-env/08-看門狗.md)"
     ]
   },
   "agent-fork": {
