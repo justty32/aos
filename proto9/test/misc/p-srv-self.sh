@@ -34,6 +34,8 @@ cleanup() {
   chmod u+w "$S" 2>/dev/null
   aos-shutdown "$INNER" >/dev/null 2>&1
   aos-shutdown "$R" >/dev/null 2>&1
+  pid=$(cat "$W/hidden.pid" 2>/dev/null)      # its environ cannot be read: pids_on below does not find it
+  [[ $pid =~ ^[1-9][0-9]*$ ]] && tr '\0' '\n' 2>/dev/null <"/proc/$pid/cmdline" | grep -Fxq -- "$W/hidden" && kill -9 "$pid"
   for root in "${roots[@]}"; do
     for pid in $(pids_on "$root"); do kill -9 "$pid" 2>/dev/null; done
   done
@@ -187,6 +189,9 @@ is call-running eca-kernel "$P/a" "$R" a eca-kernel running
 chk call-silent-relative "$?" "out=$OUT; text=$(readlink -- "$S/eca-kernel")"
 must same-again "$R" srv a eca-kernel
 is call-same-again eca-kernel "$P/a" "$R" a eca-kernel running
+rm "$S/eca-kernel"
+must again-after-rm "$R" srv a eca-kernel
+is call-puts-back-removed eca-kernel "$P/a" "$R" a eca-kernel running
 
 roots+=("$P/b")
 must exec-b "$R" exec --stopped --name b "$W/svc"
@@ -367,6 +372,35 @@ must start-k1 "$R" start k1
 wait_for test -S "$K1/kernel/.sock" || bad_setup k1-back2
 wait_for link_is api-proxy "$K1/kernel/procs/x"
 is cut-kernel-wakes-service api-proxy "$K1/kernel/procs/x" "$K1" x api-proxy running
+
+# a service that made itself non-dumpable: its environ cannot be read, which does not say it is gone
+if [[ $(id -u) != 0 ]]; then
+  cat >"$W/hidden" <<PY
+#!/usr/bin/env -S python3 -I
+import ctypes, os, time
+open("$W/hidden.pid", "w").write(str(os.getpid()))
+ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)      # PR_SET_DUMPABLE 0
+open("$W/hidden.ready", "w").close()
+time.sleep(900)
+PY
+  chmod +x "$W/hidden"
+  new_kernel "$R" k4
+  roots+=("$P/k4/kernel/procs/h")
+  must exec-h "$P/k4" exec --name h "$W/hidden"
+  wait_for test -e "$W/hidden.ready" || bad_setup hidden-ready
+  hpid=$(cat "$W/hidden.pid")
+  must srv-h "$P/k4" srv h api-local
+  cut "$P/k4"
+  wait_for status_is "$R" k4 stopped
+  sleep 5      # two sweeps
+  [[ $(leads api-local) = "$P/k4/kernel/procs/h" ]] && ! gone "$hpid" && ! cat "/proc/$hpid/environ" >/dev/null 2>&1
+  chk hidden-env-link-stays "$?" "link=$(leads api-local); pid=$hpid; $(tail -n 4 "$R/log.txt")"
+  kill -9 "$hpid"
+  wait_for link_is api-local -
+  chk hidden-env-dead-swept "$?" "link=$(leads api-local)"
+  rm "$W/hidden.pid"
+  must rm-k4 "$R" rm --kill k4
+fi
 
 # the nested one left stopped, the top cut too, then the service dies: the dead link stays until the top is back
 xpid=$(pid_of "$K1" x)

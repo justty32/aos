@@ -26,8 +26,9 @@ def boot_id():
         return None
 
 
-def pid_on(pid, proc, env_name, start=None):
-    """pid is alive (not a zombie), matches start time if given, and its env has env_name=proc."""
+def pid_on(pid, proc, env_name, start=None, unreadable=False):
+    """pid is alive (not a zombie), matches start time if given, and its env has env_name=proc. unreadable: the answer
+    when the first two hold and we may not read its env."""
     if not pid:
         return False
     try:
@@ -35,8 +36,11 @@ def pid_on(pid, proc, env_name, start=None):
             fields = fh.read().rsplit(')', 1)[1].split()
             if fields[0] == 'Z' or (start is not None and fields[19] != start):
                 return False
-        with open(f'/proc/{int(pid)}/environ', 'rb') as fh:
-            return f'{env_name}={proc}'.encode() in fh.read().split(b'\0')
+        try:
+            with open(f'/proc/{int(pid)}/environ', 'rb') as fh:
+                return f'{env_name}={proc}'.encode() in fh.read().split(b'\0')
+        except PermissionError:
+            return unreadable
     except (OSError, ValueError, IndexError):
         return False
 

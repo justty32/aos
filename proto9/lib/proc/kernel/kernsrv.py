@@ -87,12 +87,18 @@ def _up(e):
     return e['status'] == 'running' and p is not None and p.poll() is None
 
 
+def _id(k, e):
+    """The id of the entry e, None when it is not listed. Under k.lock: other threads add and remove entries."""
+    with k.lock:
+        return next((i for i, x in k.procs.items() if x is e), None)
+
+
 def _sync(k, e, ended=False):
     """Bring the link of e's role in line with e: up while it runs, else gone when it leads to e. ended: its run is over,
     though e still says running (kernlib.mark_ended). -> '' or why there is no link; OSError, ValueError when it failed."""
     with k.lock:
         role = e.get('srv')
-        i = next((i for i, x in k.procs.items() if x is e), None) if role else None
+        i = _id(k, e) if role else None
         if i is None:
             return ''
         if os.path.basename(role) != role or role in ('', '.', '..'):      # a registry edited by hand
@@ -118,7 +124,7 @@ def tell(k, e, ended=False):
         if isinstance(x, OSError):      # a bad $AOS_SRV does not mend itself
             _again(k)
     if why:
-        k.log(f'{next((i for i, x in k.procs.items() if x is e), "?")}: {why}')
+        k.log(f'{_id(k, e) or "?"}: {why}')
 
 
 def _again(k):
@@ -169,7 +175,10 @@ def _gone(e, proc):
     boot = kernold.boot_id()
     if not e.get('pid') or (boot and isinstance(e.get('boot_id'), str) and e['boot_id'] != boot):
         return True
-    return not kernold.pid_on(e['pid'], proc, 'AOS_PROC_SELF', e.get('pid_start'))
+    # An env that may not be read (a process that made itself non-dumpable) cannot tell: the link stays. Not without a start
+    # time: then any process that got the number, every other user's too, would keep the link of a dead service.
+    start = e.get('pid_start')
+    return not kernold.pid_on(e['pid'], proc, 'AOS_PROC_SELF', start, unreadable=start is not None)
 
 
 def sweep(k, base):
