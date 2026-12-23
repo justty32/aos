@@ -5,6 +5,7 @@ export DECL_CHECK="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/checker/decl-che
 pass=0; fail=0
 init() {   # init NAME HOME WORK: sets NAME H W (the work folder)
   NAME=$1; H=$2; W=$3
+  exec </dev/null      # "aos req" hands its stdin on: one that never ends (a socket, from an agent's background shell) would hang the harness
   case "$W" in "$HOME/aos/scratch/"*) ;; *) echo "$NAME: $W is not under ~/aos/scratch/" >&2; exit 2;; esac
 }
 # t NAME RC STDOUT STDERR CMD...: STDOUT and STDERR without their last newline ('' for empty)
