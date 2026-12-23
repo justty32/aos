@@ -14,6 +14,7 @@ import stat
 import subprocess
 import threading
 import time
+from aos_sock import unix_addr
 
 
 def boot_id():
@@ -105,7 +106,7 @@ def sock_answers(path, timeout=1.0):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(timeout)
     try:
-        s.connect(path)
+        unix_addr(path, s.connect)     # a path over 107 bytes too: a raw connect fails on it, and a live proc would look dead
         return True
     except OSError:
         return False

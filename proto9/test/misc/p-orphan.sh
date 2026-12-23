@@ -241,32 +241,36 @@ with socket.socket(socket.AF_UNIX) as s:
 PY
 chmod +x "$W/socket-proc" >"$W/setup" 2>&1 || bad_setup socket-target
 
-start_identity_proc() {
-  trial=$1
+start_identity_proc() {   # start_identity_proc LABEL: sets label (printed) and trial (the proc id)
+  label=$1
+  # Pad the id to its 64-character limit: .sock then passes AF_UNIX's 107 bytes at any work path, which a raw connect cannot reach.
+  printf -v trial '%-64s' "$label"; trial=${trial// /_}
   P=$K1/kernel/procs/$trial
+  echo "$P/.sock is not over 107 bytes" >"$W/setup"
+  (( $(printf %s "$P/.sock" | wc -c) > 107 )) || bad_setup "$label-path-length"
   identity_roots+=("$P")
-  aos req "$K1" kernel exec --name "$trial" "$W/socket-proc" >"$W/setup" 2>&1 || bad_setup "exec-$trial"
-  wait_for test -S "$P/.sock" || bad_setup "$trial-socket"
-  old_pid=$(row_field "$K1" "$trial" pid 2>"$W/setup") && on_root "$old_pid" "$P" || bad_setup "$trial-pid"
+  aos req "$K1" kernel exec --name "$trial" "$W/socket-proc" >"$W/setup" 2>&1 || bad_setup "exec-$label"
+  wait_for test -S "$P/.sock" || bad_setup "$label-socket"
+  old_pid=$(row_field "$K1" "$trial" pid 2>"$W/setup") && on_root "$old_pid" "$P" || bad_setup "$label-pid"
 }
 
 remove_identity_proc() {
   cleanup_root "$P" "$old_pid"
-  wait_for no_identity_proc || bad_setup "$trial-cleanup"
-  timeout 10 aos req "$K1" kernel rm --kill "$trial" >"$W/setup" 2>&1 || bad_setup "rm-$trial"
+  wait_for no_identity_proc || bad_setup "$label-cleanup"
+  timeout 10 aos req "$K1" kernel rm --kill "$trial" >"$W/setup" 2>&1 || bad_setup "rm-$label"
 }
 
 no_identity_proc() { [[ $(count_on "$P") = 0 ]]; }
 
 change_identity() {
-  python3 -I - "$K1/kernel/registry.json" "$trial" "$old_pid" >"$W/setup" 2>&1 <<'PY'
+  python3 -I - "$K1/kernel/registry.json" "$label" "$trial" "$old_pid" >"$W/setup" 2>&1 <<'PY'
 import json
 import sys
 
-path, case, pid = sys.argv[1:]
+path, case, proc_id, pid = sys.argv[1:]
 with open(path, 'r+', encoding='utf-8') as file:
     registry = json.load(file)
-    row = registry[case]
+    row = registry[proc_id]
     assert row['status'] == 'running' and row['pid'] == int(pid), row
     assert isinstance(row['pid_start'], str) and isinstance(row['boot_id'], str), row
     if case == 'fake-boot-id':
@@ -299,7 +303,7 @@ sys.exit(row.get("pid") is not None)
 for case_name in fake-boot-id reused-pid sock-only; do
   start_identity_proc "$case_name"
   cut_k1
-  change_identity || bad_setup "$trial-registry"
+  change_identity || bad_setup "$label-registry"
   start_k1
   wait_for can_see_failed_wake; wake_rc=$?
   before=$(row_field "$K1" "$trial")
@@ -309,12 +313,12 @@ for case_name in fake-boot-id reused-pid sock-only; do
   detail="wake log rc=$wake_rc; row=$before; start rc=$rc: $out"
   match=0
   [[ $wake_rc = 0 && $status = sleeping && $listed_pid_rc = 1 && $rc = 1 && $out = *"$P/.sock"* ]] || match=1
-  if [[ $trial = fake-boot-id ]]; then
+  if [[ $label = fake-boot-id ]]; then
     # Force a registry save to distinguish dropping the PID from just hiding it in ls.
     aos req "$K1" kernel exec --stopped --name boot-save "$W/quick" >"$W/setup" 2>&1 || bad_setup boot-save
     registry_pid_dropped || { match=1; detail="$detail; saved PID was retained"; }
     aos req "$K1" kernel rm --kill boot-save >"$W/setup" 2>&1 || bad_setup rm-boot-save
-  elif [[ $trial = sock-only ]]; then
+  elif [[ $label = sock-only ]]; then
     for verb in kill 'rm --kill'; do
       read -r -a args <<<"$verb"
       out=$(timeout 10 aos req "$K1" kernel "${args[@]}" "$trial"); rc=$?
@@ -325,12 +329,12 @@ for case_name in fake-boot-id reused-pid sock-only; do
   after=$(row_field "$K1" "$trial")
   [[ -n $before && $after = "$before" && -S $P/.sock ]] && on_root "$old_pid" "$P" || match=1
   [[ $(cat "$P/launches" 2>/dev/null) = "$old_pid" ]] || match=1
-  chk "$trial" "$match" "$detail; row after=$after; log=$(tail -n 6 "$K1/log.txt")"
+  chk "$label" "$match" "$detail; row after=$after; log=$(tail -n 6 "$K1/log.txt")"
   remove_identity_proc
 done
 
 start_identity_proc if-since-taken-back
-run_since=$(row_field "$K1" "$trial" since 2>"$W/setup") && [[ -n $run_since ]] || bad_setup "$trial-since"
+run_since=$(row_field "$K1" "$trial" since 2>"$W/setup") && [[ -n $run_since ]] || bad_setup "$label-since"
 cut_k1
 start_k1
 before=$(row_field "$K1" "$trial")
