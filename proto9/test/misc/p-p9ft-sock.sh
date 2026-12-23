@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# p-p9ft-sock.sh checks that p9ft's control socket <mount point>.ctl works when its path is over 107 bytes: serve and call, aos-unmount's cleanup, a real mount.
+HERE=$(dirname "$(realpath "$0")")
+. "$HERE/../decl/lib.sh"
+init p9ft-sock "$1" "$2"
+rm -rf "$W"; mkdir -p "$W" || exit 1
+export HOME=$W      # a wrong program never reaches the real ~/aos (W was checked against it by init)
+cd "$W" || exit 1
+P=$H/lib/p9ft
+D=$W/$(printf 'd%.0s' {1..60})/$(printf 'e%.0s' {1..60})
+M=$D/mnt
+PID=
+mounted() { grep -qF " $M fuse.p9ft " /proc/self/mounts; }
+running() { [ -n "$PID" ] && tr '\0' '\n' 2>/dev/null <"/proc/$PID/cmdline" | grep -qxF -- "$M"; }
+cleanup() {
+  if mounted; then fusermount3 -u -z "$M"; fi
+  if running; then kill "$PID"; fi
+}
+trap cleanup EXIT
+
+ok() { pass=$((pass+1)); echo "PASS $1"; }
+no() { fail=$((fail+1)); echo "FAIL $1"; }
+check() {   # check NAME CMD...: CMD ends 0
+  local name=$1
+  shift
+  if "$@" >"$W/$name.out" 2>&1; then ok "$name"; else no "$name"; sed 's/^/  output: /' "$W/$name.out"; fi
+}
+
+mkdir -p "$D" "$M" "$W/root/kernel" || exit 1
+check long-path-is-long test "$(printf %s "$M.ctl" | wc -c)" -gt 107
+
+cat >"$W/case.py" <<'P'
+import importlib.util
+import os
+import socket
+import stat
+import sys
+from importlib.machinery import SourceFileLoader
+
+prog, case, mnt = sys.argv[1:4]
+sys.path.insert(0, prog)
+path = mnt + '.ctl'
+
+
+class Tree:      # what a "view" request reads
+    flat, have, nohave = None, [], []
+
+    def list_views(self):
+        return [('normals', None)]
+
+
+def bound(listen):
+    """A socket file at path, made without the code under test; listened on, or left behind."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    fd = os.open(os.path.dirname(path) or '.', os.O_RDONLY | os.O_DIRECTORY)
+    s.bind(f'/proc/self/fd/{fd}/{os.path.basename(path)}')
+    os.close(fd)
+    if listen:
+        s.listen(4)
+        return s
+    s.close()
+
+
+if os.path.lexists(path):      # left by a case that failed
+    os.unlink(path)
+if case in ('serve', 'replace'):
+    import ctl
+    if case == 'replace':
+        bound(False)
+    s = ctl.serve(path, Tree(), print)
+    assert stat.S_ISSOCK(os.lstat(path).st_mode) and os.lstat(path).st_mode & 0o777 == 0o600
+    rc, out = ctl.call(path, ['view'])
+    assert rc == 0 and out.startswith('normals\n'), (rc, out)
+    try:
+        ctl.serve(path, Tree(), print)
+    except OSError as e:
+        assert 'answers already' in str(e), e
+    else:
+        raise AssertionError('a second serve took a live socket')
+    ctl.stop(s, path)
+    assert not os.path.lexists(path)
+else:
+    loader = SourceFileLoader('unmount_prog', os.path.join(prog, 'aos-unmount'))
+    unmount = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(unmount)
+    held = bound(case == 'keep')
+    unmount.drop_ctl(mnt)
+    assert os.path.lexists(path) == (case == 'keep'), 'there' if os.path.lexists(path) else 'removed'
+    if held:
+        held.close()
+        os.unlink(path)
+P
+# the short one is relative, so it stays short wherever the work folder is
+for case in serve replace stale keep; do
+  check "$case-short" timeout -k 1 30 python3 -I -B "$W/case.py" "$P" "$case" short
+  check "$case-long" timeout -k 1 30 python3 -I -B "$W/case.py" "$P" "$case" "$M"
+done
+rm -f "$M.ctl" short.ctl
+
+if ! command -v fusermount3 >/dev/null || [ ! -r /dev/fuse ] || [ ! -w /dev/fuse ]; then
+  echo "SKIP mount: needs fusermount3 and /dev/fuse"
+  finish; exit
+fi
+"$P/p9ft" --root "$W/root" "$M" >"$W/p9ft.log" 2>&1 </dev/null &
+PID=$!
+for _ in $(seq 100); do      # the log line comes after the control socket is up (or has been given up)
+  if grep -q ' mounted ' "$W/p9ft.log" || ! running; then break; fi
+  sleep 0.1
+done
+check mount-up mounted
+check mount-ctl-there test -S "$M.ctl"
+check mount-view timeout -k 1 30 "$P/p9ft" --ctl "$M" view
+check mount-unmount timeout -k 1 30 "$P/aos-unmount" "$M"
+check mount-gone eval '! mounted'
+check mount-ctl-gone eval '[ ! -e "$M.ctl" ]'
+finish

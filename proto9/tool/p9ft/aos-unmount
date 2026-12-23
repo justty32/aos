@@ -137,7 +137,7 @@ def drop_ctl(mnt):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(1)
     try:
-        s.connect(c)
+        mntinfo.unix_addr(c, s.connect)
         return
     except (ConnectionRefusedError, FileNotFoundError):
         pass

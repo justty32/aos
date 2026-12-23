@@ -96,7 +96,7 @@ say(){ aos req . agent say "$*"; }
 | `p9ft` | 主程式：讀選項、掛上、服務到收到 SIGTERM／Ctrl-C |
 | `p9ft.sh` | 背景起停：up、down、status、view、unview |
 | `aos-mount`、`aos-unmount` | 給人打的掛、卸（裝成 `bin/` 的指令） |
-| `mntinfo.py` | 這兩支共用的：看掛載表、找服務某掛載點的 p9ft 行程 |
+| `mntinfo.py` | 這兩支與 `ctl.py` 共用的：看掛載表、找服務某掛載點的 p9ft 行程、連超過 107 位元組的 socket 位置（`unix_addr`） |
 | `fuselow.py` | FUSE 協定（不用 libfuse）：資料夾、連結、唯讀小檔 |
 | `tree.py` | 樹長什麼樣：檢視、篩選、往上提、撞名、快取、面向夾 |
 | `disk.py` | 怎麼讀真的樹：一步步跟連結（絕不碰到自己的掛載）、登記、符不符合、哪些是面向夾 |

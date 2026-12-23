@@ -4,6 +4,7 @@ argv) -> (rc, text). A request is one JSON line ["view", "a=x,b"] / ["unview", "
 line {"rc": n, "out": "..."}. rc: 0 done, 1 refused (nothing changed), 2 bad words (nothing changed)."""
 import json, os, socket, threading
 
+import mntinfo
 import rules as R
 
 
@@ -74,7 +75,7 @@ def serve(path, t, log):
             raise OSError(f'{path} answers already: another p9ft runs on this mount point')
         os.unlink(path)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    s.bind(path)
+    mntinfo.unix_addr(path, s.bind)
     os.chmod(path, 0o600)
     s.listen(4)
 
@@ -127,7 +128,7 @@ def call(path, argv):
     c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     c.settimeout(10)
     with c:
-        c.connect(path)
+        mntinfo.unix_addr(path, c.connect)
         c.sendall(json.dumps(argv).encode() + b'\n')
         buf = b''
         while True:

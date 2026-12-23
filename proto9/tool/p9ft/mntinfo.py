@@ -1,4 +1,4 @@
-# mntinfo: what the system shows of a p9ft mount (the mount table, the p9ft processes' command lines), for aos-mount and aos-unmount.
+# mntinfo: what p9ft's programs share about a p9ft mount (the mount table, its p9ft processes, reaching its control socket): aos-mount, aos-unmount, ctl.
 import errno
 import os
 
@@ -14,6 +14,22 @@ def unescape(s):
             out += s[i]
             i += 1
     return out
+
+
+def unix_addr(path, op):
+    """op(addr) for a unix socket path (bind or connect); over 107 bytes goes through /proc/self/fd/<the folder's fd>/<name>."""
+    # same as unix_addr in proto9/lib/base/req/aos_sock.py, copied: p9ft imports only its own folder, aos-unmount needs no install
+    while True:
+        try:
+            if len(os.fsencode(path)) < 100:
+                return op(path)
+            fd = os.open(os.path.dirname(path) or '.', os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                return op(f'/proc/self/fd/{fd}/{os.path.basename(path)}')
+            finally:
+                os.close(fd)
+        except InterruptedError:
+            continue
 
 
 def p9ft_pids(mnt):
