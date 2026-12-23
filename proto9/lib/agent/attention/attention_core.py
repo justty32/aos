@@ -30,6 +30,7 @@ class Attention:
         os.makedirs(self.folder, exist_ok=True)
         self.cv = threading.Condition(threading.RLock())
         self.waiting = collections.Counter()      # item id -> the listens waiting on it now
+        self.outside_since, self.outside_said = {}, set()      # spoken rounds without an item (attention_fwd)
         self.store, self.closed, self.started, self.swept = Store(self.folder), False, ts(), 0
         threading.Thread(target=self.tick, daemon=True).start()
 

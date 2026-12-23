@@ -7,6 +7,7 @@ import json
 import os
 
 import aos_lib as L
+import attention_fwd as fwd
 import attention_item as item
 import attention_limit as limit
 import attention_queue as queue
@@ -196,12 +197,19 @@ def row_text(it):
                                       queue.who(it), L.one_line(it['doc'].get('title', ''), 120))) + '\n'
 
 
+def of_message(A, mid):
+    """The open item of the spoken round that has message mid, while it still waits -> item or None."""
+    if not (mid[:1] == 'm' and mid[1:].isdigit() and A.host.talk_waiting([mid])):
+        return None
+    return next((it for it in fwd.talk_items(A) if it['state'] in OPEN and mid in it['src']['ids']), None)
+
+
 def get(A, argv, stdin, out):
     j = '-j' in argv
     ids = [x for x in argv if x != '-j']
     if len(ids) != 1:
         raise L.UsageError('usage: attention get [-j] <id>')
-    it = A.store.get(ids[0])
+    it = A.store.get(ids[0]) or of_message(A, ids[0])
     if it is None:
         out.write(L.err_text(f'attention get: no item {ids[0]}'))
         return 1
@@ -237,7 +245,7 @@ def status(A, argv, stdin, out):
         day = [r for r in A.store.day() if r.get('ev') in ('in', 'record') and (r.get('origin') or r.get('from')) == w]
         mine = sum(1 for it in A.store.open_items('ask') if queue.who(it) == w)
         s += f'you ({w}): asks {sum(1 for r in day if r.get("type") == "ask")} today, waiting {mine}\n'
-    out.write(s)
+    out.write(s + fwd.outside_line(fwd.outside(A)))
     return 0
 
 

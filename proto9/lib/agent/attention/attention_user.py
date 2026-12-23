@@ -9,6 +9,7 @@ import os
 
 import aos_lib as L
 import humandesk
+import attention_fwd as fwd
 import attention_queue as queue
 from attention_host import UNSURE
 from attention_store import OPEN, now, parse_ts, ts
@@ -63,7 +64,7 @@ def next_call(A, argv, stdin, out):
     A.changed()
     c = queue.counts(A.store)
     seen = [it['id'] for it in A.store.open_items('ask') if it['state'] == 'shown' and it not in got]
-    doc = {'waiting': c, 'items': [view(it) for it in got], 'low': [it['id'] for it in low], 'missed': missed, 'seen': seen}
+    doc = {'waiting': c, 'items': [view(it) for it in got], 'low': [it['id'] for it in low], 'missed': missed, 'seen': seen, 'outside': fwd.outside(A)}
     if a.json:
         out.write(json.dumps(doc, ensure_ascii=False) + '\n')
         return 0
@@ -76,7 +77,7 @@ def next_call(A, argv, stdin, out):
         s += f'  recommend {d["recommend"]}: {d.get("why", "")}\n' if d.get('recommend') else ''
     s += (f'and {len(low)} low notes: {" ".join(doc["low"])}\n' if low else '') + (f'{missed} notes expired unseen\n' if missed else '')
     s += f'shown before, not answered yet: {" ".join(seen)}\n' if seen else ''
-    out.write(s)
+    out.write(s + fwd.outside_line(doc['outside']))
     return 0
 
 

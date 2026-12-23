@@ -24,7 +24,13 @@ class Host:
     def mail_read(self, n): return n in self.seen
     def talk_round(self, ids): return [{'from': '/x/asker', 'text': 'please decide the thing'}]
     outcomes, words = {}, []
-    def talk_parked(self, ids): return bool(set(ids) & self.parked)
+    ready, groups = False, []
+    desk = os.path.join(W, 'fake-desk')
+    def up(self): return self.ready
+    def talk_rounds(self): return [[i] for i in sorted(self.parked)] + self.groups
+    def talk_live(self, ids): return next((list(g) for g in self.talk_rounds() if set(g) & set(ids)), None)
+    def talk_waiting(self, ids): return [i for i in ids if i not in self.gone]
+    gone = set()
     def talk_forget(self, ids): pass
     def talk_answer(self, ids, text): self.words.append(text); return 0, ''
     def talk_outcome(self, ids): return self.outcomes.get('+'.join(ids))
@@ -269,6 +275,56 @@ limit('chars_used', '/x/c', 3 * n - 1, 'refuse')
 r(put('/x/c', 'c3', mode=('check',))[0] == 5 and put('/x/c', 'c3')[0] == 5, 'chars_used: one above max is blocked, check says so')
 B.close()
 A.close()
+# parked rounds: the import, one item a round, what is outside
+root3 = os.path.join(W, 'node3'); os.makedirs(root3)
+class Rounds(Host):
+    groups, gone, said = [], set(), {}
+    desk = os.path.join(W, 'desk3')
+    def stopping(self): return self.stop
+    def talk_round(self, ids):
+        if 'm9' in ids: raise ValueError('broken')
+        return [{'from': '/x/asker', 'text': self.said.get(i, 'say ' + i)} for i in ids]
+os.makedirs(os.path.join(Rounds.desk, 'pending'))
+def park(*groups):
+    Rounds.groups = [list(g) for g in groups]
+    for g in groups: open(os.path.join(Rounds.desk, 'pending', '+'.join(g) + '.json'), 'w').write('{}')
+h = Rounds(root3); h.stop = True
+D = C.Attention(h)
+def on(*argv, stdin=b''):
+    o = Buf(); rc = D.call(list(argv), io.BytesIO(stdin), o); return rc, o.s
+items = lambda: [(x['state'], x['src']['ids']) for x in D.store.all()]
+park(['m9'], ['m1', 'm2'])
+h.stop = False; D.sweep()
+r(items() == [] and 'talk_in' not in D.store.state, 'no import before the agent is up')
+h.ready = True; D.sweep(); D.sweep()
+r(items() == [('queued', ['m1', 'm2'])] and 'talk_in' in D.store.state, 'the import takes each round once, a broken one does not stop it')
+park(['m2'])
+on('forward', 'talk', stdin=b'{"ids": ["m2"]}')
+r(items() == [('queued', ['m1', 'm2'])], 'a round with shared messages only makes no second item')
+u = D.store.all()[0]
+on('next', '--via', 'terminal')
+park(['m2', 'm3'])
+on('forward', 'talk', stdin=b'{"ids": ["m2", "m3"]}')
+r(items() == [('queued', ['m1', 'm2', 'm3'])] and 'say m3' in D.store.all()[0]['doc']['text'], 'a new message extends the item and queues it again')
+r(on('get', 'm3')[1].startswith(f'id: {u["id"]}\n'), 'get finds the item of a waiting message')
+h.gone = {'m3'}
+r(on('get', 'm3')[0] == 1, 'get with a cancelled message finds nothing')
+on('rm', u['id'])
+del D.store.state['talk_in']; D.sweep()
+r([s for s, _ in items()] == ['withdrawn'], 'the import does not bring back a withdrawn round')
+st = on('status')[1].splitlines()
+r(st[-1] == 'outside the queue: 1 spoken rounds: m2+m3' and not st[0].startswith('outside'), 'status names what is outside, not first')
+r(json.loads(on('next', '--via', 'terminal', '-j')[1])['outside'] == [['m2', 'm3']], 'next -j has the key outside')
+said = lambda: [x['ids'] for x in D.store.day() if x.get('ev') == 'outside']
+r(said() == [], 'no ledger line for a round just gone outside')
+D.outside_since['m2+m3'] -= 61; D.sweep(); D.sweep()
+r(said() == [['m2', 'm3']], 'after 60 s the ledger says outside, once')
+D.close()
+# the words of a round come from the parked group, whatever the desk file is called
+class Held:
+    proc, cv, up = os.path.join(W, 'held'), threading.Condition(), threading.Event()
+    parked = [{'ids': ['m2'], 'entries': {'m2': {'role': 'user', 'text': 'kept words', 'from': '/x/a'}}}]
+r(attention_host.Host(Held()).talk_round(['m2']) == [{'text': 'kept words', 'from': '/x/a'}], 'a shortened round keeps its words')
 PY
 out=$(python3 -I "$W/t.py" "$H" "$W" 2>&1)
 printf '%s\n' "$out" | while IFS= read -r l; do :; done

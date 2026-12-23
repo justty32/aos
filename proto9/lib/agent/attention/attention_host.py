@@ -59,7 +59,26 @@ class Host:
         row = self.a.mail_row(n)
         return row is None or bool(row.get('seen'))
 
+    def up(self):
+        return self.a.up.is_set()
+
+    def talk_rounds(self):
+        """-> the id list of every round parked now."""
+        with self.a.cv:
+            return [list(g['ids']) for g in self.a.parked]
+
+    def talk_waiting(self, ids):
+        """-> those of ids the agent knows and has no answer for."""
+        with self.a.cv:
+            return [i for i in ids if i in self.a.known and i not in self.a.answers]
+
     def talk_round(self, ids):
+        """-> the messages ids of a round: as the agent holds them while it is parked (a desk file keeps the name it got first,
+        or has moved to done/), else from the desk (a round announced a moment before it is parked)."""
+        with self.a.cv:
+            g = next((g for g in self.a.parked if set(g['ids']) & set(ids)), None)
+            if g is not None:
+                return [{k: e[k] for k in ('text', 'from') if k in e} for e in (g['entries'].get(i) for i in ids) if e]
         try:
             with open(os.path.join(self.desk, 'pending', '+'.join(ids) + '.json'), encoding='utf-8') as fh:
                 return [r for r in json.load(fh).get('round') or [] if isinstance(r, dict)]
@@ -70,9 +89,6 @@ class Host:
         """-> the ids of the round parked now that has one of ids, or None."""
         with self.a.cv:
             return next((list(g['ids']) for g in self.a.parked if set(g['ids']) & set(ids)), None)
-
-    def talk_parked(self, ids):
-        return self.talk_live(ids) is not None
 
     def talk_forget(self, ids):
         """Take away an answer left on the desk for this round."""
@@ -93,8 +109,7 @@ class Host:
         return humandesk.answer(self.desk, key, text, lambda first: self.a.ctl('retry', mid=first))
 
     def talk_cancel(self, ids):
-        with self.a.cv:
-            waiting = [i for i in ids if i in self.a.known and i not in self.a.answers]
+        waiting = self.talk_waiting(ids)
         if not waiting:
             return 1, f'round {"+".join(ids)} has no message waiting (already answered or cancelled)'
         return humandesk.drop(self.desk, waiting, lambda mid: self.a.ctl('cancel', mid=mid))

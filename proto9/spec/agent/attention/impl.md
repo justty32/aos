@@ -13,8 +13,8 @@ The code is in `$AOS_HOME/lib/agent/attention/`; the butler's side (the copy hoo
 | File | What |
 |---|---|
 | `items/<id>.json` | One item: the JSON given, its cost, notes, state, when and by which way it was shown, the answer |
-| `state.json` | The next id, which letters and rounds were handled, letters held for the butler, the totals |
-| `ledger/<UTC date>.jsonl` | One line an event: in, bad, over, shown, answer, held, screened, proxied, state |
+| `state.json` | The next id, which letters and rounds were handled, when parked rounds were brought in (`talk_in`), letters held for the butler, the totals |
+| `ledger/<UTC date>.jsonl` | One line an event: in, bad, over, shown, answer, held, screened, proxied, extended, outside (a parked round with no item for 60 s, once), state |
 | `standard.json`, `limits.json` | The node's own, when it has them |
 | `conf.json` | Optional: `butler` (its root; `null` for none), `butler_wait`, `copy_per_hour`, `copies`, `translations` |
 | `line` | One line for a shell prompt: how many wait, in the standard's words |
@@ -55,7 +55,7 @@ On a node without attention, `me ls` lists the butler's unread notes from the ma
 
 ## The sweep
 
-A thread in the agent looks every 15 s, and every call looks first when the last look is older than 2 s: items past `--by` expire (an ask's sender gets the notice); letters and asks held for the butler past the wait come in; a spoken round ends its item once the agent has recorded an outcome for each of its messages: `answered` when an answer went out, else `dropped` (a round parked, put back by retry or running stays); an answered item whose round is parked is answered once more, then queued again (`redelivered`, `requeued` in the ledger); an original letter read in the mailbox marks its item shown (a notice is then done); a change of user-state is written to the ledger; old items and ledger files are pruned once a day.
+A thread in the agent looks every 15 s, and every call looks first when the last look is older than 2 s: items past `--by` expire (an ask's sender gets the notice); letters and asks held for the butler past the wait come in; a spoken round ends its item once the agent has recorded an outcome for each of its messages: `answered` when an answer went out, else `dropped` (a round parked, put back by retry or running stays); the first time, the rounds already parked are brought in; an answered item whose round is parked, with no new message, is answered once more, then queued again (`redelivered`, `requeued` in the ledger); an original letter read in the mailbox marks its item shown (a notice is then done); a change of user-state is written to the ledger; old items and ledger files are pruned once a day.
 
 ## Choices of ours
 

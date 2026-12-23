@@ -36,6 +36,7 @@ class AttentionMixin:
             with self.attn.cv:
                 for n in self.attn.host.mail_unread():
                     self.attn.store.state['mail'].setdefault(str(n), 'before')
+                self.attn.store.state.pop('talk_in', None)      # the sweep brings in what is parked now
                 self.attn.store.save_state()
         return self.attn
 

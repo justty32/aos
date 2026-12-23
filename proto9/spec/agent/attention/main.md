@@ -51,14 +51,14 @@ The same sender sending the same title and text while the first still waits gets
 ## rm, get, ls
 
 - `U attention rm <id>` withdraws an item that is still open. A waiting `listen` ends with `withdrawn`.
-- `U attention get [-j] <id>` prints one item with its state.
+- `U attention get [-j] <id>` prints one item with its state. The id of a spoken message still waiting (`m<n>`) finds the open item of its round.
 - `U attention ls [--from R] [--state S] [-j]` lists items: by default those still open, with `--state` those of one state or `all`.
 
 `get` and `ls` change nothing: looking is not showing. Only `next` (the user's side) marks an item shown.
 
 ## status
 
-`U attention status [--from R]` prints, first line, the user-state (see main-user); then how many asks and notes wait and how old the oldest ask is; then how long an answer usually takes; with `--from`, that asker's own numbers today. `U attention limit ls|status` and `U attention readings` are the calls of aos-spec/impl/std/limit.
+`U attention status [--from R]` prints, first line, the user-state (see main-user); then how many asks and notes wait and how old the oldest ask is; then how long an answer usually takes; with `--from`, that asker's own numbers today. When parked spoken rounds have no item, one more line, after these, counts and names them. `U attention limit ls|status` and `U attention readings` are the calls of aos-spec/impl/std/limit.
 
 An asker should read the first line before choosing what to ask: a user who is away answers late, so decide what can be decided and queue the rest as one item.
 

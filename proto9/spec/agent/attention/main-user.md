@@ -15,7 +15,7 @@ These calls are made for the user by whatever shows the queue: a terminal comman
 - `--via` is required. A call without it exits 2: to only look, use `ls` or `get`.
 - The batch follows "The order" and "A batch" in the branch standard. `--more` takes a batch three times as large.
 - Low notes are not listed one by one: they are counted, their ids given, and marked shown.
-- With `-j`, stdout is one JSON object: `waiting` (the counts), `items` (the batch, each item whole), `low` (ids), `missed` (how many notes expired unseen since the last batch), `seen` (ids of asks shown before and still unanswered). Without it, plain English lines for a program's log.
+- With `-j`, stdout is one JSON object: `waiting` (the counts), `items` (the batch, each item whole), `low` (ids), `missed` (how many notes expired unseen since the last batch), `seen` (ids of asks shown before and still unanswered), `outside` (always there: a list of the id lists of parked spoken rounds that have no item, see "Spoken rounds are passed on" in [as-attention.md](as-attention.md)). Without it, plain English lines for a program's log, with one more line when `outside` is not empty.
 
 How the batch is laid out for the user to read, and in which language, is the caller's business (see impl).
 

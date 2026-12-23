@@ -9,13 +9,15 @@ import json
 import os
 
 import aos_lib as L
+import humandesk
 import attention_item as item
 import attention_queue as queue
 from attention_host import UNSURE
 import attention_std as stdlib
-from attention_store import now, parse_ts, read_json, ts
+from attention_store import OPEN, now, parse_ts, read_json, ts
 
 NOTE_TOPIC, COPY_TOPIC = 'butler', 'attention-in'
+OUTSIDE_AFTER = 60      # seconds a round is without an item before the ledger says so: a hook may still be on its way
 
 
 def conf(A):
@@ -74,20 +76,27 @@ def tr_used(A, w, per):
                and (per != 'day' or str(r.get('at', '')).startswith(day)))
 
 
-def make(A, typ, kind, frm, doc, src, level='normal', **more):
-    """Queue an item that came by an old way: never refused; what breaks the standard is marked (fit false, untranslated
-    when it is the language), and it counts on its sender's account."""
+def judged(A, doc, typ, kind):
+    """The keys of an item that follow from its words: cost, notes, and the marks of what breaks the standard."""
     std = A.std_or(None) or stdlib.shipped()      # a broken own standard.json must not lose an arrival: queue it by the shipped one
     bad = sorted({r for r, _ in item.check(doc, typ, 'open' if typ == 'ask' else None, std)})
     cost = item.cost(doc)
-    it = {'id': A.store.new_id(), 'type': typ, 'kind': kind, 'level': level, 'from': frm, 'origin': None, 'topic': None,
-          'by': ts(now() + std['notify_days'] * 86400) if typ == 'notify' else None, 'at': ts(), 'state': 'queued', 'doc': doc,
-          'cost': cost, 'notes': [n for n, _ in item.notes(doc, typ, kind, cost, std)], 'src': src}
+    out = {'doc': doc, 'cost': cost, 'notes': [n for n, _ in item.notes(doc, typ, kind, cost, std)]}
     if bad:
-        it.update(fit=False, rules=bad, untranslated='lang-zh' in bad)
-    it.update(more)
+        out.update(fit=False, rules=bad, untranslated='lang-zh' in bad)
+    return out
+
+
+def make(A, typ, kind, frm, doc, src, level='normal', **more):
+    """Queue an item that came by an old way: never refused; what breaks the standard is marked (fit false, untranslated
+    when it is the language), and it counts on its sender's account."""
+    std = A.std_or(None) or stdlib.shipped()
+    it = {'id': A.store.new_id(), 'type': typ, 'kind': kind, 'level': level, 'from': frm, 'origin': None, 'topic': None,
+          'by': ts(now() + std['notify_days'] * 86400) if typ == 'notify' else None, 'at': ts(), 'state': 'queued', 'src': src}
+    it.update(judged(A, doc, typ, kind), **more)
+    cost, bad = it['cost'], it.get('rules')
     A.store.put(it)
-    A.store.ledger('in', id=it['id'], way=src['kind'], rules=bad or None, **dict(cost, **{'from': frm, 'type': typ, 'kind': kind,
+    A.store.ledger('in', id=it['id'], way=src['kind'], rules=bad, **dict(cost, **{'from': frm, 'type': typ, 'kind': kind,
                                                                                          'level': level}))
     A.count_in(it)
     return it
@@ -198,21 +207,96 @@ def talk(A, stdin, out):
     except ValueError:
         raise L.UsageError('attention forward talk: stdin is not the parked event (JSON)')
     ids = [str(i) for i in ev.get('ids') or []]
-    key = '+'.join(ids)
-    if not ids or key in A.store.state['talk']:      # known: a late "parked" must not reopen an item; the sweep looks (redeliver)
-        return 0
-    rnd = A.host.talk_round(ids)
+    if ids:
+        take_round(A, ids)
+    return 0
+
+
+def round_doc(rnd):
     text = '\n'.join(str(r.get('text') or '') for r in rnd).strip() or '(nothing was said)'
     first = text.split('\n')[0]
-    doc = {'title': first[:60], **({'text': text} if text != first[:60] else {})}
+    return {'title': first[:60], **({'text': text} if text != first[:60] else {})}
+
+
+def talk_items(A):
+    """The items of spoken rounds that are open or answered, the open ones first."""
+    got = [it for it in A.store.all() if (it.get('src') or {}).get('kind') == 'talk' and it['state'] in OPEN + ('answered',)]
+    return sorted(got, key=lambda it: it['state'] not in OPEN)
+
+
+def covered(its):
+    return {i for it in its for i in it['src']['ids']}
+
+
+def extend_round(A, it, ids):
+    """A round that has new messages beside those of open item it: the item holds them all and is queued again."""
+    for k in ('fit', 'rules', 'untranslated', 'unscreened', 'copy', 'hold', 'tr_chars', 'proxy', 'reported', 'later'):
+        it.pop(k, None)
+    it['src']['ids'] = list(dict.fromkeys(it['src']['ids'] + ids))
+    it.update(judged(A, round_doc(A.host.talk_round(ids)), it['type'], it['kind']), state='queued', shown=None)
+    A.store.put(it)
+    A.store.ledger('extended', id=it['id'], ids=ids)
+
+
+def new_round(A, ids):
+    rnd = A.host.talk_round(ids)
     frm = next((r['from'] for r in rnd if isinstance(r.get('from'), str) and r['from'].startswith('/')), 'unknown')
-    it = make(A, 'ask', 'open', frm, doc, {'kind': 'talk', 'ids': ids})
+    return make(A, 'ask', 'open', frm, round_doc(rnd), {'kind': 'talk', 'ids': ids})
+
+
+def take_round(A, ids):
+    """One round, one item, for a parked event and the import alike."""
+    key = '+'.join(ids)
+    if key in A.store.state['talk']:      # known: a late "parked" must not reopen an item; the sweep looks (redeliver)
+        return
+    its = talk_items(A)
+    shared = next((it for it in its if set(it['src']['ids']) & set(ids)), None)
+    fresh = not set(ids) <= covered(its)
+    changed = True
+    if not fresh:
+        it, changed = shared, False
+    elif shared and shared['state'] in OPEN:
+        it = shared
+        extend_round(A, it, ids)
+    else:
+        it = new_round(A, ids)
     A.store.state['talk'][key] = it['id']
     A.store.save_state()
-    if it.get('untranslated'):      # not in the user's language: the butler gets a copy to translate, and it waits for that
-        A.copy_to_butler(it)
-    A.changed()
-    return 0
+    if changed:
+        if it.get('untranslated'):      # not in the user's language: the butler gets a copy to translate, and it waits for that
+            A.copy_to_butler(it)
+        A.changed()
+
+
+def bring_in(A):
+    """Once: the rounds parked on the desk before attention was there to hear of them."""
+    for ids in A.host.talk_rounds():
+        try:
+            if any(humandesk.on_desk(A.host.desk, i) for i in ids):
+                take_round(A, ids)
+        except Exception as e:      # one broken round must not keep the others out
+            A.log(f'round {"+".join(ids)} was not brought in ({type(e).__name__}: {e})')
+    A.store.state['talk_in'] = ts()
+
+
+def outside(A):
+    """The rounds parked now with a message that no open or answered item has."""
+    have = covered(talk_items(A))
+    return [ids for ids in A.host.talk_rounds() if not set(ids) <= have]
+
+
+def outside_line(rounds):
+    return f'outside the queue: {len(rounds)} spoken rounds: {" ".join("+".join(r) for r in rounds)}\n' if rounds else ''
+
+
+def note_outside(A):
+    """The ledger names a round that stayed outside, once."""
+    now_out = {'+'.join(ids): ids for ids in outside(A)}
+    A.outside_since = {k: A.outside_since.get(k, now()) for k in now_out}
+    for k, ids in now_out.items():
+        if k not in A.outside_said and now() - A.outside_since[k] >= OUTSIDE_AFTER:
+            A.outside_said.add(k)
+            A.store.ledger('outside', ids=ids)
 
 
 def copy_to_butler(A, it, hold=True):
@@ -296,9 +380,9 @@ def sweep(A):
             A.end(it, 'dropped', 'the round was cancelled outside attention')
             A.changed()
         elif outcome:
-            it.update(state='answered', answer={'at': ts(), 'text': None, 'via': 'hu'}, ended=ts())
+            it.update(state='answered', answer={'at': ts(), 'text': None, 'via': 'desk'}, ended=ts())
             A.store.put(it)
-            A.store.ledger('answer', id=it['id'], kind=it.get('kind'), via='hu')
+            A.store.ledger('answer', id=it['id'], kind=it.get('kind'), via='desk')
             A.changed()
         if src.get('kind') == 'mail' and it['state'] == 'queued' and not it.get('letter_read') and A.host.mail_read(src['n']):
             it.update(state='shown', shown={'at': ts(), 'via': 'mailbox'})
@@ -307,6 +391,12 @@ def sweep(A):
             A.store.put(it)
     for it in [] if A.host.stopping() else A.store.all():      # stopping: its rounds are being put away, not parked for good
         src = it.get('src') or {}
-        if src.get('kind') == 'talk' and it['state'] == 'answered' and A.host.talk_parked(src['ids']):
-            redeliver(A, it)
+        if src.get('kind') == 'talk' and it['state'] == 'answered':
+            live = A.host.talk_live(src['ids'])
+            if live and set(live) <= set(src['ids']):      # with a new message it is another round, not the answered one again
+                redeliver(A, it)
+    if A.host.up() and not A.host.stopping():      # a call can sweep before the start is over: the desk and the parked rounds are not all there
+        if 'talk_in' not in A.store.state:
+            bring_in(A)
+        note_outside(A)
     A.store.save_state()
