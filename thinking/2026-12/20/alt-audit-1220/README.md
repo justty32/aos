@@ -44,8 +44,7 @@ Files marked "see file" may still be in progress when you read this; the last co
 | [10-webchat-peer.md](10-webchat-peer.md), [-2](10-webchat-peer-2.md) | 7 | Second pass, heading by heading: webchat, peer | 1 / 2 / 10 |
 | [10-timer-wca.md](10-timer-wca.md) | 7 | Second pass: timer, wca | 0 / 5 / 7 |
 | [10-attention-butler.md](10-attention-butler.md), [-2](10-attention-butler-2.md) | 7 | Second pass: attention; butler (no spec folder: what it does that no page covers, where it reads others' private files) | 0 / 4 / 15 |
-| 09-fix-by-file*.md, 09-spec-decisions.md, 09-conflicts.md | all | Consolidation: one work list by code area, the decisions that are the owner's, where audit files disagree | see file |
 
 ## What matters most
 
-The ranked list across all files is in [top.md](top.md) (items 1-20 ranked; 21 onward in the order they arrived). The work list by code file, the owner's spec decisions, and where audit files disagree are in 09-fix-by-file*.md, 09-spec-decisions.md, 09-conflicts.md once written.
+The ranked list across all files is in [top.md](top.md) (items 1-20 ranked; 21 onward in the order they arrived). A consolidation (one work list by code area, the spec-versus-code decisions that are the owner's, where audit files disagree) was started and not written: the account's weekly limit was reached on 12-20 while it ran. Its only result: of about 110 file:line citations spot-checked across the audit files, 13 were off, so check a cited line before acting on it. Line numbers are as of 12-20; the code has moved since.
