@@ -70,6 +70,14 @@ def projection():
     bad = dict(d, **{'in': True})
     check('project counts one unknown call and no usage', value('fake', 1, 0, 0, 1), K.project, a)
     check('project skips a row with invalid usage', None, K.project, bad)
+    never = dict(row('alpha', 'fake', None, None), rc=5, sent=False)
+    old = dict(row('alpha', 'fake', None, None), rc=5)
+    dropped = dict(row('alpha', 'fake', None, None), rc=5)
+    check('project: a call never sent has nothing unknown', value('fake', 1, 0, 0, 0), K.project, never)
+    check('project: a rc 5 line without the key stays unknown', value('fake', 1, 0, 0, 1), K.project, old)
+    check('project: sent true does not clear unknown', value('fake', 1, 0, 0, 1), K.project, dict(dropped, sent=True))
+    check('project: 0 is not false', value('fake', 1, 0, 0, 1), K.project, dict(dropped, sent=0))
+    check('project: usage on a line marked not sent is still counted', value('fake', 1, 8, 9, 0), K.project, dict(b, sent=False))
     root = W / 'fixture'
     ledger = root / 'ledger'
     ledger.mkdir(parents=True)
@@ -189,8 +197,33 @@ def live():
           refusal, tokens.convert, unknown, MONEY, {'price': price})
 
 
+def unsent():
+    tokens = S.ops(SPEC / 'llm' / 'costs' / 'tokens')
+    price = {'format': 'llm.price/v1', 'value': {'currency': 'USD', 'basis': 'cash', 'models': {'fake': {'in': 3, 'out': 15}}}}
+
+    def ledger_of(caller):
+        lines = [json.loads(x) for p in sorted((W / 'r/kernel/procs/L/llm/ledger').iterdir()) for x in p.read_text(encoding='utf-8').splitlines()]
+        return [(d['rc'], d['in'], d['out'], d.get('sent', 'no key')) for d in lines if d['from'] == caller]
+
+    def reading(caller, model='fake'):
+        rows = [json.loads(x) for x in (W / 'unsent').read_text(encoding='utf-8').splitlines()]
+        got = [s for s in rows if s['series'] == json.dumps([caller, model])]
+        return {k: got[0][k] for k in ('format', 'value')}
+
+    check('a refused call is booked as never sent', [(5, None, None, False)], ledger_of, 'refused')
+    check('a refused call is a call with nothing unknown', value('fake', 1, 0, 0, 0), lambda: reading('refused')['value'])
+    check('a call dropped while it waited is booked as never sent', [(5, None, None, False)], ledger_of, 'held')
+    check('a call dropped while it waited has nothing unknown', value('fake', 1, 0, 0, 0), lambda: reading('held')['value'])
+    check('a model that cannot be started is booked as never sent', [(1, None, None, False)], ledger_of, 'gone')
+    check('a model that cannot be started has nothing unknown', value('gone', 1, 0, 0, 0), lambda: reading('gone', 'gone')['value'])
+    check('money still answers after a refused call', {'format': MONEY, 'value': {'amount': 0.0, 'currency': 'USD'}},
+          lambda: tokens.convert(reading('refused'), MONEY, {'price': price}))
+    check('a call dropped while being sent does not say it was not sent', [(5, None, None, 'no key')], ledger_of, 'dropped')
+    check('a call dropped while being sent stays unknown', value('fake', 1, 0, 0, 1), lambda: reading('dropped')['value'])
+
+
 def main(argv):
-    for step in {'fixture': (projection, day_made_again), 'live': (live,)}[argv[0]]:
+    for step in {'fixture': (projection, day_made_again), 'live': (live,), 'unsent': (unsent,)}[argv[0]]:
         step()
     return OK
 
@@ -263,4 +296,38 @@ rm -rf "$L/llm/ledger" || die remove-ledger 'Could not remove the scratch ledger
 out=$(call 10 20 2>&1) || die reset-call "$out"
 capture reset
 driver live
+
+# Never sent: refused by a limit, dropped while waiting, a model that cannot be started. Dropped while the model works on it: sent.
+echo '[{"cost": "stdin", "who": "refused", "per": "call", "max": 0, "then": "refuse"}]' > "$L/llm/limits.json"
+out=$(printf '{"history":[{"role":"user","text":"hello"}]}\n' | timeout 30s aos req "$L" llm call --model fake --from refused 2>&1); rc=$?
+[ "$rc" = 5 ] || die refused-call "want exit 5, got $rc: $out"
+rm -f "$L/llm/limits.json"
+# queued STATE FROM PID OUT: wait for that caller's call in that state, drop it, and want its caller to get 5.
+queued() {
+  local n= i rc
+  for i in $(seq 100); do
+    n=$(timeout 2s aos req "$L" llm queue 2>/dev/null | awk -F '\t' -v s="$1" -v f="$2" '$2 == s && $5 == f { print $1 }')
+    [ -n "$n" ] && break
+    sleep 0.1
+  done
+  [ -n "$n" ] || die "$2-queue" "$(cat "$4")"
+  out=$(timeout 30s aos req "$L" llm drop "$n" 2>&1) || die "$2-drop" "$out"
+  wait "$3"; rc=$?
+  [ "$rc" = 5 ] || die "$2-call" "want exit 5, got $rc: $(cat "$4")"
+}
+out=$(timeout 30s aos req "$L" llm hold 2>&1) || die hold "$out"
+printf '{"history":[{"role":"user","text":"hello"}]}\n' | timeout 30s aos req "$L" llm call --model fake --from held > "$W/held.out" 2>&1 &
+queued waiting held "$!" "$W/held.out"
+out=$(timeout 30s aos req "$L" llm go 2>&1) || die go "$out"
+printf '{"history":[{"role":"user","text":"slow 20"}]}\n' | timeout 30s aos req "$L" llm call --model fake --from dropped > "$W/dropped.out" 2>&1 &
+queued running dropped "$!" "$W/dropped.out"
+# Last: it changes the model list, so L starts again.
+printf '{"models": [{"name": "gone", "llm": ["%s"], "flags": []}]}\n' "$W/no-such-model" > "$L/llm/conf.json"
+out=$(timeout 30s aos req "$R" kernel kill L 2>&1) || die kill-L-gone "$out"
+out=$(timeout 30s aos req "$R" kernel start L 2>&1) || die start-L-gone "$out"
+ready || die ready-L-gone 'The llm kernel did not answer status.'
+out=$(printf '{"history":[{"role":"user","text":"hello"}]}\n' | timeout 30s aos req "$L" llm call --model gone --from gone 2>&1); rc=$?
+[ "$rc" = 1 ] || die gone-call "want exit 1, got $rc: $out"
+capture unsent
+driver unsent
 finish

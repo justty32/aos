@@ -209,7 +209,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
         except Bad as e:
             return P.reply(out, 2, self.fail_text(str(e)))      # "Ledger" in aos-spec/llm/kernel/tokens: a bad call is not in the ledger
         if no is not None:           # turned away before the queue: one ledger line with its rc, in in/out null
-            self.book(row, t0, None, no[0])
+            self.book(row, t0, None, no[0], sent=False)
             return 0 if no[0] is None else P.reply(out, no[0], no[1])      # None: hung up while the hooks were asked
         hist = req.get('history')
         with self.cv:                # "Call numbers" in aos-spec/llm/kernel/queue
@@ -226,15 +226,15 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             got = self.wait_turn(e, out)
             row['model'] = model = e['model']     # chosen at the head ("A preset with a list of models")
             if got == 'hup':         # "Queue" in aos-spec/llm/kernel: the caller left while it waited: out of the queue; rc null ("Ledger")
-                self.book(row, t0, None, None)
+                self.book(row, t0, None, None, sent=False)
                 return 0
             if got == 'stopping':
                 end[:] = 1, 'stopping', self.fail_text('stopping')
-                self.book(row, t0, None, 1)
+                self.book(row, t0, None, 1, sent=False)
                 return P.reply(out, 1, end[2])
             if got == 'end':         # dropped while waiting, or a limit refused it at the head (llmkline)
                 end[:] = e['end'][0], e['why'], e['end'][1]
-                self.book(row, t0, None, end[0])
+                self.book(row, t0, None, end[0], sent=False)
                 return P.reply(out, end[0], end[2])
             self.hook_tell(self.on_queue_change)
             watch = threading.Thread(target=self.watch_hup, args=(e, out), daemon=True)
@@ -259,7 +259,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                     u = json.loads(text).get('usage')
                 except (ValueError, AttributeError, RecursionError):     # too deep to read: no usage, the line still written
                     u = None
-            self.book(row, t0, u, rc)
+            self.book(row, t0, u, rc, sent=not e.get('unsent'))
             out.write(self.answer_text(text, model if rc == 0 and len(models) > 1 else None))
             return rc
         finally:
@@ -271,10 +271,11 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             self.hook_tell(self.on_queue_change)
             self.hook_tell(self.on_call_end, e, *end)
 
-    def book(self, row, t0, usage, rc):
-        """One ledger line (llmksend.ledger); the notices hear whether it could be written (the error goes on as before)."""
+    def book(self, row, t0, usage, rc, sent=True):
+        """One ledger line (llmkledger.ledger; sent False: the call never went to a model); the notices hear whether it could be written
+        (the error goes on as before)."""
         try:
-            self.ledger(row, t0, usage, rc)
+            self.ledger(row, t0, usage, rc, sent)
         except OSError:
             self.hook_tell(self.on_ledger, False)
             raise

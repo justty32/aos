@@ -2,6 +2,7 @@
 # This executable checks the ledger, "llm tokens" and the refused "llm usage" of an llm kernel, read-only; see tokens.md.
 # Every check is guarded by the probe `llm status`. The ledger ones pass when the object has no ledger yet.
 # Ledger: files are named YYYY-MM-DD (UTC); each line is JSON with t (of the file's date), from, preset, model, in, out, sec, rc.
+# A line with "sent" has it false, with in and out null.
 # llm tokens: each ledger day gives one 5-column line per (model, from) and a total line; a day with no ledger is a lone zero total;
 # no --day means today's UTC date. `llm usage` does not exist (2, English).
 # Not checked here: usage in a reply, one ledger line per call that reaches a model, appending only, the bad-lines line (see test/).
@@ -49,6 +50,8 @@ def check_ledger():
                 for key in ('in', 'out', 'rc'):
                     assert d[key] is None or is_int(d[key]), key
                 assert isinstance(d['sec'], (int, float)) and d['sec'] >= 0, d['sec']
+                if 'sent' in d:
+                    assert d['sent'] is False and d['in'] is None and d['out'] is None, d
 
 
 def day_totals(path):

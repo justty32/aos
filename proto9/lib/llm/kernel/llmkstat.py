@@ -23,6 +23,8 @@ def project(d):
     n_in, n_out = d.get('in'), d.get('out')
     if any(n is not None and (type(n) is not int or n < 0) for n in (n_in, n_out)):
         return None
+    if d.get('sent') is False and n_in is None and n_out is None:      # never sent: nothing spent, nothing unknown
+        return {'model': d['model'], 'calls': 1, 'in': 0, 'out': 0, 'unknown': 0}
     if n_in is None or n_out is None:
         return {'model': d['model'], 'calls': 1, 'in': 0, 'out': 0, 'unknown': 1}
     return {'model': d['model'], 'calls': 1, 'in': n_in, 'out': n_out, 'unknown': 0}

@@ -21,6 +21,8 @@ Whenever an `llm call` ends (answered, unanswered, or disconnected by the caller
 {"t": time, "from": the caller's name (`--from`, or `"agent"` in stdin; `-` if neither), "preset": preset name or null, "model": model name, "in": N, "out": N, "sec": seconds taken, "rc": exit code}
 ```
 
+A line of a call that L knows was never sent to a model also has `"sent": false`, and its `in` and `out` are null. A line without the key was sent, or L cannot tell.
+
 Append only; never change existing lines. Include no conversation content or keys.
 
 ## llm tokens
@@ -53,7 +55,7 @@ Print one JSON snapshot per caller and model pair, one per line, sorted by `seri
 - `series` is a string containing the JSON array of the caller name from `from` and the model name, in that order, such as `["alice", "fake"]`. Keep non-ASCII characters as characters in this array text. No two pairs share a series. Readers treat it as opaque; a measurer may parse it.
 - `at` is the time of the reading, in UTC with milliseconds (`YYYY-MM-DDTHH:MM:SS.fffZ`).
 - `epoch` is the token on the first line of `L/llm/ledger.epoch`. The second line holds the oldest day file name seen and is empty before any day file is seen.
-- `value` contains the `model` label and the counters `calls`, `unknown`, `in`, and `out`. Count every valid ledger line for the pair in `calls`. Count lines with `null` usage in `unknown`, including blocked or refused calls without usage. Sum `in` and `out` only from calls that reported usage. Drop `t`, `preset`, `rc`, and `sec`.
+- `value` contains the `model` label and the counters `calls`, `unknown`, `in`, and `out`. Count every valid ledger line for the pair in `calls`. Count lines with `null` usage in `unknown`, but not lines with `"sent": false`: those calls spent nothing. Sum `in` and `out` only from calls that reported usage. Drop `t`, `preset`, `rc`, and `sec`.
 
 Renew the epoch if its file is missing or empty, if the ledger folder is made again, if the oldest day file now present is not the recorded one, or if no day file is left after one was recorded. Also renew it when a call begins the day file recorded as the oldest anew: that file was deleted earlier the same day. When remaking the ledger folder, unlink the old epoch file before writing the new one so a failed write cannot leave a stale token. An earlier day than the recorded one means the ledger was replaced, for example by putting back a deleted file: renew the epoch then too. The check is made at each reading, and a renewal records the oldest day file then present, or nothing. If no day was recorded yet, record the first one that appears and keep the token. A restart alone keeps the token. Deleting a middle or newest day without changing the oldest day, putting back a day that is not older than the recorded one, or editing lines by hand, is not detected. Readings on the two sides of a renewal have no diff; readings after it do (see aos-spec/cost/type stat.md).
 

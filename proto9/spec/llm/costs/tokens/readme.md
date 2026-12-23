@@ -8,7 +8,7 @@ This spec defines llm token costs and conversion to money at a supplied price.
 
 ## Fields
 
-`model` is a label holding the llm kernel's model name. `calls` counts all calls. `unknown` is a counter in units of `call` for calls whose usage was not reported. `in` and `out` sum input and output tokens from calls with reported usage only.
+`model` is a label holding the llm kernel's model name. `calls` counts all calls. `unknown` is a counter in units of `call` for calls whose usage was not reported; a call known never to have been sent is only in `calls`. `in` and `out` sum input and output tokens from calls with reported usage only.
 
 There is no time field; time is `cost.time/v1`. The snapshot's `series` names the caller and the model. See `llm readings` in aos-spec/llm/kernel.
 

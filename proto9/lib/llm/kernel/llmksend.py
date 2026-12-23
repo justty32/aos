@@ -59,7 +59,8 @@ class SendMixin(LedgerMixin):
 
     def send(self, m, fl, raw, req, cancel, msgs=None, note=None):
         """-> (rc, text). note (a dict, the queue entry): 'outcome' and 'cls' are put in it for the notices (llmknmix):
-        unreachable, timeout, failed (cls too fast, HTTP <status>, other); nothing when the model's side answered."""
+        unreachable, timeout, failed (cls too fast, HTTP <status>, other); nothing when the model's side answered.
+        'unsent' is put in it when the model's program could not be started (the ledger line says so)."""
         note = {} if note is None else note
         name = m['name']
         if m['openai']:          # its English is L's own already (the key as ***): not wrapped again
@@ -79,8 +80,8 @@ class SendMixin(LedgerMixin):
         else:
             rc, text = L.run_capture(words[0], words[1:], raw, timeout=m['timeout'], cancel=cancel, env=env,
                                       procs=self.children, nostart=ns)
-        if 'why' in ns:
-            note['outcome'] = 'unreachable'
+        if 'why' in ns:      # nothing was started (CannotCall, run_capture's nostart): the model never got the call
+            note['outcome'], note['unsent'] = 'unreachable', True
             return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], name)})')
         if cancel.is_set():
             return 1, ''

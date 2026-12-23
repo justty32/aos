@@ -9,13 +9,15 @@ from llmkbase import utc_day
 
 class LedgerMixin:
     # ----- the ledger (aos-spec/llm/kernel/tokens) -----
-    def ledger(self, row, t0, usage, rc):
+    def ledger(self, row, t0, usage, rc, sent=True):
         ok = isinstance(usage, dict) and all(isinstance(usage.get(k), int) and not isinstance(usage.get(k), bool)
                                              and usage[k] >= 0 for k in ('in', 'out'))
         now = time.time()
         d = {'t': utc_iso(now), 'from': row['from'], 'preset': row['preset'],
              'model': row['model'], 'in': usage['in'] if ok else None, 'out': usage['out'] if ok else None,
              'sec': round(now - t0, 3), 'rc': rc}
+        if not sent:
+            d['sent'] = False      # never sent to a model: nothing was spent (no key: sent, or a line that does not say)
         ld = os.path.join(self.dir, 'ledger')
         with self.ledger_lock:
             fresh = not os.path.isdir(ld)
