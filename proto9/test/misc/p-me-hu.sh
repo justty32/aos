@@ -148,4 +148,34 @@ chk D5-retried-cancel '^0 0$' "$rc $(ls "$DESK/pending" | wc -l)"
 h agent ctl resume >/dev/null; chk D5-retried-gone 'cancelled' "$(listen "$B")"
 clean
 
+# D6: a finished round cannot be answered again
+park d6; me answer "$U" 42 >/dev/null; chk D6-delivered '^42$' "$(listen "$M")"
+out=$(me answer "$U" 43); rc=$?
+chk D6-rc '^1$' "$rc"
+chk D6-says 'cannot be answered again.*letter' "$out"
+chk D6-kept '^answered 42$' "$(st "$U")"
+
+# D7: no silent exits; many writers of user-state
+for w in "answer m9 x" "cancel m9"; do
+  out=$(timeout 30 "$H/lib/llm/hu" -x "$BP" $w </dev/null 2>&1); rc=$?
+  chk "D7-${w%% *}-says" '^1 .+' "$rc $out"
+done
+mkdir -p "$W/us"
+out=$(timeout 60 python3 -I - "$H/lib/llm" "$W/us" 2>&1 <<'PY'
+import os, sys
+sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+import userstate
+root, kids = sys.argv[2], []
+for n in range(8):
+    pid = os.fork()
+    if not pid:
+        for i in range(100):
+            userstate.write(root, 'afk', f'w{n} {i}')
+            assert userstate.read(root)['since'], 'the file was read broken'
+        os._exit(0)
+    kids.append(pid)
+print('bad', sum(1 for p in kids if os.waitpid(p, 0)[1]))
+PY
+)
+chk D7-userstate '^bad 0$' "$out"
 finish

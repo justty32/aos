@@ -7,6 +7,7 @@
 import json
 import os
 import sys
+import threading
 import time
 
 FILE = 'user-state.json'
@@ -31,7 +32,8 @@ def write(root, state, note='', by='user'):
     d = {'state': ALIAS.get(state, state), 'since': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
          'note': ' '.join(str(note).split()), 'by': by or 'user'}
     p = os.path.join(root, FILE)
-    tmp = os.path.join(root, 'agent', '.' + FILE + '.tmp') if os.path.isdir(os.path.join(root, 'agent')) else p + '.tmp'
+    own = f'.{os.getpid()}.{threading.get_ident()}.tmp'      # of this write alone: several may write at once
+    tmp = os.path.join(root, 'agent', '.' + FILE + own) if os.path.isdir(os.path.join(root, 'agent')) else p + own
     with open(tmp, 'w', encoding='utf-8') as fh:
         fh.write(json.dumps(d, ensure_ascii=False) + '\n')
     os.replace(tmp, p)
