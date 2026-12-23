@@ -12,7 +12,7 @@ Files: `fit.sh` (harness fit), `fit-test.sh` (harness fit-test), `fitlib.sh` (sh
 | fit-test | fit-test.sh, fitlib.sh | `test/decl/checker/decl-check <object> --spec <proto9/spec/Y> --test`: one cell per unique `tests-*.tsv` pair, run in turn; even optional failures fail the cell. |
 
 After the batch, `fit` reruns a failed cell alone if it should fit and reports a `timeout`, or if it should not fit and has at least one `fail` line and every `fail` line reports a timeout.
-The rerun decides the verdict: PASS with an indented `slow:` line and inclusion in the `SLOW fit:` count, or FAIL with both reports.
+A cell is rerun once, never twice. The rerun decides the verdict: PASS with an indented `slow:` line and inclusion in the `SLOW fit:` count, or FAIL with both reports.
 The load shown is the 1-minute load average when the reruns start.
 
 `TIME` and `SLOW` lines are not PASS/FAIL lines. `fit-test` prints `TIME cell <spec> <object> <s>` after each cell and includes boot+build timing in its final `TIME` line.

@@ -9,4 +9,5 @@
 | [aos-direction-1223](aos-direction-1223.md) | aos 的方向（他通話口述，Duet 整理）：agent 和使用者包成普通函數、成本能管也能量，再往上是「從一個萬能 agent 長成一棵樹」的開發方式和 aos-C；先做一整套樣板；標「？」的字還沒跟他對。 |
 | [direction-1223](direction-1223/README.md) | direction-1223：正規調查他 12-23 通話講的 aos 方向（agent 當函數、成本能管能量、從一個節點長成一棵樹）；fable、astra、argon 三方想完：先做 CSV 小試驗，再整理出樣板，最後做吃文字生程式的 agent 網路；七題等他裁，看「給他看」。 |
 | [tree-tidy-1223](tree-tidy-1223/README.md) | tree-tidy-1223：規劃好了怎麼讓整理活樹變簡單：兩支小程式（查誰寫著舊路徑、一行把 proc 真搬到別的 kernel），加樹裡三條固定連結；還沒施工，等他定要不要開工、連結放哪、何時換。 |
-| [leftovers-1223](leftovers-1223/README.md) | leftovers-1223：昨天（12-22）留下的：成本兩個小錯修好（錢的 basis 只收 api、型別檢查照規範給每支程式 5 秒），其餘整理成六題等他裁，看「給他看」。 |
+| [leftovers-1223](leftovers-1223/README.md) | leftovers-1223：昨天（12-22）留下的：成本兩個小錯修好（錢的 basis 只收 api、型別檢查照規範給每支程式 5 秒），其餘整理成六題，他裁「六題都甲」。 |
+| [rulings-1223](rulings-1223/README.md) | rulings-1223：把他 12-23「六題都甲」落實到規範、程式與測試（第 2 題看門狗歸 code-tails-1223）。 |
