@@ -22,12 +22,12 @@
 - 換完告訴他：`hu` 併進 `me`（`~/.zshrc` 第 132 行）、大家重開畫面。Windows 不跟著換。
 
 ### 他現在在做的事
-- 14:05：「aos-C這塊，我們直接上手實操。」；「然後我就要用navbot這塊來印證我的aos-C想法，需要你密切關注」。**我的工作：密切看著 navbot／main**（`aos req <main> eca peek status`；監看腳本 `~/aos/scratch/alt-1223/watch-navbot.sh`，Monitor 每 30 分鐘要續），aos 出毛病馬上處理並跟他說，他講的 aos-C 想法逐字記。**不替 main 定任務、不插手、不猜 aos-C 該長怎樣**。今天下午 main 一直閒著，他還沒對它下話。
+- 14:05：「aos-C這塊，我們直接上手實操。」；「然後我就要用navbot這塊來印證我的aos-C想法，需要你密切關注」。**我的工作：密切看著 navbot／main**（監看腳本 `~/aos/scratch/alt-1223/watch-navbot.sh`，Monitor 每 30 分鐘要續），aos 出毛病馬上處理並跟他說，他講的 aos-C 想法逐字記。**不替 main 定任務、不插手、不猜 aos-C 該長怎樣**。今天下午 main 一直閒著，他還沒對它下話。
 - 中午那句仍有效：「aos-C和那個不量化比對，現在的東西都是他媽的垃圾，通通停掉」。舊 aos-C 設計、compare-noq、tree-text 不派、不套；`thinking/2026-12/23/aos-c1-1223/` 沒交的檔留著、不 commit。
 - 15:40：「現有的成本、上限那些東西，我都還沒仔細看過，我必須多想想」。**成本、上限、llm 帳、attention 的上限都先不做也不規劃**：上限表（duet 第 5 版稿）、llm-unsent 那條、attention_limit 的後續都扣著，等他看過。他要看時整理一頁給他。
 
 ### navbot 現況
-- `~/repo/navbot`：`NavBot-EG01`（原作者的，只讀）、`NavBot-EG01-C-Firmware`（他的）、外層本機 git 放規矩（d218227）。沒替 main 寫任務。規矩預設：C repo 可 commit、push 要他開口；燒錄與動伺服馬達要他開口。
+- `~/repo/navbot`：`NavBot-EG01`（原作者的，只讀）、`NavBot-EG01-C-Firmware`（他的）、外層本機 git 放規矩（d218227）。沒替 main 寫任務。
 - 活樹 `~/aos/run/root/kernel/procs/navbot`（kernel）底下 `main`（eca，opus 5.6，`~/.claude-alt`，他選「乙 先共用」）。整個 kernel 用 `navbot/kernel/ns.json` 關著：`rest: hidden`、`ps: own`、`mem 2G`、`cpu 2`；唯讀清單含我的信箱三條。退回用 `~/aos/scratch/alt-1223/navbot-ns-caps-only.json`。
 - main 的畫面我 15:03 替他開了（他說「好，先幫我開起來」）；換版前從外面接要 `tmux -S <main>/ns/tmp/tmux-1000/aos-eca-e2f3e0d82f attach`（離開 `Ctrl-b d`）。`aos req ~/aos/mnt/navbot/main agent ask "…"` 可用。
 - main 碰不到自己的 kernel（要它長出別的 agent 得另開權限）、看不到 `~/repo/aos`（要它讀我們的 `wf/` 得開唯讀）、`~/.ssh` 看不到（不能 push）：他提了再處理。
@@ -46,12 +46,13 @@
 ### 其他狀態
 - 重活閘門 `~/aos/scratch/alt-1223/heavy`：他 16:27 要我放寬到四個（負載上限 7）。明天視情況調回。
 - qwen4：同事那台 8080 連上就斷，等同事。CSV 試驗有一題等他自己跑 `./csv-decider show`。`guanyu/firmware` 那隻等他按信任。
-- 15:48～15:56 `guanyu` 底下幾隻的畫面被關過又開（ops、model-entry-se、smr、smr_ht）：eca-kernel 紀錄只有正常開畫面，不是我們的線；已跟他說。
+- 15:48～16:12 `guanyu` 底下幾隻的畫面關掉：他說「是我關的」，不用查。
 - 進度檔要用 `commit-request submit --ops-file`（`progress_set`），不能 `--files`。
 
 ### 收工時的狀態
 - 四條線都交了，沒有子 agent 在跑。候選＝`main` 的 5a07813d9 之後這筆交接（收工時已推）。安裝仍是 1b5ec4bac。
-- eca-attach-build-1223：甲段 7c68e7615、乙段 5a07813d9。真的 haiku 試過（關著、關著又斷網、沒關：接得上、`Ctrl-] d` 離得開；中文、貼 1500 行、改大小）。惡意審查找到一個嚴重的（盒子裡能讓 `Ctrl-] d` 失效），修了、有新測試，**修完沒再審一次**。它自己定的：每隻 eca 都轉接；新請求叫 `eca tty`、`eca quota`；有 `ns/list.json` 就算關著；**`aos call` 的意思就地改了，縮小了他 12-18 的裁定**（「answers both ways」只在 X 自己有程式又收請求時才算錯）：已跟他說。已知：`aos-eca-usage` 在寬畫面（輸入列旁有蝸牛）會拒絕；呼叫端被 `kill -9` 終端機會留在 raw。
+- eca-attach-build-1223：甲段 7c68e7615、乙段 5a07813d9。真的 haiku 試過三種（關著、關著又斷網、沒關）。惡意審查找到一個嚴重的（盒子裡能讓 `Ctrl-] d` 失效），修了、有新測試，**修完沒再審一次**。它自己定的：每隻 eca 都轉接；新請求叫 `eca tty`、`eca quota`；有 `ns/list.json` 就算關著；**`aos call` 的意思就地改了，縮小了他 12-18 的裁定**（「answers both ways」只在 X 自己有程式又收請求時才算錯）：已跟他說。已知：`aos-eca-usage` 在寬畫面（輸入列旁有蝸牛）會拒絕；呼叫端被 `kill -9` 終端機會留在 raw。
 - small-model-merge-1223：8 個補丁 18a8c82c0、67796be6a、4774dbfec、ec9a1aa3c、b8dbd2521、fa148e046、77429ca6a、48c5ea1e2，紀錄 a997adeba。跟成本沾邊、留給他看的：`openai-step` 同一步第二次呼叫失敗時第一次的用量沒記帳；它自帶預設（一答 400 token、一輪 14 次工具）；補丁 3 每個目標可能多一次模型呼叫。
-- 全套沒在這台跑。已寄 duet：在收工的 `main` 上跑全套，特別看 eca-relay、ns-box、stub-view、ns-sock、base-fixes、fit（那張長的交叉表這邊沒跑完）、fit-test、misc 的 eca／eca-kept／eca-stay2／p-goal／p-fork／p-mail-words／p-attention／p-me／p-meweb／p-human／p-srv-self／p-orphan／p-top／p-p9ft-sock、aos-refs、aos-mv、aos-srv、mail、mail-pointer、llm-help。
-- push：aos、aos-comp-wsl 收工時推了；aos-private 沒有新東西。
+- 全套沒在這台跑。已寄 duet（#617，16:40）：在 c0691562f 上跑全套、對照中午那次，另冷讀一遍轉接（惡意角度），明早 8 點前回；要特別看的測試清單在那封信與 state.md。信裡寫明今晚不碰成本與上限。
+- push：aos（到 c0691562f 之後的收尾筆）、aos-comp-wsl 都推了；aos-private 沒有新東西。repo-check 零問題；end-check 只剩 aos-c1-1223 那個不交的夾。
+- 他 16:45 說「按照wf/規矩整理收尾，然後我要compact」：compact 後他多半就下班；不用再做事，等明早。
