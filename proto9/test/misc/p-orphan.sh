@@ -11,6 +11,7 @@ LRP=$K1/kernel/procs/lr
 SH1=$K1/kernel/procs/sh1
 LRPID= KID= LRPID2= KID2= SHPID= SHKID=
 identity_roots=()
+HOLDPID=
 K3=$R/kernel/procs/k3
 K4=$K3/kernel/procs/k4
 LR4=$K4/kernel/procs/lr4
@@ -55,8 +56,17 @@ cleanup_root() {
   done
 }
 
+stop_holder() {
+  if [[ -n $HOLDPID ]]; then
+    kill "$HOLDPID" 2>/dev/null
+    wait "$HOLDPID" 2>/dev/null
+    HOLDPID=
+  fi
+}
+
 cleanup() {
   local root
+  stop_holder
   for root in "${identity_roots[@]}"; do cleanup_root "$root"; done
   cleanup_root "$LRP" "$LRPID" "$KID" "$LRPID2" "$KID2"
   cleanup_root "$SH1" "$SHPID" "$SHKID"
@@ -241,7 +251,60 @@ with socket.socket(socket.AF_UNIX) as s:
 PY
 chmod +x "$W/socket-proc" >"$W/setup" 2>&1 || bad_setup socket-target
 
-start_identity_proc() {   # start_identity_proc LABEL: sets label (printed) and trial (the proc id)
+# The same, but busy: a listen queue of one that is never accepted from.
+cat >"$W/busy-proc" <<'PY'
+#!/usr/bin/env python3
+# Listen on the proc root without ever accepting and record each launch.
+import os
+import signal
+import socket
+
+os.chdir(os.environ['AOS_PROC_SELF'])
+with open('launches', 'a', encoding='utf-8') as log:
+    print(os.getpid(), file=log)
+with socket.socket(socket.AF_UNIX) as s:
+    s.bind('.sock')
+    s.listen(0)
+    while True:
+        signal.pause()
+PY
+chmod +x "$W/busy-proc" >"$W/setup" 2>&1 || bad_setup busy-target
+
+# Fill that queue and hold the connections: print "full" once a connect gives EAGAIN.
+cat >"$W/fill-queue" <<'PY'
+import errno
+import os
+import socket
+import sys
+import time
+
+os.chdir(sys.argv[1])      # the whole path is over 107 bytes
+held, end = [], time.monotonic() + 4
+while len(held) < 16 and time.monotonic() < end:
+    c = socket.socket(socket.AF_UNIX)
+    c.setblocking(False)
+    try:
+        c.connect('.sock')
+        held.append(c)
+    except ConnectionRefusedError:      # bound, not listening yet
+        c.close()
+        time.sleep(0.05)
+    except OSError as e:
+        if e.errno != errno.EAGAIN:
+            sys.exit(f'connect: {e}')
+        print('full', flush=True)
+        time.sleep(120)
+        sys.exit(0)
+sys.exit(f'no EAGAIN after {len(held)} connections')
+PY
+
+fill_queue() {   # fill_queue DIR: leaves HOLDPID holding the queue of DIR/.sock full
+  python3 -I "$W/fill-queue" "$1" >"$W/setup" 2>&1 &
+  HOLDPID=$!
+  wait_for grep -Fxq full "$W/setup" || bad_setup "$label-queue-not-full"
+}
+
+start_identity_proc() {   # start_identity_proc LABEL [TARGET]: sets label (printed) and trial (the proc id)
   label=$1
   # Pad the id to its 64-character limit: .sock then passes AF_UNIX's 107 bytes at any work path, which a raw connect cannot reach.
   printf -v trial '%-64s' "$label"; trial=${trial// /_}
@@ -249,7 +312,7 @@ start_identity_proc() {   # start_identity_proc LABEL: sets label (printed) and 
   echo "$P/.sock is not over 107 bytes" >"$W/setup"
   (( $(printf %s "$P/.sock" | wc -c) > 107 )) || bad_setup "$label-path-length"
   identity_roots+=("$P")
-  aos req "$K1" kernel exec --name "$trial" "$W/socket-proc" >"$W/setup" 2>&1 || bad_setup "exec-$label"
+  aos req "$K1" kernel exec --name "$trial" "${2:-$W/socket-proc}" >"$W/setup" 2>&1 || bad_setup "exec-$label"
   wait_for test -S "$P/.sock" || bad_setup "$label-socket"
   old_pid=$(row_field "$K1" "$trial" pid 2>"$W/setup") && on_root "$old_pid" "$P" || bad_setup "$label-pid"
 }
@@ -300,8 +363,13 @@ sys.exit(row.get("pid") is not None)
 ' "$K1/kernel/registry.json" "$trial"
 }
 
-for case_name in fake-boot-id reused-pid sock-only; do
-  start_identity_proc "$case_name"
+for case_name in fake-boot-id reused-pid sock-only sock-busy; do
+  if [[ $case_name = sock-busy ]]; then
+    start_identity_proc "$case_name" "$W/busy-proc"
+    fill_queue "$P"
+  else
+    start_identity_proc "$case_name"
+  fi
   cut_k1
   change_identity || bad_setup "$label-registry"
   start_k1
@@ -318,7 +386,7 @@ for case_name in fake-boot-id reused-pid sock-only; do
     aos req "$K1" kernel exec --stopped --name boot-save "$W/quick" >"$W/setup" 2>&1 || bad_setup boot-save
     registry_pid_dropped || { match=1; detail="$detail; saved PID was retained"; }
     aos req "$K1" kernel rm --kill boot-save >"$W/setup" 2>&1 || bad_setup rm-boot-save
-  elif [[ $label = sock-only ]]; then
+  elif [[ $label = sock-only || $label = sock-busy ]]; then
     for verb in kill 'rm --kill'; do
       read -r -a args <<<"$verb"
       out=$(timeout 10 aos req "$K1" kernel "${args[@]}" "$trial"); rc=$?
@@ -330,6 +398,7 @@ for case_name in fake-boot-id reused-pid sock-only; do
   [[ -n $before && $after = "$before" && -S $P/.sock ]] && on_root "$old_pid" "$P" || match=1
   [[ $(cat "$P/launches" 2>/dev/null) = "$old_pid" ]] || match=1
   chk "$label" "$match" "$detail; row after=$after; log=$(tail -n 6 "$K1/log.txt")"
+  stop_holder
   remove_identity_proc
 done
 

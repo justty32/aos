@@ -102,26 +102,29 @@ class Adopted:
 
 
 def sock_answers(path, timeout=1.0):
-    """Something accepts a connection on the unix socket path (a .sock left by a dead proc refuses it)."""
+    """May something be listening on the unix socket path? False only for "no such file" and "connection refused" (a .sock
+    left by a dead proc refuses). Any other error or a timeout is True: busy (a full listen queue), or we cannot tell."""
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(timeout)
     try:
         unix_addr(path, s.connect)     # a path over 107 bytes too: a raw connect fails on it, and a live proc would look dead
         return True
-    except OSError:
+    except (FileNotFoundError, ConnectionRefusedError):
         return False
+    except OSError:
+        return True
     finally:
         s.close()
 
 
 def still_there(proc, pid, env_name, start=None):
     """-> None when nothing of an earlier run is alive on the root proc; else a short English description of what is:
-    the pid kept in the registry (alive, matching start time if given, its env says this root), or proc/.sock taking connections."""
+    the pid kept in the registry (alive, matching start time if given, its env says this root), or proc/.sock that may have a listener (sock_answers)."""
     if pid_on(pid, proc, env_name, start):
         return f'pid {pid} is alive with {env_name}={proc}'
     sp = os.path.join(proc, '.sock')
     if os.path.exists(sp) and sock_answers(sp):
-        return f'{sp} takes connections'
+        return f'{sp} may have a listener'
     return None
 
 
@@ -139,7 +142,7 @@ NOT_OURS = ('wl-copy', 'xclip', 'xsel')
 
 def alive_under(proc, pid, env_name, start=None):
     """-> None when nothing is alive on the root proc or under it; else a short English description of
-    one that is: still_there (the pid kept in the registry, proc/.sock taking connections), or any process of ours
+    one that is: still_there (the pid kept in the registry, proc/.sock maybe listened on), or any process of ours
     procs_under finds -- a proc that did not end cleanly, one a kernel at proc started (still alive after that kernel
     was cut off), their tools, an eca's CLI in a screen left behind. Only /proc entries we may read are looked at;
     zombies do not count."""
