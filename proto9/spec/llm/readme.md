@@ -29,5 +29,6 @@ Many callers use models from different vendors. This spec provides one interface
 | Subdomain | [costs/](costs/readme.md) | Token costs and per-model prices for conversion to money |
 | Subdomain | [kernel/](kernel/readme.md) | llm kernel: schedules calls before model endpoints; a separate spec |
 | Implementation | [impl.md](impl.md) | Not required by the spec: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, and `human-llm` with its desk |
+| Implementation | [weak-model.md](weak-model.md) | Not required by the spec: the llm for a model too weak to run an agent by itself |
 
 Runnable files: `costs/tokens/.convert` and `costs/tokens/decl/check-tokens`.

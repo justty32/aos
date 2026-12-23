@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+# An llm (aos-spec/llm/main) that leads a weak model through a round one small step at a time (aos-spec/llm/weak-model.md):
+# stdin {"system", "history", "tools"} -> stdout {"text"} or one call. Code decides what may come next (stepguide.py) and does what needs no
+# model; the model fills in one JSON object held to a schema (oaistep.py). The upstream must keep to a JSON schema in "response_format"
+# (llama.cpp's server, vLLM and OpenAI do). The flags, the key and the errors are openai-text's (oaicli).
+import os, sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+    _L = os.path.dirname(_L)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aos_path  # noqa: E402,F401
+import oaistep  # noqa: E402
+
+oaistep.main(os.path.basename(os.path.realpath(__file__)))      # its name is this file's

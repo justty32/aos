@@ -2,7 +2,7 @@
 # Hold the agent (its own hold, apart from ctl pause: the round waits at the same two points), ask its llm for a summary,
 # history summarize, let go. Before the model call it waits at most min(the llm limit, COMPACT_WAIT) s ("Time limit before the model
 # call"); a request from inside the agent's own running round (the peer's pid, aos_serve.peer_pid) is refused at once; status says the phase.
-# An eca on eca-llm --fresh or an agent on a direct llm (llm/openai-text, openai-image, openai-image-gen) with --fresh: exit 0,
+# An eca on eca-llm --fresh or an agent on a direct llm (llm/openai-text, openai-image, openai-image-gen, the one for a weak model) with --fresh: exit 0,
 # nothing to compact (before all else). An eca carrying claude (agentclaude.claude_on) on Claude Code whose compact item is not
 # taken off: the CLI compacts its own (no -k). Which way is fixed once, at the call's entry, from the llm line as run then:
 # eca-llm is told by --cli-compact.
@@ -47,7 +47,7 @@ def parent_pid(pid):
     return None
 
 
-DIRECT = ('openai-text', 'openai-image', 'openai-image-gen')     # the direct llms (aos-spec/llm/impl.md), by file name
+DIRECT = ('openai-text', 'openai-image', 'openai-image-gen', 'openai-step')     # the direct llms (aos-spec/llm/impl.md), by file name
 
 
 def fresh_direct(argv):

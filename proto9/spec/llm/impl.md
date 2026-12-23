@@ -38,12 +38,13 @@ All three are programs that call endpoints in the OpenAI API format. `openai` in
 
 - Without either key flag, no key is sent. If the file is unreadable or open to others, or the variable is not set: exit code 2, without printing the key.
 - In everything printed, replace strings equal to the key with `***`.
+- The llm for a weak model ([weak-model.md](weak-model.md)) takes the same flags except the last two.
 - Connecting may take at most 10 seconds, counted separately from `--timeout` (waiting for the answer).
 - When the upstream reports "too fast": print its wait time if it gives one; otherwise, do not guess.
 
 ## help
 
-Every program here answers `help` per "help" in main, before it checks any flag or reads stdin: the direct programs without `--url` or `--model`, `fake-llm`, `human-llm`, `eca-llm` (`eca-llm claude help`) and `webchat-llm` (`webchat-llm <W> help`). The list is that program's flags; the shared code is `llm/llmhelp.py`.
+Every program here answers `help` per "help" in main, before it checks any flag or reads stdin: the direct programs and the one for a weak model without `--url` or `--model`, `fake-llm`, `human-llm`, `eca-llm` (`eca-llm claude help`) and `webchat-llm` (`webchat-llm <W> help`). The list is that program's flags; the shared code is `llm/llmhelp.py`.
 
 ## argv: which model
 

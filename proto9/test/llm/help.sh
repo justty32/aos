@@ -23,7 +23,7 @@ chk() {   # chk NAME CMD...: run CMD with stdin per $IN; exit 0, stdout non-empt
 
 L=$H/lib
 # program: how it is called with help; some need their own first word
-for spec in "llm/fake-llm" "llm/human-llm" "llm/openai-text" "llm/openai-image" "llm/openai-image-gen" "agent/eca/eca-llm claude" "agent/wca/webchat-llm W"; do
+for spec in "llm/fake-llm" "llm/human-llm" "llm/openai-text" "llm/openai-image" "llm/openai-step" "llm/openai-image-gen" "agent/eca/eca-llm claude" "agent/wca/webchat-llm W"; do
   prog=${spec%% *}; pre=${spec#"$prog"}; pre=${pre# }
   n=$(basename "$prog")
   for IN in null closed; do chk "$n-help-stdin-$IN" "$L/$prog" $pre help; done
