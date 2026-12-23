@@ -22,7 +22,7 @@
 | [fixed-addr-1223](fixed-addr-1223/README.md) | fixed-addr-1223：正規調查「用固定的掛載或軟連結給東西一個固定位址」有沒有搞頭；三方一致：有，但只到很多人都要找的那幾樣服務，用連結就夠，不用掛載；五題等他裁，看「給他看」。 |
 | [tree-links-1223](tree-links-1223/README.md) | tree-links-1223：樹裡三條固定連結（`kernel/srv/{eca-kernel,api-proxy,api-local}`）的工具、測試、規範與照做清單都做好了，以後搬這幾個服務只改連結；活樹還沒動，由窗口照清單做。 |
 | [watch-agents-1223](watch-agents-1223/README.md) | watch-agents-1223：看門狗可以只寄信、不重起了（政策檔寫 `"restart": "never"`），給 ops、comp-wsl、alt 這種幹活的 agent 用；政策檔草稿好了，等下次換版後由 alt 放上去。 |
-| [srv-self-1223](srv-self-1223/README.md) | srv-self-1223：讓服務起來時自己掛門牌（`kernel/srv/<角色>`）、停了收走，由它的 kernel 代辦，kill -9 也收得掉。 |
+| [srv-self-1223](srv-self-1223/README.md) | srv-self-1223：服務起來時自己掛門牌（`kernel/srv/<角色>`）、停了收走，由它的 kernel 代辦，kill -9 也收得掉；做完了，活樹等換版後照 runbook 給三個角色。 |
 | [me-fix-1223](me-fix-1223/README.md) | me-fix-1223：me 和 hu 查出來的七個錯都重現過、都修好了；最要緊的是 me answer、me drop 沒送到卻說成功。合不合併沒動，等他裁。 |
 | [me-merge-1223](me-merge-1223/README.md) | me-merge-1223：hu 併進 me 做完了，只打 me 一個指令，hu 已拿掉；加了 me mode，擱在佇列外的當面問會補進來並報數。換版後生效。 |
 | [unfix-1223](unfix-1223/README.md) | unfix-1223：正規調查「為什麼每次都訂死」：三方一致，aos 給機制和一個能用的預設，怎麼選留給用的人；問他之前先分四類，能不訂死的不問；沒有非他裁不可的題，一題可勾可不勾，看「給他看」。 |

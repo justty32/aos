@@ -47,7 +47,7 @@ mv "$S" "$W/srv.away"
 export AOS_SRV=$OTHER
 chk other-set '^set ' "$(SR set api-local "$N/api-local")"
 eq other-text "$(text llms/kernel/procs/api-local "$OTHER")" "$(readlink "$R/$OTHER/api-local")"
-eq other-check "ok	api-local	$N/api-local" "$(SR check)"
+eq other-check "ok	api-local	$N/api-local	by hand" "$(SR check)"
 eq other-default-untouched gone "$([ -e "$S" ] && echo there || echo gone)"
 move other "$N/api-local" "$P/api-local"
 eq other-repointed "$(text api-local "$OTHER")" "$(readlink "$R/$OTHER/api-local")"

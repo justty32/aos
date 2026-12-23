@@ -10,6 +10,7 @@ The spec is at [spec/agent/eca/kernel/](../../spec/agent/eca/kernel/readme.md) (
 
 ```sh
 aos req ~/aos/run/root kernel exec --name eca-kernel "$AOS_HOME/src/eca-kernel"
+aos req ~/aos/run/root kernel srv eca-kernel eca-kernel      # give it the role, once
 K=~/aos/run/root/kernel/procs/eca-kernel
 cat > $K/eca-kernel/limits.json <<'EOF'
 [{"cost": "running", "cli": "claude", "who": "all", "per": "now", "max": 5, "then": "wait"},
@@ -17,6 +18,8 @@ cat > $K/eca-kernel/limits.json <<'EOF'
 EOF
 aos req $K eca-kernel queue      # Example first line: running 0 waiting 0; claude 0/5; mem -; cpu -
 ```
+
+With the role, the link `kernel/srv/eca-kernel` of the root is there while it runs ([spec/proc/kernel/srv](../../spec/proc/kernel/srv.md)).
 
 To have an eca counted, put K in its llm line (no environment variable or root kernel restart needed):
 

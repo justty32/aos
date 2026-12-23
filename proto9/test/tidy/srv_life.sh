@@ -2,9 +2,9 @@
 out=$(aos-shutdown "$R" 2>&1) || die shutdown "$out"
 out=$(aos-boot "$R" 2>&1) || die boot-again "$out"
 for r in eca-kernel api-proxy api-local; do up "$S/$r"; done
-t boot-check 0 "ok	api-local	$N/api-local
-ok	api-proxy	$N/api-proxy
-ok	eca-kernel	$N/eca-kernel" '' "$TOOL" --root "$R" check
+t boot-check 0 "ok	api-local	$N/api-local	by hand
+ok	api-proxy	$N/api-proxy	by hand
+ok	eca-kernel	$N/eca-kernel	by hand" '' "$TOOL" --root "$R" check
 for sp in kernel portable; do
   out=$(timeout 120 "$DECL_CHECK" "$R" --spec "$H/spec/proc/$sp" 2>&1); rc=$?
   eq "decl-$sp-exit" 0 "$rc"

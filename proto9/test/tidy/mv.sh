@@ -11,6 +11,10 @@ chk() {   # chk NAME WANT-REGEX GOT
   if printf '%s\n' "$3" | grep -Eq -- "$2"; then pass=$((pass+1)); echo "PASS $1"
   else fail=$((fail+1)); echo "FAIL $1"; printf '  want /%s/\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'; fi
 }
+eq() {   # eq NAME WANT GOT
+  if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "PASS $1"
+  else fail=$((fail+1)); echo "FAIL $1"; printf '  want: %s\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'; fi
+}
 A() { timeout 90 aos req "$@" 2>&1; }
 M() { timeout 300 "$MV" --outside "$W/outside" "$@" 2>&1; }
 up() { local i; for i in $(seq 150); do A "$1" state >/dev/null && return 0; sleep 0.1; done; die up "$1 does not answer"; }
@@ -43,4 +47,5 @@ new_agent "$R" s
 . "$HERE/mv_cuts.sh"
 . "$HERE/mv_more.sh"
 . "$HERE/mv_args.sh"
+. "$HERE/mv_role.sh"
 finish

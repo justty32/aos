@@ -277,6 +277,26 @@ def check_target(c, bad):
         bad.append(('the new kernel is at or under OLD', 'pick a kernel outside it'))
 
 
+def check_role(c, e, bad):
+    """A role (`kernel srv`) goes with the proc: the new kernel must know the call."""
+    if not e.get('srv'):
+        return
+    rc, text = req(c.kn, 'kernel', 'help', timeout=20)
+    if rc or not re.search(r'(?m)^srv <id> <role>\t', text):
+        bad.append((f'{c.a} has the role {e["srv"]} and the kernel {c.kn} has no "kernel srv" call',
+                    'start that kernel again on this version, or take the role away first'))
+
+
+def role_links(c):
+    """-> the links a kernel itself puts up for the roles at or under OLD: not to be repointed by hand."""
+    roles = [c.entry.get('srv')] + [e.get('srv') for _, e in entries_under(c.old)]
+    if not any(roles):
+        return set()
+    srv = __import__('aos_srv')
+    folder = os.path.realpath(os.path.join(srv.top_of(c.ko), srv.place()))
+    return {os.path.join(folder, r) for r in roles if r}
+
+
 def check_all(c):
     """-> (stage, [(why, what to do)]). Fills c.entry and c.env for the stages that have them."""
     bad = []
@@ -306,4 +326,5 @@ def check_all(c):
     check_running(c, e, bad)
     check_queues(c, e, bad)
     check_places(c, e, c.env, bad)
+    check_role(c, e, bad)
     return stage, bad

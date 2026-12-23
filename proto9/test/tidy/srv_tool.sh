@@ -12,9 +12,9 @@ eq text-local "$TL" "$(readlink "$S/api-local")"
 t ls 0 "api-local	$TL	$N/api-local
 api-proxy	$TA	$N/api-proxy
 eca-kernel	$TE	$N/eca-kernel" '' "$TOOL" --root "$R" ls
-t check-all 0 "ok	api-local	$N/api-local
-ok	api-proxy	$N/api-proxy
-ok	eca-kernel	$N/eca-kernel" '' "$TOOL" --root "$R" check
+t check-all 0 "ok	api-local	$N/api-local	by hand
+ok	api-proxy	$N/api-proxy	by hand
+ok	eca-kernel	$N/eca-kernel	by hand" '' "$TOOL" --root "$R" check
 t set-same 0 "$S/eca-kernel is already -> $TE; nothing changed" '' "$TOOL" --root "$R" set eca-kernel "$N/eca-kernel"
 
 snap() { find -H "$S" -printf '%P %y %l\n' | sort; }
@@ -46,7 +46,7 @@ refused proc-leak 'leads out of' "${T[@]}" set api-local "$P/leak"
 rm "$P/leak"
 mv "$S" "$R/kernel/links.real"; ln -s links.real "$S"
 refused folder-link 'symbolic link' "${T[@]}" set api-local "$N/api-proxy"
-chk folder-link-check "^bad	api-local	$S is, or lies behind, a symbolic link$" "$(SR check api-local)"
+chk folder-link-check "^bad	api-local	$S is, or lies behind, a symbolic link	by hand$" "$(SR check api-local)"
 rm "$S"; mv "$R/kernel/links.real" "$S"
 ln -s . "$R/kernel/behind"
 chk folder-behind '^aos-srv: error: .* lies behind, a symbolic link' "$(AOS_SRV=kernel/behind/x SR set api-local "$N/api-proxy")"
@@ -72,7 +72,7 @@ refused srv-up 'AOS_SRV is' env AOS_SRV=../x "${T[@]}" set api-local "$N/api-pro
 refused refs-srv-up 'AOS_SRV is' env AOS_SRV=../x "$REPO/wf/tools/aos-refs" --root "$R" --outside none "$N/api-proxy"
 
 ln -s "$(text gone)" "$S/dang"
-t dang-check 1 "bad	dang	leads nowhere: $(text gone)" '' "${T[@]}" check dang
+t dang-check 1 "bad	dang	leads nowhere: $(text gone)	by hand" '' "${T[@]}" check dang
 chk dang-ls "^dang	$(text gone)	leads nowhere$" "$(SR ls)"
 t miss-check 1 "bad	nobody	missing; make it: $TOOL --root $R set nobody <the proc's path>" '' "${T[@]}" check nobody
 ln -s "$N/api-proxy" "$S/abs"; chk abs-check "^bad	abs	absolute link text" "$(SR check abs)"; rm "$S/abs"

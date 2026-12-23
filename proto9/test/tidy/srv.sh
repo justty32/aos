@@ -67,4 +67,5 @@ U=$P/user; C=$P/coder
 . "$HERE/srv_link.sh"
 . "$HERE/srv_move.sh"
 . "$HERE/srv_life.sh"
+. "$HERE/srv_role.sh"
 finish

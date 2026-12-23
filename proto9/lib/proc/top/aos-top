@@ -88,8 +88,8 @@ def queue_waits(kernel, given=None):
     if endpoint is None:
         endpoint = aos_srv.link(kernel, ECA_KERNEL_ROLE)
         if not os.path.isdir(endpoint):
-            print(f'! {kernel}: -q found no eca-kernel at {endpoint}; make the link ({aos_srv.place()}/{ECA_KERNEL_ROLE} -> the eca-kernel\'s folder)'
-                  ' or give --eca-kernel', file=sys.stderr)
+            print(f'! {kernel}: -q found no eca-kernel at {endpoint}: it is down (see wf/tools/aos-srv check) or has no role yet'
+                  f' (aos req <its kernel> kernel srv <id> {ECA_KERNEL_ROLE}); or give --eca-kernel', file=sys.stderr)
             return set()
     try:
         return ask_queue(endpoint)

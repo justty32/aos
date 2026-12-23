@@ -47,7 +47,7 @@ class LiveProxy(unittest.TestCase):
 
     def assert_line(self, said):
         path = os.path.join(self.root, 'kernel', 'srv', 'api-proxy')
-        for part in (path, "wf/tools/aos-srv set api-proxy <the llm proxy's path>", 'SPEC_ZH_PROXY'):
+        for part in (path, 'wf/tools/aos-srv check', 'aos req <its kernel> kernel srv <id> api-proxy', 'SPEC_ZH_PROXY'):
             self.assertIn(part, said)
         self.assertNotIn('\n', said)
 

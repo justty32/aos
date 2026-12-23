@@ -85,8 +85,8 @@ def live_proxy():
         raise CallFailed(f'no live llm proxy: {e}') from None
     if os.path.isdir(link):
         return link
-    raise CallFailed(f"no live llm proxy at {link}; make the link with `wf/tools/aos-srv set api-proxy <the llm proxy's path>`"
-                     ' or set SPEC_ZH_PROXY to name another')
+    raise CallFailed(f"no live llm proxy at {link}: it is down (see `wf/tools/aos-srv check`) or has no role yet"
+                     ' (`aos req <its kernel> kernel srv <id> api-proxy`); or set SPEC_ZH_PROXY to name another')
 
 
 def call_proxy(model, message):

@@ -27,7 +27,7 @@ chk move-history-had '^user.one$' "$(printf '%s\n' "$H0" | head -1)"
 chk move-history '^same$' "$([ "$H0" = "$(first "$N/b")" ] && echo same || first "$N/b")"
 chk move-timer-next "^$T0\$" "$(next "$N/b")"
 chk move-timer-listed 'tt' "$(A "$N/b" agent timer ls)"
-chk ask-after '^echo: two' "$(A "$N/b" agent ask two)"
+chk ask-after '^echo: (.* \| )?two' "$(A "$N/b" agent ask two)"
 for i in $(seq 100); do letters "$N/b" 'L[0-9]+' | sort >"$W/got"; [ -z "$(comm -23 <(sort "$W/ok") "$W/got")" ] && break; sleep 0.1; done
 echo "letters: sent-ok $(wc -l <"$W/ok") failed $(wc -l <"$W/failed") arrived $(wc -l <"$W/got")"
 chk letters-some '^[1-9]' "$(wc -l <"$W/ok")"

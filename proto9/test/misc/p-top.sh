@@ -150,7 +150,7 @@ chk bad-args-error '^error:' "$(cat "$W/bad.err")"
 
 # -q: the eca kernel is the one behind the fixed link kernel/srv/eca-kernel. These start new procs: keep them last.
 link=$R/kernel/srv/eca-kernel
-note="^! .*: -q found no eca-kernel at $link; make the link \(kernel/srv/eca-kernel -> the eca-kernel's folder\) or give --eca-kernel\$"
+note="^! .*: -q found no eca-kernel at $link: it is down \(see wf/tools/aos-srv check\) or has no role yet \(aos req <its kernel> kernel srv <id> eca-kernel\); or give --eca-kernel\$"
 none() {   # none NAME: aos-top -q says in one line that there is no link, and exits 0
   "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
   chk "$1-exit" "^$OK$" "$?"
@@ -159,7 +159,7 @@ none() {   # none NAME: aos-top -q says in one line that there is no link, and e
 }
 none queue-no-link
 AOS_SRV=else "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
-chk queue-srv-renamed "^! .*: -q found no eca-kernel at $R/else/eca-kernel; make the link \(else/eca-kernel " "$(cat "$W/q.err")"
+chk queue-srv-renamed "^! .*: -q found no eca-kernel at $R/else/eca-kernel: it is down " "$(cat "$W/q.err")"
 AOS_SRV=/abs "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
 chk queue-srv-bad "^$BAD_ARGS$" "$?"
 AOS_SRV=/abs "$H/bin/aos-top" "$R" >/dev/null 2>"$W/q.err"
