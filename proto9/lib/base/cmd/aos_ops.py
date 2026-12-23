@@ -55,6 +55,10 @@ def _refuse(code, msg, s=()):
     return {'kind': 'refuse', 'code': code, 'msg': msg, 'searched': list(s)}
 
 
+def _shut(why):      # nothing searched counts for aos which; no aspect hint after the line
+    return dict(_refuse(126, why), shut=True)
+
+
 def split_args(args):
     opts, paths, rest = [], [], False
     for a in args:
@@ -107,6 +111,9 @@ def _plan(op, args, env):
     d = aos_mt.owner(p, mop)
     s = [(d, mop)]
     f = aos_mt.find_mt(d, mop, env)
+    why = f and aos_mt.shut_mt(d, f)
+    if why:
+        return _shut(why)
     if f and not aos_mt.busy(env, mop, d):
         return _mt(f, d, mop, _mt_argv(op, p, opts), s)
     if mop == 'read' and op != 'ls':
@@ -160,6 +167,9 @@ def _plan_wstat(args, env):
     d = aos_mt.owner(p, 'wstat')
     s = [(d, 'wstat')]
     f = aos_mt.find_mt(d, 'wstat', env)
+    why = f and aos_mt.shut_mt(d, f)
+    if why:
+        return _shut(why)
     if f and not aos_mt.busy(env, 'wstat', d):
         return _mt(f, d, 'wstat', [os.path.basename(p.rstrip('/')), a], s)
     return _wstat_default(p, a, s)
@@ -188,6 +198,9 @@ def _plan_mv(args, env):
         if da == db and not os.path.isdir(b):
             s = [(da, 'wstat')]
             f = aos_mt.find_mt(da, 'wstat', env)
+            why = f and aos_mt.shut_mt(da, f)
+            if why:
+                return _shut(why)
             if f and not aos_mt.busy(env, 'wstat', da):
                 return _mt(f, da, 'wstat', [os.path.basename(a), 'name=' + os.path.basename(b)], s)
             return _cmd(['mv'] + args, s)
@@ -206,17 +219,17 @@ def _plan_exec(args, env):
     if not args:
         return _refuse(2, 'exec needs a path')
     x, argv = args[0], args[1:]
-    t = aos_mt.exec_target(x, env)
-    a = aos_mt.attached(x, argv, env) if t is None else None
-    if a is not None:      # the attached program of the domain argv[0], with the words after it
-        return _mt(a[0], a[1], 'exec', argv[1:], [(x, 'exec'), (a[1], 'exec')])
-    if t is None:
+    got = aos_mt.pick(x, argv, env)
+    if got is None:
+        why = aos_mt.shut_why(x, argv, env)
+        if why:
+            return _shut(why)
         return _refuse(127 if not os.path.exists(x) else 126, aos_mt.cannot_run_why(x, env))
-    f, obj = t
-    s = [(x, 'exec')] if obj else []
-    if obj is not None:
-        return _mt(f, obj, 'exec', argv, s)
-    return _bi('exec', [x] + argv, s)
+    f, obj, words = got
+    if obj is None:
+        return _bi('exec', [x] + words, [])
+    attached = len(words) < len(argv)      # the attached program of the domain argv[0], with the words after it
+    return _mt(f, obj, 'exec', words, [(x, 'exec'), (obj, 'exec')] if attached else [(x, 'exec')])
 
 
 def describe(p):
@@ -282,7 +295,7 @@ def main(op, args, env):
     k = p['kind']
     if k == 'refuse':
         rc = _fail(p['msg'], p['code'])     # 126 for exec on a folder: no exec metatable (an AOS_MTPP refusal is 2)
-        h = aos_aspect.hint('exec', args[0], args[1:]) if op == 'exec' and rc == 126 else None
+        h = aos_aspect.hint('exec', args[0], args[1:]) if op == 'exec' and rc == 126 and not p.get('shut') else None
         return _fail(h, rc) if h else rc
     if k == 'mt':
         return run_mt(p['file'], p['dir'], p['mop'], p['argv'], env)

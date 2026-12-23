@@ -66,6 +66,8 @@ def which_call(args, env, say):
         print('call %s: refused, both ways (exec: %s; req: %s)' % (x, c['exec'], c['req']))
     elif s != 'none':
         print('call %s: %s, by %s' % (x, s, c[s]))
+    elif aos_mt.shut_why(x, args[1:], env):
+        print('call %s: nothing (%s)' % (x, aos_mt.shut_why(x, args[1:], env)))
     elif os.path.isdir(x):
         print('call %s: nothing (it takes no requests now, and there is nothing to run)' % x)
     else:

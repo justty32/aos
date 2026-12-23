@@ -153,6 +153,7 @@ Shut in or not, follow aos-spec/proc:
 
 Before each start, what starts it writes the actual merged list to `X/ns/list.json`. Inside, this file is read only.
 
+- A caller outside also looks at it to know that X, or an instance above it, is shut in (see "Words that need the caller's side" in aos-spec/base).
 - For a start without shutting in, first remove the old `X/ns/list.json`.
 - This is a record; actual restrictions are those applied by what starts it.
 - Keep all ns files under `X/ns/`. ns accepts no requests.

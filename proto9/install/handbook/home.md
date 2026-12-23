@@ -69,7 +69,7 @@ Spec: `spec/base/cmd/main.md#/aos exec`
 - Let `aos` look once and then ask or run:
   `aos call X <words...>`
 
-Mind: it looks at the files only; when they show both sides, e.g. a running X with an attached program `X/eca/.exec`, it does neither and exits 2; type `aos exec` or `aos req` yourself. `aos which call X <words...>` says beforehand which side it would take.
+Mind: it looks at the files only. An attached program (`X/eca/.exec`) is run, also when X takes requests; an X that runs itself and takes requests gets neither, exit 2: type `aos exec` or `aos req`. `aos which call X <words...>` says beforehand which side it would take.
 Spec: `spec/base/cmd/req.md#/aos call`
 
 ## which

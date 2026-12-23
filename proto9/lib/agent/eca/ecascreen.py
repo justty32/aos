@@ -1,6 +1,7 @@
 # ecascreen.py: every call the eca makes on its screen (tmux on unix) is here so another system replaces only this module ("One module holds what differs" in aos-spec/impl/py/os).
 import hashlib
 import os
+import shlex
 import shutil
 import signal
 import stat
@@ -21,14 +22,9 @@ def tmux_argv(root):
 
 
 def attach_cmd(root):
-    """What a person types to see the screen (printed by eca open, peek status, eca-llm's messages)."""
-    n = screen_name(root)
-    return f'tmux -L {n} attach -t {n}'
-
-
-def end_cmd(root):
-    """What a person types to end the screen by hand."""
-    return ' '.join(tmux_argv(root)) + ' kill-server'
+    """What a person types to see the screen (printed by eca open, peek status, eca-llm's messages). Through aos, not tmux:
+    an agent shut in a namespace has its tmux socket in a /tmp of its own."""
+    return f'aos call {shlex.quote(root)} eca open -a'
 
 
 # set on the screen's own server when it opens: prefix Ctrl-] (Ctrl-] Ctrl-] sends one to

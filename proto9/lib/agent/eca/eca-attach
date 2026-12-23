@@ -4,7 +4,7 @@
 # (ecalib.attach): the agent behind the socket has no terminal, so attaching is the caller's ("Words that need the caller's
 # side" in aos-spec/base/call); help, help open and open help say so (nothing done). Any other words need nothing here: they go on unchanged as the request "eca <words>" to X,
 # so `aos exec X eca <words>` gives what `aos req X eca <words>` gives ("The bundled program is a wrapper" in aos-spec/base/req).
-import os, sys
+import os, re, sys
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
@@ -12,6 +12,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
 sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
+import aos_box
 import aos_lib as L
 from aos_mt import obj_of_self
 from ecalib import ATTACH_ROWS as ROWS      # "help" in aos-spec/base/call: only the words it does here, on the caller's side
@@ -50,6 +51,9 @@ def main(argv):
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print(f'eca open -a attaches this terminal: run it on one (or open the screen with: aos req {X} eca open)')
         return 2
+    if aos_box.place(X):
+        print(f'eca open -a: the agent at {X} is shut in a namespace, and this aos cannot put a terminal on its screen; nothing opened')
+        return 1
     rc, text = L.req_capture(X, ['eca', 'open'] + ([] if wait is None else ['--wait', f'{wait:g}']))
     sys.stdout.write(text)
     sys.stdout.flush()
@@ -59,7 +63,7 @@ def main(argv):
         print(f'the agent at {X} is not running, or not there: no screen to open')
     if rc != 0:
         return rc
-    if not name.startswith('aos-eca-'):
+    if not re.fullmatch(r'aos-eca-[0-9a-f]{10}', name):      # it is the agent's word: tmux gets no other
         print(f'error: eca open did not end with a screen name (got {name[:80]!r}); not attaching')
         return 1
     import ecalib

@@ -13,6 +13,7 @@
 | `aos_help` | `help` 的回答 |
 | `aos_data` | 讀原始碼夾與 tooldef |
 | `aos_mt` | metatable 的找法 |
+| `aos_box` | 關進 namespace 的實例：哪些路徑在裡面、外面可以跑什麼、連哪個 socket |
 | `aos_log` | proc 的 log：一行的格式、修剪、開檔 |
 | `aos_logfind` | 找 X 的 log、加一行、看尾巴 |
 | `aos_time` | aos 寫的 UTC 時間：2026-12-07T14:46:38Z |

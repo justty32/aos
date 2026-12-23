@@ -3,6 +3,8 @@ import json
 import os
 import stat as _stat
 
+import aos_box
+
 OPS = ('stat', 'read', 'write', 'create', 'remove', 'wstat', 'exec')
 NAMES = {'read': ('ls', 'read')}
 MAPPED = {'exec': '.exec', 'read': '.ls', 'decl': '.decl'}     # operation (or decl: aos-spec/base/decl) -> its key in "mapping"
@@ -231,14 +233,73 @@ def attached(t, argv, env):
     """The attached program `aos exec t <word> ...` reaches ("aos exec" in aos-spec/base/cmd; "Words that need
     the caller's side" in aos-spec/base/call): t a folder with no exec metatable of its own, t/<first word> a folder that has one. Only the first
     word is looked at, and only a plain name. -> (file, the folder t/<word>) or None."""
-    if not argv or not os.path.isdir(t) or find_mt(t, 'exec', env):
+    if not argv or not os.path.isdir(t) or find_mt(t, 'exec', env) or not _plain(argv[0]):
         return None
-    w = argv[0]
-    if not w or '/' in w or w in ('.', '..'):
-        return None
-    d = os.path.join(t, w)
+    d = os.path.join(t, argv[0])
     f = find_mt(d, 'exec', env) if os.path.isdir(d) else None
     return (f, os.path.abspath(d)) if f else None
+
+
+def _plain(w):
+    return bool(w) and '/' not in w and w not in ('.', '..')
+
+
+def _lookup(t, argv, env):
+    """What the files say `aos exec t argv...` runs -> (file, obj or None, the words it gets) or None."""
+    x = exec_target(t, env)
+    if x:
+        return x[0], x[1], list(argv)
+    a = attached(t, argv, env)
+    return (a[0], a[1], list(argv[1:])) if a else None
+
+
+def _inside(t, got):
+    """aos_box.place of t, or of the file or folder got (_lookup) would run."""
+    return aos_box.place(t) or got and (aos_box.place(got[0]) or got[1] and aos_box.place(got[1])) or None
+
+
+def pick(t, argv, env):
+    """What `aos exec t argv...` runs for someone at this end: (file, obj or None, the words it gets) or None. Shut in a
+    namespace, only a program of the install for the folder (aos_box.program): nothing inside says what runs out here."""
+    hit = aos_box.place(t)
+    if hit is None:
+        got = _lookup(t, argv, env)
+        if got is None or not _inside(t, got):
+            return got
+    if hit and hit[2]:
+        return None
+    d = hit[0] if hit else os.path.realpath(t)
+    f = aos_box.program(d)
+    if f:
+        return f, d, list(argv)
+    if argv and _plain(argv[0]):
+        d = os.path.join(d, argv[0])
+        f = aos_box.program(d)
+        if f:
+            return f, d, list(argv[1:])
+    return None
+
+
+def _shut_line(t, b):
+    if b is None:
+        return '%s: cannot tell whether it is in an instance shut in a namespace: nothing run; to talk to it: aos req %s ...' % (t, t)
+    return ('%s is in an instance shut in a namespace (%s/ns/list.json): a program from inside it is not run out here; '
+            'to talk to it: aos req %s ...' % (t, b, t))
+
+
+def shut_why(t, argv, env):
+    """The refusal line when pick gives nothing only because t is shut in (the files do say something), else None."""
+    if pick(t, argv, env) is not None:
+        return None
+    got = _lookup(t, argv, env)
+    hit = got and _inside(t, got)
+    return _shut_line(t, hit[1]) if hit else None
+
+
+def shut_mt(d, f):
+    """The refusal line when the metatable f of the folder d (find_mt) is inside a namespace, else None."""
+    hit = aos_box.place(d) or aos_box.place(f)
+    return _shut_line(d, hit[1]) if hit else None
 
 
 def exec_env(env, obj):
@@ -277,11 +338,16 @@ def obj_of_self(argv0):
     """AOS_OBJ when AOS_OP is exec and this program (argv0) is that folder's exec metatable: the file itself (a link to it,
     a meta "mapping" naming it), or the folder's stub of it ("Links into the install" in aos-spec/proc/portable: the stub
     tells the program its folder, and a view of the folder, as aos-mount makes, may show the stub with no meta.json).
+    Shut in a namespace: nothing in the folder is read, argv0 has to be the program aos_box names for it.
     -> the folder, or None."""
     env = os.environ
     obj = env.get('AOS_OBJ')
     if env.get('AOS_OP') != 'exec' or not obj or not os.path.isdir(obj):
         return None
+    hit = aos_box.place(obj)
+    if hit:
+        f = None if hit[2] else aos_box.program(hit[0])
+        return obj if f and os.path.realpath(f) == os.path.realpath(argv0) else None
     try:
         f = find_mt(obj, 'exec', env)
     except MtppError:

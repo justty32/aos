@@ -53,12 +53,14 @@ reply "$tmp/rep-bad" 'o 3\nabc'; ep unix "$tmp/b.sock" "$tmp/rep-bad" "$tmp/l-ba
 out=$("$A" req "$tmp/b.sock" x 2>/dev/null); r=$?; want "$out" abc "what came before the broken end is printed"; want "$r" 125 "incomplete reply"
 "$A" req "$tmp/b.sock" x 2>&1 >/dev/null | grep -q '^aos: .*ended without' || fail "the 125 line (on stderr, after the reply)"
 
-# aos call: both sides: exit 2, nothing sent or run, the one line with the file and the place and the words quoted; chosen once; only one side: that one
+# aos call: X runs itself and takes requests: exit 2, nothing sent or run, one line with the file, the place, the words quoted; an attached program runs
 reply "$tmp/rep-ok" 'o 2\nokx 0\n'; ep unix "$D/.sock" "$tmp/rep-ok" "$tmp/l-call"; prog "$D/.exec" 'touch "'"$tmp"'/ran3"'
 out=$("$A" call "$D" a 'b c' 2>&1); r=$?
 [ "$r" -eq 2 ] && [ ! -e "$tmp/ran3" ] && [ "$(hits "$tmp/l-call")" = 0 ] || fail "call with both sides: exit $r, ran or sent"
 want "$out" "aos: $D answers both ways (exec: $D/.exec; req: $D/.sock); nothing done, aos call does not choose: type aos exec $D a 'b c' or aos req $D a 'b c'" "the both-sides line"
-rm "$D/.exec"; want "$(printf 'in' | "$A" call "$D" q 2>&1)" ok "call with only the req side sends"; want "$(cat "$tmp/l-call")" "$(printf 'q\nin')" "the request of call"
+rm "$D/.exec"; prog "$D/att/.exec" 'echo "att:$*"'
+want "$("$A" call "$D" att b 2>&1)" "att:b" "call runs the attached program of an X that takes requests"; want "$(hits "$tmp/l-call")" 0 "requests sent by that call"
+want "$(printf 'in' | "$A" call "$D" q 2>&1)" ok "call with only the req side sends"; want "$(cat "$tmp/l-call")" "$(printf 'q\nin')" "the request of call"
 rm "$D/.sock"; mkdir "$tmp/c2"; python3 "$FAKEEP" stale "$tmp/c2/.sock"; prog "$tmp/c2/a/.exec" 'touch "'"$tmp"'/ran4"'
 rc 126 "call chose the request: cannot connect is 126" "$A" call "$tmp/c2" q; [ ! -e "$tmp/ran4" ] || fail "call ran X after the request failed to connect"
 mkdir "$tmp/c3"; ep unix "$tmp/c3/.sock" "$tmp/rep-bad" "$tmp/l-c3"; rc 125 "call chose the request: incomplete reply is 125" "$A" call "$tmp/c3" q

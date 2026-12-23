@@ -16,7 +16,7 @@ HELP = (     # "help" in aos-spec/base/call: a word, a TAB, one sentence; also t
     ('mv', 'aos mv A B: a rename in one folder is wstat; else mv'),
     ('exec', 'aos exec X [WORDS...]: run X (a program, a folder with an exec metatable, or the attached X/<word>/.exec)'),
     ('req', 'aos req X [WORDS...]: send one request to X (stdin goes to X)'),
-    ('call', 'aos call X [WORDS...]: look at X once; aos exec or aos req when only that side answers, an error (exit 2) when both do'),
+    ('call', 'aos call X [WORDS...]: look at X once; aos exec or aos req when only that side answers or a program is attached under X, an error (exit 2) when X itself answers both'),
     ('which', 'aos which [-a] SUBCOMMAND [ARGS...] | aos which call X [WORDS...] | aos which --any DIR: say which metatable would run or which side aos call would choose, run nothing'),
     ('help', 'aos help | aos -h | aos --help: this list; aos help SUBCOMMAND: its line; '
              'aos help X [WORDS...]: what X takes (both sides; the request side only when X takes requests now)'),

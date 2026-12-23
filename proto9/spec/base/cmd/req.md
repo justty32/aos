@@ -23,6 +23,8 @@ Look in this order:
 - `X/.in` plus `X/.out`.
 - `X.in` plus `X.out`.
 
+For X shut in (see "Words that need the caller's side" in call.md), look from X's real path. A sock must be a real socket inside X's own instance; `.in` and `.out` must be real pipes there. A `.sock` mapping leading outside it is ignored. A link leading outside it is not followed and a pointer file is not taken: cannot connect, 126.
+
 ### Send and receive
 
 - Write the first line per "Two ways to send a request" in aos-spec/base/req, then send stdin.
@@ -44,15 +46,16 @@ Do not check for X's `.exec` or switch to running when X cannot accept a request
 
 ## aos call
 
-`aos call X [argv…]` simplifies "One way to call": inspect X once and, when only one side can be called, choose `aos req` or `aos exec` for the caller.
+`aos call X [argv…]` simplifies "One way to call": inspect X once and choose `aos req` or `aos exec` for the caller.
 
 Look at the files:
 
 - The exec side: `aos exec X [argv…]` has something to run (see "aos exec" in main.md). That is an attached program (X is a folder without its own exec metatable, and the first word names a folder `X/<word>` with one), or X runs itself (X is a folder with an exec metatable, or X is an executable file).
 - The req side: a request entry is found per "Find where requests are accepted".
+- An attached program: use `aos exec X [argv…]`, also when X takes requests: it passes every other word on as a request.
 - Only the exec side: use `aos exec X [argv…]`.
 - Only the req side: use `aos req X [argv…]`, including "When aos req fails".
-- Both sides: choose neither. Exit code 2, nothing sent or run; one line on stderr names the file each side rests on and asks for `aos exec X [argv…]` or `aos req X [argv…]` (see "aos call" in Details below).
+- X runs itself and also takes requests: choose neither. Exit code 2, nothing sent or run; one line on stderr names the file each side rests on and asks for `aos exec X [argv…]` or `aos req X [argv…]` (see "aos call" in Details below).
 - Neither side: if X is a folder, exit code 126 (see "aos call" in Details below); otherwise use `aos exec X [argv…]`.
 - X is required; omission is a usage error (exit code 2), and so is an empty X: nothing sent or run; write the current folder as `.`. `aos` does not parse words after X.
 
@@ -62,7 +65,7 @@ Choose before sending or running anything. Never choose again.
 
 - After choosing a request, connection failure gives 126 and an incomplete reply gives 125. Do not then run X.
 - After choosing to run, an unrunnable X gives the result defined by `aos exec`. Do not then send a request.
-- An attached program forwards words as a request itself; this is not a second `aos` choice. While X runs, both its attached program and its request entry exist, so `aos call X <domain> …` finds both sides: type `aos exec` for caller-side words, and `aos exec` or `aos req` for the domain's other words.
+- An attached program forwards words as a request itself; this is not a second `aos` choice.
 - To choose explicitly, use `aos req` or `aos exec`.
 
 ## Details
@@ -87,7 +90,7 @@ X is a folder with no place that accepts requests and nothing `aos exec` would r
 aos: <X> takes no requests now and has no exec metatable: it is not running, and there is nothing to run
 ```
 
-Both sides exist (see the rule "aos call" in this file): exit code 2, nothing sent or run; the line names what each side rests on.
+X runs itself and takes requests (see the rule "aos call" in this file): exit code 2, nothing sent or run; the line names what each side rests on.
 
 ```
 aos: <X> answers both ways (exec: <file>; req: <place>); nothing done, aos call does not choose: type aos exec <X> <words…> or aos req <X> <words…>

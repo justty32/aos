@@ -33,19 +33,19 @@ def exec_side(x, words, env):
         if os.access(x, os.X_OK):
             return None, 'file', '%s is a file: run it with aos exec %s; what it takes is its own contract' % (x, x)
         return None, 'file', '%s is a file: read it with aos read %s' % (x, x)
-    f = aos_mt.find_mt(x, 'exec', env)
-    if f:
+    got = aos_mt.pick(x, words, env)
+    if got and len(got[2]) == len(words):      # X's own program
         if is_tool(x):
             return header('exec', x, []), 'text', '%s\t%s\n' % tool_row(x) if not words else ''
-        return header('exec', x, words), 'run', (f, os.path.abspath(x), words)
+        return header('exec', x, words), 'run', got
     if not words:
         return header('exec', x, []), 'attached', attached_lines(x, env)
-    a = aos_mt.attached(x, words, env)
-    if a is None:
-        return None
-    if is_tool(a[1]):
-        return header('exec', x, words[:1]), 'text', '%s\t%s\n' % tool_row(a[1]) if not words[1:] else ''
-    return header('exec', x, words), 'run', (a[0], a[1], words[1:])
+    if got is None:
+        why = aos_mt.shut_why(x, words, env)
+        return (None, 'file', why) if why else None
+    if is_tool(got[1]):
+        return header('exec', x, words[:1]), 'text', '%s\t%s\n' % tool_row(got[1]) if not words[1:] else ''
+    return header('exec', x, words), 'run', got
 
 
 def why_line(side, x, rc, text):      # rc TIMED_OUT: no answer in time (a code X gave itself, 124 too, is said as a code)

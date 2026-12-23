@@ -1,6 +1,6 @@
 {
   "use_way": "stdin",
-  "_note": "Runs only with --test: base call and call-detail on a temp folder (call.sh): aos exec routes by the first word to X/<domain>/.exec (AOS_OBJ is X/<domain>), only the first word counts, X's own exec metatable gets all words, exit codes 0 1 2 3 9 pass through, aos call asks for an explicit form when both ways exist, and neither way falls back to the other.",
+  "_note": "Runs only with --test: base call and call-detail on a temp folder (call.sh): aos exec routes by the first word to X/<domain>/.exec (AOS_OBJ is X/<domain>), only the first word counts, X's own exec metatable gets all words, exit codes 0 1 2 3 9 pass through, aos call runs an attached program and asks for an explicit form when X itself runs and takes requests, and neither way falls back to the other.",
   "requires": [
     {
       "argv": [{"$env": "AOS_SPEC", "$path": "test/call.sh"}],

@@ -46,7 +46,7 @@ def attached_lines(x, env):
     names = sorted(set(names) | set(aos_aspect.ext_names(x)))
     for n in names:
         d = os.path.join(x, n)
-        if not n or n.startswith('.') or '/' in n or not os.path.isdir(d) or not aos_mt.find_mt(d, 'exec', env):
+        if not n or n.startswith('.') or '/' in n or not os.path.isdir(d) or not aos_mt.pick(d, [], env):
             continue
         if is_tool(d):
             out.append('%s\t%s (a tool)\n' % (n, tool_desc(d)))

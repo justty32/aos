@@ -27,7 +27,7 @@ aos exec <object> <domain>… <action> [arguments]
 
 This format matches the shipped command. Programs sending requests or running objects themselves use the same object and words.
 
-`aos call <object> <words>` simplifies this format: it inspects the object and, when only one of the two forms can be called, chooses it for the caller; when both can, it chooses neither and reports an error asking for an explicit form (see "aos call" in the branch cmd).
+`aos call <object> <words>` simplifies this format: it inspects the object and chooses the form for the caller. It runs when the words name an attached program (see "Words that need the caller's side") or only running is possible, and sends a request when only that is possible. When the object has its own exec metatable and also accepts requests, it chooses neither and reports an error asking for an explicit form (see "aos call" in the branch cmd).
 
 ## Order of words
 
@@ -41,13 +41,14 @@ Words go from the outside in, one level at a time. The action follows the last l
 
 ## Words that need the caller's side
 
-Some words require work on the caller's side, for example attaching the caller's terminal. Call them with exec: `aos exec X <domain> <action> [arguments]`.
+Some words require work on the caller's side, for example attaching the caller's terminal. Run them, do not request them: `aos call X <domain> <action> [arguments]`, or `aos exec` with the same words.
 
 - A domain with such words attaches a program at `X/<domain>/.exec` (the exec metatable of `X/<domain>`).
 - `aos exec` routes the call on the caller's side: if X is a folder without its own exec metatable but `X/<domain>` has one, running X with `<domain> …` runs that program with the words after `<domain>`.
 - The attached program performs the necessary caller-side work. It forwards words needing no such work unchanged as requests to X, so `aos exec X <domain> <words>` gives the same result as `aos req X <domain> <words>`. `help` is the exception: the program should answer it itself (see "help of an attached program" in [call-help.md](call-help.md)).
-- Refuse requests carrying caller-side words: return exit code 2 and explain in English on stdout that they require `aos exec`.
-- While X runs, both its attached program and its request entry exist, so `aos call X <domain> …` can call both ways and therefore chooses neither and reports an error (see "aos call" in the branch cmd). Type these words as `aos exec X <domain> …`.
+- Refuse requests carrying caller-side words: return exit code 2 and explain in English on stdout that they are run, not requested: `aos call X <domain> …`.
+- While X runs, both its attached program and its request entry exist. `aos call X <domain> …` runs the attached program: it passes every other word on as a request, so both ways give the same result.
+- An instance shut in a namespace (it, or an instance above it, has the record `ns/list.json`; see aos-spec/proc/ns) decides nothing about which program runs on the side of a caller outside it. That caller runs only the programs its own install has for that folder, and refuses anything else (see "aos exec" in the branch cmd).
 
 ## Shared action words
 

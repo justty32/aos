@@ -2,6 +2,7 @@
 # stream: output to write; capture: all at once, with a timeout and a cancel.
 import os, select, socket, stat, threading, time
 
+import aos_box
 import aos_mt
 from aos_sock import NotOk, addr_once, connect, is_sock, unix_addr  # noqa: F401 (addr_once, unix_addr: for the servers that import them here)
 
@@ -18,11 +19,20 @@ def is_fifo(p):
 def find(x):
     """Where X takes requests ("Find where requests are accepted" in aos-spec/base/cmd/req): ('sock', path) | ('inout', base) | None.
     Order: X itself a sock; the ".sock" X's meta "mapping" points at; X/.sock, X.sock; X/.in with X/.out, X.in with
-    X.out (both FIFOs). A sock is a unix socket or a pointer file ("sock" in aos-spec/base/req)."""
-    x = os.path.abspath(x)
+    X.out (both FIFOs). A sock is a unix socket or a pointer file ("sock" in aos-spec/base/req).
+    Shut in a namespace, X is looked at where it really is, and a "mapping" leading out of the instance counts for nothing;
+    an X leading out of it stays as typed, so that connecting refuses it."""
+    hit = aos_box.place(x)
+    if hit is None:
+        x = os.path.abspath(x)
+    else:
+        x = (x.rstrip('/') or '/') if hit[2] else hit[0]
     if is_sock(x):
         return ('sock', x)
-    p = aos_mt.meta_map(x)[0].get('.sock')
+    p = None if hit and hit[2] else aos_mt.meta_map(x)[0].get('.sock')
+    if p and hit:      # the path that was checked is the one returned
+        m = aos_box.place(p)
+        p = m[0] if m and not m[2] and aos_box.under(m[0], hit[1]) else None
     if p and is_sock(p):
         return ('sock', os.path.abspath(p))
     for p in (os.path.join(x, '.sock'), x + '.sock'):
@@ -53,6 +63,20 @@ def fifo_only(fd, path):
         raise OSError(f'{path} is not a FIFO (nothing written to it, nothing read from it)')
 
 
+def fifo_open(path, flags):
+    """os.open of .in or .out, no link followed. In a shut-in instance the file is held (O_PATH) and checked before it is
+    opened: opening a pipe already reaches its other end."""
+    if not hasattr(os, 'O_PATH') or not aos_box.place(path):
+        return os.open(path, flags | os.O_NOFOLLOW)
+    held = os.open(path, os.O_PATH | os.O_NOFOLLOW)
+    try:
+        fifo_only(held, path)
+        aos_box.check_fd(held, path)
+        return os.open('/proc/self/fd/%d' % held, flags)
+    finally:
+        os.close(held)
+
+
 def inout_call(base, argv, data, end=None, cancel=None):
     """Write the argv line + stdin to BASE+"in" and close it (closing = the end of the input), then read the reply from
     BASE+"out" until the server closes it (after its trailer). BASE is "N/." or "N." (both FIFOs). Gives up at end
@@ -62,7 +86,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
     t5 = time.time() + 5
     while True:
         try:
-            wfd = os.open(base + 'in', os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW)    # ENXIO until the server has .in open
+            wfd = fifo_open(base + 'in', os.O_WRONLY | os.O_NONBLOCK)    # ENXIO until the server has .in open
             break
         except OSError as e:
             if e.errno != 6 or time.time() > t5:
@@ -80,7 +104,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
 
     def opener():
         try:
-            box['fd'] = os.open(base + 'out', os.O_RDONLY | os.O_NOFOLLOW)     # blocks until the server opens .out to reply
+            box['fd'] = fifo_open(base + 'out', os.O_RDONLY)     # blocks until the server opens .out to reply
         except OSError as e:
             box['err'] = e
     th = threading.Thread(target=opener, daemon=True)
@@ -89,7 +113,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
         th.join(0.05)
         if th.is_alive() and expired():
             try:      # unstick our own blocked open: be its writer for a moment
-                os.close(os.open(base + 'out', os.O_WRONLY | os.O_NONBLOCK | os.O_NOFOLLOW))
+                os.close(fifo_open(base + 'out', os.O_WRONLY | os.O_NONBLOCK))
             except OSError:
                 pass
             th.join(1)

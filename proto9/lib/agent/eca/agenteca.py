@@ -102,9 +102,8 @@ class EcaMixin:
             raise L.UsageError(USAGE)
         sub, rest = argv[0], argv[1:]
         if sub == 'open' and ('-a' in rest or '--attach' in rest):      # "open -a" in aos-spec/agent/eca: exit 2 before all else
-            return reply(out, 2, f'open -a attaches only from a terminal: run "aos exec {self.root()} eca open -a" on one '
-                                 f'(the caller attaches, not the agent); nothing opened. Open it '
-                                 f'with "eca open", then run "{E.attach_cmd(self.root())}"')
+            return reply(out, 2, f'open -a attaches only from a terminal: run "{E.attach_cmd(self.root())}" on one '
+                                 f'(the caller attaches, not the agent); nothing opened')
         if sub in ('open', 'peek') and cli is None:     # declared, but its llm is not a CLI adapter: a plain failure
             return reply(out, 1, no_cli(sub))
         if sub == 'open':
@@ -156,7 +155,7 @@ class EcaMixin:
 
 
 HELP_ROW = ('eca', 'the CLI screen of this eca: open, close, watch, peek')
-HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (aos exec X eca open -a also attaches)'),
+HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (aos call X eca open -a also attaches)'),
              ('close', 'close the screen, keeping the conversation'),
              ('watch', 'follow what it does until this round is answered'),
              ('peek status|usage', 'the answer at once, not queued'),

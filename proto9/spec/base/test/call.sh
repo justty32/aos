@@ -25,8 +25,12 @@ done
 reply "$tmp/r3" 'x 3\n'; ep unix "$D/.sock" "$tmp/r3" "$tmp/l3"
 aos req "$D" a >/dev/null 2>&1; want "$?" 3 "a reply that ends with x 3 through aos req"
 
-# aos call: a thing that can be called both ways (a sock answering, and an attached program) is called neither way, with an error; nothing runs, nothing is sent
-prog "$D/a/.exec" "touch '$tmp/ran'"; n=$(hits "$tmp/l3")
+# aos call: an attached program runs, also when X takes requests; aos itself sends nothing
+prog "$D/a/.exec" 'echo "att:$*"'; n=$(hits "$tmp/l3")
+want "$(aos call "$D" a x 2>&1)" "att:x" "aos call on an attached program of an object that takes requests"
+want "$(hits "$tmp/l3")" "$n" "requests sent by aos call on an attached program"
+# X with its own exec metatable and a sock is called neither way, with an error; nothing runs, nothing is sent
+prog "$D/.exec" "touch '$tmp/ran'"
 out=$(aos call "$D" a 2>&1); rc=$?
 [ "$rc" -ne 0 ] && [ ! -e "$tmp/ran" ] && [ "$(hits "$tmp/l3")" = "$n" ] || fail "aos call on an object that takes both: exit $rc, ran=$([ -e "$tmp/ran" ] && echo yes || echo no), hits changed"
 printf '%s' "$out" | grep -q 'exec' && printf '%s' "$out" | grep -q 'req' || fail "aos call did not ask for an explicit exec or req: '$out'"

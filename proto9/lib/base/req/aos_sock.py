@@ -4,6 +4,8 @@ import re
 import socket
 import stat
 
+import aos_box
+
 POINTER = re.compile(rb'tcp 127\.0\.0\.1:([0-9]{1,5}) (\S+)\n?')
 UNIX_WAIT = 5      # seconds for connect() to a unix socket (a refused one fails at once)
 TCP_WAIT = 1       # "cannot connect": a killed side's old port may never refuse; wait at most 1 s
@@ -68,11 +70,22 @@ def is_sock(p):
 
 def connect(path):
     """A socket connected to the sock at path (for a pointer file: the token sent, "ok" read). Blocking, no timeout
-    left on it. Raises OSError (the caller's "cannot connect"), also when path is no sock (any more); NotOk (125)."""
+    left on it. Raises OSError (the caller's "cannot connect"), also when path is no sock (any more), and in a shut-in
+    instance when it is not a socket of that instance (aos_box.sock_fd); NotOk (125)."""
+    fd = aos_box.sock_fd(path)
+    if fd is None:
+        return _connect(path, path)
+    try:
+        return _connect('/proc/self/fd/%d' % fd, path)
+    finally:
+        os.close(fd)
+
+
+def _connect(path, name):
     unix = is_unix_sock(path)
     ptr = None if unix else pointer(path)
     if not unix and ptr is None:
-        raise OSError(f'{path} is no longer a sock')
+        raise OSError(f'{name} is no longer a sock')
     if ptr is None:
         c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         c.settimeout(UNIX_WAIT)
