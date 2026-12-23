@@ -47,7 +47,7 @@ $aos req $K kernel start api-local </dev/null; ls $R/kernel/srv     # 又是三�
 **退回**（變回手放的門牌，服務不停；中間不到一秒沒有門牌）
 
 ```sh
-for r in eca-kernel api-proxy api-local; do $aos req $K kernel srv --rm $r </dev/null && wf/tools/aos-srv --root $R set $r $K/kernel/procs/$r </dev/null; done
+for r in eca-kernel api-proxy api-local; do $aos req $K kernel srv --rm $r </dev/null && wf/tools/aos-srv --root $R set --allow-stopped $r $K/kernel/procs/$r </dev/null; done
 ```
 
 **要換回舊版時，先退回再停樹。** 停樹會把門牌收走，舊版的 kernel 不會掛回來，27 隻 agent 就叫不到模型。已經停了才想到：舊版起來之後用上面的 `aos-srv … set` 補三條。
