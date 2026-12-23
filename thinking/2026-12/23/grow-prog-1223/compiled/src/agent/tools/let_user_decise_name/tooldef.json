@@ -1,0 +1,24 @@
+{
+ "name": "let_user_decise_name",
+ "description": "Let the user pick one name. Give 2 to 4 names you thought of and the one you would pick. Taken: the last line printed is the item's id; the user's choice comes later as a letter (topic attention), so finish the round or go on with other work, and do not settle the name before it comes.",
+ "inputSchema": {
+  "type": "object",
+  "required": ["question", "candidates", "recommend", "why"],
+  "additionalProperties": false,
+  "properties": {
+   "question": {"type": "string", "description": "one line in the user's language: what is being named"},
+   "candidates": {
+    "type": "array", "minItems": 2, "maxItems": 4,
+    "items": {
+     "type": "object", "required": ["name", "then"],
+     "properties": {
+      "name": {"type": "string"},
+      "then": {"type": "string", "description": "one line in the user's language: what choosing this name leads to"}
+     }
+    }
+   },
+   "recommend": {"type": "string", "description": "the name you would pick; one of the candidates"},
+   "why": {"type": "string", "description": "one line in the user's language"}
+  }
+ }
+}

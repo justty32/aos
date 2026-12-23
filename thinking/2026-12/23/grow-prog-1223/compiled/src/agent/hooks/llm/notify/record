@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+# record: a notify hook on llm and tool that keeps one line per model call and per tool call; added by the compiler, no line of try.txt asks for it. Example, never run.
+import json
+import os
+import sys
+import time
+
+ev = json.load(sys.stdin)                                # the event JSON of llm or tool (aos-spec/agent, tokens and hook-tool)
+src = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", ".."))
+row = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "event": os.environ.get("AOS_HOOK_EVENT"),
+       "rev": open(os.path.join(src, "rev")).read().split()[0], "sec": ev.get("sec")}
+if "usage" in ev:
+    row["usage"] = ev["usage"]
+if "name" in ev:
+    row.update(tool=ev["name"], ok=ev.get("ok"))
+out = os.path.join(ev["agent"], "grow")
+os.makedirs(out, exist_ok=True)
+with open(os.path.join(out, "ledger.jsonl"), "a") as f:
+    f.write(json.dumps(row) + "\n")

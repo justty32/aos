@@ -1,0 +1,45 @@
+// context: user is designing a new spec, with agent
+
+// user exec this file (or compile it first), entry is main
+
+func main()
+  self.namespace = get_global_namespace() // list of string, list paths can access
+  self.std_resources = get_global_std_resources() // cpu/mem/net...
+  self.proc = get_global_proc_abspos() // get the running proc path of this
+  if a, ok := self.proc.be<agent>(); !ok
+    return "fuck you"
+  else
+    self.agent = a
+  self.agent.system_prompt.append([]string{
+    "you are assitant to user, and directly speak to user",
+    "please read some fucking manual about AOS, know the situation" }
+  )
+  self.agent.run()
+  return 0
+  // ps. self.agent.run()是一個無窮迴圈，就是主循環啦。
+  // ps. 通常在這邊還會多做一些檢查，比如有沒有可以讀寫的工具之類(或是只檢查有沒有self_tools這個元工具)
+
+from aos.stdlib.agent.way import planning, step, tasks as ways
+
+rough_plan = ways.planning(
+  "first, let user say the main function of this spec user want to create",
+  "second, help user to 細化 or expand these",
+  "third, start to plan, this contains check if is implementable, and its hard level, how many efforts we need",
+  "finally, make a plan for user"
+)
+ways.planning.annotate(rough_plan[1], {
+    ""...
+  }) //大致上這邊就這樣，反正就可以去弄一些五花八門的東西。
+...
+// 就在這邊定義一堆有的沒的，給AI的指示啥的，順便給他配一些工具，然後在self.agent.run()之前，丟給agent
+// 也可以更特殊一點，如果是先編譯再跑的話，就可以後續再去定義東西。
+self.agent.hook.after_system_prompt.add(rough_plan, some_tools, ....)
+
+// 底下這個，他插入的時機可以是用hook，掛在rough_plan,tool乃至特殊字詞觸發。或是做成工具讓ai用。
+func let_user_decise_name
+  multi_answer := any_agent()
+  answer = ask_user(multi_answer)
+  return answer
+
+
+

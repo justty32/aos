@@ -1,0 +1,12 @@
+{
+ "subject": {"object": ".", "op": "exec", "rev": "db9ca426"},
+ "source": {"by": "grow-prog-1223, compiled by hand", "method": "source", "at": "2026-12-23T15:00:00Z"},
+ "needs": {"env": ["AOS_HOME", "AOS_AGENT_SELF", "AOS_USER_KERNEL"], "grow.tools": ["$AOS_HOME/tool/base/user_ask"]},
+ "traits": {"effects": ["user"], "idempotent": true, "grow.answer": "not returned by the call: it comes later as a letter"},
+ "touches": {"read": [], "write": ["$AOS_USER_KERNEL/attention"]},
+ "cost": {"run": {"cost.time/v1": {"sec": null}}},
+ "grow.attention": {"asks": 1, "options": "2 to 4", "reading": null},
+ "risks": {
+  "answered-late": {"level": "undo", "p": null, "loss": {"cost.time/v1": {"sec": null}}, "detect": 0, "bearer": "$AOS_AGENT_SELF"}
+ }
+}

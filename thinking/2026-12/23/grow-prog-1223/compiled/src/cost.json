@@ -1,0 +1,20 @@
+{
+ "subject": {"object": ".", "op": "exec", "rev": "db9ca426"},
+ "source": {"by": "grow-prog-1223, compiled by hand", "method": "source", "at": "2026-12-23T15:00:00Z"},
+ "needs": {"env": ["AOS_HOME", "AOS_LLM_KERNEL", "AOS_USER_KERNEL"], "grow.started_by": "kernel exec"},
+ "traits": {"effects": ["network", "files", "user"], "idempotent": false, "grow.ends": "never by itself: run() loops until ctl stop"},
+ "touches": {"read": ["$AOS_HOME/doc/handbook"], "write": ["<cwd of the proc>", "$AOS_USER_KERNEL/attention"]},
+ "cost": {
+  "start": {},
+  "event": {
+   "model-call": {"llm.tokens/v1": {"model": "smart-good", "calls": 1, "in": null, "out": null}, "cost.time/v1": {"sec": null}},
+   "let_user_decise_name": {"cost.time/v1": {"sec": null}},
+   "compact": {"llm.tokens/v1": {"model": "smart-good", "calls": 1, "in": null, "out": null}}
+  }
+ },
+ "grow.fixed_in": {"tokens": 170, "basis": "characters of agent/system.md divided by 4; sent again on every model call"},
+ "grow.attention": {"per": "let_user_decise_name", "asks": 1, "options": "2 to 4", "reading": null},
+ "risks": {
+  "file-replaced": {"level": "redo", "p": null, "loss": {}, "detect": null, "bearer": "$AOS_USER_KERNEL", "on": "#/touches/write/0"}
+ }
+}

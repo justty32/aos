@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+# let_user_decise_name/.exec: compiled from try.txt lines 39-42; asks the user to pick one name through the shipped tool user_ask. Example, never run.
+import json
+import os
+import subprocess
+import sys
+
+a = json.load(sys.stdin)
+names = [c["name"] for c in a["candidates"]]            # multi_answer := any_agent(): the calling agent's own candidates
+if a["recommend"] not in names:
+    print("let_user_decise_name: recommend must be one of the candidate names: %s" % ", ".join(names))
+    sys.exit(2)
+keys = "abcd"
+item = {"title": a["question"],
+        "options": [{"key": keys[i], "text": c["name"], "then": c["then"]} for i, c in enumerate(a["candidates"])],
+        "recommend": keys[names.index(a["recommend"])], "why": a["why"]}
+ask = os.path.join(os.environ["AOS_HOME"], "tool", "base", "user_ask", ".exec")     # answer = ask_user(multi_answer)
+r = subprocess.run([ask], input=json.dumps({"kind": "decide", "topic": "name", "item": item}), capture_output=True, text=True)
+print(r.stdout, end="")     # return answer: not here. user_ask exits 0 for "taken"; the choice comes later as a letter
+sys.exit(r.returncode)

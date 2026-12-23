@@ -1,0 +1,87 @@
+// compiler.txt：agent 把 try.txt 這類檔編成 aos 能跑的東西時，大概要做的事。
+// 第一版，fable 12-23 寫的。跟 try.txt 一樣是現想的，隨便改。標「猜」的都還沒跟使用者對過。
+
+// 進來：一個檔。語法是使用者現想的，會有錯漏、混雜、中英夾雜。
+// 出去：一個夾
+//   src/    aos 的 agent source。kernel exec 它，程式就跑起來
+//   kept/  map.json   每一段變成什麼、改了之後何時生效
+//           words.json 每個字這次怎麼讀的（確認過的，還是猜的）
+//           asked.json 要問使用者的題目
+
+func compile(file)
+  last = read(kept/words.json)   // 沒改過的行照上次讀，不重猜。同一個檔明天不能讀成別的
+  src = copy(base_source)         // 檔裡沒寫哪種 agent，就用 fsm-text（猜，要問）
+  for piece in split(file)        // 一段 = 一個 func、一個頂層敘述、一行 import、一段註解
+    switch kind(piece)
+      loop  : 不產生東西          // main、agent.run()、最後的 return：kernel exec src 就是它
+      fact  : 不產生東西          // 讀了沒用到的（namespace、resources、proc）。記進 map，用到再接
+      setup : 寫進 src/agent/     // 給 AI 的字 → system，工具 → tools/，叫模型那行 → llm
+      func  : src/agent/tools/<名>/   // 一支小程式 + tooldef.json + cost.json。掛哪裡看字詞表
+      check : 編譯時就知道結果的不產生（be<agent>：src 自己就寫明是 agent）
+              不知道的 → src/agent/hooks/started/notify/<名>，每次啟動跑，不過就 ctl stop
+      note  : 不產生東西          // 註解不給 AI 看，只能當填洞的線索
+      hole  : 不產生東西          // "..."、空的 {}、還沒定義的名字：等使用者補，或照線索猜最小的
+  // 頂層敘述寫在哪一行不算數，全部在 run() 之前就位
+  // （使用者：「如果是先編譯再跑的話，就可以後續再去定義東西」）
+  每個 func、還有整支程式，各寫一份 cost.json       // 看下面「成本與影響」
+  一律加 record（掛在 llm、tool 兩個事件）和 src/rev  // 使用者要看效果和歷史，要分得出是哪一版跑的
+  write(kept/map.json, kept/words.json, kept/asked.json)
+
+func read(word)
+  字詞表裡確認過的 → 照用
+  last 裡有 → 照上次
+  其他 → 猜：挑最小、最便宜、收得回來的讀法，標 guess，繼續編。不停下來等
+  只有這四種要問使用者（一次問完，每題 2~4 個選項、附推薦，用 attention 的 decide）：
+    1. 兩種讀法花的東西種類不同（token、eca 名額、使用者的注意力）
+    2. 兩種讀法的影響等級不同（只讀、會改檔、收不回來）
+    3. 檔裡自己寫了「可以甲或乙」卻沒選
+    4. 要取一個使用者會看到的新名字（使用者自己打的名字照打的用，打錯也不改）
+  使用者答了、或確認了 → words.json 那一筆改成 confirmed，附原話和日期
+                        別的檔也用得到的字，再抄一行到下面的字詞表
+  猜的不能當成確認過的抄進字詞表
+
+// 給 AI 的字串：意思照使用者的；寫成英文、改掉錯字、含糊的（some manual）換成真的路徑。原字留在 map.json。
+
+// 成本與影響（格式用 aos-spec/claim，現成的）
+//   成本分三種時機：啟動時；跑著就一直佔著的（eca 名額、記憶體）；
+//                   每發生一次的（叫一次模型、叫一次工具、問一次使用者）
+//   影響：touches 寫讀哪些、寫哪些；risks 分 undo、redo、never
+//         never（收不回來）的不能自己編進去，要使用者點頭
+//   不知道多少就寫 null，不編數字。跑了量到的另外記（ledger），不蓋掉估的
+
+// 使用者改了檔
+//   只重編改過的段，map.json 寫了每段何時生效：
+//     給 AI 的字、工具、hook、叫模型那行 → 下一次叫模型或工具時（X src diff 先看，X src merge 收）
+//     namespace、資源、啟動時的檢查 → 要重起，對話留著
+//     重跑（對話清掉）只有使用者要才做
+//   agent 自己改這個檔：使用者跟那隻 agent 說可以，才可以
+
+// 字詞表：使用者用過的字。「確認」= 使用者說過，附原話；「猜」= fable 猜的
+main                    進入點 = kernel exec src                         檔裡寫的「entry is main」
+self                    這支程式跑起來的那個 proc 和它的 agent            猜
+get_global_namespace()  它碰得到的路徑 = X/ns/list.json 的 fs             猜
+get_global_std_resources()  同一份清單的 mem、cpu、net                   猜
+get_global_proc_abspos()    環境變數 AOS_PROC_SELF                        猜
+x.be<agent>()           檢查它是不是 agent，不是「把它變成 agent」         猜
+return "..."（run 之前） 程式不啟動；那句字印不出來，aos 印自己的         猜
+agent.system_prompt.append  加在 agent/system 最後                       猜
+agent.run()             agent 的無窮主迴圈
+                        確認「self.agent.run()是一個無窮迴圈，就是主循環啦。」
+self_tools              讓 agent 改自己工具的工具。aos 現在沒有附          猜
+aos.stdlib.agent.way    一批寫法，由 compiler 展開成 system、工具、hook；不是會跑的函式庫   猜
+ways.planning(...)      有先後的幾步，當文字給 AI                         猜
+  現在第幾步由誰定       寫程式的人選；沒寫就 AI 自己定                   確認「那個就隨意」
+planning.annotate(p[i]) 第 i 步底下多幾行，i 從 0 算                      猜
+...                     這裡以後還有東西                                  猜
+agent.hook.after_system_prompt.add  不是事件；是「run() 之前放在 system 後面」，放一次   猜
+some_tools              read_file、list_dir、write_file                   猜（要問）
+func 掛在哪              hook（plan、tool、特殊字）或做成工具都可以
+                        確認「他插入的時機可以是用hook，掛在rough_plan,tool乃至特殊字詞觸發。或是做成工具讓ai用。」
+  沒寫掛哪時             做成工具                                         猜（要問）
+any_agent()             叫這個 func 的那隻 agent 自己出候選，不另起一隻    猜
+ask_user(x)             放一題進使用者的佇列（現成的 user_ask）；
+                        答案不是當場 return，之後用信送回來               猜（要問）
+:= 和 =                 一樣，都是賦值                                    猜
+細化                    refine                                            猜
+誰能改這個檔             使用者跟那隻 agent 說可以，它就可以
+                        確認「我如果跟agent說可以，那就可以」
