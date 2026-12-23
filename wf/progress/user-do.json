@@ -15,5 +15,21 @@
       "[llm-proxy-shape-1218](../thinking/2026-12/18/llm-proxy-shape-1218/README.md)"
     ],
     "since": "2026-12-17"
+  },
+  "home-regroup": {
+    "title": "家機活樹照公司收攏（llms/*、peer/*）：要他在家機說做才做",
+    "status": "open",
+    "what": [
+      "12-23 alt 來信（#41、#42，topic regroup-1223）：公司根已收成 guanyu、llms、peer、repo-aos、user；他裁家機照做、由家機窗口做（「剩下都按照建議」）。",
+      "家機對應：eca-kernel→llms/eca-kernel、llm-proxy→llms/api-proxy、peer-comp-wsl→peer/comp-wsl；~/aos/peer/<機器> 位址不變。",
+      "做法在 thinking/2026-12/23/tree-tidy-1223/cases/（bd76ec1a8，先 pull）與 repoint.py；要裝 1b5ec4bac 以後；刪舊夾是刪檔，要他在畫面說、留 tar。",
+      "#42 更正：cp -a 搬法在複製到 rm --kill 之間，舊的那份仍收信並回成功，那段時間到的信會丟。等 aos-mv／aos-refs（03-plan.md 第 4 節，在問他要不要做），或照 cases/ 但每次 rm 前立刻 diff 舊新（信箱、door、root/）把只在舊的抄過去。",
+      "收攏前別在收攏後的樹上用舊於 regroup-fix-1223 的 aos-peer-setup、llm-setup。"
+    ],
+    "next": "他在家機說要做時：先問等 aos-mv 還是現在照 cases/ 加 rm 前 diff。",
+    "see": [
+      "[tree-tidy-1223](../../thinking/2026-12/23/tree-tidy-1223/03-plan.md)"
+    ],
+    "since": "2026-12-23"
   }
 }
