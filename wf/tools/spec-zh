@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# spec-zh: translates English spec pages into the Chinese tree (default: sol via llm-proxy; sonnet/haiku via the Claude CLI), checks them, writes them, records the source.
+# spec-zh: translates English spec pages into the Chinese tree (default: sol via the live llm proxy; sonnet/haiku via the Claude CLI), checks them, writes them, records the source.
 """spec-zh sync [--dry-run] [--model M] [--effort E] [--via ROOT] [--jobs N] | gen [--dry-run] [--out DIR] [--model M] [--effort E] [--via ROOT] [--jobs N] [--since C] [FILE...]
  | adopt DIR FILE... | check DIR FILE... | status | prompt FILE | titles [FILE...] | help
 
@@ -12,9 +12,10 @@ FILE: an English page under proto9/spec/ (or the same path under proto9/spec-zh/
 gen --out DIR writes DIR/<rel>, no record, no pairing check. adopt copies DIR/<rel> into spec-zh if the checks pass;
 check only runs the checks (no model, no write).
 titles lists quoted headings of other pages whose Chinese text differs from that page's current heading (report only, exit 0).
---model sol|sol-high (default sol: llm-proxy, effort low/high) | haiku|sonnet (claude -p); --effort E overrides the effort of sol.
+--model sol|sol-high (default sol: the live llm proxy, effort low/high) | haiku|sonnet (claude -p); --effort E overrides the effort of sol.
 --via ROOT: send each page to the fsm agent spec-translator at ROOT instead (one at a time, its history cleared).
-Env: SPEC_ZH_PROXY (defaults to the live llm-proxy), SPEC_ZH_FROM (--from; defaults to AOS_AGENT_SELF or the live repo-aos main). Exit: 0 all ok; 1 a page or pairing failed; 2 usage error."""
+Env: SPEC_ZH_PROXY (defaults under the live tree to kernel/procs/llms/kernel/procs/api-proxy, else kernel/procs/llm-proxy),
+SPEC_ZH_FROM (--from; defaults to AOS_AGENT_SELF or the live repo-aos main). Exit: 0 all ok; 1 a page or pairing failed; 2 usage error."""
 import functools
 import os
 import sys

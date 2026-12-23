@@ -1,4 +1,4 @@
-# Calls a model to translate one page: sol/sol-high via the live llm-proxy, haiku/sonnet via the Claude Code CLI, or (--via) the fsm agent spec-translator.
+# Calls a model to translate one page: sol/sol-high via the live llm proxy, haiku/sonnet via the Claude Code CLI, or (--via) the fsm agent spec-translator.
 """The call runs outside the repo (so no CLAUDE.md is loaded), with AOS_* variables removed and a separate config dir."""
 import json
 import os
@@ -64,14 +64,21 @@ def run_root():
     return root if os.path.isdir(os.path.join(root, 'kernel')) else run
 
 
+def live_proxy():
+    """-> the live llm proxy (llms/api-proxy, or llm-proxy in the old layout)."""
+    procs = os.path.join(run_root(), 'kernel', 'procs')
+    new = os.path.join(procs, 'llms', 'kernel', 'procs', 'api-proxy')
+    return new if os.path.isdir(new) else os.path.join(procs, 'llm-proxy')
+
+
 def call_proxy(model, message):
-    """-> the answer dict of one `llm call` on llm-proxy (cost unknown); raises CallFailed."""
+    """-> the answer dict of one `llm call` on the live llm proxy (cost unknown); raises CallFailed."""
     aos = os.path.join(os.environ.get('AOS_HOME') or os.path.expanduser('~/aos/home'), 'bin', 'aos')
-    proxy = os.environ.get('SPEC_ZH_PROXY')      # otherwise llm-proxy under the live tree
+    proxy = os.environ.get('SPEC_ZH_PROXY')      # otherwise the live llm proxy
     frm = os.environ.get('SPEC_ZH_FROM') or os.environ.get('AOS_AGENT_SELF')      # otherwise repo-aos's main under the live tree
     if not proxy or not frm:
         procs = os.path.join(run_root(), 'kernel', 'procs')
-        proxy = proxy or os.path.join(procs, 'llm-proxy')
+        proxy = proxy or live_proxy()
         frm = frm or os.path.join(procs, 'repo-aos', 'kernel', 'procs', 'main')
     argv = [aos, 'req', proxy, 'llm', 'call', '--model', model.split('-')[0],
             '--effort', EFFORT or PROXY_MODELS[model], '--from', frm]
