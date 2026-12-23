@@ -25,3 +25,4 @@
 | [srv-self-1223](srv-self-1223/README.md) | srv-self-1223：讓服務起來時自己掛門牌（`kernel/srv/<角色>`）、停了收走，由它的 kernel 代辦，kill -9 也收得掉。 |
 | [me-fix-1223](me-fix-1223/README.md) | me-fix-1223：me 和 hu 查出來的七個錯都重現過、都修好了；最要緊的是 me answer、me drop 沒送到卻說成功。合不合併沒動，等他裁。 |
 | [me-merge-1223](me-merge-1223/README.md) | me-merge-1223：把 hu 併進 me，只打 me 一個指令；計畫寫好了，還在做。 |
+| [unfix-1223](unfix-1223/README.md) | unfix-1223：正規調查「為什麼每次都訂死」：aos 哪些地方只給一種做法、該怎麼改成「機制給你、選擇留給用的人」，還有我們自己問問題的流程要改什麼；進行中，第 2 段。 |
