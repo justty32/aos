@@ -49,5 +49,17 @@
     "see": [
       "[me-hu-1223](../thinking/2026-12/23/me-hu-1223/README.md)"
     ]
+  },
+  "fixed-addr-1223": {
+    "title": "[等使用者] 固定位址有搞頭，只到很多人要找的服務，用連結就夠、不用掛載；五題等他裁",
+    "status": "open",
+    "since": "2026-12-23",
+    "what": [
+      "他 12-23：「派正規線去調查這套有沒有搞頭」。fable、astra、argon 三方一致；已裁的三條 kernel/srv 連結照做，不等這五題。"
+    ],
+    "next": "他看 桌面 aos-待裁/fixed-addr-1223.html 後裁五題。兩處要修的（aos-top 漏「在等你」；aos-srv、aos-refs 沒給 --root 就當成活樹，見 agreed.md）還沒派，也沒重現過。",
+    "see": [
+      "[fixed-addr-1223](../thinking/2026-12/23/fixed-addr-1223/README.md)"
+    ]
   }
 }
