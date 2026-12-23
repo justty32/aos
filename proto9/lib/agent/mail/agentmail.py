@@ -284,6 +284,8 @@ class MailMixin:
             rc = 1 if r.rc in (3, 4) or 124 <= r.rc <= 127 else r.rc      # 124-127 are the caller's side ("Common exit codes" in aos-spec/base/call): a failed delivery is 1
             if r.kind == 'unsure':      # it may be in: not "not sent" (sent again it may come twice)
                 L.logline('mail', f'letter {n} to {to}: not sure it was taken (exit {r.rc})')
+                if hasattr(out, 'unsure'):      # a caller in this process asks which failure it is (attention_host)
+                    out.unsure = True
                 return self.mail_reply(out, rc, '\n'.join([f'mail send: {r.text} Nothing kept here.']))
             L.logline('mail', f'letter {n} to {to} was not taken (exit {r.rc})')
             if r.kind == 'said':

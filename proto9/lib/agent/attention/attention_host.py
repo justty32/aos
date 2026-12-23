@@ -8,10 +8,12 @@ import os
 
 import aos_lib as L
 
+UNSURE = 'unsure'      # in place of a letter's number: it may have arrived, so it is neither sent nor not sent
+
 
 class Buf:
     def __init__(self):
-        self.s = ''
+        self.s, self.unsure = '', False      # unsure is set by mail send
 
     def write(self, s):
         self.s += s
@@ -31,13 +33,13 @@ class Host:
         return L.req_capture(root, argv, timeout=5)
 
     def mail_send(self, title, text, topic, extra=None, to=None, re=None):
-        """-> (the letter's number, None) or (None, why it was not sent)."""
+        """-> (the letter's number, None), (None, why it was not sent) or (UNSURE, why it may or may not be there)."""
         argv = ['send', '--topic', topic, '-j'] + (['--re', str(re)] if re is not None else ['--to', to])
         body = dict(extra or {}, title=L.one_line(title, 200) or '-', text=text or '')
         buf = Buf()
         rc = self.a.h_mail(argv, io.BytesIO(json.dumps(body, ensure_ascii=False).encode()), buf)
         last = buf.s.strip().split('\n')[-1] if buf.s.strip() else ''
-        return (int(last), None) if rc == 0 and last.isdigit() else (None, buf.s)
+        return (int(last), None) if rc == 0 and last.isdigit() else (UNSURE if buf.unsure else None, buf.s)
 
     def mail_letter(self, n):
         row = self.a.mail_row(n)
@@ -64,6 +66,9 @@ class Host:
             return []
 
     def talk_answer(self, ids, text):
+        pending = os.path.join(self.desk, 'pending')
+        if not os.path.isfile(os.path.join(pending, '+'.join(ids) + '.json')):      # the llm keeps another desk: it would never read this
+            return 1, f'round {"+".join(ids)} is not on the desk (looked in {pending})'
         os.makedirs(os.path.join(self.desk, 'answer'), exist_ok=True)
         with open(os.path.join(self.desk, 'answer', '+'.join(ids)), 'w', encoding='utf-8') as fh:
             fh.write(text + '\n')

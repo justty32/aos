@@ -48,7 +48,12 @@ mk('u5', state='proxied', level='low', reported=None)
 r = lambda ok, name: print(('PASS ' if ok else 'FAIL ') + name)
 r('waiting 4 asks' in call('status')[1], 'status counts proxied asks as waiting')
 r(call('rm', 'u1')[0] == 0 and A.store.get('u1')['state'] == 'withdrawn', 'rm withdraws a proxied ask')
+rc, o = call('drop', 'u2', 'no')
+r(rc == 1 and A.store.get('u2')['state'] == 'proxied' and 'not delivered' in o and 'attention rm u2' in o,
+  'D1 a drop whose letter cannot be sent leaves the item and names rm')
+A.host.sending = True
 r(call('drop', 'u2', 'no')[0] == 0 and A.store.get('u2')['state'] == 'dropped', 'drop drops a proxied ask')
+A.host.sending = False
 A.sweep()
 r(A.store.get('u4')['state'] == 'expired', 'a proxied ask past --by expires')
 call('next', '--via', 'terminal', '-j')
@@ -138,6 +143,48 @@ for run, units in (('/p', 0), ('.env', 0), ('$HOME', 0), ('hello', 1), ('hello,'
 noted = {'id': 'a1', 'level': 'normal', 'cost': {'chars': 1}, 'notes': ['words']}
 plain = {'id': 'a2', 'level': 'normal', 'cost': {'chars': 2}, 'notes': []}
 r(attention_queue.order([noted, plain]) == [plain, noted], 'a shorter noted item goes behind an unnoted item of the same level')
+# a letter that may have arrived, and a correction that fails
+import attention_host, attention_user, agentmail, mailput, runpy
+tries = []
+A.host.mail_send = lambda **k: (tries.append(k), ('unsure', 'did not answer within 20 s'))[1]
+mk('s1', state='queued', proxy=None, src={'kind': 'mail', 'n': 7})
+rc, o = call('answer', 's1', 'x')
+r(rc == 1 and 'may have arrived' in o and 'not delivered' not in o and A.store.get('s1')['state'] == 'queued' and len(tries) == 1,
+  'D1 an unsure letter keeps the item, says it may have arrived, sends once')
+rc, o2 = call('drop', 's1')
+r(rc == 1 and 'may have arrived' in o2 and A.store.get('s1')['state'] == 'queued', 'D1 an unsure drop says the same')
+told = Buf(); import contextlib
+with contextlib.redirect_stdout(told):
+    runpy.run_path(os.path.join(H, 'lib/agent/attention/me'))['tell'](A.std(), o)
+r('may have arrived' in told.s and 'still in the queue' in told.s and not told.s.startswith('error'), "D1 me says it in the standard's words")
+import threading
+class Agent(agentmail.MailMixin):
+    proc, stopping, cv, up = os.path.join(W, 'me'), False, threading.Condition(), threading.Event()
+    mail = {'next': 1, 'box': []}
+    def mail_take_spool(self): return []
+    def mail_event(self, rows): pass
+Agent.up.set()
+agentmail.deliver = lambda to, data: mailput.Put(124, 'no answer', 'unsure')
+r(attention_host.Host(Agent()).mail_send('t', 'x', 'attention', to='/x/asker')[0] == 'unsure', 'D1 the host tells unsure from the mail code')
+A.host.mail_send = lambda **k: (None, 'no')
+mk('s2', state='answered', proxy=None, answer={'text': 'a'})
+rc, o = call('answer', 's2', 'b')
+r(rc == 1 and 'the earlier answer stands' in o and 'still waiting' not in o, 'D1 a failed correction says the first answer stands')
+del A.host.mail_send
+# no letter can be sent, but a listen is waiting: it gets the words, so this is not a failure
+import threading
+A.host.sending = False
+A.closed = False      # the fake host's stopping() closed it at once; a listen must wait here
+mk('w1', state='queued', proxy=None)
+r(call('answer', 'w1', 'x')[0] == 1 and A.store.get('w1')['state'] == 'queued', 'D1 an answer with no letter and no listen is refused')
+got = []
+th = threading.Thread(target=lambda: got.append(call('listen', '-t', '20', 'w1'))); th.start()
+for i in range(100):
+    if A.waiting['w1']: break
+    time.sleep(0.05)
+rc, o = call('answer', 'w1', 'yes')
+th.join(30)
+r(rc == 0 and 'a waiting listen' in o and got == [(0, 'yes\n')], 'D1 a waiting listen counts as delivery')
 A.close()
 PY
 out=$(python3 -I "$W/t.py" "$H" "$W" 2>&1)

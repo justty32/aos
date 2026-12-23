@@ -15,6 +15,7 @@ What is printed for you is in the words of your node's standard (attention/stand
 attention lists the butler's notes for "aos-me ls" instead."""
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -30,6 +31,7 @@ from attention_store import read_json  # noqa: E402
 import userstate  # noqa: E402
 
 AOS = aos_path.AOS_BIN
+UNDELIVERED = re.compile(r'error: attention (?:answer|drop): (\S+) not delivered: (.*); it is still waiting(?:; (.*))?$')
 
 
 def req(root, argv, data=None):
@@ -61,18 +63,29 @@ def ls(root, rest):
     return 0
 
 
+UNSURE = re.compile(r'error: attention (?:answer|drop): (\S+) may have arrived: (.*); it is still in the queue, check before answering again$')
+
+
+def tell(std, text):
+    """What attention printed, the lines meant for the user in the standard's words."""
+    for line in text.splitlines():
+        lost, maybe = UNDELIVERED.match(line), UNSURE.match(line)
+        if maybe:
+            print(stdlib.word(std, 'unsure_sent', id=maybe[1], why=maybe[2]))
+        elif lost:
+            print(stdlib.word(std, 'undelivered', id=lost[1], why=lost[2]) + (f'\n{lost[3]}' if lost[3] else ''))
+        elif line.startswith('answered '):
+            print(stdlib.word(std, 'answered', id=line.split()[1].rstrip(':')))
+        else:
+            print(line)
+
+
 def answer(root, rest):
     words = [w for w in rest if not w.startswith('-')]      # an id alone: the words are on stdin (a long answer, a pasted one)
     data = sys.stdin.buffer.read() if len(words) == 1 and not set(rest) & {'--recommended', '--all'} and not sys.stdin.isatty() else b''
     rc, text = req(root, ['attention', 'answer', '--via', 'terminal'] + rest, data)
-    if rc != 0:
-        sys.stdout.write(text)
-        return rc
-    std = standard(root)
-    for line in text.splitlines():
-        iid = line.split()[1].rstrip(':') if line.startswith('answered ') else None
-        print(stdlib.word(std, 'answered', id=iid) if iid else line)
-    return 0
+    tell(standard(root), text)
+    return rc
 
 
 def state(root, what, rest):
@@ -128,7 +141,10 @@ def main(argv):
         return answer(root, rest)
     if w in ('drop', 'later'):
         rc, text = req(root, ['attention', w] + rest)
-        print(stdlib.word(standard(root), 'dropped' if w == 'drop' else 'later', id=rest[0]) if rc == 0 and rest else text.rstrip('\n'))
+        if rc == 0 and rest:
+            print(stdlib.word(standard(root), 'dropped' if w == 'drop' else 'later', id=rest[0]))
+        else:
+            tell(standard(root), text)
         return rc
     if w in ('afk', 'back', 'bak'):
         return state(root, w, rest)

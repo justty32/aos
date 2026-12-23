@@ -146,17 +146,21 @@ def result(it):
 def wait(A, iid, t):
     end = now() + t
     with A.cv:
-        while True:
-            it = A.store.get(iid)
-            r = result(it) if it else (1, 'withdrawn')
-            if r:
-                return r
-            if A.closed:
-                return 1, 'attention stopped (the node is stopping, or the extension was taken off); the item stays queued'
-            left = end - now()
-            if left <= 0:
-                return TAKEN, iid
-            A.cv.wait(min(left, 1))
+        A.waiting[iid] += 1      # an answer whose letter cannot be sent still arrives here (attention_user.deliver)
+        try:
+            while True:
+                it = A.store.get(iid)
+                r = result(it) if it else (1, 'withdrawn')
+                if r:
+                    return r
+                if A.closed:
+                    return 1, 'attention stopped (the node is stopping, or the extension was taken off); the item stays queued'
+                left = end - now()
+                if left <= 0:
+                    return TAKEN, iid
+                A.cv.wait(min(left, 1))
+        finally:
+            A.waiting[iid] -= 1
 
 
 def listen(A, argv, stdin, out):

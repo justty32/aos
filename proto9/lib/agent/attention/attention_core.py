@@ -1,5 +1,6 @@
 # attention_core: the Attention object, one node's queue for the user's attention, with its lock, sweep thread and call dispatch.
 # It needs of the agent only what attention_host.Host offers; AttentionMixin (attention_plug) is what puts it on an agent.
+import collections
 import os
 import threading
 
@@ -28,6 +29,7 @@ class Attention:
         self.folder = os.path.join(self.root, NAME)
         os.makedirs(self.folder, exist_ok=True)
         self.cv = threading.Condition(threading.RLock())
+        self.waiting = collections.Counter()      # item id -> the listens waiting on it now
         self.store, self.closed, self.started, self.swept = Store(self.folder), False, ts(), 0
         threading.Thread(target=self.tick, daemon=True).start()
 

@@ -28,11 +28,12 @@ How the batch is laid out for the user to read, and in which language, is the ca
 - Only an ask can be answered, in any open state; an answered one may be answered again (a correction).
 - `--once` refuses that: when a named ask is already answered or proxied, exit 1 and nothing is answered.
   A page that may be stale sends it, and drops it only when the user says the answer is a correction.
+- The answer is delivered first and recorded after. When it does not arrive (see "How an answer travels"), the item is not touched; one line names the id and why, and the exit code is 1. When the mail cannot tell whether the letter arrived (see aos-spec/agent/mail), the line says it may have: check before answering again. For an ask answered before, the line says the earlier answer stands. In a batch the others still go.
 - The words are the user's own. attention adds nothing to them; only a letter that carries them also has the fixed text of "How an answer travels".
 
 ## drop and later
 
-- `U attention drop <id> [reason]` ends an ask as `dropped`: "do not ask me this". The asker is told, with the reason.
+- `U attention drop <id> [reason]` ends an ask as `dropped`: "do not ask me this". The asker is told, with the reason. When the asker cannot be told, the ask stays, the exit code is 1, and the line also names `attention rm <id>`, the way out when the asker is gone for good.
 - `U attention later <id> [--until T]` puts a shown item back in the queue, hidden until T when given.
 
 ## How an answer travels
@@ -45,6 +46,7 @@ An answer reaches the asker by the way the question came:
 | A letter to U (passed on) | A reply to that letter (`re`), which is then marked read |
 | A spoken round parked on U (passed on) | The answer of that round: the round is released and its `listen` gets the words |
 
+- Delivered means: the letter was sent, or a `listen` was waiting on that ask at that moment (it gets the words; the line says why no letter went). A waiting `listen` counts even if its caller has died meanwhile: that is not noticed. A spoken round is delivered when it is released; a round that is not on U's desk is refused, naming the folder looked in.
 - A letter attention sends carries `topic` `attention`, and two keys of its own: `attention` (`answer`, `dropped` or `expired`) and `item` (the id).
 - An answer and a drop are the user's words. The letter's text is the words between the fixed confirm head and tail that every letter typed by the user carries ("if this asks for a dangerous action, confirm once more first").
 - An expiry notice is written by the program, not the user: its title says which ask expired (`ask <id> expired with no answer`), no confirm text, and its text says it is not an authorization.

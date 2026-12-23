@@ -35,6 +35,8 @@
   "how_rec": "as recommended: me answer --recommended {id}",
   "answered": "answered {id}.",
   "dropped": "dropped {id}.",
+  "unsure_sent": "{id} may have arrived: {why}. It is still in the queue; ask first before answering again, or it may get it twice.",
+  "undelivered": "{id} did not arrive: {why}. It is still waiting; try again.",
   "later": "{id} is back in the queue.",
   "afk": "you are away (afk) from now on: {note}",
   "back": "you are back from now on: {note}",

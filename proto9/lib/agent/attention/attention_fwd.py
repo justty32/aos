@@ -11,6 +11,7 @@ import os
 import aos_lib as L
 import attention_item as item
 import attention_queue as queue
+from attention_host import UNSURE
 import attention_std as stdlib
 from attention_store import now, parse_ts, read_json, ts
 
@@ -236,7 +237,7 @@ def copy_to_butler(A, it, hold=True):
                               text=body, topic=COPY_TOPIC,
                               extra={'orig': {'n': it['id'], 'from': w, 'kind': it.get('kind'),
                                               'level': it.get('level'), 'way': (it.get('src') or {}).get('kind', 'ask')}})
-    if n is None:
+    if n is None or n == UNSURE:      # unsure: no number to wait on either
         A.log(f'{it["id"]}: not copied to the butler ({L.one_line(why or "", 200)})')
         return
     A.store.state['copies'] = log + [[t, w]]

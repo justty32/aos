@@ -8,6 +8,7 @@ import json
 
 import aos_lib as L
 import attention_queue as queue
+from attention_host import UNSURE
 from attention_store import OPEN, now, parse_ts, ts
 
 TOPIC = 'attention'
@@ -79,55 +80,77 @@ def next_call(A, argv, stdin, out):
 
 def send(A, it, title, text, what, wrap, re=None, to=None):
     """One letter out of the user's mailbox about item it; what = answer|dropped|expired (the key "attention" of the
-    letter). wrap: the user's own words get the fixed confirm text around them (butlerwrap). -> the letter's number or None."""
+    letter). wrap: the user's own words get the fixed confirm text around them (butlerwrap).
+    -> (the letter's number, None), (None, why it was not sent) or (UNSURE, why it may have arrived), why one line."""
     if wrap:
         text = A.wrap(text)
     if what == 'answer':
         text = text.rstrip('\n') + '\n\n' + MORE.format(u=A.root)
     n, why = A.host.mail_send(to=to, re=re, title=title, text=text, topic=TOPIC,
                               extra={'attention': what, 'item': it['id']})
-    if n is None and re is not None and to:      # the letter it answers is gone: straight to its sender
+    if n is None and re is not None and to:      # the letter it answers is gone: straight to its sender (never after UNSURE)
         n, why = A.host.mail_send(to=to, title=title, text=text, topic=TOPIC,
                                   extra={'attention': what, 'item': it['id']})
-    if n is None:
-        A.store.ledger('undelivered', id=it['id'], what=what)
-        A.log(f'{it["id"]}: the {what} letter was not sent ({L.one_line(why or "", 200)})')
-        return None
+    if n is None or n == UNSURE:
+        A.store.ledger('unsure' if n else 'undelivered', id=it['id'], what=what)
+        A.log(f'{it["id"]}: the {what} letter {"may not have arrived" if n else "was not sent"} ({L.one_line(why or "", 200)})')
+        return n, one_why(why)
     A.store.state['sent'][str(n)] = it['id']
     A.store.save_state()
-    return n
+    return n, None
+
+
+def one_why(why):
+    return L.one_line((why or '').strip().removeprefix('error: ') or 'no reason given', 200)
 
 
 def deliver(A, it, text, what='answer', again=False):
     """Bring the user's words on item it to whoever asked: a spoken round is answered in place; a letter is answered by
-    a reply to it (and marked read); an ask gets a letter. -> a line saying where it went."""
+    a reply to it (and marked read); an ask gets a letter. -> (True, a line saying where it went), (False, why it did
+    not arrive) or (UNSURE, why it may have). Nothing on the item is changed here: the caller records only what arrived."""
     src = it.get('src') or {}
     first = L.one_line(text.split('\n')[0] if text else '', 60)
     title = f'{it["id"]}{" (correction)" if again else ""}: {("dropped: " if what == "dropped" else "") + first}'
     if src.get('kind') == 'talk':
         rc, why = (A.host.talk_answer(src['ids'], text) if what == 'answer' else A.host.talk_cancel(src['ids']))
-        return f'round {"+".join(src["ids"])}' + (f' (not done: {L.one_line(why, 120)})' if rc else '')
+        return (False, one_why(why or f'exit {rc}')) if rc else (True, f'round {"+".join(src["ids"])}')
     orig = src.get('n') if src.get('kind') == 'mail' else src.get('orig') if src.get('kind') == 'note' else None
+    n, why = send(A, it, title, text, what, True, re=orig, to=queue.who(it) if orig is not None else it['from'])
+    lost = n is None or n == UNSURE
+    if lost and not A.waiting[it['id']]:      # a listen waiting right now gets the words: that is arriving too
+        return (UNSURE if n else False), why
     if src.get('kind') == 'note' and src.get('n'):
         A.host.mail_seen(src['n'])
     if orig is not None:
         A.host.mail_seen(orig)
-        n = send(A, it, title, text, what, True, re=orig, to=queue.who(it))
-        return f'letter {n} (a reply to letter {orig})' if n else 'nothing (the letter could not be sent)'
-    n = send(A, it, title, text, what, True, to=it['from'])
-    return f'letter {n} to {it["from"]}' if n else 'nothing (the letter could not be sent)'
+    if lost:
+        return True, f'a waiting listen (the letter {"may not have arrived" if n else "was not sent"}: {why})'
+    return True, f'letter {n} (a reply to letter {orig})' if orig is not None else f'letter {n} to {it["from"]}'
 
 
 def answer_one(A, it, text, via=None):
+    """-> what deliver gives; the answer is stored only when it arrived."""
     again = it['state'] == 'answered'
     shown = parse_ts((it.get('shown') or {}).get('at') or '')
     sec = None if shown is None or again else int(now() - shown)
-    it.update(state='answered', answer={'at': ts(), 'text': text, 'via': via}, ended=ts())
-    A.store.put(it)
-    A.store.ledger('answer', id=it['id'], kind=it.get('kind'), sec=sec, again=again, **{'from': queue.who(it)})
-    if sec is not None:
-        A.store.add_totals(answer_sec=sec)
-    return deliver(A, it, text, again=again)
+    ok, line = deliver(A, it, text, again=again)
+    if ok is True:
+        it.update(state='answered', answer={'at': ts(), 'text': text, 'via': via}, ended=ts())
+        A.store.put(it)
+        A.store.ledger('answer', id=it['id'], kind=it.get('kind'), sec=sec, again=again, **{'from': queue.who(it)})
+        if sec is not None:
+            A.store.add_totals(answer_sec=sec)
+    return ok, line
+
+
+def not_delivered(word, it, ok, why):
+    """The line for what deliver did not do (ok False or UNSURE); an answered item keeps the answer it had."""
+    stands = 'the earlier answer stands' if it['state'] == 'answered' else None
+    if ok == UNSURE:
+        tail = f'may have arrived: {why}; {stands or "it is still in the queue"}, check before answering again'
+    else:
+        tail = f'not delivered: {why}; {stands or "it is still waiting"}'
+    return L.err_text(f'attention {word}: {it["id"]} {tail}')
 
 
 def answer(A, argv, stdin, out):
@@ -169,13 +192,16 @@ def answer(A, argv, stdin, out):
         if not text:
             raise L.UsageError('attention answer: no answer given (words after the id, or on stdin)')
         texts = [text]
+    failed = 0
     for it, text in zip(its, texts):
-        out.write(f'answered {it["id"]}: {answer_one(A, it, text, a.via)}\n')
+        ok, line = answer_one(A, it, text, a.via)
+        out.write(f'answered {it["id"]}: {line}\n' if ok is True else not_delivered('answer', it, ok, line))
+        failed += ok is not True
     if a.via == 'terminal':
         A.store.state['last_terminal'] = ts()
         A.store.save_state()
     A.changed()
-    return 0
+    return 1 if failed else 0
 
 
 def drop(A, argv, stdin, out):
@@ -186,9 +212,15 @@ def drop(A, argv, stdin, out):
         out.write(L.err_text(f'attention drop: {argv[0]} is not waiting; nothing done'))
         return 1
     why = ' '.join(argv[1:])
+    if it['type'] == 'ask':
+        ok, line = deliver(A, it, why or '(no reason given)', 'dropped')
+        if ok is not True:      # nobody was told, or maybe: the item stays; "rm" is the way out when there is nobody left to tell
+            way = '' if ok == UNSURE else f'; if the asker is gone for good: aos req {A.root} attention rm {it["id"]}'
+            out.write(not_delivered('drop', it, ok, line).rstrip('\n') + way + '\n')
+            return 1
     A.end(it, 'dropped', why)
     if it['type'] == 'ask':
-        out.write(f'dropped {it["id"]}: {deliver(A, it, why or "(no reason given)", "dropped")}\n')
+        out.write(f'dropped {it["id"]}: {line}\n')
     A.changed()
     return 0
 
