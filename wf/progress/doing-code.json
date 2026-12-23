@@ -167,7 +167,7 @@
       "緣起：12-21 換版後 tg 壞了要窗口發現才修；公司 Windows 開機後要把樹叫起來（aos-boot，見公司交接）；現在靠窗口巡、chores 的鐘，是手工版的 init／watchdog。",
       "歸類：aos-outcomes（later）裡的一項。"
     ],
-    "next": "aos-watch 第 4～6 步已交（報告；--act 重起掛掉的與不回應的，付費的一輪不砍；三次後鎖住；寄信給窗口）。程式部分做完。上線：窗口換版後照線 README 寫政策檔（頂層 llm-proxy、llm-local、eca-kernel、peer-manjaro、user；repo-aos 底下 chores）並掛每分鐘的排程。",
+    "next": "12-23 上線了：公司 WSL 換版到 1b5ec4bac 後，窗口寫了 ~/aos/watch/{root,llms,peer,repo-aos}.json 四份政策並掛 crontab 每分鐘（pause 檔在就不跑）；顧 user、api-proxy、api-local、eca-kernel（不回應只通知）、manjaro、chores。llms、peer 兩個 kernel 本身與 duet 沒顧，等他說。家機還沒掛。",
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
@@ -200,6 +200,19 @@
     "see": [
       "[agent-ops-1222](../thinking/2026-12/22/agent-ops-1222/README.md)",
       "[aos-outcomes](progress/later.json)"
+    ]
+  },
+  "tree-regroup-1223": {
+    "title": "整理活樹：12-23 公司把樹根收攏成 llms/、peer/ 兩個 kernel；規劃好兩支工具與三條連結，第 1、2 步施工中",
+    "status": "open",
+    "since": "2026-12-23",
+    "what": [
+      "他 12-23：「~/aos/mnt/peer-*，可以的話幫我弄成~/aos/mnt/peer/*」「收攏成~/aos/mnt/llms/ api-local, api-proxy, webchat-maigpt, eca-kernel」「以後這種整理樹的情況可能會有點常見，去想想看怎麼做一些方便的流程、工具、程式」「以後都不要寫死，就用預設」。",
+      "公司 12-23 上午做完（窗口手工：exec --stopped、複製、改 26 隻 agent 的 llm 行、打包、rm --kill）；工具跟著改了（regroup-fix-1223）。"
+    ],
+    "next": "tree-tools-1223 在做 wf/tools/aos-refs、aos-mv。等他裁三題：要不要做（已說照順序做）、三條固定連結放哪、llm 行何時改成連結。家機等他在家說。",
+    "see": [
+      "[tree-tidy-1223](../thinking/2026-12/23/tree-tidy-1223/README.md)"
     ]
   }
 }

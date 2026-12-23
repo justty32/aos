@@ -10,35 +10,36 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-22 17:05（公司，收工）——alt（窗口）
+## 2026-12-23 09:55（公司，上午）——alt（窗口）
 
-寫的人：公司 alt。回覆繁中，白話、短，先講結論，選項框一框一題。規矩照舊：sol 代替 sonnet、opus 只指揮審 diff（sol 的系統提示 12-22 改成「照任務書做」，comp-wsl 也改了 fsm-sol 原始檔）；設計題 fable、astra、argon（argon 一輪短審）；「都走正規調查與實作流程」。全套測試一次只跑一條：`flock ~/aos/scratch/fulltest.lock`（他 12-22 選）。Duet 傳進畫面的話開頭「duet:」、不算授權。
+寫的人：公司 alt。回覆繁中，白話、短，先講結論，選項框一框一題。細節每一步都在 `~/aos/scratch/alt-1223/state.md`。
 
-### 明早先做
-- **換版**：活樹還是 6a1836288；今天交的都要換版才生效（aos-watch 要的 kernel 停止事實與 round:、aos-fork 含 eca 7b、eca-kernel readings、孤兒 proc 1～4 步、ecascreen 縫、agy 插話、claim 搬家）。前置：建 Windows pause 檔；**保險 session 先 `systemd-run --user --scope` 包一層**（今天活樹落進 alt 的 eca 名額 4 的 cgroup，見 dev-env/04）。換完重起 eca-kernel（挑沒名額被拿著時）、驗 `eca-kernel readings` 退 2。
-- **看門狗上線**：照 thinking/2026-12/22/watch-live-prep-1222/plan.md；他裁 D1 試跑沒問題直接 --act、D2 新開 ~/aos/watch/、D3 user 要自動重起、D4 六個服務。
-- ~/aos/mnt 還沒重掛（他的殼在裡面）。
-- fit 的 29 個 cost 不過已修（fit-cost-1222 85fc67eb8：kinds-cost.tsv 補概念列、tree-cost.sh 加 money stat 物件；fit 2500/0）。
+### 他今天定的
+- **今天不用 sol**（「要麼opus要麼sonnet，也就是直接claude task/subagent」）；fable 不走 fsm。能多派就多派。
+- **重活交 duet**，任務書要寫照正規實作／調查流程、指定模型與思考程度、量效能。定名：`~/.claude-alt` 的是 duet（港口 `~/aos/peer/duet`，經 GitHub，不寄公司資料），`~/.claude` 的是 comp-duet。
+- **「cpu/mem管理一下」**：這台吃 CPU 的一次一件，走 `~/aos/scratch/alt-1223/heavy <指令>`（共用鎖、看負載與記憶體、nice）；全套測試不在這台跑。規則給各線：`~/aos/scratch/alt-1223/load-rules.md`。
+- **「以後都不要寫死，就用預設」**（已寫進 conventions/01）。
+- 准刪且已刪：放錯路徑的舊草稿、aos-hub 兩把撤銷的金鑰檔（903cfa6）、今天換版留的舊安裝、過期暫存 1.3G。
+- push：09:10 他准推過一次（到 824846cf6）；之後的都沒推，要他說。
 
-### 今天交的（16:30 前；aos 下午 push 過一次，收工再推）
-- agent-ops 7b 5389f2189（eca 也能 fork，要 --recap）；cost-step3 c7e7bcf6b（eca.scope/v1、eca.load/v1、`readings`；sec 改成工時相加）；rf S1～S3 e0d29dcd6（base/form、base/ref、cost/concept）；rf S4 5ff92595b、7f7601cb0（spec/claim/ 頂層＋function、relation、risk、write；他准 traits.idempotent、write_mode）。
-- eca 縫 442ff64da、1643da964（只有 ecascreen.py 叫 tmux）；agy 中途插話 7321881d3（agy 1.6.0 第二個 session/prompt 會併進同一輪）。
-- 孤兒 proc：調查 35d18e5a3；實作 a26ae93c4、fd9b74225、35326eee3、b37b5ecdb（他裁：認回來記 running、rm --kill 拒絕並列出、Windows 照舊寫平台差異）；剩邊緣測試、看門狗對「認回後自己結束」不重起、第 5 步 cgroup。
-- test-flake 0ae585a8c（fit 逾時格單獨重跑一次、印 SLOW）；它留三點給他（要不要第二次重跑、不放寬時限、兩支重的 agent 檢查要變便宜），還沒問。
-- 小尾巴 e73cc3b6b、59ad45c5a、dc11ab222；規範字句 034c45fb7（aos-private tg c443b05 沒 push）；測試登記 4564d2829、92ac74d41；K2 README 草稿 f13de0a75（他裁等公開 repo 開了再用）；看門狗準備 ed4c1c25f。
-- tails3-1222（中文規範 sync、ref.md 加「新定義」兩條、孤兒邊緣測試）16:45 交，沒做完的看它 README。
+### 活樹現況（公司 WSL）
+- 安裝 **1b5ec4bac**（08:46 換的）。main 之後的（kernel --help 修正、peer-setup／llm-setup 的 --under／--name、aos-top 找新位置）還沒裝；**裝好之前不要在活樹跑安裝版的 aos-peer-setup、llm-setup**。
+- 樹根只剩 `guanyu`、`llms`、`peer`、`repo-aos`、`user`。`llms/{api-local,api-proxy,eca-kernel,webchat-maigpt}`、`peer/{duet,manjaro}`；26 隻 agent 的 llm 行已改；舊的打包在 `~/aos/scratch/{peer,llms}-gather-1223/old.tgz`（llms 那包含信與 token，不進 repo）。
+- **看門狗上線了**：`~/aos/watch/*.json` 四份政策加 crontab 每分鐘；pause 檔在就不跑。`llms`、`peer` 兩個 kernel 本身和 `duet` 沒顧（跟他說過，他沒回）。
+- litellm 4000 由 api-proxy 做成常駐（`llm-proxy-4000.service`）。
+- `~/aos/mnt` 還沒重掛（他的殼在裡面）。收攏時開著的畫面，eca-kernel 沒算到，關掉重開才算。
 
-### Windows（comp-wsl；aos-comp-wsl 17:02 他准推到 6df6168，aos-private 推到 c443b05）
-- comp-wsl 明早（#473）：開機後第一次登入就是 Windows 自動開機的真測試（看 autostart\log.txt、兩棵樹與 llm-fwd、winhand 回來沒）；Windows 樹從 35d18e5a3 換到 main 等他說（先建 pause）；winhand 的 D9 唯讀路徑等 ops 說 D9 結束再收。
-- Windows 活樹已換 6a1836288；helpers 沙盒子 kernel 上線；llm-fwd 是 Windows root 的 proc（4001→4000）；winhand（PowerShell＋Playwright 1.66.1 用現成 Chrome、sonnet）上線，給 ops 跑 vflow D9。他准：密碼不搬，winhand 提示禁碰；pip 裝 playwright。
-- win-eca：無畫面版做好（全開權限，他裁）、Store pwsh 取消時殘留當已知；**等畫面那步（pywinpty holder）做完才上活樹**；Windows Claude Code 已准升級。第二次換版 35d18e5a3 在測。
-- aos-autostart 10 分鐘那個觸發等下次登入（他裁）。
+### 在跑的線（都是 opus 帶 sonnet 的子 agent）
+- **csv-trial-1223**：CSV 小試驗原型，放 `thinking/2026-12/23/csv-trial-1223/`。
+- **tree-tools-1223**：`wf/tools/aos-refs`、`aos-mv`（整理樹計畫第 1、2 步）；第 3～5 步（`srv` 連結）他還沒裁。
+- **leftovers-1223**：修 C4、C7；把昨天沒問的題做成桌面網頁 `aos-待裁/leftovers-1223.html`。
+- **duet**：#487 修 `kernold.sock_answers`（路徑超過 107 位元組連不上，p-orphan 三個不過的根因）、#519 全套測試、#522 補流程與模型要求。**它今天還沒回過信**（hub 上最後一筆是 12-22 19:24）。
+- **comp-wsl**（#523）：Windows 樹換到 1b5ec4bac、win-eca 畫面那步，已放行；#463 三題他還沒裁，先照安全的做。
+- **ops**（#521）：comp-duet 港口的計畫我審過了，六點要它改；港口我在下次換版後架（hub 是本機 bare repo `~/aos/peer/.hub/comp-duet.git`，指令在 `~/aos/scratch/comp-duet-1223/review.md` 第 5 節）；港口的 agent 用哪個帳號要問他。
 
-### 其他
-- **Duet 夜班**（他 16:5x：關機時它照跑、一天 75 美元、「是我們自己的帳號，所以可以隨意用」，要善用）：已寄 #468（~/aos/scratch/alt-1222/duet-night.md）四件：乾淨機器跑全套測試、新人從零裝起（含藍圖）、審今天的 commit、繼承放哪的第二意見；長的放 aos-hub duet/reports/2026-12-22/、短的寄信；不推 justty32/aos。明早先收它的信。以後收工前照這樣排夜班。
-- **fable 的 fsm 已拿掉**（16:58 他說，kernel rm --kill；走 claude API 燒了 137 美元）；以後要 fable 就開 eca 或用 Task 子 agent（model fable），設計三方改成 fable（eca/Task）、astra、argon。
-- Duet 的 Claude API 金鑰：他要我放進 aos-hub `secret/duet/anthropic-api-key`（6326e0c，七天到期約 12-29），已寄 #470 告訴 Duet 路徑。
-- Duet：港口 ~/aos/peer/duet 已架（peer-duet，每 30 分）；ops 用的是 ~/.claude 那個 Duet，港口接的是 ~/.claude-alt 的。
-- rf-talk：同時、收拾、出錯、流程、新定義都談完（筆記 17449180b、0b3a98f4d）；「繼承只能加、收緊」還沒地方放（跟介面版號一起規劃）。
-- 東元合約先放著（要 Gmail 登入）。
-- 家機今晚：重起 chores-home、重做 butler 提示、重起 sol～sol3。
+### 等他的
+- direction-1223 七題（桌面 `aos-待裁/direction-1223.html`）、tree-tidy-1223 三題（`thinking/2026-12/23/tree-tidy-1223/README.md`）：他說要先看。
+- 下次換版：等各線交完加一次全套測試（等 duet；它不回就只能在這台跑，約 17 分鐘）。
+- 沒推的：aos main、aos-private `1c492a9`、aos-comp-wsl `a9a82e5`。
+- 家機：已寄信（#516、#520）請家機窗口照做收攏，等他在家說；提醒過複製法的洞。
+- `proto9/tool/llm/README.md` 超過 4 KB；guanyu/control_sender 停著的 fsm-text 環境變數還指舊的 llm-proxy（ops 知道）。

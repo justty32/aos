@@ -1,7 +1,7 @@
 {
   "_title": "進行中：llm",
   "llm-local": {
-    "title": "llm-local：公司區網 GB10 上的模型做成一個 llm kernel（活樹 root 底下，~/aos/mnt/llm-local）",
+    "title": "api-local（原 llm-local）：公司區網 GB10 上的模型做成一個 llm kernel；12-23 收攏到 llms/ 底下（~/aos/mnt/llms/api-local）",
     "status": "open",
     "since": "2026-12-21",
     "what": [

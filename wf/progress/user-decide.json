@@ -25,5 +25,17 @@
       "[win-eca-1222](../thinking/2026-12/22/win-eca-1222/README.md)"
     ],
     "since": "2026-12-18"
+  },
+  "direction-1223": {
+    "title": "[等使用者] 12-23 通話講的 aos 方向：三方想完了，七題等他裁；CSV 小試驗先做",
+    "status": "open",
+    "since": "2026-12-23",
+    "what": [
+      "他 12-23：「派正規調查流程去思考(fable+astra+argon)我早上說的那些」；看完結果說「我要先看過。先等等」，之後「都照順序來」（CSV 小試驗開工）。"
+    ],
+    "next": "他看 桌面 aos-待裁/direction-1223.html 後裁七題。csv-trial-1223 在做原型。",
+    "see": [
+      "[direction-1223](../thinking/2026-12/23/direction-1223/README.md)"
+    ]
   }
 }
