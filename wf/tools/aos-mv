@@ -6,6 +6,10 @@ OLD, NEW: K/kernel/procs/<id>, absolute. Modules from $AOS_HOME/lib; aos-refs be
 A role the proc has ("kernel srv") goes with it: the new kernel puts the role's link up when it starts.
 --dry checks, changes nothing and prints the move as a sh script.
 An option value that is empty or starts with "-" is refused, never replaced by a default.
+paused: an agent that gets mail without end may never be free for --wait. "aos req OLD agent ctl pause -t 600"
+lets the running step end and starts no new round; mail is still taken, and the moved agent starts not paused.
+A "round:" line in "agent status" then means paused inside a round: the move stops that round ("agent ctl retry"
+at NEW runs it again). No move after all: "agent ctl resume".
 Exit: 0 moved and nothing left, 1 something left or failed (the last line says which), 2 refused, nothing changed."""
 import argparse
 import json

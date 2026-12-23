@@ -1,4 +1,4 @@
-# mv_move.sh: part of mv.sh: (1) an agent moved while letters are sent to it, (2) a proc named by an llm line and a srv link, (3) a sub-kernel.
+# mv_move.sh: part of mv.sh: (1) a paused agent moved while letters keep coming, (2) a proc named by an llm line and a srv link, (3) a sub-kernel.
 new_agent "$R" a --log log --env FOO=bar
 chk ask-before '^echo: one' "$(A "$P/a" agent ask one)"
 A "$P/a" agent timer add --name tt --after 1h -- "$H/tool/base/now/.exec" >/dev/null || die timer failed
@@ -11,7 +11,11 @@ rm -f "$W/stop"; : >"$W/ok"; : >"$W/failed"
     if A "$P/s" agent mail send --to "$d" "L$i" >>"$W/send.txt"; then echo "L$i" >>"$W/ok"; else echo "L$i" >>"$W/failed"; fi; done ) &
 LB=$!
 sleep 1
-out=$(M --stop --wait 20 "$P/a" "$N/b"); rc=$?
+out=$(A "$P/a" agent ctl pause -t 60); chk move-pause '^0$' "$?"
+chk move-paused '^paused$' "$(A "$P/a" agent status | head -1)"
+sleep 1      # letters arrive while it is paused
+chk move-paused-still '^paused$' "$(A "$P/a" agent status | head -1)"
+out=$(M --stop "$P/a" "$N/b"); rc=$?
 sleep 1; touch "$W/stop"; wait $LB
 printf '%s\n' "$out" >"$W/move-a.out"
 chk move-exit '^[01]$' "$rc"
@@ -27,6 +31,7 @@ chk move-history-had '^user.one$' "$(printf '%s\n' "$H0" | head -1)"
 chk move-history '^same$' "$([ "$H0" = "$(first "$N/b")" ] && echo same || first "$N/b")"
 chk move-timer-next "^$T0\$" "$(next "$N/b")"
 chk move-timer-listed 'tt' "$(A "$N/b" agent timer ls)"
+chk move-not-paused '^(idle|busy)$' "$(A "$N/b" agent status | head -1)"
 chk ask-after '^echo: (.* \| )?two' "$(A "$N/b" agent ask two)"
 for i in $(seq 100); do letters "$N/b" 'L[0-9]+' | sort >"$W/got"; [ -z "$(comm -23 <(sort "$W/ok") "$W/got")" ] && break; sleep 0.1; done
 echo "letters: sent-ok $(wc -l <"$W/ok") failed $(wc -l <"$W/failed") arrived $(wc -l <"$W/got")"

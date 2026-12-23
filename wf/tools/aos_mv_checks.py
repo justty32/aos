@@ -83,6 +83,7 @@ def running_under(old):
 
 
 def busy_agents(old):
+    """-> (agent folder, first word of its status) of every busy or stopping one."""
     out = []
     for d in running_under(old):
         try:
@@ -91,7 +92,7 @@ def busy_agents(old):
         except OSError:
             continue
         if first in ('busy', 'stopping'):
-            out.append(f'{d} is {first}')
+            out.append((d, first))
     return out
 
 
@@ -218,8 +219,11 @@ def check_running(c, e, bad):
         end = time.time() + c.args.wait
         while busy_agents(c.old) and time.time() < end:
             time.sleep(0.5)
-        for why in busy_agents(c.old):
-            bad.append((f'in a round: {why}', 'wait, or --wait SEC'))
+        for d, first in busy_agents(c.old):
+            todo = 'wait, or --wait SEC'
+            if first == 'busy':
+                todo += f'; if mail never leaves it a gap: aos req {d} agent ctl pause -t 600, then aos-mv again (aos-mv -h: "paused")'
+            bad.append((f'in a round: {d} is {first}', todo))
         for why in due_timers(c.old, c.args.timer_margin):
             bad.append((why, 'or give a smaller --timer-margin'))
     found = screens(c.old)

@@ -3,6 +3,7 @@ cut_case() {   # cut_case STEP NAME REBOOT
   local at=$1 n=$2 out rc
   new_agent "$R" "$n"
   A "$P/s" agent mail send --to "$P/$n" "keep$at" >/dev/null || die "letter-$n" failed
+  settled "$P/$n" "keep$at"
   out=$(AOS_MV_STOP_AFTER=$at M --stop "$P/$n" "$N/${n}x"); rc=$?
   chk "cut$at-exit" "^1\$" "$rc"
   chk "cut$at-where" "aos-mv: cut after step $at" "$out"

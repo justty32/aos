@@ -23,6 +23,15 @@ new_agent() {   # new_agent KERNEL NAME [exec flags...]: a fsm-text agent on the
   A "$k" kernel exec --name "$n" "$@" "$H/src/fsm-text" >/dev/null || die "exec-$n" failed
   up "$k/kernel/procs/$n"; A "$k/kernel/procs/$n" agent llm set "$H/lib/llm/fake-llm" fake >/dev/null || die "llm-$n" failed
 }
+# Waiting for idle alone would be wrong: the round for the letter may not have begun yet, so its answer is waited for too.
+settled() {   # settled AGENT TITLE: the agent answered the notice of the letter TITLE and is idle
+  local i t=$'\t'
+  for i in $(seq 600); do
+    A "$1" agent history ls -a | grep -Eq -- "${t}assistant${t}.*: $2\. Read:" && [ "$(A "$1" agent status | head -1)" = idle ] && return 0
+    sleep 0.1
+  done
+  die settled "$1 never settled on $2: $(A "$1" agent status; A "$1" agent history ls -a)"
+}
 snapshot() { cat "$R/kernel/registry.json" "$KN/kernel/registry.json"; ls -A "$P" "$N"; }
 has() { [ -e "$1" ] || [ -L "$1" ] && echo there || echo gone; }
 ids() { A "$1" kernel ls | tr '\n' ' '; }

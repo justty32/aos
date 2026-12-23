@@ -11,7 +11,7 @@ refused running 'is running; give --stop' M "$P/v" "$N/v2"
 refused exists 'exists' M --stop "$P/v" "$N/b"
 A "$P/v" agent say slow 8 >/dev/null
 for i in $(seq 100); do A "$P/v" agent status | grep -q '^busy' && break; sleep 0.1; done
-refused round 'in a round' M --stop "$P/v" "$N/v2"
+refused round 'in a round: .*/v is busy; .*aos req .*/v agent ctl pause' M --stop "$P/v" "$N/v2"
 A "$P/v" agent ctl cancel >/dev/null
 for i in $(seq 100); do A "$P/v" agent status | grep -q '^idle' && break; sleep 0.1; done
 A "$P/v" agent timer add --name soon --after 30s -- "$H/tool/base/now/.exec" >/dev/null || die timer-soon failed
@@ -28,6 +28,15 @@ if command -v tmux >/dev/null; then
   refused screen 'a screen is open' M --stop "$P/v" "$N/v2"
   tmux -L "$sn" kill-server
 fi
+new_agent "$R" wt      # --wait lets the round end, then moves
+A "$P/wt" agent say slow 3 >/dev/null || die say-wt failed
+for i in $(seq 100); do A "$P/wt" agent status | grep -q '^busy' && break; sleep 0.1; done
+chk wait-busy '^busy' "$(A "$P/wt" agent status)"
+out=$(M --stop --wait 60 "$P/wt" "$N/wt"); rc=$?
+chk wait-exit '^0$' "$rc"
+[ "$rc" = 0 ] || printf '%s\n' "$out" | sed 's/^/  | /'
+up "$N/wt"
+chk wait-round-not-cut $'\tassistant\techo: slow 3' "$(A "$N/wt" agent history ls -a)"
 A "$R" kernel exec --name ek "$H/src/eca-kernel" >/dev/null || die exec-ek failed
 up "$P/ek"; chk queue-first-line '^running [^;]*waiting 0' "$(A "$P/ek" eca-kernel queue)"
 
