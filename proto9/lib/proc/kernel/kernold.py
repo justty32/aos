@@ -130,7 +130,7 @@ def still_there(proc, pid, env_name, start=None):
 
 ROOT_ENVS = (b'AOS_PROC_SELF', b'AOS_KERNEL')     # what a kernel gives what it starts; an agent its tools, llm, screen
 AGENT_ENV, TIMER_ENV = b'AOS_AGENT_SELF', b'AOS_TIMER'
-# AOS_AGENT_SELF alone does not count: a person's own shell exports it (their node, for `me`, hu) and is not run by the
+# AOS_AGENT_SELF alone does not count: a person's own shell exports it (their node, for `me`) and is not run by the
 # tree. What the tree runs with AOS_AGENT_SELF has AOS_KERNEL beside it (an agent's tools, llm and screen, under a
 # kernel: the kernel over the agent, which may be above proc), or AOS_TIMER (a timer's target: the timer proc has no
 # AOS_KERNEL to give).

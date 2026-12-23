@@ -1,13 +1,10 @@
-#!/usr/bin/env python3
-# humandesk.py: the desk of "human-llm --mode park" (X/human-desk), where a parked round gets its one answer or is dropped: module and program.
-# "human-llm" in aos-spec/llm/impl. hu and attention both answer through here, so the first answer wins: answer/<key> is made
-# only when it is not there. For me (waiting, answer_at, cancel_at) and, as a program (hu runs it):
-# humandesk.py <root> answer <id> <text...> | cancel <id>; exit 0, 1 refused, 2 usage.
+# humandesk.py: the desk of "human-llm --mode park" (X/human-desk), where a parked round gets its one answer or is dropped (a module).
+# "human-llm" in aos-spec/llm/impl. me and attention both answer through here, so the first answer wins: answer/<key> is made
+# only when it is not there. waiting, answer_at and cancel_at are for a caller outside the agent (me), by requests.
 import json
 import os
 import re
 import subprocess
-import sys
 import threading
 
 LIB = os.path.dirname(os.path.realpath(__file__))
@@ -156,18 +153,3 @@ def cancel_at(root, mid):
     # not listed as parked (put back by retry): the named one first, some of the others may be gone already
     others = [] if live or not key else [i for i in key.split('+') if i != mid]
     return drop(desk, live or [mid], lambda i: agent(root, 'ctl', 'cancel', i), others)
-
-
-def main(argv):
-    word = argv[1] if len(argv) > 2 else None
-    if not (word == 'answer' and len(argv) > 3 or word == 'cancel' and len(argv) == 3):
-        print('error: usage: humandesk.py <root> answer <id> <text...> | cancel <id>')
-        return 2
-    rc, why = cancel_at(argv[0], argv[2]) if word == 'cancel' else answer_at(argv[0], argv[2], ' '.join(argv[3:]))
-    if rc:
-        print(f'error: hu {word}: {why.removeprefix("error: ")}')
-    return 1 if rc else 0
-
-
-if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))

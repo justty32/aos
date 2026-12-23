@@ -3,7 +3,7 @@
 # "user-state" in aos-spec/agent/attention (main-user): the node's own state, there with or without the attention
 # extension; anyone may read it. The file holds four things: {"state": "afk"|"back", "since": <UTC time>, "note": <the
 # words given, kept as they are, never parsed>, "by": <who set it>}. Never set, missing or unreadable = afk.
-# As a program (hu afk|back|bak runs it): userstate.py <root> [afk|back|bak [--by NAME] [note...]] -> prints the line.
+# As a program (me and meweb use the module): userstate.py <root> [afk|back|bak [--by NAME] [note...]] -> prints the line.
 import json
 import os
 import sys

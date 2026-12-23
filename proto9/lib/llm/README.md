@@ -1,4 +1,4 @@
-出廠的幾支 llm：直接對 OpenAI 格式端點的兩支、測試用的假模型、人來當的 llm 與它的小幫手。
+出廠的幾支 llm：直接對 OpenAI 格式端點的兩支、測試用的假模型、人來當的 llm 與它的桌子。
 
 # lib/llm
 
@@ -13,8 +13,7 @@
 - `openai-image-gen`：對 OpenAI 格式的 Responses 端點，每次都帶生圖工具；把畫出的圖寫成檔，在 `media` 裡回檔案路徑。
 - `fake-llm`：不連網的假模型，只認 `fake`；看最後幾句使用者的話決定怎麼答（`echo:`、`use NAME {json}` 叫工具、`park` 退 3、`slow S` 等），給測試與例子用。出廠的 `src/llm` 名單裡的 `fake` 就是它。
 - `human-llm`：人來當的 agent 的 llm，`--mode ack|park`；出廠的 `src/human` 用 `--mode ack`。`--help`（`-h`）印用法、不讀 stdin；旗標少了值、stdin 不是 JSON 物件都說一行、退 2。
-- `hu`：給人打的小幫手，`X=<agent 的根> hu <指令>`（或 `hu -x <根> …`）：`wait`、`answer`、丟掉一輪、換模式、`afk`／`back`（`bak`）設 user-state。
-- `humandesk.py`：park 模式的桌子：一輪只收一次答（第一個贏，後來的說 already answered），丟掉一輪時那輪的每一句一起丟；模組（attention 用），`hu answer`、`hu cancel` 也直接跑它。
+- `humandesk.py`：park 模式的桌子：一輪只收一次答（第一個贏，後來的說 already answered），丟掉一輪時那輪的每一句一起丟；也列得出停著等人回的幾輪；模組，attention 與 `me` 用。人用 `me`（[lib/agent/attention](../agent/attention/README.md)）看與回。
 - `userstate.py`：`X/user-state.json`（使用者在不在）的讀寫與那一行狀態；模組，也可以直接跑：`userstate.py <根> [afk|back|bak [說明]]`。規範 [spec/agent/attention/main-user.md](../../spec/agent/attention/main-user.md)「user-state」。
 
 ## 模組

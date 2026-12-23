@@ -23,7 +23,7 @@ for x in h b; do
 done
 HP=$R/kernel/procs/h; BP=$R/kernel/procs/b
 mail() { local p=$1; shift; aos req "$p" agent mail "$@" </dev/null; }
-hu() { "$H/lib/llm/hu" -x "$HP" "$@"; }
+me() { "$H/lib/agent/attention/me" -x "$HP" "$@" </dev/null; }
 
 # ack (the shipped default): one fixed line that is not an answer; no mail comes back; nothing waits on the desk
 out=$(aos req "$HP" agent ask -t 10 --from "$BP" hi 2>&1); rc=$?
@@ -36,7 +36,7 @@ nchk ack-no-mail-h '.' "$(mail "$HP" ls -a 2>&1)"
 chk ack-no-pending '^0$' "$(ls "$HP/human-desk/pending" 2>/dev/null | wc -l)"
 
 # park: ask ends with 3 and says it waits; one round on the desk; the person's answer comes back, not the fixed line
-hu mode park >/dev/null 2>&1 || die mode-park "hu mode park failed"
+me mode park >/dev/null 2>&1 || die mode-park "me mode park failed"
 out=$(aos req "$HP" agent ask -t 10 --from "$BP" question 2>&1); rc=$?
 chk park-rc '^3$' "$rc"
 chk park-waiting 'waiting' "$out"
@@ -44,7 +44,7 @@ nchk park-not-ack 'not an answer' "$out"
 chk park-one-pending '^1$' "$(ls "$HP/human-desk/pending" 2>/dev/null | wc -l)"
 id=$(printf '%s\n' "$out" | tail -1)
 chk park-id '^[a-z]*[0-9]+$' "$id"
-hu answer "$id" 42 >/dev/null 2>&1; rc=$?
+me answer "$id" 42 >/dev/null 2>&1; rc=$?
 chk answer-rc '^0$' "$rc"
 got=$(timeout 15 aos req "$HP" agent listen "$id" 2>&1)
 chk answer-comes-back '^42$' "$got"
@@ -54,21 +54,21 @@ nchk answer-not-ack 'not an answer' "$got"
 out=$(aos req "$HP" agent ask -t 10 --from "$BP" later 2>&1); rc=$?
 chk kept-rc '^3$' "$rc"
 id=$(printf '%s\n' "$out" | tail -1)
-hu mode ack >/dev/null 2>&1 || die mode-ack-parked "hu mode ack failed"
+me mode ack >/dev/null 2>&1 || die mode-ack-parked "me mode ack failed"
 out=$(aos req "$HP" agent ctl retry "$id" 2>&1) || die retry "$out"
 sleep 1
 for i in $(seq 100); do st=$(aos req "$HP" agent status 2>&1); printf '%s' "$st" | grep -Eq "^parked: .*$id" && break; sleep 0.1; done
 chk kept-parked "^parked: .*$id" "$st"
 got=$(timeout 3 aos req "$HP" agent listen "$id" 2>&1)
 nchk kept-listen-nothing '.' "$got"
-hu answer "$id" 43 >/dev/null 2>&1; rc=$?
+me answer "$id" 43 >/dev/null 2>&1; rc=$?
 chk kept-answer-rc '^0$' "$rc"
 got=$(timeout 15 aos req "$HP" agent listen "$id" 2>&1)
 chk kept-answer-comes-back '^43$' "$got"
 nchk kept-answer-not-ack 'not an answer' "$got"
 
 # back to ack: the fixed line again
-hu mode ack >/dev/null 2>&1 || die mode-ack "hu mode ack failed"
+me mode ack >/dev/null 2>&1 || die mode-ack "me mode ack failed"
 out=$(aos req "$HP" agent ask -t 10 --from "$BP" again 2>&1); rc=$?
 chk ack-again-rc '^0$' "$rc"
 chk ack-again 'not an answer' "$out"

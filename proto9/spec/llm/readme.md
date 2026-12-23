@@ -28,6 +28,6 @@ Many callers use models from different vendors. This spec provides one interface
 | Branch | [tooldef/](tooldef/readme.md) | Tool descriptions, calls, and stdout-only results |
 | Subdomain | [costs/](costs/readme.md) | Token costs and per-model prices for conversion to money |
 | Subdomain | [kernel/](kernel/readme.md) | llm kernel: schedules calls before model endpoints; a separate spec |
-| Implementation | [impl.md](impl.md) | Not required by the spec: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, and `human-llm` with its helper `hu` |
+| Implementation | [impl.md](impl.md) | Not required by the spec: the llms the standard implementation ships, the three that call an upstream directly, their flags, where images are written, and `human-llm` with its desk |
 
 Runnable files: `costs/tokens/.convert` and `costs/tokens/decl/check-tokens`.

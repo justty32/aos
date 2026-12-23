@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# p-me-hu.sh: me, hu and attention on a human node: delivery first, one answer a round, cancels told apart.
+# p-me.sh: me, attention and the desk of a human node: delivery first, one answer a round, cancels told apart.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
-init me-hu "$1" "$2"
+init me "$1" "$2"
 rm -rf "$W"; mkdir -p "$W"
 R=$W/r
 trap 'aos-shutdown "$R" >/dev/null 2>&1' EXIT
@@ -19,7 +19,17 @@ for x in h b; do
 done
 HP=$R/kernel/procs/h; BP=$R/kernel/procs/b; DESK=$HP/human-desk; NOBODY=$W/nowhere
 h() { timeout 30 aos req "$HP" "$@" </dev/null 2>&1; }
-hu() { timeout 30 "$H/lib/llm/hu" -x "$HP" "$@" </dev/null 2>&1; }
+desk() {   # answer <mid> <text> | cancel <mid>: at the desk itself, past attention (what me does for a round without an item)
+  timeout 30 python3 -I - "$H/lib/llm" "$HP" "$@" 2>&1 <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+import humandesk
+root, what, mid, *text = sys.argv[2:]
+rc, why = humandesk.answer_at(root, mid, text[0]) if what == 'answer' else humandesk.cancel_at(root, mid)
+print(why)
+sys.exit(bool(rc))
+PY
+}
 me() { timeout 30 "$H/lib/agent/attention/me" -x "$HP" "$@" </dev/null 2>&1; }
 field() {   # ITEM EXPRESSION-of-d
   h attention get -j "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1]))' "$2" 2>&1
@@ -45,7 +55,7 @@ listen() { timeout 10 aos req "$HP" agent listen "$1" </dev/null 2>&1; }
 open='^(queued|shown) None$'
 st() { field "$1" 'd["state"]+" "+str((d.get("answer") or {}).get("text"))'; }
 
-hu mode park >/dev/null || die mode-park x
+me mode park >/dev/null || die mode-park x
 M=$(h agent ask -t 10 --from "$BP" "asked before attention" | tail -1); await_parked "$M"
 out=$(h ext add attention) || die ext-add "$out"
 out=$(me ls); U=$(item_of "$M")
@@ -87,31 +97,31 @@ chk D1-desk-open "$open" "$(st "$U")"
 mv "$W/elsewhere.json" "$DESK/pending/$M.json" 2>/dev/null; clean
 
 # D2: the first answer wins
-for first in hu me; do
+for first in desk me; do
   park d2-$first; h agent ctl pause -t 10 >/dev/null
-  if [ $first = hu ]; then hu answer "$M" 41 >/dev/null; out=$(me answer "$U" 42); rc=$?
-  else me answer "$U" 41 >/dev/null; out=$(hu answer "$M" 42); rc=$?; fi
+  if [ $first = desk ]; then desk answer "$M" 41 >/dev/null; out=$(me answer "$U" 42); rc=$?
+  else me answer "$U" 41 >/dev/null; out=$(desk answer "$M" 42); rc=$?; fi
   chk D2-$first-first-rc '^1$' "$rc"
   chk D2-$first-first-says 'already answered' "$out"
   chk D2-$first-first-no-retry '^0$' "$(printf '%s' "$out" | grep -Ec 'still waiting|did not arrive')"
   h agent ctl resume >/dev/null
   chk D2-$first-first-wins '^41$' "$(listen "$M")"
-  out=$(hu answer "$M" 43); rc=$?
+  out=$(desk answer "$M" 43); rc=$?
   chk D2-$first-again '^1 .*already answered' "$rc $out"
   clean
 done
 
 # cut off in its rerun: parked again with done/ written
-for by in me hu me-moved hu-moved; do
+for by in me desk me-moved desk-moved; do
   park cut-$by; mkdir -p "$DESK/done"; echo old > "$DESK/done/$M"
   case $by in *-moved) mv "$DESK/pending/$M.json" "$DESK/done/$M.json";; esac
-  case $by in me*) me answer "$U" new-$by >/dev/null; rc=$?;; *) hu answer "$M" new-$by >/dev/null; rc=$?;; esac
+  case $by in me*) me answer "$U" new-$by >/dev/null; rc=$?;; *) desk answer "$M" new-$by >/dev/null; rc=$?;; esac
   chk D2-cut-$by '^0 new-'"$by"'$' "$rc $(listen "$M")"
   clean
 done
 
 # D3: a cancel is not an answer
-park d3; hu cancel "$M" >/dev/null; sleep 11; h attention sweep >/dev/null
+park d3; desk cancel "$M" >/dev/null; sleep 11; h attention sweep >/dev/null
 chk D3-dropped '^dropped None$' "$(st "$U")"
 chk D3-ledger "\"ev\": ?\"dropped\".*\"$U\"|\"$U\".*\"ev\": ?\"dropped\"" "$(cat "$HP"/attention/ledger/*.jsonl)"
 out=$(h attention listen -t 2 "$U"); rc=$?
@@ -145,9 +155,9 @@ two() {   # round of A and B, item U
   h agent ctl resume >/dev/null; await_parked "$B"; await_item "$B"
   chk D5-$1-one-round "^$A\+$B\.json$" "$(ls "$DESK/pending")"
 }
-for by in me hu; do
+for by in me desk; do
   two $by
-  if [ $by = me ]; then out=$(me drop "$U"); rc=$?; else out=$(hu cancel "$B"); rc=$?; fi
+  if [ $by = me ]; then out=$(me drop "$U"); rc=$?; else out=$(desk cancel "$B"); rc=$?; fi
   chk D5-$by-rc '^0$' "$rc"
   chk D5-$by-first 'cancelled' "$(listen "$A")"
   chk D5-$by-second 'cancelled' "$(listen "$B")"
@@ -155,11 +165,11 @@ for by in me hu; do
   clean; rm -f "$DESK"/pending/*.json
 done
 
-# one message cancelled bare: hu wait, cancel
-two wait; h agent ctl cancel "$A" >/dev/null; out=$(hu wait)
-chk D5-wait-keeps "^$A\+$B\.json$" "$(ls "$DESK/pending")"
+# one message cancelled bare: me ls moves nothing; cancel
+two wait; h agent ctl cancel "$A" >/dev/null; out=$(me ls)
+chk D5-ls-keeps "^$A\+$B\.json$" "$(ls "$DESK/pending")"
 clean; two retry; h agent ctl cancel "$A" >/dev/null
-h agent ctl pause -t 10 >/dev/null; h agent ctl retry "$B" >/dev/null; out=$(hu cancel "$B"); rc=$?
+h agent ctl pause -t 10 >/dev/null; h agent ctl retry "$B" >/dev/null; out=$(desk cancel "$B"); rc=$?
 chk D5-retried-cancel '^0 0$' "$rc $(ls "$DESK/pending" | wc -l)"
 h agent ctl resume >/dev/null; chk D5-retried-gone 'cancelled' "$(listen "$B")"
 clean
@@ -172,8 +182,8 @@ chk D6-says 'cannot be answered again.*letter' "$out"
 chk D6-kept '^answered 42$' "$(st "$U")"
 
 # D7: no silent exits; many writers of user-state
-for w in "answer m9 x" "cancel m9"; do
-  out=$(timeout 30 "$H/lib/llm/hu" -x "$BP" $w </dev/null 2>&1); rc=$?
+for w in "answer m9 x" "drop m9"; do
+  out=$(timeout 30 "$H/lib/agent/attention/me" -x "$BP" $w </dev/null 2>&1); rc=$?
   chk "D7-${w%% *}-says" '^1 .+' "$rc $out"
 done
 mkdir -p "$W/us"

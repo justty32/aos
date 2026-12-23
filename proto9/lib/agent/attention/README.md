@@ -10,7 +10,7 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 
 | 入口 | 誰叫 | 做什麼 |
 |---|---|---|
-| `me` | 使用者（裝好是 `$AOS_HOME/bin/aos-me`） | `me ls`、`answer`、`drop`、`later`、`afk`、`back`（`bak`）、`mail send`、`leave`（使用者設定了何時會關機離開：`me leave HH:MM`、`me leave clear`、不給字是看；交給執事的 `leave_set`；執事是 `X/attention/conf.json` 的 `"butler"`，寫成 null 就是沒有執事、`me leave` 說一句退 1，沒寫就是 `X/kernel/procs/butler`）；其他字交給 `agent` |
+| `me` | 使用者（裝好是 `$AOS_HOME/bin/aos-me`） | `me ls`、`answer`、`drop`、`later`（號碼是題目 `u2` 或當面問的那句 `m3`）、`mode`（當面問馬上回固定的話 `ack`，或擱著等你 `park`）、`afk`、`back`（`bak`）、`mail send`、`leave`（何時關機離開：`me leave HH:MM`、`clear`、不給字是看；交給執事的 `leave_set`，執事在哪見 docs/notes.md）；其他字交給 `agent` |
 | `meweb` | 使用者節點的 `kernel exec` | 只在 `127.0.0.1` 提供網頁與 HTTP API；`/api/` 都要帶 `X-Aos-Me: <鑰匙>`（`W/meweb/token`，0600，第一次起時做、之後沿用）；`meweb status` 看帶鑰匙的網址，瀏覽器開過一次就記住，`meweb actions` 切換能否從網頁操作 |
 | `meweb_page.py` | `meweb` 載入 | 網頁的 HTML、JavaScript 與 CSS |
 | `mail_to_user` | 帶著 attention 時掛在 `new_mail` 上的通知 hook（sh） | 把事件交回 `X attention forward mail` |
@@ -34,8 +34,8 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 - `attention_std.py`：標準的讀法（出廠那份加節點自己的，一鍵一鍵蓋）。
 - `attention_store.py`：`X/attention/` 裡的檔：各筆、`state.json`、帳、清舊的。
 - `attention_show.py`：把一批排成給使用者讀的樣子，字全部取自標準。
-- `lib/llm/humandesk.py`：當面問的回與丟，跟 `hu` 共用。
-- `lib/llm/userstate.py`（不在這夾）：`X/user-state.json` 的讀寫；`hu afk|back|bak` 與 `me` 都叫它。
+- `lib/llm/humandesk.py`：當面問的回與丟，`me` 碰到沒排進佇列的也直接用它。
+- `lib/llm/userstate.py`（不在這夾）：`X/user-state.json` 的讀寫；`me` 與 `meweb` 用。
 
 ## 設定檔、做法、怎麼試
 

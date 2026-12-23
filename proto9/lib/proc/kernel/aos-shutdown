@@ -9,7 +9,7 @@
   with the next aos-boot <root>. Nothing is killed: what is left is listed, a line each (its pid, the AOS_* name that
   puts it under <root>, the start of its command line), then all the pids (kill it yourself, then run this again).
   Under <root>: its env has AOS_PROC_SELF or AOS_KERNEL at <root> or below, or AOS_AGENT_SELF there with AOS_KERNEL or
-  AOS_TIMER beside it. A shell of yours that only exports AOS_AGENT_SELF (for me, hu) is not counted, nor is a
+  AOS_TIMER beside it. A shell of yours that only exports AOS_AGENT_SELF (for me) is not counted, nor is a
   clipboard helper a CLI started when you copied text from its screen (wl-copy, xclip, xsel).
   A webchat under <root> that is sending or being answered (its webchat/status says busy) is stopped too, after a
   "warning:" line on stderr naming it.
