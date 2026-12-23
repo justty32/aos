@@ -65,15 +65,18 @@ def handle(argv, t):
 
 
 def serve(path, t, log):
-    """Bind path (a stale socket nobody answers is replaced; a live one means another p9ft: OSError)."""
+    """Bind path. A socket nobody listens on is replaced; one that answers, or may have a listener, is left alone: OSError."""
     if os.path.lexists(path):
         try:
-            rc, _ = call(path, ['view'])
-        except OSError:
-            rc = None
-        if rc is not None:
+            call(path, ['view'])
+        except (ConnectionRefusedError, FileNotFoundError):      # the only two that mean nobody listens
+            if os.path.lexists(path):
+                os.unlink(path)
+        except (OSError, ValueError) as e:      # busy (a full queue, a timeout) or a reply cut short: it may be alive
+            raise OSError(f'{path} did not answer ({e}): a busy p9ft may be there, so the socket is left alone; '
+                          f'mount again when it is free') from e
+        else:
             raise OSError(f'{path} answers already: another p9ft runs on this mount point')
-        os.unlink(path)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     mntinfo.unix_addr(path, s.bind)
     os.chmod(path, 0o600)
@@ -124,7 +127,7 @@ def stop(s, path):
 
 
 def call(path, argv):
-    """Send argv to the p9ft at path; (rc, text). OSError when nobody answers there."""
+    """Send argv to the p9ft at path; (rc, text). OSError when it cannot be reached or does not answer, ValueError when the reply is not whole."""
     c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     c.settimeout(10)
     with c:

@@ -30,11 +30,14 @@ mkdir -p "$D" "$M" "$W/root/kernel" || exit 1
 check long-path-is-long test "$(printf %s "$M.ctl" | wc -c)" -gt 107
 
 cat >"$W/case.py" <<'P'
+import errno
 import importlib.util
 import os
 import socket
 import stat
+import subprocess
 import sys
+import threading
 from importlib.machinery import SourceFileLoader
 
 prog, case, mnt = sys.argv[1:4]
@@ -49,16 +52,57 @@ class Tree:      # what a "view" request reads
         return [('normals', None)]
 
 
-def bound(listen):
+def short(op):
+    """op (bind, connect) on path through its folder's fd, so a long path fits."""
+    fd = os.open(os.path.dirname(path) or '.', os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        op(f'/proc/self/fd/{fd}/{os.path.basename(path)}')
+    finally:
+        os.close(fd)
+
+
+def bound(listen, backlog=4):
     """A socket file at path, made without the code under test; listened on, or left behind."""
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    fd = os.open(os.path.dirname(path) or '.', os.O_RDONLY | os.O_DIRECTORY)
-    s.bind(f'/proc/self/fd/{fd}/{os.path.basename(path)}')
-    os.close(fd)
+    short(s.bind)
     if listen:
-        s.listen(4)
+        s.listen(backlog)
         return s
     s.close()
+
+
+def fill():
+    """Connect without letting anyone in until the listener's queue is full -> the held connections."""
+    held = []
+    for _ in range(16):
+        c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        c.setblocking(False)
+        try:
+            short(c.connect)
+        except OSError as e:
+            assert e.errno == errno.EAGAIN, e
+            c.close()
+            return held
+        held.append(c)
+    raise AssertionError('the queue did not fill')
+
+
+def left_alone():
+    """serve gives up on the listener at path and keeps its socket file."""
+    import ctl
+    was = os.lstat(path).st_ino
+    try:
+        ctl.serve(path, Tree(), print)
+    except OSError as e:
+        assert 'did not answer' in str(e), e
+    else:
+        raise AssertionError('serve took the socket of a live listener')
+    assert os.lstat(path).st_ino == was
+
+
+def client(want):
+    r = subprocess.run([os.path.join(prog, 'p9ft'), '--ctl', mnt, 'view'], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 1 and want in r.stdout, (r.returncode, r.stdout, r.stderr)
 
 
 if os.path.lexists(path):      # left by a case that failed
@@ -79,6 +123,28 @@ if case in ('serve', 'replace'):
         raise AssertionError('a second serve took a live socket')
     ctl.stop(s, path)
     assert not os.path.lexists(path)
+elif case == 'full':
+    s = bound(True, 0)
+    held = fill()
+    left_alone()
+    client('it may be busy: try again')
+    os.unlink(path)
+elif case == 'cut':      # lets the caller in and closes without a reply
+    s = bound(True)
+
+    def hang_up():
+        while True:
+            c, _ = s.accept()
+            c.recv(100)
+            c.close()
+    threading.Thread(target=hang_up, daemon=True).start()
+    left_alone()
+    client('it may be busy: try again')
+    os.unlink(path)
+elif case == 'refused':
+    bound(False)
+    client('no p9ft is running')
+    os.unlink(path)
 else:
     loader = SourceFileLoader('unmount_prog', os.path.join(prog, 'aos-unmount'))
     unmount = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
@@ -91,7 +157,7 @@ else:
         os.unlink(path)
 P
 # the short one is relative, so it stays short wherever the work folder is
-for case in serve replace stale keep; do
+for case in serve replace full cut refused stale keep; do
   check "$case-short" timeout -k 1 30 python3 -I -B "$W/case.py" "$P" "$case" short
   check "$case-long" timeout -k 1 30 python3 -I -B "$W/case.py" "$P" "$case" "$M"
 done

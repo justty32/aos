@@ -59,8 +59,11 @@ def control(argv):
     path = ctl.path_for(argv[0])
     try:
         rc, out = ctl.call(path, argv[1:])
-    except (OSError, ValueError):
+    except (ConnectionRefusedError, FileNotFoundError):
         print(f'error: no p9ft is running on {os.path.abspath(argv[0])} ({path} does not answer); mount it first')
+        return 1
+    except (OSError, ValueError) as e:      # something may be there: not to be told to mount over it
+        print(f'error: the p9ft on {os.path.abspath(argv[0])} did not answer ({path}: {e}); it may be busy: try again in a little while')
         return 1
     sys.stdout.write(out)
     return rc
