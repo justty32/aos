@@ -29,3 +29,4 @@
 | [alt-backup-1223](alt-backup-1223/README.md) | alt-backup-1223：alt 的備援 `alt-backup` 準備好了：平時睡著幾乎不用 CPU，看門狗講 alt 的信改寄給它；它先看、告訴他、請 ops 與 comp-wsl 先等，alt 當掉才起一次。活樹還沒動，照 runbook 做。 |
 | [unfix-do-1223](unfix-do-1223/README.md) | unfix-do-1223：「不要訂死」的前兩步做完：問他之前先分四類寫進做事的規矩，上限規範改成「現在的做法是預設，kernel 可以另選」；只改字，程式沒動。 |
 | [aos-c-1223](aos-c-1223/README.md) | aos-c-1223：正規規劃 aos-C（文字經轉換器變成 aos 能跑的東西）：固定五個介面，從一隻 agent 做本 repo 的一件真事開始，第二步就做「文字變 aos 樹、樹變回文字」，量得出需要才長成多 agent；三方一致，沒有要他裁的設計題，開工等他點頭。 |
+| [unfix-tail-1223](unfix-tail-1223/README.md) | unfix-tail-1223：「不要訂死」留下的四處字收掉了：新名字他看得到的才問、llm kernel 的先來先送改稱預設、成本型別不用說好壞方向、attention 的順序改稱預設；只改字，程式沒動。 |

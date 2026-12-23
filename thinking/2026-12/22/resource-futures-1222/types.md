@@ -2,6 +2,8 @@ The resource types the four future scenarios need, merged from fable's and astra
 
 # Resource types for the future scenarios
 
+> **Note, 2026-12-23.** Superseded: Argon's addition below that "each type must say its direction" (bigger is better, or bigger is worse), and the words "better" and "worse" in the rule "Ranges, not points". A type only says which of two values is larger; whether to push it down or up is said by whoever decides (a kernel, a caller, the user). That is our reading of his ruling: 「成本是效果的一種。不用分那麼細。kernel或其他東西在決策時都可能會看，就是看它的影響(效果)。分這個幹嘛，不要訂死。」 (verbatim in [rulings.md](../../23/direction-1223/rulings.md)). The text below is left as it was written.
+
 Vision, not a plan: names follow the agreed `domain.name/vN` style; nothing here is scheduled. Sources: `work/drafts/{fable,astra}-r2-T1..T4.md`, Argon's notes in `work/drafts/argon-review.md`. Where the two designers still differ, it is marked **differs**.
 
 ## Rules that hold across all four topics

@@ -29,11 +29,11 @@ An item that breaks one of these rules is not taken. The call exits 2 and prints
 | `steps` | a `do` without 1 to 5 steps |
 | `detail` | `detail` is not the absolute path of a readable file, or the file is too large |
 
-The rules are fixed and no model is asked, so the same item is always judged the same, and `check` tells beforehand.
+Which rules there are is fixed in this version: another set needs new code. The node's `standard.json` sets the widths, the largest `detail` file, and the language rule (on or off, and its share). The counts of options and steps are not settable yet. No model is asked, so the same item under the same standard is always judged the same, and `check` tells beforehand.
 
 ## Costly: note
 
-An item that is well formed but dear to read is taken, and the caller is told with `note <name>: ...` lines. Noted items go behind others of the same level in the order.
+An item that is well formed but dear to read is taken, and the caller is told with `note <name>: ...` lines. In the default order, noted items go behind others of the same level.
 
 | Note | When |
 |---|---|
@@ -68,6 +68,8 @@ The share is per field so that one Chinese title cannot carry an English body. A
 
 ## The order
 
+This order is a default, not a rule for every attention. It shows only in the batches `next` gives; `ls` does not follow it. Not settable yet: `standard.json` has no key for it, so another order needs new code.
+
 Each time a batch is taken the waiting items are ordered by these, the next one deciding only among equals:
 
 - level: high, normal, low;
@@ -77,7 +79,7 @@ Each time a batch is taken the waiting items are ordered by these, the next one 
 - with a figure first;
 - first come first.
 
-Then items of one `--topic` are moved next to the first of them. The order asks no model and does not depend on who sent the item.
+Then items of one `--topic` are moved next to the first of them. This order asks no model and does not depend on who sent the item.
 
 ## A batch
 
@@ -97,4 +99,4 @@ One `next` gives at most a number of asks, a number of notes, and a number of `c
 
 What an item adds to `asks`, `notes`, `high`, `do` and `chars_used` is known beforehand, so they are judged including this item, and exactly `max` is allowed ("Judging" in aos-spec/impl/std/limit). `tr_chars` is judged on what is already measured.
 
-`who` is `all` or `each` (each asker, by `--origin` when given, else `--from`). A blocked call exits 5 with the first line of aos-spec/impl/std/limit; `then: wait` is treated as `refuse`. attention never lowers a level or shortens an item to make it fit: the caller does.
+`who` is `all` or `each` (each asker, by `--origin` when given, else `--from`). A blocked call exits 5 with the first line of aos-spec/impl/std/limit; `then: wait` is treated as `refuse`: attention's own choice today, not settable yet. attention never lowers a level or shortens an item to make it fit: the caller does.

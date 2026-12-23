@@ -127,15 +127,16 @@ Pass a message's `"media"` unchanged (see the branch "Images in" of aos-spec/llm
 
 ### Queue
 
-Limit the number of calls sent onward at once; the limit counts only how many are being sent at the same time. Calls beyond that limit wait in a first-come, first-sent queue, unless a call was moved (see the branch [queue.md](queue.md)).
+Limit the calls being sent onward at once; the rest queue. A caller still connected gets a reply, or a non-zero exit code and why.
 
-- The implementation chooses a configurable limit and decides whether to add other kinds of limits.
-- Waiting calls have no timeout.
-- If the caller fully disconnects (not just closing its write half), remove its queued call. If already sent, also disconnect from the called endpoint.
+- The kernel chooses the order; `llm queue` shows it. Default: first come, first sent, except calls moved ([queue.md](queue.md)) or set aside ([hook.md](hook.md)). Not settable yet without new code.
+- The implementation chooses a settable limit and may add other kinds.
+- Waiting calls have no timeout, and no promise of when.
+- If the caller fully disconnects (not just closing its write half), remove its queued call; if sent, disconnect from the called endpoint.
 
 ### llm queue
 
-`llm queue`: a first line with how many calls are being sent and waiting, then one call per line, calls being sent first, then waiting calls in order. The lines are in "llm queue lines" in the branch [queue.md](queue.md). Include no conversation content.
+`llm queue`: a line counting calls being sent and waiting, then one line per call: those being sent, then those waiting, in order. Lines: see the branch queue. Include no conversation content.
 
 ### When the llm kernel stops
 
