@@ -138,6 +138,9 @@ chk before-stalled $'^a1\tbackground\t' "$(look 900)"
 status "$(line 0)" "round: m1 llm since $(utc 0) step 1 deadline $(utc 600)"
 chk deadline-wins $'^a1\toverdue\t' "$(look 900)"
 
+printf '%s\n' idle "$(line 0)" >"$AGENT/status"      # answered, the CLI stays for its work: nothing to tell
+chk idle-ok $'^a1\tok\t' "$(look 9000)"
+
 fresh advice
 policy '"advice": {"background": "Ask <proc root> yourself."}'
 status "$(line 0)"

@@ -6,7 +6,8 @@
 # "restart": "never" is letters only: a down proc is told of and not started; an unresponsive one is not restarted, and
 # "unresponsive": "restart" with it is refused.
 # A proc its kernel could not wake after a restart is not_woken once grace_sec has passed: told of by letter, never started here.
-# An agent whose "background:" status line is older than background_sec is background: told of by letter, nothing more.
+# An agent not idle whose "background:" status line is older than background_sec is background (its answer is held back): told of by
+# letter, nothing more. Under "idle" that line is a CLI that stays after its answer, which is as it should be.
 # A damaged state file is moved to FILE.bad, told of once, and the pass goes on with an empty one.
 # Without --act it changes nothing; with --act it can also deliver incident notices.
 # AOS_WATCH_NOW, when set, supplies the current time in epoch seconds.
@@ -106,7 +107,7 @@ def verdict(row, restart, gave_up, at, timing, unresponsive):
         until = watchact.utc_epoch(watchact.deadline_stamp(line))
         if until is not None and at - until > timing['overdue_grace_sec']:
             return 'overdue', line
-    for line in lines:
+    for line in lines[1:] if lines[0] != 'idle' else ():
         if line.startswith('background:'):      # its time is the first stamp after " since "; the words before it are free
             stamp = watchact.STAMP.search(line.partition(' since ')[2])
             began = watchact.utc_epoch(stamp.group()) if stamp else None
