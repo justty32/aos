@@ -1,0 +1,228 @@
+review2.patch: the fixes for the second cold review (7 findings), written but never run; apply with: git apply thinking/2026-12/24/hr7-eca-line-1224/review2.patch
+
+diff --git a/proto9/lib/agent/eca/agenteca.py b/proto9/lib/agent/eca/agenteca.py
+index ec5606257..26ab9676b 100644
+--- a/proto9/lib/agent/eca/agenteca.py
++++ b/proto9/lib/agent/eca/agenteca.py
+@@ -144,7 +144,7 @@ class EcaMixin:
+         line, refused = self.open_line()      # what cannot open is refused at once, not after a wait
+         if refused:
+             return reply(out, *refused)
+-        why = self.open_check(line[0], line[1], line[3], line[2], recap=wait is None)      # before --wait and the slot
++        why = self.open_check(line[0], line[1], line[3], line[2], recap=False)      # before --wait and the slot; the recap: a first round may be giving it now
+         if why:
+             return reply(out, 1, why)
+         end = None if wait is None else time.time() + wait
+diff --git a/proto9/lib/agent/eca/agentecaopen.py b/proto9/lib/agent/eca/agentecaopen.py
+index 0e3aad74f..171b46ed1 100644
+--- a/proto9/lib/agent/eca/agentecaopen.py
++++ b/proto9/lib/agent/eca/agentecaopen.py
+@@ -55,8 +55,8 @@ class OpenMixin:
+ 
+     def open_check(self, kind, flags, cl, opts=None, recap=True):
+         """The refusals of screen_make, looked at without writing anything (a yielding open stops nothing before them) ->
+-        the sentence, or None. opts: eca-llm's own flags on the llm line (read here when not given). recap: False before
+-        a --wait, whose end may be the first round of a forked agent."""
++        the sentence, or None. opts: eca-llm's own flags on the llm line (read here when not given). recap: False where
++        a forked agent's first round may still be running (screen_make looks again)."""
+         if opts is None:
+             opts = self.eca_a2a(self.llm_seen())
+         own = kind == 'claude' and G.own_settings(flags)
+diff --git a/proto9/lib/agent/eca/claude/ecaclaudemerge.py b/proto9/lib/agent/eca/claude/ecaclaudemerge.py
+index d784d6429..c372e0d56 100644
+--- a/proto9/lib/agent/eca/claude/ecaclaudemerge.py
++++ b/proto9/lib/agent/eca/claude/ecaclaudemerge.py
+@@ -3,7 +3,6 @@
+ # winning; lay() merges and writes the one warning line. Used by each place that writes a settings file: ecaclaudellm,
+ # ecallmturn (the guard's alone), ecaa2aset (the screen's).
+ import json
+-import math
+ import os
+ 
+ import ecaclaudebase as C
+@@ -14,13 +13,14 @@ import ecaopts as O
+ TEXT = (lambda v: isinstance(v, str), 'a string')
+ FLAG = (lambda v: isinstance(v, bool), 'true or false')
+ TEXTS = (lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v), 'a list of strings')
++BIG = 1 << 53      # above it a number is no exact one to Claude Code (JavaScript)
+ MODES = ('default', 'acceptEdits', 'plan', 'bypassPermissions', 'dontAsk')
+ KNOWN = {'model': (lambda v: isinstance(v, str) and v != '', 'a non-empty string'),
+          '$schema': TEXT, 'language': TEXT, 'outputStyle': TEXT,
+          'includeCoAuthoredBy': FLAG, 'autoMemoryEnabled': FLAG, 'alwaysThinkingEnabled': FLAG,
+-         'cleanupPeriodDays': (lambda v: type(v) is int and v >= 1, 'a whole number of 1 or more')}
++         'cleanupPeriodDays': (lambda v: type(v) is int and 1 <= v <= BIG, 'a whole number of 1 or more (up to 2**53)')}
+ KNOWN_PERMISSIONS = {'allow': TEXTS, 'deny': TEXTS, 'ask': TEXTS, 'additionalDirectories': TEXTS,
+-                     'defaultMode': (lambda v: v in MODES, 'one of ' + ', '.join(MODES))}
++                     'defaultMode': TEXT}      # a mode not in MODES: check() names it as one aos cannot check
+ OBJECT = 'an object'
+ 
+ 
+@@ -31,7 +31,7 @@ def quoted(name):
+ 
+ def check(d, no):
+     """The types of the keys aos knows in d; a wrong one: no(sentence), which raises. -> the names aos cannot check
+-    (other top-level keys, permissions names and hook types), as a message may hold them."""
++    (other top-level keys, permissions names and modes, hook types, other keys of a hook), as a message may hold them."""
+     unknown = []
+ 
+     def want(ok, key, what):
+@@ -49,6 +49,8 @@ def check(d, no):
+             for n, x in v.items():
+                 if n in KNOWN_PERMISSIONS:
+                     want(KNOWN_PERMISSIONS[n][0](x), f'permissions.{n}', KNOWN_PERMISSIONS[n][1])
++                    if n == 'defaultMode' and x not in MODES:
++                        unknown.append(f'permissions.defaultMode {quoted(x)}')
+                 else:
+                     unknown.append(f'permissions.{quoted(n)}')
+         elif k == 'hooks':
+@@ -77,7 +79,8 @@ def check_group(group, at, want, unknown):
+             continue
+         want(isinstance(h.get('command'), str) and h['command'] != '', f'{here}.command', 'a non-empty string')
+         t = h.get('timeout', 1)
+-        want(type(t) in (int, float) and t > 0 and math.isfinite(t), f'{here}.timeout', 'a number over 0')
++        want(type(t) in (int, float) and 0 < t <= BIG, f'{here}.timeout', 'a number over 0 (up to 2**53)')
++        unknown.extend(f'{here}.{quoted(k)}' for k in h if k not in ('type', 'command', 'timeout'))
+ 
+ 
+ def read(path, blocking, root='', who=''):
+diff --git a/proto9/lib/agent/eca/ecaopts.py b/proto9/lib/agent/eca/ecaopts.py
+index fb9617008..3c37bbaf8 100644
+--- a/proto9/lib/agent/eca/ecaopts.py
++++ b/proto9/lib/agent/eca/ecaopts.py
+@@ -54,13 +54,13 @@ def mask_env(words):
+     def mask(w):
+         name, eq, _ = w.partition('=')
+         return f'{name}={MASK}' if eq else MASK
+-    words = list(words)
++    out = list(words)
+     for i, f in enumerate(words):
+-        if i and words[i - 1] == '--env':
+-            words[i] = mask(f)
+-        elif f.startswith('--env='):
+-            words[i] = '--env=' + mask(f[6:])
+-    return words
++        if f.startswith('--env='):
++            out[i] = '--env=' + mask(f[6:])
++        elif i and words[i - 1] == '--env' and f != '--env':
++            out[i] = mask(f)
++    return out
+ 
+ 
+ def shown(llm):
+@@ -150,7 +150,7 @@ def own_opts(flags, cli=None):
+         elif f == '--merge-settings' or f.startswith('--merge-settings='):
+             v = f.split('=', 1)[1] if '=' in f else (flags[i + 1] if i + 1 < len(flags) else '')
+             if not v.startswith('/'):
+-                raise ValueError(f'--merge-settings wants the absolute path of a JSON settings file, not "{v}"')
++                raise ValueError(f'--merge-settings wants the absolute path of a JSON settings file, not "{mask_env([v])[0]}"')
+             if cli is not None and cli != 'claude':
+                 raise ValueError(f'--merge-settings is only for claude (Claude Code\'s settings file), not {cli}')
+             opts['merge'] = v
+@@ -158,7 +158,7 @@ def own_opts(flags, cli=None):
+         elif f == '--eca-kernel' or f.startswith('--eca-kernel='):
+             v = f.split('=', 1)[1] if '=' in f else (flags[i + 1] if i + 1 < len(flags) else '')
+             if not v.startswith('/'):
+-                raise ValueError(f'--eca-kernel wants the eca kernel\'s root, an absolute path, not "{v}"')
++                raise ValueError(f'--eca-kernel wants the eca kernel\'s root, an absolute path, not "{mask_env([v])[0]}"')
+             opts['kernel'] = v
+             i += 1 if '=' in f else 2
+         elif f in ('--a2a', '--no-a2a'):
+@@ -169,9 +169,9 @@ def own_opts(flags, cli=None):
+             try:
+                 w = float(v)
+             except ValueError:
+-                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
++                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{mask_env([v])[0]}"')
+             if not w >= 0:
+-                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
++                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{mask_env([v])[0]}"')
+             opts['wait'] = w
+             i += 1 if '=' in f else 2
+         else:
+diff --git a/proto9/lib/agent/eca/ecascreen.py b/proto9/lib/agent/eca/ecascreen.py
+index f11cc9e2e..4138323a4 100644
+--- a/proto9/lib/agent/eca/ecascreen.py
++++ b/proto9/lib/agent/eca/ecascreen.py
+@@ -127,12 +127,12 @@ def start(root, name, cwd, env, cmd):
+         env = list(env) + [(BUS, bus)]
+     elif under_cap and not given:
+         cmd = f'env -u {BUS} {cmd}'
+-    words = [f'{k}={v}' for k, v in env]
+-    words = [w[:-1] + '\\;' if w.endswith(';') else w for w in words]
+-    rc, out = tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for w in words for a in ('-e', w)], cmd,
++    def word(w):
++        return w[:-1] + '\\;' if w.endswith(';') else w
++    rc, out = tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for k, v in env for a in ('-e', word(f'{k}={v}'))], cmd,
+                    more_env={BUS: NO_BUS} if under_cap else None)
+     if under_cap and rc == 0:      # the server's own env stays as it is; this is what later panes get
+-        tmux(root, 'set-environment', '-g', *(['-u', BUS] if bus is None else [BUS, bus]))
++        tmux(root, 'set-environment', '-g', *(['-u', BUS] if bus is None else [BUS, word(bus)]))
+     return rc, out
+ 
+ 
+diff --git a/proto9/spec/agent/eca/claude/impl.md b/proto9/spec/agent/eca/claude/impl.md
+index ca873fbdf..2a2dfae99 100644
+--- a/proto9/spec/agent/eca/claude/impl.md
++++ b/proto9/spec/agent/eca/claude/impl.md
+@@ -19,8 +19,8 @@ Nothing here is required by the spec. This file describes how the standard adapt
+ - "Carry their own settings file" means the llm line has `--settings`. That stays as it is without the flag below.
+ - `--merge-settings F` (eca-llm's flag) is the merge: F is read at each start and laid under the settings aos writes, in every settings file of a start (off screen, the screen's, the guard's alone). Objects merge key by key; lists are joined, aos's first, so both sides' hooks run; for any other value aos's stays, and one warning line in X/log names the keys. When aos has no settings for a start (no claude carried and no guard), F itself is passed.
+ - The CLI is not started when F cannot be read or is no JSON object; `disableAllHooks` is true; its `env` sets a name `--env` refuses (aos-spec/agent/eca/impl/line); a key aos knows has a wrong type (below); or the guard's mode is `block` and it has any `env`. `open` checks this before anything is changed or written.
+-- One known key of a wrong type makes Claude Code drop the whole `--settings` file without a word, aos's hooks too. So in every mode these are checked (table `KNOWN` in `ecaclaudemerge.py`), and the refusal names the dotted key and what is wanted: `model` (a non-empty string); `language`, `outputStyle` (strings); `includeCoAuthoredBy`, `autoMemoryEnabled`, `alwaysThinkingEnabled` (true or false); `cleanupPeriodDays` (a whole number, 1 or more); `env` (string values); `permissions` (an object; `allow`, `deny`, `ask`, `additionalDirectories` lists of strings; `defaultMode` one of `default`, `acceptEdits`, `plan`, `bypassPermissions`, `dontAsk`); `hooks` (event -> list of groups; a group's `matcher` a string if there, its `hooks` a list of objects; a `command` hook a non-empty `command` and, if there, a `timeout` over 0).
+-- Any other top-level key, `permissions` name or hook type cannot be checked: in `block` the CLI is not started and they are named; in `log` and `off` the file is taken and one warning line in X/log names them.
++- One known key of a wrong type makes Claude Code drop the whole `--settings` file without a word, aos's hooks too. So in every mode these are checked (table `KNOWN` in `ecaclaudemerge.py`), and the refusal names the dotted key and what is wanted: `model` (a non-empty string); `language`, `outputStyle` (strings); `includeCoAuthoredBy`, `autoMemoryEnabled`, `alwaysThinkingEnabled` (true or false); `cleanupPeriodDays` (a whole number, 1 or more); `env` (string values); `permissions` (an object; `allow`, `deny`, `ask`, `additionalDirectories` lists of strings; `defaultMode` a string); `hooks` (event -> list of groups; a group's `matcher` a string if there, its `hooks` a list of objects; a `command` hook a non-empty `command` and, if there, a `timeout` over 0).
++- Any other top-level key, `permissions` name, hook type or key of a hook, and a `defaultMode` other than `default`, `acceptEdits`, `plan`, `bypassPermissions`, `dontAsk`, cannot be checked: in `block` the CLI is not started and they are named; in `log` and `off` the file is taken and one warning line in X/log names them.
+ - A changed F restarts a CLI that stays.
+ 
+ ## system is appended
+diff --git a/proto9/spec/agent/eca/impl/line.md b/proto9/spec/agent/eca/impl/line.md
+index 19fc4462a..1d71e6dc6 100644
+--- a/proto9/spec/agent/eca/impl/line.md
++++ b/proto9/spec/agent/eca/impl/line.md
+@@ -32,7 +32,7 @@ A line with a refused flag: eca-llm exits 2, and `eca open` refuses with the sam
+ 
+ ## open
+ 
+-The screen's CLI gets the env of the line along with what tmux is handed (see "open" in [main.md](main.md)); a name given there is not unset. The person's settings file is checked before anything is changed or written (what is checked: "The user's own settings are left alone" in aos-spec/agent/eca/claude/impl). The refusals are looked at before `--wait` and the slot too; only a forked agent's recap still to be given is not, with `--wait`.
++The screen's CLI gets the env of the line along with what tmux is handed (see "open" in [main.md](main.md)); a name given there is not unset. The person's settings file is checked before anything is changed or written (what is checked: "The user's own settings are left alone" in aos-spec/agent/eca/claude/impl). The refusals are looked at before `--wait` and the slot too; only a forked agent's recap still to be given is not.
+ 
+ ## peek
+ 
+diff --git a/proto9/test/eca/line-unit.py b/proto9/test/eca/line-unit.py
+index be00417bc..06cf5bd15 100644
+--- a/proto9/test/eca/line-unit.py
++++ b/proto9/test/eca/line-unit.py
+@@ -53,14 +53,16 @@ for blocking in (False, True):
+         ({'autoMemoryEnabled': 'no'}, 'autoMemoryEnabled'), ({'cleanupPeriodDays': 'x'}, 'cleanupPeriodDays'), ({'cleanupPeriodDays': -1}, 'cleanupPeriodDays'),
+         ({'cleanupPeriodDays': True}, 'cleanupPeriodDays'), ({'env': {'T_A': 1}}, "env.'T_A'"), ({'env': None}, 'env'),
+         ({'permissions': 'all'}, 'permissions'), ({'permissions': {'allow': 'x'}}, 'permissions.allow'), ({'permissions': {'deny': [1]}}, 'permissions.deny'),
+-        ({'permissions': {'defaultMode': 'zzz'}}, 'permissions.defaultMode'), ({'hooks': {'Stop': 1}}, "hooks.'Stop'"),
++        ({'permissions': {'defaultMode': 1}}, 'permissions.defaultMode'), ({'cleanupPeriodDays': 10 ** 400}, 'cleanupPeriodDays'),
++        (hook(timeout=10 ** 400), "hooks.'Stop'[0].hooks[0].timeout"), ({'hooks': {'Stop': 1}}, "hooks.'Stop'"),
+         ({'hooks': {'Stop': ['x']}}, "hooks.'Stop'[0]"), ({'hooks': {'Stop': [{'matcher': 1, 'hooks': []}]}}, "hooks.'Stop'[0].matcher"),
+         ({'hooks': {'Stop': [{}]}}, "hooks.'Stop'[0].hooks"), (hook(command=''), "hooks.'Stop'[0].hooks[0].command"),
+         (hook(timeout=-1), "hooks.'Stop'[0].hooks[0].timeout"), (hook(timeout=True), "hooks.'Stop'[0].hooks[0].timeout"),
+         (hook(type=1), "hooks.'Stop'[0].hooks[0].type"),
+     ]:
+         eq(f'its {key} is not ' in read(doc, blocking), True, (doc, read(doc, blocking)))
+-for doc, name in [({'zzz': 1}, "'zzz'"), ({'permissions': {'zzz': 1}}, "permissions.'zzz'"), (hook(type='prompt'), "type 'prompt'")]:
++for doc, name in [({'zzz': 1}, "'zzz'"), ({'permissions': {'zzz': 1}}, "permissions.'zzz'"), (hook(type='prompt'), "type 'prompt'"),
++                  (hook(**{'async': 'yes'}), "hooks[0].'async'"), ({'permissions': {'defaultMode': 'auto'}}, "defaultMode 'auto'")]:
+     why = read(doc, True)
+     eq(name in why and 'aos does not know its type' in why, True, (doc, why))
+     eq(read(doc, False), '', doc)
+@@ -80,6 +82,14 @@ eq(O.env_of(line), {'T_A': '1', 'T_B': '2'}, 'env_of')
+ eq(O.env_of(['/bin/x', 'claude', '--env', 'T_A=1']), {}, 'env_of other')
+ eq(O.shown(line)[-4:], ['--model', 'm', '--env', 'T_C=***'], 'shown')
+ eq(O.mask_env(['claude', '--x', '--env=K=v', '--env', 'w']), ['claude', '--x', '--env=K=***', '--env', '***'], 'mask_env')
++eq(O.mask_env(['--env', '--env', 'K=v']), ['--env', '--env', 'K=***'], 'mask_env twice')
++for f in ('--eca-kernel', '--merge-settings', '--a2a-wait'):
++    try:
++        O.own_opts([f, '--env=K=sekret'], 'claude')
++        said = 'taken'
++    except ValueError as e:
++        said = str(e)
++    eq(('sekret' in said, 'wants' in said), (False, True), said)
+ eq(O.agent_free(['eca-llm', 'claude', '--claude-carried', '--env', '--a2a', '--fresh', '--model', '--cli-compact']),
+    ['eca-llm', 'claude', '--env', '--a2a', '--fresh', '--model', '--cli-compact'], 'agent_free')
+ 

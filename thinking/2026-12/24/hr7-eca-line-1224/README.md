@@ -23,7 +23,16 @@ Claude Code 2.1.358（haiku）：`--settings` 的檔只要有一個它認得的�
 
 ## 冷審
 
-一位沒看過的 agent 審出 16 點，修了 14 點（都在上面兩個提交裡）：型別不對的設定檔讓 guard 無聲消失、舊版 agent 先停掉輪才拒絕離開鍵、設定檔寫成夾會漏 fd、CLI 旗標裡的 `--env` 沒遮、讀 mode 的空窗等。修完沒有再請人審第二次。剩兩點在「沒做」。
+一位沒看過的 agent 審出 16 點，修了 14 點（都在上面兩個提交裡）：型別不對的設定檔讓 guard 無聲消失、舊版 agent 先停掉輪才拒絕離開鍵、設定檔寫成夾會漏 fd、CLI 旗標裡的 `--env` 沒遮、讀 mode 的空窗等。剩兩點在「沒做」。
+
+修完後第二位再審，又找到 7 點。修法寫好了，但今天硬碟出錯、測試全停，**一次都沒跑過，所以沒進程式**，放在 [review2.patch](review2.patch)。沒套之前要知道的：
+
+- `--merge-settings` 的檔裡，hook 物件的其他鍵（`async`、`once`、`statusMessage` 等）aos 沒查也沒警告；型別寫錯時，`block` 的 guard 可能無聲消失（審的人推論，沒用真 CLI 證實）。很大的 `cleanupPeriodDays` 同理；很大的 `timeout` 會變成內部錯誤（CLI 不起）。
+- `permissions.defaultMode` 寫 `auto` 一律被拒。
+- llm 行寫壞時（`--env` 連寫兩次、`--eca-kernel` 後面漏了值），`--env` 的值可能露在訊息裡。
+- 複製出來的 agent 第一輪還在跑時，直接 `eca open` 會先說「recap 還沒給」，以前說「有一輪在跑」。
+
+套法：`git apply review2.patch`，再跑 `eca-line`、`eca-relay`、`eca-cap`、`eca-screen-seam`。
 
 ## 自己選了什麼（沒問他，都能改）
 
@@ -42,5 +51,5 @@ Claude Code 2.1.358（haiku）：`--settings` 的檔只要有一個它認得的�
 
 - `log` 模式下 `--env` 可能關掉 hook（例如 `CLAUDE_CODE_SIMPLE`）：不另外警告。
 - 複製 agent（`aos-fork`）不帶 `X/eca/conf.json`：那個檔別條線正在改。
-- `proto9/test/run` 的兩列、`spec/agent/eca/impl/main.md` 的幾句：交件時別條線佔著，補丁交給窗口。
+- `spec/agent/eca/impl/main.md` 的幾句：別條線還佔著，放在 [main-md.patch](main-md.patch)。
 - 額度、槽、eca-kernel 怎麼算、attention 上限：沒碰（等他）。

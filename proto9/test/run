@@ -7,7 +7,7 @@ SCRATCH = os.path.expanduser('~/aos/scratch') + '/'
 # name, script (under decl/, or relative to this folder when it has a '/')
 HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-sock', 'ns/sock.sh'), ('ns-updoor', 'ns/updoor.sh'),
              ('ns-box', 'ns/box.sh'), ('ns-tty', 'ns/tty.sh'), ('ns-nest-ro', 'ns/nest-ro.sh'),
-             ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('eca-adopt-how', 'eca/adopt-how.sh'), ('eca-stat', 'eca/stat.sh'),
+             ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('eca-line', 'eca/line.sh'), ('eca-adopt-how', 'eca/adopt-how.sh'), ('eca-stat', 'eca/stat.sh'),
              ('llm-edge', 'llm/edge.sh'), ('llm-from', 'llm/from.sh'),
              ('llm-stat', 'llm/stat.sh'), ('llm-limit-calls', 'llm/limit-calls.sh'),
              ('llm-help', 'llm/help.sh'), ('base-fixes', 'base/fixes.sh'), ('fit', 'fit/fit.sh'), ('fit-test', 'fit/fit-test.sh'), ('mail', 'mail/mail.sh'),
@@ -22,6 +22,7 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('history-clear', 'base/history-clear.sh'), ('eca-clear', 'eca/clear.sh'),
              ('eca-screen-seam', 'eca/screen-seam.sh'), ('eca-relay', 'eca/relay.sh'),
              ('eca-yield', 'eca/yield.sh'), ('eca-yield-more', 'eca/yield-cases.sh'), ('eca-yield-faults', 'eca/yield-faults.sh'),
+             ('eca-yield-quiet', 'eca/yield-quiet.sh'),
              ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh'), ('ns-env-default', 'ns/env-default.sh'),
              ('ns-list', 'ns/list.sh'), ('ns-limits', 'ns/limits.sh'), ('eca-cap', 'eca/cap.sh'),
              ('aos-refs', 'tidy/refs.sh'), ('aos-mv', 'tidy/mv.sh')]
