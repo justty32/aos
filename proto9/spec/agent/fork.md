@@ -22,23 +22,21 @@ Without `--finished`, both `groups` and `inbox` must be empty or absent. Otherwi
 
 Treat the parent as eca if its source declares `eca` or its instance's `meta.json` lists `eca` in `ext`. Without `--recap FILE`, refuse an eca parent with exit code 1 and print `eca agents need --recap FILE: a CLI conversation cannot be copied`.
 
-If K lies in a shut-in instance as seen by the caller, refuse with exit code 1 before asking K anything: the child's files would be written in a folder that the agent inside controls. A caller inside that box is not refused. To fork an agent under a shut-in kernel, have the agent do it itself.
+If K lies in a shut-in instance as seen by the caller, refuse with exit code 1 before asking K anything: the agent inside controls the folder where the child's files would be written. A caller inside that box is not refused.
 
 ## Finished rounds only
 
-With `--finished`, the parent may be in a round. The child gets the finished rounds and nothing of the open ones: from the copied history, leave out each entry that a saved group lists in `added` (the round running, and stopped, parked, or yielded ones), as `agent ctl cancel` would. Do not copy the messages in `inbox`. When the running round is the only open one, the child's history ends at the last finished round. Do this before `--recap` and before copying media.
-
-The parent does not change: its round goes on and its messages stay its own.
+With `--finished`, the parent may be in a round. From the copied history, leave out each entry that a saved group lists in `added` (the round running, and stopped, parked, or yielded ones), as `agent ctl cancel` would. Do not copy the messages in `inbox`. The child's history then holds finished rounds only. Do this before `--recap` and before copying media.
 
 If `groups` does not say which entries are open (it is not an array of objects, or an `added` is not an array of places in the history), return exit code 1 and write nothing.
 
-- This is how an agent forks itself: during its own tool call it always has an open round.
+- An agent forking itself needs this: its own tool call is in an open round.
 - A setting changed during the open round (tools, hooks, llm, system) is copied as it is in the save.
-- A summary written by compact during an open round may tell of that round. It is one entry and is copied whole.
+- A summary that compact wrote during an open round is copied whole, even if it tells of that round.
 
 ## Into the agent's own kernel
 
-If ID is `.`, the parent is the agent at K itself, and K must also carry the kernel domain (see as-kernel in aos-spec/proc/kernel). The child is then a proc under the parent, not next to it. Everything needed is asked of K, so this also works for a shut-in agent that cannot reach the kernel that started it, from a tool that can send requests to its own endpoint: an eca's CLI can, the `shell` tool of a shut-in agent cannot (see aos-spec/proc/ns).
+If ID is `.`, the parent is the agent at K itself, and K must also carry the kernel domain (see as-kernel in aos-spec/proc/kernel). The child is then a proc under the parent, not next to it. Only K is asked, so this also works for a shut-in agent that cannot reach the kernel that started it, if the tool can send requests: an eca's CLI can, a shut-in agent's `shell` tool cannot (see aos-spec/proc/ns).
 
 Use the last component of K's path as the parent's id, `K src` as its source, and `K cwd` as its cwd. If that cwd is K's own instance, treat it as not given. If it is a folder below that, refuse with exit code 1 unless `--cwd DIR` is given.
 
@@ -46,7 +44,7 @@ On apply, ask for `kernel exec --stopped --staging --name NEW.forking [--cwd <cw
 
 ## Preview
 
-Without `--apply`, write nothing and return exit code 0. Print one line per fact: what would be copied, what would be reset, the history entry and media file counts, the timers kept, the tools, hooks, and ext names that differ from the originals, and paths that point into the parent's instance. With `--finished`, also print how many history entries and queued messages are left out.
+Without `--apply`, write nothing and return exit code 0. Print one line per fact: what would be copied and reset, the history entry and media file counts, the timers kept, the tools, hooks, and ext names that differ from the originals, and paths into the parent's instance. With `--finished`, also print how many history entries and queued messages are left out.
 
 For an eca parent, also print these lines:
 
