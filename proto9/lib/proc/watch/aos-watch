@@ -5,7 +5,12 @@
 # restart), unless the row says "clean" (an orderly stop, seen by its state file; a plain program has none). "restart": "always" adds exit 0 and clean.
 # "restart": "never" is letters only: a down proc is told of and not started; an unresponsive one is not restarted, and
 # "unresponsive": "restart" with it is refused.
-# A proc its kernel could not wake after a restart is not_woken once grace_sec has passed: told of by letter, never started here.
+# A proc its kernel could not wake after a restart is not_woken once grace_sec has passed: told of by letter; "not_woken": "start"
+# starts it instead, guarded and on the same start budget as a crash (a letter only when that is spent); refused with "never".
+# A proc taken in with "kernel add" is probed too; unresponsive after probe_fails failed probes: told of, never killed or started.
+# "level" (high, normal, low) is that proc's level when told through attention. "run": ["/abs/prog", ...] is run once, with --act,
+# when an incident of that proc opens (no shell; AOS_WATCH_KERNEL, AOS_WATCH_PROC, AOS_WATCH_WHAT; RUN_WAIT seconds at most).
+# Why a start failed (the kernel's answer) is in the detail and the letter.
 # An agent not idle whose "background:" status line is older than background_sec is background (its answer is held back): told of by
 # letter, nothing more. Under "idle" that line is a CLI that stays after its answer, which is as it should be.
 # A damaged state file is moved to FILE.bad, told of once, and the pass goes on with an empty one.
@@ -29,12 +34,10 @@ from aos_args import AP, UsageError
 import procview
 sys.path.insert(0, HERE)
 import watchact
+import watchstate
 
 OK, NEEDS_ATTENTION, BAD_ARGS = 0, 1, 2
 USAGE = 'aos-watch K POLICY [--state FILE] [--act] [-j]'
-POLICY_FORMAT = 'watch.policy/1'
-RESTART = ('on-failure', 'always', 'never')
-UNRESPONSIVE = ('restart', 'notify')
 
 
 def args(argv):
@@ -49,30 +52,6 @@ def args(argv):
     if not a.help and (not a.kernel or not a.policy or a.state == ''):
         raise UsageError('give a kernel endpoint and policy file, and a non-empty file name for --state')
     return p, a
-
-
-def policy(path):
-    obj = watchact.read_object(path)
-    if obj.get('format') != POLICY_FORMAT:
-        raise ValueError(f'{path}: expected format {POLICY_FORMAT}')
-    timing, budget, advice = watchact.settings(path, obj)
-    procs = obj.get('procs')
-    if not isinstance(procs, dict):
-        raise ValueError(f'{path}: procs must be an object')
-    restarts = {}
-    for proc_id, settings in procs.items():
-        if not isinstance(settings, dict):
-            raise ValueError(f'{path}: expected an object for proc {proc_id!r}')
-        restart = settings.get('restart', RESTART[0])
-        if restart not in RESTART:
-            raise ValueError(f'{path}: restart for proc {proc_id!r} must be on-failure, always or never')
-        unresponsive = settings.get('unresponsive', 'notify' if restart == 'never' else UNRESPONSIVE[0])
-        if unresponsive not in UNRESPONSIVE:
-            raise ValueError(f'{path}: unresponsive for proc {proc_id!r} must be restart or notify')
-        if restart == 'never' and unresponsive == 'restart':
-            raise ValueError(f'{path}: unresponsive for proc {proc_id!r} cannot be restart when its restart is never')
-        restarts[proc_id] = (restart, unresponsive == 'restart')
-    return restarts, timing, budget, advice, obj.get('notify')
 
 
 def now():
@@ -93,7 +72,7 @@ def verdict(row, restart, gave_up, at, timing, unresponsive):
         return 'gave_up', '-'
     if row is None:
         return 'missing', '-'
-    if row.get('status') != 'running':
+    if row.get('status') not in ('running', 'added'):
         # No exit: a run the kernel took back after a restart, so how it ended is unknown; that counts as a crash unless it stopped in order.
         clean = row.get('exit') is None and row.get('clean') is True
         failed = row.get('exit') != 0 and not clean
@@ -144,11 +123,13 @@ def drop_down(row, entry, restart):
         stale = inc.get('told') is True and row is not None and row.get('status') == 'stopped' and row.get('since') != entry.get('since')
     if stale:
         del entry['incident']
+        if restart == 'never':
+            entry.pop('ran', None)
 
 
 def run_pass(a, state_path):
-    procs, timing, budget, advice, notify = policy(a.policy)
-    state = watchact.read_state(state_path)
+    procs, timing, budget, advice, notify = watchstate.policy(a.policy)
+    state = watchstate.read_state(state_path)
     at = now()
     kernel = os.path.abspath(os.path.expanduser(a.kernel))
     errs = []
@@ -158,30 +139,35 @@ def run_pass(a, state_path):
         return NEEDS_ATTENTION
     rows = {row['id']: row for row in walked}
     mail_put = os.path.join(_L, 'agent', 'mail', 'mail-put')
-    watch = watchact.WatchPass(kernel, mail_put, timing, budget, advice, notify, at)
+    watch = watchact.WatchPass(kernel, mail_put, timing, budget, advice, notify, at, procs)
     state['kernel'], state['listed'] = kernel, sorted(procs)      # for aos-top: whose procs these are, and which are still watched
 
     def save():
-        watchact.write_state(state_path, state)
+        watchstate.write_state(state_path, state)
 
     rc = OK if watch.state_damage(state, state_path, a.act) else NEEDS_ATTENTION
     for proc_id in sorted(procs):
         row = rows.get(proc_id)
         entry = state['procs'].setdefault(proc_id, {})
-        restart, restart_unresponsive = procs[proc_id]
+        own = procs[proc_id]
+        restart, restart_unresponsive = own['restart'], own['unresponsive']
         cut = unfinished(row, entry, restart)
         pending_fails = watch.pending_restart(row, entry, restart_unresponsive) if a.act else None
         delivered = watch.unlatch(proc_id, row, entry, a.act)
         drop_down(row, entry, restart)
         unresponsive = watch.probe(row, entry)
         result, detail = verdict(row, restart, entry.get('gave_up') is True, at, timing, unresponsive)
+        if result == 'unresponsive' and row.get('status') == 'added':
+            detail = f'added with "kernel add": its kernel cannot start it; no answer to {entry["fails"]} probes'
+        if result == 'gave_up':
+            detail = watchact.why_gave_up(entry, detail)
         asleep = watch.not_woken(row, entry)
         if asleep and result == 'left':
             result, detail = 'not_woken', asleep
         if cut and result != 'gave_up':
             result, detail = 'down', 'killed by this watch for a restart that was not finished'
         if a.act:
-            result, detail, told = watch.act(proc_id, row, entry, result, detail, restart, restart_unresponsive, pending_fails, save)
+            result, detail, told = watch.act(proc_id, row, entry, result, detail, own, pending_fails, save)
             delivered = delivered and told
             entry['checked'], entry['verdict'] = at, result
             entry['tries'] = {'used': watch.recent_starts(entry), 'max': budget['tries']}
@@ -206,7 +192,7 @@ def main(argv):
             parser.print_help()
             return OK
         state_path = a.state or a.policy + '.state.json'
-        with watchact.state_lock(state_path, a.act) as acquired:
+        with watchstate.state_lock(state_path, a.act) as acquired:
             return run_pass(a, state_path) if acquired else OK
     except (UsageError, ValueError, OSError) as e:
         msg = getattr(e, 'why', '') or str(e)
