@@ -4,13 +4,14 @@ This file is the main part of the eca spec's implementation file: `aos-eca-run` 
 
 ← [implementation](readme.md)
 
-Nothing here is required by the spec: another eca may keep its screen another way and choose other numbers. A section that fills in a rule has that rule's heading. Below, X is the endpoint of an eca.
+Nothing here is required by the spec: another eca may keep its screen another way and choose other numbers. Sections that fill in a rule have its heading. Below, X is the endpoint of an eca.
 
 ## CLI adapter
 
 - The standard adapter takes the eca kernel as its own flag `--eca-kernel <K>` (K's root, an absolute path), set in the llm line: `aos req X agent llm set "$AOS_HOME/bin/aos-eca-llm" claude --eca-kernel <K> --model sonnet --dangerously-skip-permissions`. The line replaces the whole llm line, so keep the flags the eca had (the shipped one has `--dangerously-skip-permissions`); eca-llm's own flags such as `--eca-kernel` come before the CLI's. With it, eca-llm starts each CLI as `aos-eca-run --eca-kernel <K> <cli> -- <argv>`, agy's `agy acp` too (see "eca-run" in aos-spec/agent/eca/kernel/impl). Without the flag the argv is as it was, and no process more is started.
 - eca-run refused, and the CLI never started, when it exits 75 or 125 and its stderr is one non-empty line starting `eca-run: `. A CLI that exits 75 or 125 itself is never taken for it. eca-llm then exits 1 with `error: eca-llm: no eca slot: <that line without "eca-run: ">`, and tries nothing again.
 - A turn that takes messages in midway, or gives several results, is one process and holds one slot.
+- `--env`, `--merge-settings`: [line.md](line.md).
 
 ## open
 
@@ -18,8 +19,8 @@ Nothing here is required by the spec: another eca may keep its screen another wa
 - Of the CLIs the standard eca runs (Claude Code, Codex, pi, and agy, the Antigravity CLI), agy has no screen: its interactive mode cannot take the aos tools, so open refuses it.
 - To attach, `open` prints and `peek` shows `aos call X eca open -a` (see [screen-relay.md](screen-relay.md)).
 - The name is `aos-eca-` and the first 10 hex digits of the sha1 of X's endpoint.
-- On that server the prefix key is Ctrl-] instead of Ctrl-b, and the status line says `detach: Ctrl-] d`.
-- tmux gives the screen its server's env, not the agent's. So open passes the agent's own `AOS_HOME`, `PATH`, `CLAUDE_CONFIG_DIR`, and `CODEX_HOME` (unsetting those the agent lacks), `AOS_AGENT_SELF`, and the `AOS_KERNEL` its tools get. Screens opened by kernels of two accounts each reach their own account's conversations.
+- On that server the prefix is the leave key (Ctrl-]), not Ctrl-b; the status line says `detach: Ctrl-] d`.
+- tmux gives the screen its server's env, not the agent's. So open passes the agent's own `AOS_HOME`, `PATH`, `CLAUDE_CONFIG_DIR`, and `CODEX_HOME` (unsetting those the agent lacks), `AOS_AGENT_SELF`, the `AOS_KERNEL` its tools get, and the line's `--env` ([line.md](line.md)). Screens opened by kernels of two accounts each reach their own account's conversations.
 - Every call the standard eca makes on its screen (start it, set its keys, ask whether it is still there, read its text, send keys, close it, attach) is in one module, `lib/agent/eca/ecascreen.py`; nothing else runs tmux. A port to a system without tmux replaces that module alone (see "One module holds what differs" in aos-spec/impl/py/os).
 
 ## No open while running outside the screen
@@ -45,7 +46,7 @@ Stopping also kills the server, then waits for the CLI: 1.5 seconds, then SIGTER
 The screen is also gone when something else closed its tmux server. While a round stopped by the screen waits, the agent looks once a second whether the screen is still there; with no such round it does not look.
 ## peek
 
-`peek status` prints, after the first line, `cli: <the CLI and its flags>`, `session: <the conversation id, or none yet>`, `screen: …`, for Claude Code `a2a: on, wait T s` or `a2a: off (<why>)`, and last, when the agent's llm line names an eca kernel, `slot: …`.
+`peek status` prints, after the first line, `cli: <the CLI and its flags>`, `session: <the conversation id, or none yet>`, `screen: …`, for Claude Code `a2a: on, wait T s` or `a2a: off (<why>)`, [line.md](line.md)'s lines, and last, with an eca kernel in the llm line, `slot: …`.
 
 The `slot:` line reads `X/eca/slot` (see "X/eca/slot" in aos-spec/agent/eca/kernel/impl); a file whose eca-run is gone counts as `none`. open's own wait for the screen's slot is not in it.
 

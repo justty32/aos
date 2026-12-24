@@ -127,12 +127,12 @@ def start(root, name, cwd, env, cmd):
         env = list(env) + [(BUS, bus)]
     elif under_cap and not given:
         cmd = f'env -u {BUS} {cmd}'
-    words = [f'{k}={v}' for k, v in env]
-    words = [w[:-1] + '\\;' if w.endswith(';') else w for w in words]
-    rc, out = tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for w in words for a in ('-e', w)], cmd,
+    def word(w):
+        return w[:-1] + '\\;' if w.endswith(';') else w
+    rc, out = tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for k, v in env for a in ('-e', word(f'{k}={v}'))], cmd,
                    more_env={BUS: NO_BUS} if under_cap else None)
     if under_cap and rc == 0:      # the server's own env stays as it is; this is what later panes get
-        tmux(root, 'set-environment', '-g', *(['-u', BUS] if bus is None else [BUS, bus]))
+        tmux(root, 'set-environment', '-g', *(['-u', BUS] if bus is None else [BUS, word(bus)]))
     return rc, out
 
 

@@ -3,7 +3,6 @@
 # winning; lay() merges and writes the one warning line. Used by each place that writes a settings file: ecaclaudellm,
 # ecallmturn (the guard's alone), ecaa2aset (the screen's).
 import json
-import math
 import os
 
 import ecaclaudebase as C
@@ -14,13 +13,14 @@ import ecaopts as O
 TEXT = (lambda v: isinstance(v, str), 'a string')
 FLAG = (lambda v: isinstance(v, bool), 'true or false')
 TEXTS = (lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v), 'a list of strings')
+BIG = 1 << 53      # above it a number is no exact one to Claude Code (JavaScript)
 MODES = ('default', 'acceptEdits', 'plan', 'bypassPermissions', 'dontAsk')
 KNOWN = {'model': (lambda v: isinstance(v, str) and v != '', 'a non-empty string'),
          '$schema': TEXT, 'language': TEXT, 'outputStyle': TEXT,
          'includeCoAuthoredBy': FLAG, 'autoMemoryEnabled': FLAG, 'alwaysThinkingEnabled': FLAG,
-         'cleanupPeriodDays': (lambda v: type(v) is int and v >= 1, 'a whole number of 1 or more')}
+         'cleanupPeriodDays': (lambda v: type(v) is int and 1 <= v <= BIG, 'a whole number of 1 or more (up to 2**53)')}
 KNOWN_PERMISSIONS = {'allow': TEXTS, 'deny': TEXTS, 'ask': TEXTS, 'additionalDirectories': TEXTS,
-                     'defaultMode': (lambda v: v in MODES, 'one of ' + ', '.join(MODES))}
+                     'defaultMode': TEXT}      # a mode not in MODES: check() names it as one aos cannot check
 OBJECT = 'an object'
 
 
@@ -31,7 +31,7 @@ def quoted(name):
 
 def check(d, no):
     """The types of the keys aos knows in d; a wrong one: no(sentence), which raises. -> the names aos cannot check
-    (other top-level keys, permissions names and hook types), as a message may hold them."""
+    (other top-level keys, permissions names and modes, hook types, other keys of a hook), as a message may hold them."""
     unknown = []
 
     def want(ok, key, what):
@@ -49,6 +49,8 @@ def check(d, no):
             for n, x in v.items():
                 if n in KNOWN_PERMISSIONS:
                     want(KNOWN_PERMISSIONS[n][0](x), f'permissions.{n}', KNOWN_PERMISSIONS[n][1])
+                    if n == 'defaultMode' and x not in MODES:
+                        unknown.append(f'permissions.defaultMode {quoted(x)}')
                 else:
                     unknown.append(f'permissions.{quoted(n)}')
         elif k == 'hooks':
@@ -77,7 +79,8 @@ def check_group(group, at, want, unknown):
             continue
         want(isinstance(h.get('command'), str) and h['command'] != '', f'{here}.command', 'a non-empty string')
         t = h.get('timeout', 1)
-        want(type(t) in (int, float) and t > 0 and math.isfinite(t), f'{here}.timeout', 'a number over 0')
+        want(type(t) in (int, float) and 0 < t <= BIG, f'{here}.timeout', 'a number over 0 (up to 2**53)')
+        unknown.extend(f'{here}.{quoted(k)}' for k in h if k not in ('type', 'command', 'timeout'))
 
 
 def read(path, blocking, root='', who=''):

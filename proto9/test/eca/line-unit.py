@@ -53,14 +53,16 @@ for blocking in (False, True):
         ({'autoMemoryEnabled': 'no'}, 'autoMemoryEnabled'), ({'cleanupPeriodDays': 'x'}, 'cleanupPeriodDays'), ({'cleanupPeriodDays': -1}, 'cleanupPeriodDays'),
         ({'cleanupPeriodDays': True}, 'cleanupPeriodDays'), ({'env': {'T_A': 1}}, "env.'T_A'"), ({'env': None}, 'env'),
         ({'permissions': 'all'}, 'permissions'), ({'permissions': {'allow': 'x'}}, 'permissions.allow'), ({'permissions': {'deny': [1]}}, 'permissions.deny'),
-        ({'permissions': {'defaultMode': 'zzz'}}, 'permissions.defaultMode'), ({'hooks': {'Stop': 1}}, "hooks.'Stop'"),
+        ({'permissions': {'defaultMode': 1}}, 'permissions.defaultMode'), ({'cleanupPeriodDays': 10 ** 400}, 'cleanupPeriodDays'),
+        (hook(timeout=10 ** 400), "hooks.'Stop'[0].hooks[0].timeout"), ({'hooks': {'Stop': 1}}, "hooks.'Stop'"),
         ({'hooks': {'Stop': ['x']}}, "hooks.'Stop'[0]"), ({'hooks': {'Stop': [{'matcher': 1, 'hooks': []}]}}, "hooks.'Stop'[0].matcher"),
         ({'hooks': {'Stop': [{}]}}, "hooks.'Stop'[0].hooks"), (hook(command=''), "hooks.'Stop'[0].hooks[0].command"),
         (hook(timeout=-1), "hooks.'Stop'[0].hooks[0].timeout"), (hook(timeout=True), "hooks.'Stop'[0].hooks[0].timeout"),
         (hook(type=1), "hooks.'Stop'[0].hooks[0].type"),
     ]:
         eq(f'its {key} is not ' in read(doc, blocking), True, (doc, read(doc, blocking)))
-for doc, name in [({'zzz': 1}, "'zzz'"), ({'permissions': {'zzz': 1}}, "permissions.'zzz'"), (hook(type='prompt'), "type 'prompt'")]:
+for doc, name in [({'zzz': 1}, "'zzz'"), ({'permissions': {'zzz': 1}}, "permissions.'zzz'"), (hook(type='prompt'), "type 'prompt'"),
+                  (hook(**{'async': 'yes'}), "hooks[0].'async'"), ({'permissions': {'defaultMode': 'auto'}}, "defaultMode 'auto'")]:
     why = read(doc, True)
     eq(name in why and 'aos does not know its type' in why, True, (doc, why))
     eq(read(doc, False), '', doc)
@@ -80,6 +82,14 @@ eq(O.env_of(line), {'T_A': '1', 'T_B': '2'}, 'env_of')
 eq(O.env_of(['/bin/x', 'claude', '--env', 'T_A=1']), {}, 'env_of other')
 eq(O.shown(line)[-4:], ['--model', 'm', '--env', 'T_C=***'], 'shown')
 eq(O.mask_env(['claude', '--x', '--env=K=v', '--env', 'w']), ['claude', '--x', '--env=K=***', '--env', '***'], 'mask_env')
+eq(O.mask_env(['--env', '--env', 'K=v']), ['--env', '--env', 'K=***'], 'mask_env twice')
+for f in ('--eca-kernel', '--merge-settings', '--a2a-wait'):
+    try:
+        O.own_opts([f, '--env=K=sekret'], 'claude')
+        said = 'taken'
+    except ValueError as e:
+        said = str(e)
+    eq(('sekret' in said, 'wants' in said), (False, True), said)
 eq(O.agent_free(['eca-llm', 'claude', '--claude-carried', '--env', '--a2a', '--fresh', '--model', '--cli-compact']),
    ['eca-llm', 'claude', '--env', '--a2a', '--fresh', '--model', '--cli-compact'], 'agent_free')
 

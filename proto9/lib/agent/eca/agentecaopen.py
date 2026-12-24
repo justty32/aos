@@ -55,8 +55,8 @@ class OpenMixin:
 
     def open_check(self, kind, flags, cl, opts=None, recap=True):
         """The refusals of screen_make, looked at without writing anything (a yielding open stops nothing before them) ->
-        the sentence, or None. opts: eca-llm's own flags on the llm line (read here when not given). recap: False before
-        a --wait, whose end may be the first round of a forked agent."""
+        the sentence, or None. opts: eca-llm's own flags on the llm line (read here when not given). recap: False where
+        a forked agent's first round may still be running (screen_make looks again)."""
         if opts is None:
             opts = self.eca_a2a(self.llm_seen())
         own = kind == 'claude' and G.own_settings(flags)

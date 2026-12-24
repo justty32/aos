@@ -32,7 +32,7 @@ A line with a refused flag: eca-llm exits 2, and `eca open` refuses with the sam
 
 ## open
 
-The screen's CLI gets the env of the line along with what tmux is handed (see "open" in [main.md](main.md)); a name given there is not unset. The person's settings file is checked before anything is changed or written (what is checked: "The user's own settings are left alone" in aos-spec/agent/eca/claude/impl). The refusals are looked at before `--wait` and the slot too; only a forked agent's recap still to be given is not, with `--wait`.
+The screen's CLI gets the env of the line along with what tmux is handed (see "open" in [main.md](main.md)); a name given there is not unset. The person's settings file is checked before anything is changed or written (what is checked: "The user's own settings are left alone" in aos-spec/agent/eca/claude/impl). The refusals are looked at before `--wait` and the slot too; only a forked agent's recap still to be given is not.
 
 ## peek
 

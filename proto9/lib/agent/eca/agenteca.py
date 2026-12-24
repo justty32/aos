@@ -144,7 +144,7 @@ class EcaMixin:
         line, refused = self.open_line()      # what cannot open is refused at once, not after a wait
         if refused:
             return reply(out, *refused)
-        why = self.open_check(line[0], line[1], line[3], line[2], recap=wait is None)      # before --wait and the slot
+        why = self.open_check(line[0], line[1], line[3], line[2], recap=False)      # before --wait and the slot; the recap: a first round may be giving it now
         if why:
             return reply(out, 1, why)
         end = None if wait is None else time.time() + wait

@@ -54,13 +54,13 @@ def mask_env(words):
     def mask(w):
         name, eq, _ = w.partition('=')
         return f'{name}={MASK}' if eq else MASK
-    words = list(words)
+    out = list(words)
     for i, f in enumerate(words):
-        if i and words[i - 1] == '--env':
-            words[i] = mask(f)
-        elif f.startswith('--env='):
-            words[i] = '--env=' + mask(f[6:])
-    return words
+        if f.startswith('--env='):
+            out[i] = '--env=' + mask(f[6:])
+        elif i and words[i - 1] == '--env' and f != '--env':
+            out[i] = mask(f)
+    return out
 
 
 def shown(llm):
@@ -150,7 +150,7 @@ def own_opts(flags, cli=None):
         elif f == '--merge-settings' or f.startswith('--merge-settings='):
             v = f.split('=', 1)[1] if '=' in f else (flags[i + 1] if i + 1 < len(flags) else '')
             if not v.startswith('/'):
-                raise ValueError(f'--merge-settings wants the absolute path of a JSON settings file, not "{v}"')
+                raise ValueError(f'--merge-settings wants the absolute path of a JSON settings file, not "{mask_env([v])[0]}"')
             if cli is not None and cli != 'claude':
                 raise ValueError(f'--merge-settings is only for claude (Claude Code\'s settings file), not {cli}')
             opts['merge'] = v
@@ -158,7 +158,7 @@ def own_opts(flags, cli=None):
         elif f == '--eca-kernel' or f.startswith('--eca-kernel='):
             v = f.split('=', 1)[1] if '=' in f else (flags[i + 1] if i + 1 < len(flags) else '')
             if not v.startswith('/'):
-                raise ValueError(f'--eca-kernel wants the eca kernel\'s root, an absolute path, not "{v}"')
+                raise ValueError(f'--eca-kernel wants the eca kernel\'s root, an absolute path, not "{mask_env([v])[0]}"')
             opts['kernel'] = v
             i += 1 if '=' in f else 2
         elif f in ('--a2a', '--no-a2a'):
@@ -169,9 +169,9 @@ def own_opts(flags, cli=None):
             try:
                 w = float(v)
             except ValueError:
-                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
+                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{mask_env([v])[0]}"')
             if not w >= 0:
-                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{v}"')
+                raise ValueError(f'--a2a-wait wants seconds (a number >= 0), not "{mask_env([v])[0]}"')
             opts['wait'] = w
             i += 1 if '=' in f else 2
         else:
