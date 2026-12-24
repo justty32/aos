@@ -61,20 +61,20 @@ Spec: `spec/proc/kernel/log.md#/exec --log`
 Spec: `spec/proc/ns/kernel.md#/exec --ns`
 Spec, the list: `spec/proc/ns/main.md#/The list`
 
-## setenv
+## set
 
 - Change one env name of stopped or sleeping `<id>`, the others stay:
-  `aos req K kernel setenv <id> --env NAME=VALUE`
+  `aos req K kernel set <id> --env NAME=VALUE`
 - Give it a whole new list:
-  `aos req K kernel setenv <id> --ns /abs/list.json`
+  `aos req K kernel set <id> --ns /abs/list.json`
 - Change its log file:
-  `aos req K kernel setenv <id> --log new.txt`
+  `aos req K kernel set <id> --log new.txt`
 - Take its list away:
-  `aos req K kernel setenv <id> --ns ''`
+  `aos req K kernel set <id> --ns ''`
 
 Mind: stopped or sleeping only; it counts from the next start. One that ran shut in, if not shut in next, runs with all it wrote while shut in.
-Spec: `spec/proc/kernel/setenv.md#/setenv`
-Spec: `spec/proc/kernel/setenv.md#/setenv on a proc that ran shut in`
+Spec: `spec/proc/kernel/set.md#/set`
+Spec: `spec/proc/kernel/set.md#/set on a proc that ran shut in`
 
 ## kill
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-proc-boot.sh checks `kernel exec|setenv --boot-behavior wake|stay|always` over a kernel stop and boot, and --grace-wait at a kill.
+# p-proc-boot.sh checks `kernel exec|set --boot-behavior wake|stay|always` over a kernel stop and boot, and --grace-wait at a kill.
 # One root at <work>/r; the probes are small bash programs.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init proc-boot "$1" "$2"
@@ -48,15 +48,15 @@ eq stay-left-sleeping 'sleeping none' "$(row s status) $([ -e "$PD/s/ready" ] &&
 call start s; eq stay-can-be-started '0 running' "$RC $(row s status)"
 upto 10 test -f "$PD/s/ready"
 
-# setenv --boot-behavior wake: asleep, it wakes at the next boot again
-call sleep s; call setenv s --boot-behavior wake
+# set --boot-behavior wake: asleep, it wakes at the next boot again
+call sleep s; call set s --boot-behavior wake
 eq set-boot-wake '0 - sleeping' "$RC $(row s boot_behavior) $(row s status)"
 reboot 2
 upto 20 is s running; eq woken-after-set running "$(row s status)"
 
 # cut off (kill -9 of the kernel and the proc): --boot-behavior stay is written down as sleeping, not only held in memory
-call setenv d --boot-behavior stay; eq set-running-refused 1 "$RC"
-call sleep d; call setenv d --boot-behavior stay; call start d; upto 10 is d running
+call set d --boot-behavior stay; eq set-running-refused 1 "$RC"
+call sleep d; call set d --boot-behavior stay; call start d; upto 10 is d running
 kp=$(cat "$R/kernel/pid" 2>/dev/null); dp=$(row d pid)
 [ -n "$kp" ] && [ "$dp" -gt 1 ] 2>/dev/null || die cut-pids "kernel [$kp] proc [$dp]"
 kill -9 "$kp" "$dp"; upto 10 sh -c '! kill -0 "$1" 2>/dev/null && ! kill -0 "$2" 2>/dev/null' x "$kp" "$dp"
@@ -76,8 +76,8 @@ eq long-wait-in-ls 8 "$(row slow grace_wait)"
 call kill slow
 eq long-wait-lets-it-end '0 bye 0' "$RC $([ -f "$PD/slow/bye" ] && echo bye || echo none) $(row slow exit)"
 
-# setenv takes it away again
-call setenv slow --grace-wait ''; eq set-grace-wait-off '0 -' "$RC $(row slow grace_wait)"
+# set takes it away again
+call set slow --grace-wait ''; eq set-grace-wait-off '0 -' "$RC $(row slow grace_wait)"
 
 # bad values
 ids=$(k ls)
@@ -85,7 +85,7 @@ call exec --grace-wait x "$W/probe"; eq grace-wait-word '2 1' "$RC $(printf '%s\
 call exec --grace-wait -1 "$W/probe"; eq grace-wait-negative '2 1' "$RC $(printf '%s\n' "$OUT" | grep -c -- '--grace-wait -1: it takes whole seconds')"
 call exec --boot always "$W/probe"; eq old-boot-refused 2 "$RC"
 call exec --stop-wait 3 "$W/probe"; eq old-stop-wait-refused 2 "$RC"
-call set slow --log x; eq old-set-refused 2 "$RC"
+call setenv slow --log x; eq old-setenv-refused 2 "$RC"
 call rm --keep "$W/moved" slow; eq old-keep-refused 2 "$RC"
 eq bad-values-started-nothing "$ids" "$(k ls)"
 finish

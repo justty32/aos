@@ -1,4 +1,4 @@
-# kernexec.py: the kernel's `exec` call -- its flags checked where they come in, then the start; the flags `setenv` has too are checked here for both.
+# kernexec.py: the kernel's `exec` call -- its flags checked where they come in, then the start; the flags `set` has too are checked here for both.
 # aos-spec/proc/kernel main ("exec") and the branch exec.md; --log: log.md; --ns: the branch kernel.md of aos-spec/proc/ns.
 # A refused call starts nothing and leaves nothing (no proc id, nothing in ls, no instance).
 import json, os, re, shutil
@@ -46,7 +46,7 @@ def split(p, rest):
 
 
 def setting_flags(p):
-    """The flags exec and setenv share, added to the parser p."""
+    """The flags exec and set share, added to the parser p."""
     for f in ('--cwd', '--log', '--boot-behavior', '--grace-wait'):
         p.add_argument(f)
     p.add_argument('--env', action='append')

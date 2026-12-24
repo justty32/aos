@@ -78,7 +78,7 @@ Explain failures in English, in the place the implemented spec states: proc call
 Name what failed, the value causing it, and what to do instead. Example:
 
 ```
-kernel setenv: w is running: stop it first ("kernel kill w" or "kernel sleep w"); nothing was changed
+kernel set: w is running: stop it first ("kernel kill w" or "kernel sleep w"); nothing was changed
 ```
 
 ### All output is in English

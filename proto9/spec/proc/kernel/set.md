@@ -1,16 +1,16 @@
-This file covers the "setenv" branch of the kernel spec: change what a stopped or sleeping proc keeps, for its next start; details are at the end.
+This file covers the "set" branch of the kernel spec: change what a stopped or sleeping proc keeps, for its next start; details are at the end.
 
-# kernel: setenv
+# kernel: set
 
 ← [kernel](readme.md)
 
 proc id, instance, state (`running`, `stopped`, `sleeping`), added procs, `start`, `wake`: see main. `--cwd`, `--env`, `--boot-behavior`, `--grace-wait`, the target's arguments: see the branch [exec.md](exec.md); `--log`: see the branch [log.md](log.md); `--ns`: see the branch kernel of aos-spec/proc/ns. X is the kernel's endpoint, and P is the instance of a proc under it.
 
-## setenv
+## set
 
 ```
-setenv <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|'']
-            [--boot-behavior wake|stay|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]
+set <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|'']
+         [--boot-behavior wake|stay|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]
 ```
 
 Change what this proc keeps: env, log, `--ns` lists, cwd, target, arguments, `--boot-behavior`, `--grace-wait`. The proc id, instance, history, state, and `since` stay, and so does everything not given. Either all of it changes or nothing. It counts from the next start (`start`, `wake`, or waking when the kernel starts again).
@@ -21,18 +21,18 @@ Change what this proc keeps: env, log, `--ns` lists, cwd, target, arguments, `--
 - `--boot-behavior` replaces what was kept; `wake` is the default.
 - `-- <target> [<argument>...]` replaces the target and all its arguments.
 
-On success, return exit code 0. stdout is empty except for the warning of "exec --env" and the note of "setenv on a proc that ran shut in".
+On success, return exit code 0. stdout is empty except for the warning of "exec --env" and the note of "set on a proc that ran shut in".
 
-## setenv on a proc that ran shut in
+## set on a proc that ran shut in
 
 When the record `P/ns/list.json` says the last run was shut in, and `--ns` or `--cwd` really changes, stdout has one line starting with `note:` that says so.
 
-- `setenv` does not touch the record. It goes only when a start without a box has succeeded; till then, those outside still treat the instance as shut in.
+- `set` does not touch the record. It goes only when a start without a box has succeeded; till then, those outside still treat the instance as shut in.
 - A next start that is not shut in runs with all the proc wrote while shut in (programs, hooks, settings).
 
 ## Details
 
-### setenv
+### set
 
 In each of these cases, return a non-zero exit code, explain in English on stdout, and change nothing:
 
@@ -45,10 +45,10 @@ In each of these cases, return a non-zero exit code, explain in English on stdou
 
 What only a start can tell (whether the lists can be applied) is checked at the next start, as for any start.
 
-`setenv` may change a staging entry; it stays staging.
+`set` may change a staging entry; it stays staging.
 
 On a `sleeping` proc whose lists could not be applied, the kernel's later tries use the new settings, and `--boot-behavior stay` ends them.
 
-### setenv on a proc that ran shut in
+### set on a proc that ran shut in
 
 The note is said only when the list files or the cwd differ from what was kept. Changing other things says nothing.

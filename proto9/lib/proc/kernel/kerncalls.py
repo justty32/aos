@@ -1,5 +1,5 @@
 # kerncalls.py: the calls a kernel answers, a mixin of kernlib.Kernel (which has the registry, the serving, the running).
-# aos-spec/proc/kernel: exec (kernexec.py), setenv (kernsetenv.py), kill, add, rm (--mv: kernmv.py), ls [-l|-j] [-c K [-p P]], start,
+# aos-spec/proc/kernel: exec (kernexec.py), set (kernset.py), kill, add, rm (--mv: kernmv.py), ls [-l|-j] [-c K [-p P]], start,
 # sleep, wake, procs, rename (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word this
 # level does not know). USAGE is the kernel's usage line.
 import json, os, shutil
@@ -11,12 +11,12 @@ import kernmv
 import kernold
 import kernreg
 import kernrename
-import kernsetenv
+import kernset
 
 KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: seconds after SIGTERM before SIGKILL, unless --grace-wait says
 KERNEL_WAIT = 20       # the same in aos-spec/proc/kernel/impl for a proc that is a kernel too (PROC/kernel/ is there): it first puts its own to sleep
 USAGE = ('usage: kernel exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... '
-         '[--boot-behavior wake|stay|always] [--grace-wait <seconds>] [<target> | -- <target> <argument>...] | setenv <id> [the same flags but --name, --stopped] [-- <target> [<argument>...]] | '
+         '[--boot-behavior wake|stay|always] [--grace-wait <seconds>] [<target> | -- <target> <argument>...] | set <id> [the same flags but --name, --stopped] [-- <target> [<argument>...]] | '
          'kill [--if-since <since>] <id> | '
          'add <target> | rm [--kill | --mv <folder>] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
          'procs <id> <argv...> | rename <id> <new id>')
@@ -36,7 +36,7 @@ HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>]
              ('--grace-wait <seconds>', f'how long it gets to stop by itself before it is killed (default {KILL_WAIT}, a kernel {KERNEL_WAIT})'),
              ('<target>', 'an absolute path: a program, or a folder with an exec metatable (an agent source)'),
              ('-- <target> <argument>...', 'the same, with the arguments it is started with')]),
-        ("setenv <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] [--boot-behavior wake|stay|always] "
+        ("set <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] [--boot-behavior wake|stay|always] "
          "[--grace-wait <seconds>|''] [-- <target> [<argument>...]]",
          'change what a stopped or sleeping proc keeps (env, log, lists, cwd, target and arguments), from its next start; what is not given stays', [
              ('--env NAME=VALUE', 'set this name, the others stay; \'\' first takes all away'),
@@ -126,8 +126,8 @@ class KernelCalls:
             return rc
         if sub == 'exec':
             return kernexec.c_exec(self, rest, out)
-        if sub == 'setenv':
-            return kernsetenv.c_setenv(self, rest, out)
+        if sub == 'set':
+            return kernset.c_set(self, rest, out)
         if sub in ('start', 'wake', 'sleep', 'kill'):
             conditional = sub in ('start', 'kill')
             expected = None

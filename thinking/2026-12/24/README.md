@@ -24,7 +24,7 @@
 | [hr8-small-agent-1224](hr8-small-agent-1224/README.md) | hr8-small-agent-1224：關進盒子的 eca 開機後會自己醒了；看門狗、排隊的訊息、log、信箱、目標檢查等幾條寫死的規矩改成可以設。 |
 | [hr9-mail-lang-1224](hr9-mail-lang-1224/README.md) | hr9-mail-lang-1224：已經結束的幫手寄的信，執事也會請翻譯員翻了；標準檔要一個不認得的語言會被擋下並說認得哪些，語言可以自己加；測試寫好了，還沒跑。 |
 | [hr10-llm-peer-1224](hr10-llm-peer-1224/README.md) | hr10-llm-peer-1224：港口只公布登記在它設定檔 `expose` 裡的 agent，不再檢索整棵樹，llm kernel 可以不重起就重讀模型名單；第 10 列其他幾條今天沒人撞到，照任務書只記不做；測試寫好、還沒跑。 |
-| [hr4-proc-set-1224](hr4-proc-set-1224/README.md) | hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel setenv`），歷史照舊；proc 可以帶參數、選開機時起不起、停的時候等多久，拿下清單時夾子可以留著；測試寫好、還沒跑。 |
+| [hr4-proc-set-1224](hr4-proc-set-1224/README.md) | hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel set`），歷史照舊；proc 可以帶參數、選開機時起不起、停的時候等多久，拿下清單時夾子可以留著；測試寫好、還沒跑。 |
 | [hr12-small-holes-1224](hr12-small-holes-1224/README.md) | 關在盒子裡的程式不能再冒名擋住別隻 proc 改名，一個寄件人也塞不滿別人的信箱；只寫沒跑，測試交給 Duet。 |
 | [hr2-box-tools-1224](hr2-box-tools-1224/README.md) | hr2-box-tools-1224：關進盒子的 agent，它的 shell 和 write_file 現在照清單做：清單給的夾讀得到、寫得到；sock 和網路清單點名才給；測試寫好了，還沒跑。 |
 | [hr11-cwd-leak-1224](hr11-cwd-leak-1224/README.md) | 工作夾是起它的 kernel 或包著它時，關起來的 proc 碰不到 kernel 本身；不擋起動、不警告；信的寄件人不能帶換行和控制字元；共享記憶體預設不通（都還沒跑過測試）。 |

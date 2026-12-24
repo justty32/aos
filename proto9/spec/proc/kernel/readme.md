@@ -23,7 +23,7 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 | Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main.md, and what each command does to each kind of proc (`start`, `wake`, `rm`, `procs`) |
 | Details | [main-detail-restart.md](main-detail-restart.md) | Edge cases of some rules in main-restart.md: when saving the registry list is off, an old process still alive on restart, which entries cleanup removes, nested kernels |
 | Branch | [exec.md](exec.md) | exec flags and arguments, stopped instances |
-| Branch | [setenv.md](setenv.md) | `setenv`: change what a stopped or sleeping proc keeps, not its env only |
+| Branch | [set.md](set.md) | `set`: change what a stopped or sleeping proc keeps, not its env only |
 | Branch | [log.md](log.md) | log: none by default, `exec --log`, opening the file before start, the kernel's own log |
 | Branch | [rename.md](rename.md) | `rename`: change the proc id of a proc under it |
 | Branch | [registry.md](registry.md) | Switch for saving the registry list: `X/kernel/conf.json` |

@@ -19,10 +19,10 @@ What each command does to each kind of proc under the kernel. The `running`, `st
 | `rm` | Refused | Refused | Refused | Removes the link | Fails |
 | `rm --kill` | Kills it, then deletes the instance | Deletes the instance | Deletes the instance | Removes the link, then tells it to stop | Fails |
 | `rm --mv` | Refused | Moves the instance | Moves the instance | Refused | Fails |
-| `setenv` | Refused | Changes what it keeps | Changes what it keeps | Refused | Fails |
+| `set` | Refused | Changes what it keeps | Changes what it keeps | Refused | Fails |
 | `procs` | Passes the request on | Passes it on, plus a note | Passes it on, plus a note | Passes the request on | 127 |
 
-- Fails, Refused: a non-zero exit code, explained in English on stdout. On success, `start`, `wake`, `kill`, `sleep`, and all forms of `rm` return exit code 0 with empty stdout. For `setenv`, see the branch [setenv.md](setenv.md).
+- Fails, Refused: a non-zero exit code, explained in English on stdout. On success, `start`, `wake`, `kill`, `sleep`, and all forms of `rm` return exit code 0 with empty stdout. For `set`, see the branch [set.md](set.md).
 - `kill` on a sleeping proc: it is no longer running, so there is nothing to kill; the kernel only records it as `stopped` instead. When the kernel starts again, it does not wake it.
 - `kill` on an added proc: send it the request `ctl stop` and wait at most 10 seconds for the reply; if it answers 0, return 0. Do not wait for it to finish stopping and do not kill it by force; the kernel does not record its state either. If the request is not delivered or it does not answer 0, return a non-zero exit code and explain in English on stdout.
 - `rm --kill` kills a `running` proc per "kill lets it stop itself first".

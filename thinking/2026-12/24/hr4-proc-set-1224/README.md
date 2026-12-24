@@ -1,21 +1,21 @@
-hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel setenv`），歷史照舊；proc 可以帶參數、選開機時起不起、停的時候等多久，拿下清單時夾子可以留著；測試寫好、還沒跑。
+hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel set`），歷史照舊；proc 可以帶參數、選開機時起不起、停的時候等多久，拿下清單時夾子可以留著；測試寫好、還沒跑。
 
 # hr4-proc-set-1224
 
-← [12-24](../README.md)｜[hardrules-1224](../hardrules-1224/README.md) 第 4 條（A4 A9 A14 B8 B9）。依據他的原話：選項框「乙 十條照順序全做」；「四條線現在派，測試交給 Duet」。名字照他 15:05 改過：`kernel set`→`setenv`、`--boot`→`--boot-behavior`、`--stop-wait`→`--grace-wait`、`rm --keep`→`rm --mv`；舊寫法不留。登記簿的鍵跟著叫 `boot_behavior`、`grace_wait`；記號檔 `ns/kept` 沒改名。
+← [12-24](../README.md)｜[hardrules-1224](../hardrules-1224/README.md) 第 4 條（A4 A9 A14 B8 B9）。依據他的原話：選項框「乙 十條照順序全做」；「四條線現在派，測試交給 Duet」。名字照他 15:05 改過：`--boot`→`--boot-behavior`、`--stop-wait`→`--grace-wait`、`rm --keep`→`rm --mv`；`kernel set` 改過 `setenv`，他 15:25 知道不只管 env 後改回 `set`。舊寫法與 `setenv` 都不收。登記簿的鍵跟著叫 `boot_behavior`、`grace_wait`；記號檔 `ns/kept` 沒改名。
 
 ## 做成什麼
 
 | 要做的事 | 寫法 |
 |---|---|
-| 停著、睡著的 proc 換設定，id 與歷史不變，下次起才生效 | `kernel setenv <id> [--env N=V] [--ns F] [--log N] [--cwd D] [--boot-behavior …] [--grace-wait S] [-- 目標 參數…]`；給 `''` 是拿掉 |
+| 停著、睡著的 proc 換設定，id 與歷史不變，下次起才生效 | `kernel set <id> [--env N=V] [--ns F] [--log N] [--cwd D] [--boot-behavior …] [--grace-wait S] [-- 目標 參數…]`；給 `''` 是拿掉 |
 | 給程式參數，重起照給 | `kernel exec [旗標] -- <目標> <參數>…` |
 | kernel 再起時這隻怎麼辦 | `--boot-behavior wake`（預設，睡著的叫醒）、`stay`（不叫）、`always`（停著的也起） |
 | 停的時候等幾秒才硬殺 | `--grace-wait 秒`（0～86400；沒給是 5，kernel 是 20） |
 | 拿下清單、夾子留著 | `kernel rm --mv <絕對路徑> <id>`：搬一次，全成或全不成 |
 | 藍圖寫參數 | `proc(args=[…])` |
 
-- `setenv` 名字像只管 env，其實清單、log、工作夾、目標、參數都改；整批成或整批不成；在跑的、`kernel add` 進來的不行。
+- `set` 整批成或整批不成；在跑的、`kernel add` 進來的不行。
 - 本來關著、這次改了清單或工作夾，會印一行 `note:`。紀錄不動，等沒關的那次真的起來才拿掉；起失敗紀錄還在（這點 hr1 已做，這裡補測試）。
 - 關過的 proc 用 `--mv` 搬走後留記號 `ns/kept`：外面照樣不跑裡面的程式，寄信、清單、工作夾也不跟裡面的連結走。
 
@@ -56,21 +56,21 @@ hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel setenv`），
 |---|---|---|---|
 | `--boot-behavior` 的三個字 | `wake`、`stay`、`always` | 起它的人 | `kernreg.BOOTS` |
 | `--grace-wait` 上限 | 一天 | 還不能設 | `kernexec.GRACE_WAIT_MAX` |
-| `setenv --env` | 照名字合併，`''` 先清空 | 打指令的人 | `kernsetenv.py` |
-| `setenv --ns` | 整份換掉，不合併 | 打指令的人 | `kernsetenv.py` |
+| `set --env` | 照名字合併，`''` 先清空 | 打指令的人 | `kernset.py` |
+| `set --ns` | 整份換掉，不合併 | 打指令的人 | `kernset.py` |
 | 記號的名字 | `ns/kept` | 還不能設 | `aos_box.KEPT` |
 
 ## For Duet
 
-Renamed at 15:05: `p-proc-set.sh` is now `p-proc-setenv.sh`, `p-proc-keep.sh` is `p-proc-mv.sh`; labels with `stop-wait` say `grace-wait`, `keep-*` say `mv-*`, and `plain-kept`, `shut-kept` say `plain-moved`, `shut-moved`. "unknown call" or "unrecognized arguments" means an old spelling was missed.
+Renamed: `p-proc-keep.sh` is now `p-proc-mv.sh`; labels with `stop-wait` say `grace-wait`, `keep-*` say `mv-*`, and `plain-kept`, `shut-kept` say `plain-moved`, `shut-moved`. "unknown call" or "unrecognized arguments" means an old spelling was missed.
 
 Nothing was run here: only `ast.parse`, `bash -n`, `end-check`, and reading. Run in a scratch tree, bwrap and a systemd user session present.
 
 New (harness `audit-misc`, `proto9/test/misc/`):
 
-- `p-proc-setenv.sh` (proc-setenv): settings change only for the next start, id and files stay, refusals change nothing, secret env values are never printed. `row-kept-over-boot` compares the whole `ls -j` row: a failure there first means the test is too strict. `shut-start-fails` makes the log name a folder. `shut-failed-start-keeps-record` failing is a real hole: programs written in the box run outside.
+- `p-proc-set.sh` (proc-set): settings change only for the next start, id and files stay, refusals change nothing, secret env values are never printed. `row-kept-over-boot` compares the whole `ls -j` row: a failure there first means the test is too strict. `shut-start-fails` makes the log name a folder. `shut-failed-start-keeps-record` failing is a real hole: programs written in the box run outside.
 - `p-proc-args.sh` (proc-args): arguments arrive unchanged at exec, start, boot, `--like`, in a box, under a mem limit; `env-tilde-*`, `env-line-break`. `mem-*` fails without a systemd user session. `box-*` failing means `nsbwrap.py` (also changed by hr11) lost the words.
-- `p-proc-boot.sh` (proc-boot, `--boot-behavior` and `--grace-wait`): wake/stay/always over a reboot, a cut-off kernel (`cut-stay-*`, kill -9), stop waits. `long-wait-lets-it-end` depends on bash running its TERM trap in time. `old-*-refused`: the old words exit 2.
+- `p-proc-boot.sh` (proc-boot, `--boot-behavior` and `--grace-wait`): wake/stay/always over a reboot, a cut-off kernel (`cut-stay-*`, kill -9), stop waits. `long-wait-lets-it-end` depends on bash running its TERM trap in time. `old-*-refused`: the old words, and `kernel setenv`, exit 2.
 - `p-proc-mv.sh` (proc-mv): the move, its refusals, the mark. `shut-still-refused`, `shut-letter-refused`, `shut-list-link-refused` failing is a hole, unless `$W/put` shows an import error.
 
 Changed: `misc/p-fork.sh` (`always-*`), `base/blueprint-cli.sh`, `base/blueprint-ns.sh` (args), `spec/proc/kernel/test/exec.sh`, `spec/proc/kernel/decl.json`, `spec/base/test/md-lookup.sh`, `spec/base/cmd/decl/main-detail.json` (`~`, line break, `/` prefix now accepted).

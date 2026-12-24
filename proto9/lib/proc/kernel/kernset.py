@@ -1,4 +1,4 @@
-# kernsetenv.py: `kernel setenv <id> ...` (the branch setenv of aos-spec/proc/kernel): change what a stopped or sleeping proc keeps; same id, same instance.
+# kernset.py: `kernel set <id> ...` (the branch set of aos-spec/proc/kernel): change what a stopped or sleeping proc keeps; same id, same instance.
 # Only the kernel's record of the proc changes, all or nothing. What it says counts from the next start, which checks it as
 # any start does. The record P/ns/list.json of a proc shut in is not touched here: it says how the last run was, and goes
 # only when a start without a box has succeeded (kernns.record_unboxed).
@@ -10,13 +10,13 @@ import kernenv
 import kernexec
 import kernns
 
-USAGE = ("usage: kernel setenv <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] "
+USAGE = ("usage: kernel set <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] "
          "[--boot-behavior wake|stay|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]")
-WHAT, NONE = 'kernel setenv', 'nothing was changed'
+WHAT, NONE = 'kernel set', 'nothing was changed'
 
 
 def parse(rest):
-    """setenv's words -> (the proc id, the dict of what is given, '') or (None, None, (exit code, why)). "" takes a --log, --cwd,
+    """set's words -> (the proc id, the dict of what is given, '') or (None, None, (exit code, why)). "" takes a --log, --cwd,
     --grace-wait away: None in the dict; among several --env or --ns it takes away all before it. "env": (whether what the proc
     has goes first, the names given); "nsopt": the whole new list."""
     p = L.AP(WHAT, usage=USAGE[len('usage: '):], allow_abbrev=False)
@@ -53,8 +53,8 @@ def shut_note(i, e, lists):
             'outside still treat it as shut in.\n')
 
 
-def c_setenv(k, rest, out):
-    """`setenv` on kernel k: 0 and at most a warning or a note on stdout; any refusal: not 0, English, nothing changed."""
+def c_set(k, rest, out):
+    """`set` on kernel k: 0 and at most a warning or a note on stdout; any refusal: not 0, English, nothing changed."""
     i, d, bad = parse(rest)
     if d is None:
         return k.fail(out, bad[1], bad[0])

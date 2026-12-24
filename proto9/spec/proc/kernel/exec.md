@@ -27,7 +27,7 @@ Without `--name`, the kernel picks the proc id itself.
 - If the kernel's own env has the same name, use the given value.
 - Several may be given: `--env A=1 --env B=2`.
 - The kernel does not expand `~`. A value that starts with `~/` or is just `~` is taken as it is, and stdout has one line starting with `warning:` before the last line. For the home folder, write the absolute path, for example `--env CLAUDE_CONFIG_DIR=$HOME/.claude`.
-- This set of env variables stays with the proc: `start`, `wake`, and waking when the kernel starts again all carry it. A stopped or sleeping proc's can be changed: see [setenv.md](setenv.md).
+- This set of env variables stays with the proc: `start`, `wake`, and waking when the kernel starts again all carry it. A stopped or sleeping proc's can be changed: see [set.md](set.md).
 
 Without `--env`, nothing is added.
 
