@@ -29,3 +29,4 @@
 | [hr2-box-tools-1224](hr2-box-tools-1224/README.md) | hr2-box-tools-1224：關進盒子的 agent，它的 shell 和 write_file 現在照清單做：清單給的夾讀得到、寫得到；sock 和網路清單點名才給；測試寫好了，還沒跑。 |
 | [hr11-cwd-leak-1224](hr11-cwd-leak-1224/README.md) | 工作夾是起它的 kernel 或包著它時，關起來的 proc 碰不到 kernel 本身；不擋起動、不警告；信的寄件人不能帶換行和控制字元；共享記憶體預設不通（都還沒跑過測試）。 |
 | [watch-simple-1224](watch-simple-1224/README.md) | watch-simple-1224：看門狗簡化的三個方案，等他選；推薦乙：「掛了再起」改成 kernel 裡每隻 proc 自己的一個設定，外面只剩一支小腳本問一聲、寄信（只讀程式寫的，沒跑、沒建任何東西）。 |
+| [lua-base-1224](lua-base-1224/README.md) | lua-base-1224：把 aos 最底層從「路徑加檔案操作」換成 Lua 或 Python 的調查；結論是先做「一份介面描述、兩種後台」，不必先換語言。 |
