@@ -37,8 +37,9 @@ class SendMixin(LedgerMixin):
     """Sending to the model, the ledger (a mixin of llmkpart.LLMPart)."""
 
     # ----- sending it to the model -----
-    def redact(self, s, model):
-        k = self.keys.get(model)
+    def redact(self, s, m):
+        """m: the record of the model as its call came in (llmkpart.call), its key with it."""
+        k = m.get('key')
         return mask(s, k) if k else s
 
     def failed(self, name, rc, printed, code=1):
@@ -65,13 +66,13 @@ class SendMixin(LedgerMixin):
         name = m['name']
         if m['openai']:          # its English is L's own already (the key as ***): not wrapped again
             rc, text = self.ask_openai(m, fl, req, cancel, msgs, note)
-            return rc, self.redact(text, name)
+            return rc, self.redact(text, m)
         argv = list(m['llm'][1:])
         for k, v in fl.items():
             argv += ['--' + k.replace('_', '-'), str(v)]
         env = self.base_env()      # without the carrier's AOS_PROC_SELF, AOS_KERNEL (llmkpart)
-        if name in self.keys:
-            env[m['key_to_env']] = self.keys[name]      # "Keys for another llm" in aos-spec/llm/kernel/key: a self-executed model gets the key in its env
+        if m.get('key'):
+            env[m['key_to_env']] = m['key']      # "Keys for another llm" in aos-spec/llm/kernel/key: a self-executed model gets the key in its env
         ns = {}
         try:      # "Words with $" in aos-spec/base/req: replaced now from L's own env (not the key added for it)
             words = aos_later.replace(list(m['llm'])) + argv[len(m['llm']) - 1:]     # the flags L adds go after, as given
@@ -82,13 +83,13 @@ class SendMixin(LedgerMixin):
                                       procs=self.children, nostart=ns)
         if 'why' in ns:      # nothing was started (CannotCall, run_capture's nostart): the model never got the call
             note['outcome'], note['unsent'] = 'unreachable', True
-            return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], name)})')
+            return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], m)})')
         if cancel.is_set():
             return 1, ''
         if rc == 124:
             note['outcome'] = 'timeout'
             return 1, self.fail_text(f'model "{name}" failed: no reply in {m["timeout"]:g} s')
-        text = self.redact(text, name)
+        text = self.redact(text, m)
         if rc in (0, 3, 5):       # 3 passed back as it is ("llm call exit codes" in aos-spec/llm/kernel); 5 too, with its stdout, no line from L (aos-spec/llm/kernel/impl)
             return rc, text
         if rc != 2:      # 2: the call was wrong, not the model's side failing
@@ -101,7 +102,7 @@ class SendMixin(LedgerMixin):
         model is recorded as taking them. The key, when there is one, in the Authorization header only. Errors (a 429 "too
         fast" too, with its wait only when the upstream gives one) are 1; L does not try again ("L does not retry" in aos-spec/llm/kernel)."""
         name, o = m['name'], m['openai']
-        key = self.keys.get(name)
+        key = m.get('key')
         body = {'model': o['model'], 'messages': msgs}
         tools = O.to_tools(req.get('tools'))
         if tools:
@@ -116,5 +117,5 @@ class SendMixin(LedgerMixin):
         except C.Failed as e:      # the upstream answered with an error: which messages carried images, as the direct llms say
             note['outcome'], note['cls'] = (e.kind, None) if e.kind in ('unreachable', 'timeout') else ('failed', e.kind)
             note = M.media_note(req.get('history') or [], 0) if e.heard else ''
-            return 1, self.fail_text(f'model "{name}" failed: {self.redact(e.text, name)}{note}')
+            return 1, self.fail_text(f'model "{name}" failed: {self.redact(e.text, m)}{note}')
         return 0, json.dumps(O.from_reply(full, msg), ensure_ascii=False)

@@ -10,7 +10,7 @@ Reading, the three kinds, `limit`, `limits.json`, "Judging", "Blocked by a limit
 
 ## Model list
 
-The standard llm kernel's list is one file, `conf.json`, in a place the node chooses. It looks at `X/llm/conf.json` first (X is the instance; the file may be a link to a file in the node's working place), then at `llm/conf.json` in its source folder. It reads the list once each time the llm part starts — the proc's start, or each `ext add llm`: a change counts only after that. Relative paths in the list resolve from the folder of the file the link points to. One entry per model:
+The list is one file, `conf.json`, placed by the node. L looks at `X/llm/conf.json` first (X is the instance; it may be a link into the node's working place), then at `llm/conf.json` in its source folder. It reads it when the llm part starts (proc start, each `ext add llm`): a change counts only after that, or after [`llm reload`](reload.md). Relative paths resolve from the folder of the file the link points to. One entry per model:
 
 | Key | What it is |
 |---|---|

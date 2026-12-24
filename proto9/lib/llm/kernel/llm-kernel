@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # llm-kernel: the llm kernel L (aos-spec/llm, the llm kernel), the .exec of a source folder S (S/llm/conf.json: its
-# models and presets, read at each start; L/llm/conf.json first when L has one). Run with no argv and AOS_PROC_SELF=L by
+# models and presets, read at each start and at llm reload; L/llm/conf.json first when L has one). Run with no argv and AOS_PROC_SELF=L by
 # kernel exec, it serves L/.sock and L/llm/.sock: the proc's calls (ctl stop, state, log, help), its own list
 # (L/meta.json registers llm; "ext ls|add|rm|help" on L/.sock and L/ext/.sock, proclib.OwnList) and
-# "llm models|presets|status|call|queue|hold|go|drop|move_to|limit|tokens|hook|help". It is proclib's Proc carrying the llm part (llmkpart.LLMPart,
+# "llm models|presets|status|reload|call|queue|hold|go|drop|move_to|limit|tokens|hook|help". It is proclib's Proc carrying the llm part (llmkpart.LLMPart,
 # with llmkhost.Host: the same part an agent carries, "as-llm" in aos-spec/llm/kernel); everything after "llm" is the
 # part's: exit codes 0 answered, 1 not answered, 2 bad call, 3 passed on from the model, 5 blocked by a hook; keys stay
 # in the process (never in argv, stdin, stdout, state, log or under L/llm/); one ledger line a call in L/llm/ledger/.

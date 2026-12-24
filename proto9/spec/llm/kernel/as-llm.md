@@ -41,7 +41,7 @@ While running, `X ext rm llm` removes it immediately (see "Remove now: rm" in ao
 - The agent keeps running; its conversation and mailbox are not affected.
 - `X ext add llm` again starts the llm kernel again: it reads its list again, and the ledger goes on.
 - A hold stays across `ext rm llm` and `ext add llm`, as across a restart (see "The hold across a restart" in [queue.md](queue.md)); call numbers start from 1 again.
-- To change the list while running, remove llm and add it again.
+- To change the list while running, the standard llm kernel has `llm reload` (see [impl/reload.md](impl/reload.md)); otherwise remove llm and add it again.
 
 ## X without llm
 

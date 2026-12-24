@@ -17,7 +17,7 @@ FROM_MAX = 256                 # "llm call --from" in aos-spec/llm/kernel
 TAIL = 20                      # "stdout on non-zero" in aos-spec/llm/kernel: at most 20 lines of what a failed model printed
 KEY_TO_ENV = 'LLM_API_KEY'     # ours: the env name a self-executed model gets its key in ("Keys for another llm" in aos-spec/llm/kernel/key), unless "key_to_env"
 DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
-USAGE = ('usage: llm models [-j] | presets | status (= state) | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
+USAGE = ('usage: llm models [-j] | presets | status (= state) | reload [--from <name>] | call [<preset>] [--model <name>] [flags...] [--from <name>] | queue | '
          'hold [<duration>] [reason...] [--from <name>] | go [--from <name>] | drop <number> [reason...] [--from <name>] | '
          'move_to <number> [<position>] [--from <name>] | quiet [<duration>] [reason...] [--from <name>] | '
          'quiet off [--from <name>] | limit ls | limit set <number> <max> [--from <name>] | '
@@ -29,6 +29,7 @@ HELP = [('models [-j]', 'list the models: name TAB takes TAB gives back TAB abou
             ('-j', 'one JSON a line: {"name", "media", "media_out", "about"}')]),
         ('presets', 'list the presets: name TAB model TAB flags TAB about'), ('status', 'the llm kernel\'s own status: idle, busy, stopping'),
         ('state', 'the same as status'),
+        ('reload [--from <name>]', 'read the model list again now: models, presets, keys (not "limit"); all or nothing', [FROM_ROW]),
         ('call [<preset>] [--model <name>] [flags...] [--from <name>]', 'send a conversation (JSON on stdin) to a model', [
             ('<preset>', 'a preset name: its model and flags'), ('--model <name>', 'the model, by its name in llm models'),
             ('flags', ' '.join(FLAGS) + ': passed to the model'), ('--from <name>', 'who calls (kept in the ledger); without it, "agent" in stdin'),

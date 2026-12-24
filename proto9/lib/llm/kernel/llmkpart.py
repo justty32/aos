@@ -6,8 +6,9 @@
 # (llmkline.wait_turn: not while held, at most "limit" at once, the head judged again, its model chosen again and a new
 # one shown to the before_call hooks, the call standing aside meanwhile), then the
 # model (llmksend). Mixins: llmkdom (the words after "llm"), llmkline (the queue, drop, move_to, llm limit, the notices'
-# points), llmkhold (hold, go), llmkconf (the list, reading a call), llmkpick (the model, admit), llmksend (the model's
-# side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is llmklimit; constants in llmkbase.
+# points), llmkhold (hold, go), llmkconf (the list, reading a call), llmkreload (the list read again), llmkpick (the model,
+# admit), llmksend (the model's side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is
+# llmklimit; constants in llmkbase.
 import json, os, threading, time
 from contextlib import nullcontext
 
@@ -23,6 +24,7 @@ from llmklimit import Limits
 from llmkline import LineMixin, sending
 from llmknmix import NoteMixin
 from llmkpick import PickMixin
+from llmkreload import ReloadMixin
 from llmksend import SendMixin
 from prochook import HookMixin
 
@@ -30,7 +32,7 @@ TICK = 0.2                     # ours: seconds between two ticks of the part (ti
 NOT_FOR_MODELS = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_OBJ', 'AOS_OP')     # the carrier's own; not given to the models it runs
 
 
-class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, SendMixin, HookMixin):
+class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin, PickMixin, SendMixin, HookMixin):
     """The llm domain of X. Life: open() (hooks and the model list; '' or why not), up() (status, the log line, the tick),
     serve() when the carrier wants X/llm/.sock served by the part, dom() for every "llm ..." call; stop() (waiting and new
     calls answer stopping), wait_done() (the ones in flight finish), close() (status goes, X/llm/.sock goes)."""
@@ -46,6 +48,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
         self.end = threading.Event()     # close() was called: the part is over (prochook's hook_loop ends on it)
         self.models, self.presets, self.limit = {}, {}, LIMIT
         self.keys = {}               # model name -> its key (only in this process's memory)
+        self.reload_lk = threading.Lock()     # one llm reload at a time
         self.q = []                  # the calls in the queue: dicts (llmkline: n, state, t, sent, model, models, frm, ...)
         self.n = 0                   # the last call number given (from 1 at each start of the part)
         self.hold, self.limits, self.started = None, None, None
@@ -63,7 +66,8 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
     def base_env(self):
         """The env the models it runs start from: the process's, without the carrier's AOS_PROC_SELF, AOS_KERNEL, AOS_OBJ,
         AOS_OP (a stand-alone L took them out at its start already)."""
-        return {k: v for k, v in os.environ.items() if k not in NOT_FOR_MODELS}
+        env = {k: os.environ.get(k) for k in list(os.environ) if k not in NOT_FOR_MODELS}
+        return {k: v for k, v in env.items() if v is not None}      # llm reload may take a key out of the env meanwhile
 
     # ----- start and stop ("When the llm kernel stops" in aos-spec/llm/kernel; "as-llm" there) -----
     def open(self, strict=False):
@@ -192,7 +196,9 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
     def call(self, argv, stdin, out):
         t0 = time.time()
         try:
-            preset, models, merged, frm = self.resolve_call(argv)
+            with self.cv:       # the call belongs to the list it came in under: its records and keys, taken at once
+                preset, models, merged, frm = self.resolve_call(argv)
+                recs = {m: dict(self.models[m], key=self.keys.get(m)) for m in models}      # holds keys: never kept or shown
             raw = stdin.read()
             try:
                 req = json.loads(raw)
@@ -209,7 +215,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
                     raise Bad(O.textless_why(ns))
             frm = caller(req, frm)       # --from, else "agent" in stdin, else '-' ("llm call --from" in aos-spec/llm/kernel)
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
-            fit, why = self.fits(models, merged, req)       # L asks it itself: an image that cannot go is a bad call
+            fit, why = self.fits(recs, merged, req)       # L asks it itself: an image that cannot go is a bad call
             if not fit:          # none listed takes it: wrong (2) before anything is judged; else the one chosen must (admit)
                 raise Bad(why[models[0]])
             row = {'from': frm, 'preset': preset, 'model': models[0], 'size': size}
@@ -247,7 +253,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, PickMixin, S
             self.hook_tell(self.on_queue_change)
             watch = threading.Thread(target=self.watch_hup, args=(e, out), daemon=True)
             watch.start()
-            rc, text = self.send(self.models[model], merged, raw, req, e['cancel'], fit[model], e)
+            rc, text = self.send(recs[model], merged, raw, req, e['cancel'], fit[model], e)
             with self.cv:            # its answer is in hand: a drop from now on comes too late ("drop" in .../queue)
                 how = (e['why'] or 'answered') if e['cancel'].is_set() else 'answered'
                 if how == 'answered':

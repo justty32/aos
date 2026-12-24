@@ -1,6 +1,6 @@
-# llmkpick.py: which model a call goes to and whether it is let in -- the models a call can go to, the limit table on them (as the call comes in: admit; at the head of the queue: llmkline.my_turn), and the reply's "model".
+# llmkpick.py: which model a call goes to and whether it is let in -- the models it can go to, the limit table on them (admit; llmkline.my_turn at the head), and the reply's "model".
 # "When the llm kernel judges" and "A preset with a list of models" in aos-spec/llm/kernel/impl. A mixin of
-# llmkpart.LLMPart (self.cv, self.limits, self.models, self.log, self.fail_text, self.is_stopping; check_flags is
+# llmkpart.LLMPart (self.cv, self.limits, self.log, self.fail_text, self.is_stopping; check_flags is
 # llmkconf's, openai_msgs llmksend's, table_read and tell_table llmkline's, gate prochook's). A call's model is chosen
 # where it is judged, under one hold of self.cv: the verdict that chose it is the one that lets it in or not. A model
 # chosen again at the head that the before_call hooks have not seen goes to them first (hook_again, on a thread of its
@@ -15,15 +15,14 @@ import llmkwords as W
 class PickMixin:
     """Choosing a call's model, admitting it, the reply's "model" (a mixin of llmkpart.LLMPart)."""
 
-    def fits(self, models, merged, req):
-        """(outside self.cv) The listed models the call can go to -> ({model: its messages (openai_msgs)}, {model: why
-        not}). Why not: a flag of the call it does not take, a picture when it takes none, a picture that cannot go to
+    def fits(self, recs, merged, req):
+        """(outside self.cv) The listed models the call can go to (recs: {model: its record as the call came in}, in
+        order) -> ({model: its messages (openai_msgs)}, {model: why not}). Why not: a flag of the call it does not take, a picture when it takes none, a picture that cannot go to
         it. The messages are made once for each kind of model (asked by L itself or not, taking pictures or not)."""
         ok, no, made = {}, {}, {}
-        for name in models:
-            m = self.models[name]
+        for name, m in recs.items():
             try:
-                self.check_flags(name, merged)
+                self.check_flags(m, merged)
                 pics = 'image' in m['media']
                 if not pics:       # only "history" is looked at: a round's pictures are in it too
                     for n, e in enumerate(req.get('history') or [], 1):

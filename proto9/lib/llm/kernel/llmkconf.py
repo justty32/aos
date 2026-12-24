@@ -16,6 +16,12 @@ def cands(p):
     return p['model'] if isinstance(p['model'], list) else [p['model']]
 
 
+def limit_of(conf):
+    """The list's "limit": how many may be sent at once (LIMIT when it says none that can be used)."""
+    lim = conf.get('limit', LIMIT)
+    return lim if isinstance(lim, int) and lim >= 1 else LIMIT
+
+
 ENV_KEYS = {}      # key_env name -> the key read from this process's env at a part's first start (popped from the env then)
 
 
@@ -61,11 +67,17 @@ class ConfMixin:
         if why and kind:
             self.log(f'no usable {path} ({kind}); no models')
         conf = conf or {}
+        self.limit = limit_of(conf)
+        self.take_in(conf, path)
+        self.settle(conf)
+        return ''
+
+    def take_in(self, conf, path):
+        """The list's models and presets read into self.models, self.presets, self.keys (all empty before); what is left
+        out gets a log line each. Used by load and by llm reload (llmkreload.Fresh)."""
         self.conf_from = path
         self.conf_dir = os.path.dirname(os.path.realpath(path))      # a relative path in the list is from the folder of the real file ("Model list" in aos-spec/llm/kernel)
         self.skipped = []          # the names of the models left out (for the notices)
-        lim = conf.get('limit', LIMIT)
-        self.limit = lim if isinstance(lim, int) and lim >= 1 else LIMIT
         for m in conf.get('models') or []:
             why = self.model_in(m)
             if why:
@@ -75,13 +87,20 @@ class ConfMixin:
             why = self.preset_in(p)
             if why:
                 self.log(f'preset {str(p.get("name") if isinstance(p, dict) else p)[:60]!r} left out: {why}')
+
+    def settle(self, conf):
+        """Once the list is the one in use: the env keys it names leave the env, X/llm/models and X/llm/presets written."""
+        self.keys_out(conf)
+        P.write_file(os.path.join(self.dir, 'models'), self.models_text())       # the same as "llm models"
+        P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # the same as "llm presets"
+
+    @staticmethod
+    def keys_out(conf):
+        """The env keys the list names leave the env (a list llm reload refuses too: hooks must not get them)."""
         for m in conf.get('models') or []:     # ours: a key read from L's env leaves it, so the hooks and models L runs
             k = m.get('key_env') if isinstance(m, dict) else None     # do not get it (only a model's own, "Keys for another llm" in aos-spec/llm/kernel/key);
             if isinstance(k, str) and k in os.environ:                # kept in ENV_KEYS for the next start of a part in this process (ext add llm again)
                 ENV_KEYS[k] = os.environ.pop(k)
-        P.write_file(os.path.join(self.dir, 'models'), self.models_text())       # the same as "llm models"
-        P.write_file(os.path.join(self.dir, 'presets'), self.presets_text())     # the same as "llm presets"
-        return ''
 
     def from_conf(self, p):
         """A relative path written in the list is from the folder of the real file (a link to it is followed first)."""
@@ -131,7 +150,7 @@ class ConfMixin:
             try:
                 st = os.stat(kf)
             except OSError:
-                return f'its key file {kf} is not there'
+                return 'the file its "key_file" names is not there (not printed: it may be a key put in the wrong place)'
             if st.st_mode & 0o077:
                 return f'its key file {kf} is open to others (mode {st.st_mode & 0o777:o}; it must be 600)'
             if os.path.realpath(kf).startswith(os.path.realpath(self.root) + '/'):
@@ -143,7 +162,8 @@ class ConfMixin:
         elif m.get('key_env') is not None:     # or L's own env
             key = (os.environ.get(str(m['key_env'])) or ENV_KEYS.get(str(m['key_env']), '')).strip() or None
             if key is None:
-                return f'its key is to come from ${m["key_env"]}, which is not set or empty'
+                return ('the variable its "key_env" names is not set or empty (not printed: it may be a key put in the '
+                        'wrong place)')
             if key_bad(key):
                 return f'the key in ${m["key_env"]} cannot be sent: {key_bad(key)}'
         self.models[name] = {'name': name, 'about': str(m.get('about', '')).replace('\t', ' ').replace('\n', ' '),
@@ -183,7 +203,7 @@ class ConfMixin:
             if many and ',' in m:
                 return f'model "{m}" has a ",": a name in a list of models has none (llm presets joins them with ",")'
             try:
-                self.check_flags(m, fl)      # every model listed takes the preset's flags
+                self.check_flags(self.models[m], fl)      # every model listed takes the preset's flags
             except Bad as e:
                 return str(e)
         self.presets[name] = {'model': list(names) if many else model, 'args': list(args), 'flags': fl,
@@ -247,8 +267,9 @@ class ConfMixin:
                 fl[key] = v
         return preset, mod, fl, frm
 
-    def check_flags(self, model, fl):
-        m = self.models[model]
+    def check_flags(self, m, fl):
+        """m: a model's record; raises Bad when it does not take one of the flags fl."""
+        model = m['name']
         for k, v in fl.items():
             if k not in m['flags']:
                 raise Bad(f'model "{model}" does not take --{k.replace("_", "-")} (it takes: '
@@ -273,7 +294,7 @@ class ConfMixin:
         for k, v in fl.items():
             merged[k] = v
         if len(models) == 1:
-            self.check_flags(models[0], merged)      # the preset's and the call's together, as that model sees them
+            self.check_flags(self.models[models[0]], merged)      # the preset's and the call's together, as that model sees them
         return preset, models, merged, frm or '-'
 
     def fail_text(self, msg):

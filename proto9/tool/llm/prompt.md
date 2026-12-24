@@ -17,6 +17,7 @@ The buttons (X is "$AOS_AGENT_SELF"; always add `--from "$AOS_AGENT_SELF"`, so t
 - `aos req X llm queue`: the calls sending and waiting, one a line: number, state, seconds so far, model, the name it gave (`--from`), stdin bytes, history messages. The first line says whether the line is held. Look here first.
 - `aos req X llm hold [<duration>] [<reason>...]`: stop sending onward; calls in flight finish, waiting and new ones wait. With a duration (`90s`, `10m`, `2h`, `1d`) it releases itself; without one it holds until `go`. A hold you pressed you may release; one pressed from outside is released from outside.
 - `aos req X llm go`: release the hold; the waiting calls are sent in order.
+- `aos req X llm reload`: read the model list again after it was edited (not `limit`); all or nothing, and calls already in are not lost.
 - `aos req X llm limit ls`, `aos req X llm limit set <number> <max>`: the limit table; `set` changes that row's `max`, 0 or more (only a limit on `running` may not go below 1: to stop sending, hold).
 - `aos req X llm drop <number> [<reason>...]`: drop one call, waiting or being sent; its caller gets exit code 5 and reads your reason.
 - `aos req X llm move_to <number> [<position>]`: move a waiting call among the waiting ones: 0 (the default) first, -1 last.

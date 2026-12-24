@@ -119,6 +119,14 @@ Spec: `spec/llm/kernel/impl/main.md#/When the llm kernel judges`
 Mind: a notice is not an order; the line keeps running. If nothing gets better, the window hears of it.
 Spec: `spec/llm/kernel/impl/notify.md`
 
+## llm reload
+
+- Read the model list again while L runs (models, presets, keys; not `"limit"`), losing no call:
+  `aos req L llm reload --from <you>`
+
+Mind: all or nothing; exit 1 says why. Calls already in keep their model and key.
+Spec: `spec/llm/kernel/impl/reload.md#/llm reload`
+
 ## llm status
 
 - See whether L is idle, busy or stopping:

@@ -19,7 +19,8 @@ llm kernel 各模組的完整說明（README 的模組列只留第一句）。
 - `llmknconf.py`：`X/llm/notify.json`、`X/llm/window.json` 的預設、檢查與重讀（改了才讀，每改一次記一行）。
 - `llmkquiet.py`：`llm quiet` 的開關（只在記憶體，重起就沒了）與 `parse_duration`（`llm hold` 也用）。
 - `llmktell.py`：`Sender`，經 `Host.say` 對 X 的 agent 說、經 `Host.mail` 寄窗口；寄不出去的留在 `X/llm/outbox.json`（最多 50 封、每 60 秒再試，重起接著試）。`Host.has_agent` 是假的只寫 log。
-- `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀；preset 的 `"model"` 可寫一串。
+- `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀；preset 的 `"model"` 可寫一串。`take_in`（讀進模型與 preset）與 `settle`（拿掉環境裡的金鑰、寫兩個檔）起來時與 `llm reload` 共用。
+- `llmkreload.py`：`ReloadMixin`，`llm reload`：用 `Fresh`（在旁邊另讀一份的 `ConfMixin`）把名單再讀一次，有一條收不了、或上限表的 `"model"` 會指到沒有的模型就整次不動；不然在 `cv` 裡整份換掉 `models`、`presets`、`keys`（`"limit"` 不換），已經進來的呼叫照它進來時拿的紀錄與金鑰送。一次一個（`reload_lk`）。
 - `llmkpick.py`：`PickMixin`，一通去哪個模型、准不准進來：`fits`（能去的）、`choose`（照順序第一個上限表不擋的，一次挑只讀一次表；進來時與排頭各挑一次）、`admit`（`door_hooks`：進來時的 hook 也在另一條線上問，停下、掛掉不等它；每次醒來先看停下與掛掉再看 hook 回的；掛掉就結束那支 hook；沒有可擋的 hook 不開線）、`warn_new`（warn 每通每模型每列記一次）、`hook_again`（排頭換到 hook 沒看過的模型時另開一條線再問 `before_call`，問的時候讓出隊頭）、`answer_text`（回覆加 `"model"`，不解開重寫）。
 - `llmkledger.py`：`LedgerMixin`，帳本（一通一行寫進 `D/ledger/<UTC 日期>`）與 `llm tokens`（把一天加起來）；`SendMixin` 帶著它。
 - `llmksend.py`：把一次呼叫交給模型：另一支 llm（它的 2、3、5 照傳回），或自己經 `lib/llm/oaicli.py` 問 OpenAI 格式的網址；回來的字遮金鑰（`mask`，在 `lib/llm/oaimask.py`：原字照換，是 JSON 的話也看解開跳脫後的每個字串，有中才重寫）。
