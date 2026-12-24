@@ -59,12 +59,12 @@ at_restart
 need agent-timer test -n "$AT_NEXT"
 need agent-timer test "$(at_next)" = "$AT_NEXT"
 need agent-timer sh -c '! aos req "$1" agent timer ls | grep -q "^tick"' x "$AT_X"
-need agent-timer at_row rel 'r["source"] is True'
+need agent-timer sh -c '! aos req "$1" agent timer ls | grep -q "^rel"' x "$AT_X"      # rm of one from the source is kept
 need agent-timer at_row new 'r["source"] is True and r["schedule"] == "every 2h"'
 need agent-timer at_row mine 'r["source"] is False'
 printf '{"keep": ' > "$AT_T/timers.json"
 at_restart
 need agent-timer at_row keep 'r["source"] is True'
-need agent-timer at_row rel 'r["source"] is True'
+need agent-timer sh -c '! aos req "$1" agent timer ls | grep -q "^rel"' x "$AT_X"      # rm of one from the source is kept
 need agent-timer at_row new 'r["source"] is True'
 need agent-timer at_warn timers.json

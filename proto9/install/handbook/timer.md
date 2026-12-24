@@ -43,6 +43,7 @@ Spec: `spec/agent/timer/main-detail.md#/timer rm and ls`
   `aos req X agent timer rm check`
 
 Mind: a run going on is not killed. `spec/agent/timer/main.md#/timer rm and ls`
+Mind: a timer from X's source stays removed at later starts; `timer add --name <name> ...` and a restart bring the source's back. `spec/agent/timer/main.md#/Timers from the source`
 Spec: `spec/agent/timer/main.md#/timer rm and ls`
 
 # works

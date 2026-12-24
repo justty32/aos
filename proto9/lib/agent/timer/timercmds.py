@@ -19,6 +19,11 @@ def usage(word=None):
     return 'usage: agent timer ' + (USAGE.get(word, word) if word else '|'.join(USAGE) + ' ...')
 
 
+def back(name):
+    """How to get a removed timer of the source back ("Timers from the source" in aos-spec/agent/timer)."""
+    return f'to get it back: agent timer add --name {name} ... (any definition), then the next start puts the source\'s in its place'
+
+
 def local(t):
     """Times in local time ("timer rm and ls" in aos-spec/agent/timer) with the zone."""
     return datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec='seconds')
@@ -57,13 +62,17 @@ class TimerCmds:
                 rest = rest[1:] if rest[:1] == ['--'] else rest      # "put it ... after --" in aos-spec/base/call-help: a timer named help
                 if len(rest) != 1:
                     raise L.UsageError(usage('rm'))
+                name, said = rest[0], ''
                 with self.cv:
-                    if rest[0] not in self.timers:
-                        return 1, L.err_text(f'agent timer rm: no timer named "{rest[0]}" (agent timer ls lists them)')
-                    del self.timers[rest[0]]      # a call running now is not stopped ("timer rm and ls")
+                    if name not in self.timers:
+                        why = f'it stays removed; {back(name)}' if name in self.removed else 'agent timer ls lists them'
+                        return 1, L.err_text(f'agent timer rm: no timer named "{name}" ({why})')
+                    if 'source' in self.timers.pop(name):      # a call running now is not stopped ("timer rm and ls")
+                        self.removed.add(name)      # "Timers from the source": remembered, and said
+                        said = f'"{name}" is from the source: it stays removed at later starts; {back(name)}\n'
                     self.cv.notify_all()
                 self.save()
-                return 0, ''
+                return 0, said
             if sub == 'ls':
                 p = L.AP('agent timer ls')
                 p.add_argument('-j', '--json', action='store_true')
@@ -131,11 +140,12 @@ class TimerCmds:
                 name = a.name
             else:
                 n = self.n + 1
-                while f't{n}' in self.timers:
+                while f't{n}' in self.timers or f't{n}' in self.removed:
                     n += 1
                 self.n, name = n, f't{n}'
             t['name'] = name
             self.timers[name] = t
+            self.removed.discard(name)      # added by hand: the rm of the source's one is forgotten ("Timers from the source")
             self.cv.notify_all()
         self.save()
         return 0, name + '\n'

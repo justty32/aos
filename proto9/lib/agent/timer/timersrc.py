@@ -76,7 +76,11 @@ def apply_source(T, S):
     except (OSError, ValueError) as x:
         return [f'{path}: not read, the timers are left as they are: {x}']
     warns, done = [], set()
+    with T.cv:
+        T.removed &= set(data)      # a name the file no longer has is forgotten ("Timers from the source")
     for name, e in data.items():
+        if name in T.removed:       # taken out with rm in this instance: not added, whatever the definition is now
+            continue
         try:
             if not NAME_RE.match(name):
                 raise ValueError('the name may have only letters, digits, _ and -')

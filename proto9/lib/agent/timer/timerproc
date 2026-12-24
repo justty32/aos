@@ -48,6 +48,7 @@ class Timers(TimerCmds, TimerClock):
         self.save_lock = threading.Lock()     # one writer of list.json at a time: they share the temp file
         self.timers = {}        # name -> timer (insertion order = add order)
         self.n = 0              # the last t<N> given ("timer add" in aos-spec/agent/timer: on, never again)
+        self.removed = set()    # names of the source's timers taken out with rm ("Timers from the source")
         self.cwd = os.getcwd()
         self.quit = threading.Event()
         self.calls = []         # the threads of calls running
@@ -67,6 +68,7 @@ class Timers(TimerCmds, TimerClock):
             log(f'could not read {self.path} ({e}); going on with no timers')
             return
         self.n = int(d.get('n') or 0)
+        self.removed = {x for x in d.get('removed') or [] if isinstance(x, str)}
         for t in d.get('timers') or []:
             if isinstance(t, dict) and t.get('name'):
                 self.timers[t['name']] = kept_paths(t, L.home_unfold)      # HomeUnset goes out to main: nothing is read as "no timers"
@@ -74,7 +76,8 @@ class Timers(TimerCmds, TimerClock):
     def save(self):
         with self.save_lock:     # two calls ending at once (both saving) once lost the temp file to each other's rename
             with self.cv:        # the list as it is now, taken inside the lock: an older one is never written over a newer
-                d = json.dumps({'n': self.n, 'timers': [kept_paths(t, L.home_fold) for t in self.timers.values()]}, ensure_ascii=False)
+                d = json.dumps({'n': self.n, 'timers': [kept_paths(t, L.home_fold) for t in self.timers.values()],
+                                **({'removed': sorted(self.removed)} if self.removed else {})}, ensure_ascii=False)
             aos_file.write_file(self.path, d)     # self.path is in self.dir: the temp file sits beside it
 
     def send(self, d):

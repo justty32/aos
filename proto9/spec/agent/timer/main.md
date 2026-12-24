@@ -33,7 +33,9 @@ The agent's source folder S (see the branch source of aos-spec/agent) may list t
 
 - A timer the file names is added as `add` would add it at that moment, unless the list already holds that name from the file with the same definition: that one is kept as it is (its schedule grid, missed runs per "Missed", last exit code).
 - A timer of that name added with `add` is replaced by the file's; other timers added with `add` are kept.
-- A timer from the file that the file no longer names is removed. `rm` of a timer from the file lasts until the next start.
+- A timer from the file that the file no longer names is removed.
+- `rm` of a timer from the file is kept with the list: no later start adds it again, even with a changed definition. `rm` says so and how to get it back.
+- `add --name` of it (any definition) forgets the `rm`; that timer counts as added with `add` (the file's replaces it at the next start, its `rm` is not kept). A name the file drops is forgotten too. `add` without `--name` skips kept names.
 - No file means no timers from the source. The format, and what to do when it is wrong, are in details.
 
 ### timer when agent stops and starts
