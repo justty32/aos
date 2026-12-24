@@ -32,3 +32,4 @@
 | [lua-base-1224](lua-base-1224/README.md) | lua-base-1224：把 aos 最底層從「路徑加檔案操作」換成 Lua 或 Python 的調查；結論是先做「一份介面描述、兩種後台」，不必先換語言。 |
 | [watch-simple-build-1224](watch-simple-build-1224/README.md) | watch-simple-build-1224：「掛了再起」變成 kernel 裡每隻 proc 自己的設定 `--end-behavior`，外面只剩 `aos-ping` 問一聲、寄信；舊看門狗還在，換版時照這份搬；只寫沒跑，測試交給 Duet。 |
 | [pathlen-1224](pathlen-1224/README.md) | pathlen-1224：路徑太長會怎樣、怎麼避開；結論是要做的很少：位址照用完整路徑，先把 aos 自己訂的 256 字上限放寬到 4096，再把會讓人認錯人的縮寫改好（只讀程式，沒跑、沒改任何程式）。 |
+| [journeys-1224](journeys-1224/README.md) | journeys-1224：開發 Go 程式的四種歷程、信任、先糊泥再雕、臨時發明的資源、把使用者也看成大樓；結論照他 16:10 的規矩重新回爐：資源就是「一個名字，加上底下放什麼都行」，其餘都只是可以換掉的預設（只有文件，什麼都沒跑）。 |
