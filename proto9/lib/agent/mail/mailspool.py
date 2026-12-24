@@ -7,6 +7,7 @@
 # reading them as input nobody vouches for: spool_take); the size limit of a letter through the door (as sent and as
 # kept, with no lone surrogate); the English of "X is not running", shown (fit to print) and the help of put.
 import json, os, stat, time, unicodedata
+from collections import namedtuple
 
 MUST = ('id', 'from', 'to', 'title')                                  # "Letters" in aos-spec/agent/mail
 TOPIC_MAX = 80        # "Letters" in aos-spec/agent/mail: "topic" is one line, not empty, at most 80 characters
@@ -16,6 +17,8 @@ SAID_MAX = 200        # ours: what the receiver's side said is shown cut to 200 
 REPLY_MAX = 64 << 10  # ... and its reply is read to 64 KiB at most (more: a failure)
 SPOOL_LETTERS = 2000  # ours: a sender puts no letter in a spool holding 2000 entries ...
 SPOOL_BYTES = 32 << 20  # ... or 32 MiB (all its files together, the new one too); the agent's own mailbox has the same caps
+SHARE = 4             # ours: one sender has at most a quarter of either (of the bytes always room for one whole letter)
+IDLE_WAIT = 5         # ours: seconds a caller of the mail door may send nothing before its letter is there
 OLD_DOT = 3600        # ours: a name starting with "." in the spool (a temp file) older than this many seconds is taken away
 
 
@@ -140,31 +143,43 @@ class SpoolFull(Exception):
 
 LIMITS_FILE = 'limits.json'      # in X/agent/mail ("Box and spool limits" in aos-spec/agent/mail)
 LIMITS_MAX = 4096
+IDLE_MAX = 10      # the whole letter must come within 10 s anyway (maildoor.DOOR_WAIT)
+Limits = namedtuple('Limits', 'letters bytes sender_letters sender_bytes idle_seconds why')      # why: English why the file was not used, or ''
+
+
+def limits_from(d, why=''):
+    """-> Limits of the object of a limits.json; a missing key: its default (a sender's share follows the box's number).
+    ValueError: a value that cannot be one."""
+    letters, most = d.get('letters', SPOOL_LETTERS), d.get('bytes', SPOOL_BYTES)
+    if not all(type(n) is int and n >= 0 for n in (letters, most)):
+        raise ValueError('"letters" and "bytes" are whole numbers, 0 or more')
+    share = d.get('sender_letters', max(letters // SHARE, 1)), d.get('sender_bytes', max(most // SHARE, MAIL_MAX))
+    if not all(type(n) is int and n >= 0 for n in share):
+        raise ValueError('"sender_letters" and "sender_bytes" are whole numbers, 0 or more')
+    idle = d.get('idle_seconds', IDLE_WAIT)
+    if type(idle) not in (int, float) or not 0 < idle <= IDLE_MAX:
+        raise ValueError(f'"idle_seconds" is a number over 0, at most {IDLE_MAX}')
+    return Limits(letters, most, *share, idle, why)
 
 
 def box_limits(mfd):
     """The limits of the mailbox and of the spools, from limits.json in the folder of the fd mfd (X/agent/mail): the file of a
-    proc that may be shut in, so no link is followed, only a plain file, at most LIMITS_MAX bytes.
-    -> (letters, bytes, English why it was not used, or '')."""
-    default = (SPOOL_LETTERS, SPOOL_BYTES)
+    proc that may be shut in, so no link is followed, only a plain file, at most LIMITS_MAX bytes. -> Limits."""
+    default = lambda why='': limits_from({}, why)
     try:
         fd = os.open(LIMITS_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=mfd)
     except FileNotFoundError:
-        return *default, ''
+        return default()
     except OSError as e:
-        return *default, f'mail/{LIMITS_FILE} cannot be opened ({e.strerror or e}): the default limits are used'
+        return default(f'mail/{LIMITS_FILE} cannot be opened ({e.strerror or e}): the default limits are used')
     try:
         with os.fdopen(fd, 'rb') as fh:
             st = os.fstat(fh.fileno())
             if not stat.S_ISREG(st.st_mode) or st.st_size > LIMITS_MAX:
                 raise ValueError(f'not a plain file of at most {LIMITS_MAX} bytes')
-            d = json.loads(fh.read(LIMITS_MAX))
-        out = [d.get('letters', default[0]), d.get('bytes', default[1])]
-        if not all(type(n) is int and n >= 0 for n in out):
-            raise ValueError('"letters" and "bytes" are whole numbers, 0 or more')
+            return limits_from(json.loads(fh.read(LIMITS_MAX)))
     except (OSError, ValueError, AttributeError, RecursionError) as e:
-        return *default, f'mail/{LIMITS_FILE} is wrong ({e}): the default limits are used'
-    return *out, ''
+        return default(f'mail/{LIMITS_FILE} is wrong ({e}): the default limits are used')
 
 
 def limits_of(X):
@@ -176,16 +191,47 @@ def limits_of(X):
             fds.append(os.open(n, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fds[-1]))
         return box_limits(fds[-1])
     except OSError:
-        return SPOOL_LETTERS, SPOOL_BYTES, ''
+        return limits_from({})
     finally:
         for fd in fds:
             os.close(fd)
 
 
+def from_of(letter):
+    """The sender a letter names, for counting its share: its "from" as a path; '' when that is no absolute path."""
+    f = letter.get('from')
+    return os.path.normpath('/' + f.lstrip('/')) if isinstance(f, str) and f.startswith('/') else ''
+
+
+def sender_of(raw):
+    """from_of of a letter's bytes (a file of the spool), or None: not a letter."""
+    try:
+        d = json.loads(raw)
+        return from_of(d) if isinstance(d, dict) else None
+    except (ValueError, RecursionError):
+        return None
+
+
+def _spool_use(dfd, who):
+    """[the letters, their bytes] in the spool folder that name who as their sender. What cannot be read as a letter is nobody's."""
+    use = [0, 0]
+    for e in os.listdir(dfd):
+        try:
+            fd = os.open(e, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC, dir_fd=dfd)
+        except OSError:
+            continue
+        with os.fdopen(fd, 'rb') as fh:
+            st = os.fstat(fh.fileno())
+            if stat.S_ISREG(st.st_mode) and st.st_size <= MAIL_MAX and sender_of(fh.read(MAIL_MAX)) == who:
+                use = [use[0] + 1, use[1] + st.st_size]
+    return use
+
+
 def spool_put(dfd, data, limits=None):
     """Put a checked letter into a spool folder: dfd is an fd of it, opened by the caller without
     following a link (a name is only used inside it). First the whole spool is counted (every entry, temp files too;
-    lstat: nothing followed): at limits' letters (SPOOL_LETTERS) entries, or over its bytes with this one, SpoolFull. Then a temp file
+    lstat: nothing followed): at limits' letters (SPOOL_LETTERS) entries, or over its bytes with this one, SpoolFull; the same
+    for the letters of this one's sender ("from") and its share (read only when there may be that much). Then a temp file
     (".<name>.tmp": O_EXCL, O_NOFOLLOW, 0600; the agent skips names starting with "."), renamed to <name> once written;
     the names sort in the order they came. A spool a sender can write may hold anything all the same: the agent reads it
     as input nobody vouches for (spool_take). -> the name."""
@@ -196,10 +242,15 @@ def spool_put(dfd, data, limits=None):
             n += 1
         except OSError:
             pass
-    letters, most = limits[:2] if limits else (SPOOL_LETTERS, SPOOL_BYTES)
-    if n >= letters or size + len(data) > most:
-        raise SpoolFull(f'{n} letters, {size} bytes waiting; it holds at most {letters} letters or {most} bytes, set in the '
+    lim = limits or limits_from({})
+    if n >= lim.letters or size + len(data) > lim.bytes:
+        raise SpoolFull(f'{n} letters, {size} bytes waiting; it holds at most {lim.letters} letters or {lim.bytes} bytes, set in the '
                         f"receiver's agent/mail/{LIMITS_FILE}")
+    if n >= lim.sender_letters or size + len(data) > lim.sender_bytes:
+        n, size = _spool_use(dfd, sender_of(data))
+        if n >= lim.sender_letters or size + len(data) > lim.sender_bytes:
+            raise SpoolFull(f'{n} letters, {size} bytes of this sender waiting; it holds at most {lim.sender_letters} letters or '
+                            f"{lim.sender_bytes} bytes from one sender, set in the receiver's agent/mail/{LIMITS_FILE}")
     while True:
         name = f'{time.time_ns():020d}-{os.getpid()}.json'
         tmp = '.' + name + '.tmp'
@@ -229,13 +280,14 @@ def _kind(mode):
     return 'not a plain file'
 
 
-def spool_take(dirs, maxb=MAIL_MAX):
+def spool_take(dirs, maxb=MAIL_MAX, hold=None):
     """Take out what is in the spool folders dirs, as input nobody vouches for (a proc shut in by a namespace may write
     X/agent/mail/door/spool): in the order of the names, all folders together; a name is only used
     inside its folder (opened through the folder's fd); a link is not followed (O_NOFOLLOW), a FIFO does not block
     (O_NONBLOCK), only a plain file is read, at most maxb bytes; each entry is taken away once looked at (unlink does
     not follow a link; a folder is left, it is said once more each time). A name starting with "." is a temp file:
-    left, unless older than OLD_DOT. Yields (bytes, None) for a file read, (None, the English line for X/log) for one
+    left, unless older than OLD_DOT. hold(name) is asked before a letter is read, hold(name, its bytes) after: true leaves it
+    in the spool, unsaid. Yields (bytes, None) for a file read, (None, the English line for X/log) for one
     that was not."""
     fds, names = [], []
     for d in dirs:
@@ -258,16 +310,18 @@ def spool_take(dirs, maxb=MAIL_MAX):
                 except OSError:
                     pass
                 continue
-            got, why = _take_one(n, fd, maxb)
+            if hold and hold(n):
+                continue
+            got, why = _take_one(n, fd, maxb, hold)
             if got is None and why is None:
-                continue      # gone meanwhile (someone else took it)
+                continue      # gone meanwhile (someone else took it), or held
             yield got, why
     finally:
         for fd in fds:
             os.close(fd)
 
 
-def _take_one(n, fd, maxb):
+def _take_one(n, fd, maxb, hold=None):
     try:
         f = os.open(n, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY, dir_fd=fd)
     except FileNotFoundError:
@@ -305,6 +359,8 @@ def _take_one(n, fd, maxb):
                 return None, 'spool: left a folder in it (not a letter; not empty, so not taken away)'
             return None, 'spool: took away an empty folder (not a letter)'
         why = f'spool: took away {kind} (not a letter; not followed, not read)'
+    if raw is not None and hold and hold(n, raw):
+        return None, None
     try:
         os.unlink(n, dir_fd=fd)      # the entry itself (a link goes, not what it points to)
     except FileNotFoundError:

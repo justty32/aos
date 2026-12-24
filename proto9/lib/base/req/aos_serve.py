@@ -76,26 +76,32 @@ LINE_MAX = 4 << 20     # ours: the first line of a request is at most 4 MiB (arg
 LINE_WAIT = 60         # program can be given is 2 MiB in all) and comes within 60 s of connecting; else the call is cut off
 ACCEPT_PAUSE = 0.1     # accept failing for want of fds or memory: wait 0.1 s, try again (never stop serving)
 ACCEPT_LATER = (errno.EMFILE, errno.ENFILE, errno.ENOBUFS, errno.ENOMEM, errno.ECONNABORTED)
+OLD_CALL = 1.0         # with SockLimits.idle: a call still sending after 1 s may lose its place to a new one
 NOTE_EVERY = 60        # a server's own trouble (no fds, too many callers) said in the log at most once in 60 s
 
 
 class SockLimits:
     """What one served socket takes (ours): line_max bytes in the first line and wait s for it;
     for a socket open to callers nobody vouches for (the mail door) also at most conns calls at once and at most
-    body_max bytes after the first line, all of the request within wait s."""
-    def __init__(self, line_max=LINE_MAX, wait=LINE_WAIT, conns=None, body_max=None, whole=False):
+    body_max bytes after the first line, all of the request within wait s.
+    idle (with whole): a function -> the seconds a caller may send nothing before its whole request is there; asked for each
+    call. With it, a new call at conns takes the place of the oldest one still sending after OLD_CALL s, if there is one."""
+    def __init__(self, line_max=LINE_MAX, wait=LINE_WAIT, conns=None, body_max=None, whole=False, idle=None):
         self.line_max, self.wait, self.conns, self.body_max, self.whole = line_max, wait, conns, body_max, whole
+        self.idle = idle
 
 
 class TooSlow(Exception):
-    """The caller did not send its request within the time it has (SockLimits.wait)."""
+    """The caller did not send its request within the time it has (SockLimits.wait, SockLimits.idle), or lost its place: why."""
 
 
 class _Raw(io.RawIOBase):
     """The connection as the handler's stdin, read as it comes (never more than asked for): until self.end (a
-    time.monotonic(), None = no limit) and at most self.left bytes (None = no limit; then it reads as ended)."""
+    time.monotonic(), None = no limit) and at most self.left bytes (None = no limit; then it reads as ended). idle: seconds
+    it may send nothing (None = no limit). over: its end was read. cut: it lost its place (serve), so its end is no end."""
     def __init__(self, c):
         self._sock, self.end, self.left, self.got = c, None, None, 0
+        self.idle, self.over, self.cut, self.since = None, False, False, time.monotonic()
 
     def readable(self):
         return True
@@ -112,11 +118,16 @@ class _Raw(io.RawIOBase):
             t = self.end - time.monotonic()
             if t <= 0:
                 raise TooSlow
-            self._sock.settimeout(t)
+            self._sock.settimeout(t if self.idle is None else min(t, self.idle))
         try:
             n = self._sock.recv_into(b)
         except socket.timeout:
+            if self.idle is not None and time.monotonic() < self.end:
+                raise TooSlow(f'nothing came for {self.idle:g} s') from None
             raise TooSlow from None
+        if self.cut:
+            raise TooSlow('other callers were waiting')
+        self.over = n == 0
         self.got += n
         if self.left is not None:
             self.left -= n
@@ -146,6 +157,7 @@ class Server:
         self.cv = threading.Condition()
         self.busy = 0
         self.conns = set()      # the connections being answered
+        self.sending = {}       # with SockLimits.idle: connection -> its _Raw
 
 
 class _TooLong(LineError):
@@ -159,7 +171,7 @@ def serve(path, handler, name='', limits=None):
     run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text, in o
     frames).
     limits (SockLimits; default: the first line only): a first line too long or too slow is cut off, exit 2, not run;
-    over limits.conns calls at once, a new one is closed at once. Accept failing for want of fds or memory (EMFILE,
+    over limits.conns calls at once, a new one is closed at once (SockLimits.idle: or an old one still sending is). Accept failing for want of fds or memory (EMFILE,
     ...) does not stop the server: it says so in the log (at most once a minute) and tries again 0.1 s later."""
     lim = limits or SockLimits()
     if os.path.lexists(path):
@@ -171,6 +183,20 @@ def serve(path, handler, name='', limits=None):
 
     trouble, crowd = _Every(), _Every()
 
+    def make_room():
+        """(under srv.cv) The oldest call still sending after OLD_CALL s is cut off. -> was there one?"""
+        now = time.monotonic()
+        old = [(r.since, r, c) for c, r in srv.sending.items() if not (r.over or r.cut) and now - r.since > OLD_CALL]
+        if not old:
+            return False
+        _, r, c = min(old, key=lambda x: x[0])
+        r.cut = True
+        try:
+            c.shutdown(socket.SHUT_RD)      # its thread wakes up, says why and ends
+        except OSError:
+            pass
+        return True
+
     def one(c):
         try:
             try:      # as lib/agent/mail/maildoor.py caller_of: the pid of the caller, for a handler that asks peer_pid()
@@ -178,6 +204,10 @@ def serve(path, handler, name='', limits=None):
             except (OSError, struct.error):
                 _peer.pid = None
             raw = _Raw(c)
+            if lim.idle:
+                raw.idle = lim.idle()
+                with srv.cv:
+                    srv.sending[c] = raw
             f = io.BufferedReader(raw, 65536)
             out = Out(c)
             argv = []
@@ -196,8 +226,9 @@ def serve(path, handler, name='', limits=None):
                     c.settimeout(None)
                 argv = read_argv_line(line.decode('utf-8', 'replace'))     # "The first line" in aos-spec/base/req
                 rc = handler(argv, f, out)
-            except TooSlow:      # too slow to send what it may: nothing more is read from it
-                out.write(err_text(f'the request did not come within {lim.wait:g} s (the call is cut off here)'))
+            except TooSlow as e:      # too slow to send what it may: nothing more is read from it
+                why = f'did not come whole: {e}' if e.args else f'did not come within {lim.wait:g} s'
+                out.write(err_text(f'the request {why} (the call is cut off here)'))
                 rc = 2
             except LineError as e:      # not well formed -> not run, not 0, English on stdout
                 out.write(err_text(str(e)) if isinstance(e, _TooLong) else bad_line_text(str(e)))
@@ -221,6 +252,7 @@ def serve(path, handler, name='', limits=None):
             with srv.cv:
                 srv.busy -= 1
                 srv.conns.discard(c)
+                srv.sending.pop(c, None)
                 srv.cv.notify_all()
 
     def loop():
@@ -235,7 +267,7 @@ def serve(path, handler, name='', limits=None):
                     time.sleep(ACCEPT_PAUSE)
                 continue
             with srv.cv:
-                if lim.conns is not None and srv.busy >= lim.conns:
+                if lim.conns is not None and srv.busy >= lim.conns and not (lim.idle and make_room()):
                     full = True
                 else:
                     full = False

@@ -7,6 +7,7 @@
 # PLUG: mail's plug (agentmail's MailMixin and DoorMixin).
 import io, json, os, struct, socket, threading, time
 
+import aos_boxof
 import aos_lib as L
 import mailspool as M
 from agenthelpflags import SEND_FLAGS
@@ -44,31 +45,76 @@ class DoorMixin:
         self.mail = self.mail_new()
 
     def mail_box_use(self):
-        """(with self.cv held) [the unread letters received, the bytes of their JSON] (a size is worked out once)."""
+        """(with self.cv held) [the unread letters received, the bytes of their JSON, {sender: [its letters, their bytes]}] (a size
+        is worked out once). A letter's sender: mail_who's."""
         sizes = self.__dict__.setdefault('mail_sizes', {})      # n -> the bytes of its JSON
-        use = [0, 0]
+        use = [0, 0, {}]
         for r in self.mail['box']:
             if r['dir'] == 'in' and not r['seen']:
                 if r['n'] not in sizes:
                     sizes[r['n']] = len(json.dumps(r['letter'], ensure_ascii=False).encode())
-                use[0], use[1] = use[0] + 1, use[1] + sizes[r['n']]
+                self.mail_count(use, r, sizes[r['n']])
         return use
 
-    def mail_full_why(self, more=0, use=None):
+    @staticmethod
+    def mail_count(use, row, size):
+        """The unread letter of row, size bytes, added to use (mail_box_use's)."""
+        its = use[2].setdefault(row.get('by') or M.from_of(row['letter']), [0, 0])
+        for u in (use, its):
+            u[0], u[1] = u[0] + 1, u[1] + size
+
+    @staticmethod
+    def mail_who(letter):
+        """Called from the handler of a put: whose share the letter counts in. -> (the sender, what its row keeps of it). A caller
+        shut in: the instance its box belongs to (aos_boxof), whatever "from" says; any other: "from", its own word."""
+        pid, who = L.peer_pid(), M.from_of(letter)
+        by = aos_boxof.boxed_in(pid) if pid else ''
+        return by or who, {'by': by} if by and by != who else {}
+
+    def mail_full_why(self, more=0, use=None, who=None):
         """(with self.cv held) Why the mailbox takes no new letter (more = the size of the one coming), or None: the
         unread letters received are at the limit already, or would be over its bytes with it (mail/limits.json, else 2000
-        letters and 32 MiB)."""
-        n, b = use or self.mail_box_use()
-        letters, most, why = M.limits_of(self.proc)
-        if why:
-            self.door_note(('limits', why), why)
+        letters and 32 MiB); or those of its sender who are, at the limits of one sender."""
+        use = use or self.mail_box_use()
+        n, b = use[:2]
+        lim = M.limits_of(self.proc)
+        letters, most = lim.letters, lim.bytes
+        if lim.why:
+            self.door_note(('limits', lim.why), lim.why)
         if more > most:
             return (f'the letter is {more} bytes as kept and this mailbox takes at most {most} bytes of unread letters, set in the '
                     f"receiver's agent/mail/{M.LIMITS_FILE}: it does not fit however many are read")
         if n >= letters or b + more > most:
             return (f'the mailbox is full ({n} unread letters, {b} bytes; it keeps at most {letters} unread letters or {most} '
                     f"bytes of them, set in the receiver's agent/mail/{M.LIMITS_FILE}): it takes letters again once some are read")
+        if who is None:
+            return None
+        n, b = use[2].get(who, (0, 0))
+        if more > lim.sender_bytes:
+            return (f'the letter is {more} bytes as kept and this mailbox takes at most {lim.sender_bytes} bytes of unread letters from '
+                    f"one sender, set in the receiver's agent/mail/{M.LIMITS_FILE}: it does not fit however many are read")
+        if n >= lim.sender_letters or b + more > lim.sender_bytes:
+            return (f'one sender\'s share of the mailbox is full ({n} unread letters, {b} bytes from it; at most {lim.sender_letters} '
+                    f"letters or {lim.sender_bytes} bytes, set in the receiver's agent/mail/{M.LIMITS_FILE}): it takes letters from "
+                    f'{M.shown(who)} again once some are read')
         return None
+
+    def mail_hold(self, use):
+        """-> spool_take's hold: a letter whose sender has its share of the mailbox (use, which grows as letters are taken in)
+        waits in the spool until some of its letters are read. Whose each waiting one is, is kept until the next look: not read again
+        for every mail command."""
+        old, new, lim = self.__dict__.get('mail_waits', {}), {}, M.limits_of(self.proc)
+        self.mail_waits = new
+
+        def hold(name, raw=None):
+            who = old.get(name) if raw is None else M.sender_of(raw)
+            n, b = use[2].get(who, (0, 0))
+            if who is None or (n < lim.sender_letters and b < lim.sender_bytes):
+                return False
+            new[name] = who
+            self.door_note(('share',), 'one sender has its share of the mailbox: its letters left in the spool until some are read')
+            return True
+        return hold
 
     def spool_dirs(self):
         """door/spool (the door's) and X/agent/mail/spool (./mail-exec's): both read the same way."""
@@ -84,7 +130,7 @@ class DoorMixin:
             if self.mail_full_why(use=use):      # the mailbox is full: the letters wait in the spool until some are read
                 self.door_note(('full',), 'the mailbox is full: letters left in the spool until some are read')
                 return rows
-        g = M.spool_take(self.spool_dirs())
+        g = M.spool_take(self.spool_dirs(), hold=self.mail_hold(use))
         try:
             return self.mail_take_from(g, rows, use)
         finally:
@@ -107,7 +153,7 @@ class DoorMixin:
                 row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
                 self.mail['box'].append(row)
                 size = self.mail_sizes[row['n']] = len(json.dumps(letter, ensure_ascii=False).encode())
-                use[0], use[1] = use[0] + 1, use[1] + size
+                self.mail_count(use, row, size)
                 full = self.mail_full_why(use=use)
             rows.append(row)
             if full:      # the rest wait in the spool (taken when some are read: every mail command takes the spool in)
@@ -118,7 +164,8 @@ class DoorMixin:
     def door_serve(self):
         """X/agent/mail/door/.sock (taken away with the others the moment it starts to stop: "Remove socks first when stopping" in aos-spec/agent/mail)."""
         self.door_notes, self.door_lock = {}, threading.Lock()
-        lim = L.SockLimits(line_max=DOOR_LINE, wait=DOOR_WAIT, conns=DOOR_CONNS, body_max=DOOR_BODY, whole=True)
+        lim = L.SockLimits(line_max=DOOR_LINE, wait=DOOR_WAIT, conns=DOOR_CONNS, body_max=DOOR_BODY, whole=True,
+                           idle=lambda: M.limits_of(self.proc).idle_seconds)
         self.srvs.append(L.serve(os.path.join(door_dir(self.proc), '.sock'), self.door_call, 'agent', lim))
 
     def door_call(self, argv, stdin, out):
