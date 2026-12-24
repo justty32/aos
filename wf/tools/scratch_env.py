@@ -1,4 +1,4 @@
-# scratch_env.py: helpers of wf/tools/scratch (clean env, pid checks, repo copy and overlay of the working tree, state file).
+# scratch_env.py: helpers of wf/tools/scratch (clean env of listed names only, pid checks, repo copy and overlay of the working tree, state file).
 import json
 import os
 import re
@@ -14,6 +14,25 @@ SCR = os.path.join(HOME, "aos", "scratch")
 REPO = subprocess.run(["git", "-C", os.path.dirname(os.path.realpath(__file__)), "rev-parse", "--show-toplevel"],
                       capture_output=True, text=True).stdout.strip()
 USER = os.environ.get("USER") or str(os.getuid())
+
+# The only names a scratch tree takes from the caller's environment (more: SCRATCH_KEEP). The rest stays out; an agent
+# session's variables, for one, hold its messaging socket and token.
+KEEP = (
+    # any program: who and where the caller is, terminal, language, time zone, temporary files
+    "HOME", "USER", "LOGNAME", "SHELL", "PATH", "TERM", "COLORTERM", "LANG", "LANGUAGE", "TZ", "TMPDIR",
+    # systemd-run --user, for capped scopes
+    "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+    # where a CLI (claude, codex, ...) finds its login and settings
+    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME",
+    # network: proxies and certificates
+    "http_proxy", "https_proxy", "no_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
+    "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE",
+    # running Windows programs from WSL
+    "WSL_DISTRO_NAME", "WSL_INTEROP",
+    # where tmux keeps its sockets
+    "TMUX_TMPDIR",
+)
+KEEP_PREFIX = ("LC_", "HEAVY_")  # the locale; the settings of the shared gate script heavy
 
 
 def die(msg, code=2):
@@ -40,8 +59,18 @@ def check_env(env, must_exist=True):
     return env
 
 
+def extra_names():
+    """The names the caller adds in SCRATCH_KEEP (spaces or commas between them); an AOS_* name ends the program."""
+    names = [n for n in re.split(r"[\s,]+", os.environ.get("SCRATCH_KEEP", "")) if n]
+    for n in names:
+        if n.startswith("AOS_"):
+            die("SCRATCH_KEEP must not name %s: AOS_* variables are never passed on" % n.split("=")[0])
+    return set(names) - {"SCRATCH_KEEP"}
+
+
 def clean_env(env):
-    e = {k: v for k, v in os.environ.items() if not k.startswith("AOS_")}
+    keep = set(KEEP) | extra_names()
+    e = {k: v for k, v in os.environ.items() if k in keep or k.startswith(KEEP_PREFIX)}
     drop = os.path.join(HOME, "aos", "home", "bin")
     path = [p for p in e.get("PATH", "").split(":") if p and p != drop]
     e["AOS_HOME"] = env + "/home"

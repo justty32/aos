@@ -25,7 +25,7 @@ aos 是基於unix哲學的，AI agent時代的奇異作業系統框架。現在�
 
 ## 工具（`wf/tools/`）
 
-- `scratch up --line <線> [--overlay-changed] [--base <commit>]`：起一套暫存 aos（`git archive` 複本、安裝、清掉 `AOS_*` 的環境、boot、記 pid）；`scratch run <env> -- <指令>` 在那套環境跑；`scratch down <env> [--rm]` 收掉並比對前後 pgrep。
+- `scratch up --line <線> [--overlay-changed] [--base <commit>]`：起一套暫存 aos（`git archive` 複本、安裝、只帶列名變數的環境、boot、記 pid）；`scratch run <env> -- <指令>` 在那套環境跑；`scratch down <env> [--rm]` 收掉並比對前後 pgrep。
 - `codemap --ws impl|keep|main`：重產工位的 `map.md`；`codemap <夾>…` 看任一夾的地圖。
 - `end-check`：收工檢查，只印不過的（大小、行長、新檔第一行、spec 檢查器、README 檔表、工位大小）。
 - `proto9/test/run <home> [--base <舊 home>]`：跑全部測試，印過幾項與不過的。

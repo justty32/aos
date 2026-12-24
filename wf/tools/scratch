@@ -2,7 +2,10 @@
 # scratch: make, use and tear down a throwaway aos tree (repo copy + install + booted root) under ~/aos/scratch/, without touching the live tree.
 """scratch up --line L [--name N] [--commit C] [--overlay F...] [--overlay-changed] [--base C2] [--no-boot]
   up      make ~/aos/scratch/<L>-<MMDD>/<N>/ (or <L>/<N>/ if L ends in -MMDD): repo copy, install, boot; exit 2 if it exists
-scratch run <env> -- <cmd...>   run cmd in the clean env (AOS_* removed, AOS_HOME=<env>/home, its bin first on PATH)
+scratch run <env> -- <cmd...>   run cmd in the clean env: only the listed names of yours (KEEP in scratch_env.py, LC_*,
+          HEAVY_*), AOS_HOME=<env>/home, its bin first on PATH; up and down use the same env. SCRATCH_KEEP=NAME,...
+          adds names (never AOS_*); `scratch run <env> -- env NAME=value cmd` sets one for that cmd. API keys and model
+          variables are not listed; agents get the env of `up`, so name what they need in SCRATCH_KEEP at `up`
 scratch track <env> <pid>...    record pids (alive and under <env>) so down will stop them
 scratch status <env>            show the state and which recorded pids are alive
 scratch down <env> [--rm]       aos-shutdown, stop recorded pids, compare pgrep before/after; --rm removes <env> only if ok
@@ -47,6 +50,7 @@ def cmd_up(args):
         die("--line is required")
     line = o["line"] if re.search(r"-\d{4}$", o["line"]) else "%s-%s" % (o["line"], datetime.date.today().strftime("%m%d"))
     env = check_env(os.path.join(SCR, line, o["name"]), False)
+    extra_names()  # refuse a bad SCRATCH_KEEP before anything is made
     if os.path.exists(env):
         die("%s exists" % env)
     full = git("rev-parse", o["commit"], text=True).stdout.strip()
