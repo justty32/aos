@@ -75,7 +75,7 @@ The keys:
 - `sock`: absolute paths, `home`, `home/<rest>`; they need not exist at start. A sock is given by itself. A folder is given only where the list gives it; all in it is then given as the agent sees it, except the agent's own instance. The agent must see it too: naming a path here does not add it to `fs`. A sock lets the command do all that its owner takes requests for.
 - `net` `"on"`: the agent's own network. If any list has `"net": "off"`, the record says `"off"`.
 
-A folder too big to look through is left out, unless `sock` names it; the cwd is given all the same, without that promise for what is deep in it. The tool says in its output which named path the command does not get, and why.
+A folder too big to look through is left out, unless `sock` names it; the cwd is given all the same, without that promise for what is deep in it. A path reached through a link that lies where a command may write is left out: a command could point it elsewhere; name the real path. The tool says in its output which named path the command does not get, and why, except for a sock that only `fs` names.
 
 `shell` does not limit the agent or its other tools. A list with only this key shuts in.
 
