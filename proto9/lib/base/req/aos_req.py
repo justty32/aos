@@ -77,10 +77,11 @@ def fifo_open(path, flags):
         os.close(held)
 
 
-def inout_call(base, argv, data, end=None, cancel=None):
+def inout_call(base, argv, data, end=None, cancel=None, maxout=None):
     """Write the argv line + stdin to BASE+"in" and close it (closing = the end of the input), then read the reply from
     BASE+"out" until the server closes it (after its trailer). BASE is "N/." or "N." (both FIFOs). Gives up at end
-    (time.time()) or on cancel -> TimeoutError; no reader on .in within 5 s -> OSError. Returns the raw reply."""
+    (time.time()) or on cancel -> TimeoutError; no reader on .in within 5 s -> OSError. Returns the raw reply; over maxout bytes it
+    is read no further, and what is returned is longer than maxout."""
     def expired():
         return (end is not None and time.time() > end) or (cancel is not None and cancel.is_set())
     t5 = time.time() + 5
@@ -122,10 +123,10 @@ def inout_call(base, argv, data, end=None, cancel=None):
             raise TimeoutError(base + 'out')
     if 'err' in box:
         raise box['err']
-    fd, chunks = box['fd'], []
+    fd, chunks, size = box['fd'], [], 0
     try:
         fifo_only(fd, base + 'out')
-        while True:
+        while not (maxout and size > maxout):
             if expired():
                 raise TimeoutError(base + 'out')
             r, _, _ = select.select([fd], [], [], 0.05)
@@ -135,6 +136,7 @@ def inout_call(base, argv, data, end=None, cancel=None):
             if not b:
                 break
             chunks.append(b)
+            size += len(b)
     finally:
         os.close(fd)
     return b''.join(chunks)
@@ -219,7 +221,7 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answere
     line when the reply is not whole, 127 / 126 likewise (X takes no requests / cannot connect). 124 = timed out, 130 =
     cancelled. partial: on a timeout or a cancel, give what had come so far. answered: a list, True appended when the
     code is X's own (its closing frame), so an X that itself answers 126 or 127 is told from one not reached. maxout: over this many bytes the
-    reply is given up, 125 (for an X that is not trusted; over a .sock only)."""
+    reply is given up, 125 (for an X that is not trusted)."""
     t = find(x)
     if t is None:
         return 127, 'error: ' + _no_target(x) + '\n'
@@ -238,9 +240,15 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answere
         if cancel is not None and cancel.is_set():
             return 130, 'cancelled\n'
         return 124, f'timed out after {timeout:g} s\n'
+
+    def too_long():
+        return NO_TRAILER, f'error: the reply of {x} is over {maxout} bytes; given up\n'
     if kind == 'inout':
         try:
-            u.feed(inout_call(target, argv, data, end, cancel))
+            b = inout_call(target, argv, data, end, cancel, maxout)
+            if maxout and len(b) > maxout:
+                return too_long()
+            u.feed(b)
         except TimeoutError:
             return why()
         except OSError as e:
@@ -277,7 +285,7 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answere
             size += len(b)
             if maxout and size > maxout:
                 c.close()
-                return NO_TRAILER, f'error: the reply of {x} is over {maxout} bytes; given up\n'
+                return too_long()
         c.close()
     n, bad = u.end()
     t = text()

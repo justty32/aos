@@ -8,6 +8,7 @@ import shutil
 import signal
 import socket
 import struct
+import subprocess
 import sys
 import termios
 import threading
@@ -243,7 +244,43 @@ def title():
     yield from tries('title-report', b'.\x1b[21t', lambda b: report * b.count(b'\x1b[21t'), 0.05)
 
 
-CASES = {f.__name__: f for f in (quiet, hold, answerback, title)}
+def capture(P, *a):
+    """aos_lib.req_capture(P, ["eca", "tty"], <a>) in a process of its own, ended after 15 s -> (what it returned, the seconds it took)."""
+    code = 'import sys; sys.path.insert(0, sys.argv[1] + "/lib/base"); import aos_path, threading, time, aos_lib as L; ' \
+           'late = threading.Event(); threading.Timer(1, late.set).start(); print(L.req_capture(sys.argv[2], ["eca", "tty"], %s))' % ', '.join(a)
+    t = time.monotonic()
+    try:
+        got = subprocess.run([sys.executable, '-B', '-c', code, H, P], capture_output=True, text=True, timeout=15)
+        got = (got.stdout + got.stderr).strip()
+    except subprocess.TimeoutExpired:
+        got = 'still waiting'
+    return got, time.monotonic() - t
+
+
+def pipes_maxout():
+    """A reply of 4 MB over .in/.out, to a caller that takes 64 KiB."""
+    P, sent = box('maxout'), []
+    os.mkfifo(P + '/.in')
+    os.mkfifo(P + '/.out')
+
+    def agent():
+        with open(P + '/.in', 'rb') as fh:
+            fh.read()
+        with open(P + '/.out', 'wb', buffering=0) as fh:
+            try:
+                fh.write(b'o %d\n' % (4 << 20))
+                for _ in range(1024):
+                    sent.append(fh.write(b'A' * 4096))
+                fh.write(b'x 0\n')
+            except BrokenPipeError:
+                pass
+    threading.Thread(target=agent, daemon=True).start()
+    got, _ = capture(P, 'timeout=10', 'maxout=65536')
+    yield 'pipes-maxout', got == repr((125, f'error: the reply of {P} is over 65536 bytes; given up\n')), got[:200]
+    yield 'pipes-maxout-read-no-further', sum(sent) < 1 << 20, '%d bytes were read' % sum(sent)
+
+
+CASES = {f.__name__: f for f in (quiet, hold, answerback, title, pipes_maxout)}
 for case in sys.argv[3:] or CASES:
     try:
         for name, good, why in CASES[case]():

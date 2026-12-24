@@ -33,7 +33,7 @@ Nothing here is required by the spec. The request, the records and what the call
 ## Buffers and leaving
 
 - Over 8 MiB of typed bytes waiting for the agent: more are dropped, and the leave keys are still seen. Over 256 KiB of screen bytes waiting for the terminal: the socket is not read.
-- A reply that is no relay is kept up to 64 KiB; so are the answers to `eca tty` alone, `eca open` and `eca quota` (more: 125).
+- A reply that is no relay is kept up to 64 KiB; so are the answers to `eca tty` alone, `eca open` and `eca quota`, over a sock and over `.in`/`.out` (more: 125).
 - After the leave keys the reply is read for at most 1 s.
 - Then, however it ends: a reset string (leave the alternate screen, cursor shown, mouse, focus, paste and keyboard modes off, attributes and scroll region reset), the terminal's replies read away until 0.2 s quiet (3 s at most), the input flushed, the saved settings put back.
 - It prints `[left the screen of X; it stays open]` or `[the relay from X ended]`.
