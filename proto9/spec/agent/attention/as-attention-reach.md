@@ -29,7 +29,8 @@ A door is a socket of U's for one asker: it takes only the asking calls, and eve
 
 - Only `ask`, `notify`, `check`, `listen`, `status`, `rm` and `help`, with or without the leading word `attention`. `help` lists only these. Anything else exits 2 with one line saying what the door takes, and nothing is done; the log records it at most once a minute per door and word.
 - `--from` may be left out and is then R. It may be R or a path below R; anything else exits 2 and nothing is queued or counted. The account is always R: an item from below R has R as its origin, and `--origin` may only be R. The item records the door's name.
-- The letter about an item goes to its `--from`; when a link on the way there leads out of R, to R itself.
+- The letter about an item goes to its `--from`; when a link on the way there leads out of R, to R itself. Below the root of a proc shut in, the mail follows no link that leads out of it.
+- An option's `key` is one line of at most 200 characters.
 - `detail` is taken as it is written: whether the file is there is not looked at or said.
 - One call waits at most an hour for an answer (`listen -t`, `ask -t`): listen again.
 - `listen` and `rm` reach only items whose `--from` is R or below. Any other id gets the same output and exit code as an id that does not exist.

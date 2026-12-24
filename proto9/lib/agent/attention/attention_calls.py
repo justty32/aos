@@ -4,6 +4,7 @@
 # is read by agents: English. 0 done, 1 ended with no answer or a broken table, 2 a wrong call, 3 taken and not
 # answered yet, 5 over a limit.
 import json
+import math
 import os
 
 import aos_lib as L
@@ -63,7 +64,7 @@ def take(A, typ, argv, stdin, out, mode='real', door=None):
         raise L.UsageError(f'{name}: --replace belongs to notify')
     if a.by is not None and parse_ts(a.by) is None:
         raise L.UsageError(f'{name}: --by takes a UTC time like 2026-12-17T04:10:00Z')
-    if a.timeout is not None and a.timeout <= 0:
+    if a.timeout is not None and not (0 < a.timeout < math.inf):      # nan too
         raise L.UsageError(f'{name}: -t must be more than 0 seconds')
     kind = (a.kind or 'open') if typ == 'ask' else None
     try:
@@ -76,6 +77,8 @@ def take(A, typ, argv, stdin, out, mode='real', door=None):
     doc, why = item.read(stdin.read() if stdin is not None else b'')
     # through a door "detail" is not looked at: what this node can read is not the asker's to know
     bad = [('json', why)] if why else item.check(doc, typ, kind, std, look=not door)
+    if door and not bad and any(len(o['key']) > 200 or not o['key'].isprintable() for o in doc.get('options') or () if o.get('key')):
+        bad = [('options', 'through a door an option\'s "key" is one line of at most 200 characters')]
     if bad:
         if mode != 'check':
             A.store.ledger('bad', **{'from': frm, 'origin': origin, 'type': typ, 'rules': sorted({r for r, _ in bad})})
@@ -175,6 +178,8 @@ def listen(A, argv, stdin, out, door=None):
     p.add_argument('-t', '--timeout', type=float, default=LISTEN_WAIT)
     p.add_argument('id')
     a = p.parse_args(argv)
+    if not math.isfinite(a.timeout):
+        raise L.UsageError('attention listen: -t is a number of seconds')
     it = A.store.get(a.id)
     if it is not None and door and not doors.owns(door, it):
         it = None      # another asker's: said exactly as an id that does not exist

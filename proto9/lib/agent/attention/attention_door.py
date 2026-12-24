@@ -150,6 +150,14 @@ def open_all(A):
                 A.log(f'door {name} is not served: {e}')
 
 
+def untold(A):
+    """The expired items of doors whose letter was still to go when the node stopped (Attention.tell_later)."""
+    with A.cv:
+        for it in A.store.all():
+            if it.get('untold') and it['state'] == 'expired':
+                A.tell_later(it)
+
+
 def close_all(A):
     with A.cv:
         for name in list(A.doors):
@@ -185,7 +193,10 @@ def handle(A, name, argv, stdin, out):
     try:
         return A.call(words, io.BytesIO(data), buf, door=(norm(rec['from']), name, path_of(A.folder, name)))
     finally:
-        A.host.a.save()
+        try:
+            A.host.a.save()
+        except OSError as e:      # what was asked is taken all the same: its caller hears it
+            A.log(f'door {name}: the node could not be saved ({e})')
         out.write(''.join(buf.parts))
 
 

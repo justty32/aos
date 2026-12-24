@@ -14,6 +14,7 @@ import kernreg     # the registry K/kernel/registry.json (0600, it keeps --env) 
 import kernns      # a proc shut in: X/kernel/ns.json and exec --ns (aos-spec/proc/ns, the branch kernel)
 from kernclean import cleanup_entries     # "Cleanup when a proc ends"
 import kernfd      # nothing inside a proc's root is followed
+import kernuser    # K/kernel/user.json: the user node
 from kerncalls import USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 from kernexec import NOT_RUN, exec_of
 from kernwake import WakeMixin     # waking its procs when it starts again
@@ -226,7 +227,10 @@ class Kernel(KernelCalls, WakeMixin):
                                f'of its earlier run is still alive there; it stays {e["status"]}')
                 e.pop('left')
             # "exec --env": its --env over the kernel's own env (never put in a log line)
-            make_env = lambda base: L.exec_env({**base, **e.get('env', {}), PROC_ENV: proc, KERNEL_ENV: self.K}, m[1])
+            user, why = kernuser.for_proc(self.K, pid_)
+            if user is None:
+                return 1, f'{pid_} not started: {why}.'
+            make_env = lambda base: L.exec_env({**user(base, e.get('env', {})), PROC_ENV: proc, KERNEL_ENV: self.K}, m[1])
             try:      # "Shutting in again on a start after a stop": the lists as they are now, or not started
                 ns = kernns.plan(self, pid_, e, e['cwd'] or proc, m, make_env)
             except kernns.NsError as x:

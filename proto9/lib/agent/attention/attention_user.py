@@ -100,6 +100,8 @@ def send(A, it, title, text, what, wrap, re=None, to=None):
         n, why = A.host.mail_send(to=to, title=title, text=text, topic=TOPIC,
                                   extra={'attention': what, 'item': it['id']})
     with A.cv:      # an expiry letter is sent without it (Attention.tell_later)
+        if A.closed and it.get('untold'):      # taken off meanwhile: another queue may own the files now
+            return n, one_why(why)
         if n is None or n == UNSURE:
             A.store.ledger('unsure' if n else 'undelivered', id=it['id'], what=what)
             A.log(f'{it["id"]}: the {what} letter {"may not have arrived" if n else "was not sent"} ({L.one_line(why or "", 200)})')

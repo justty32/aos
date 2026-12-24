@@ -347,7 +347,7 @@ def mail_send(root, rest):
     head, cut, tail = text.partition('\n---\n')
     if rc == 0 and cut:
         pair = head.strip(), tail.strip()
-    elif rc == 2 and 'unknown call' in text:      # a node without attention
+    elif rc == 2:      # a node without attention, or one started before attention had this word
         pair = None
     else:      # not told who answers: the user's text is not put on a guess
         sys.stdout.write(text)

@@ -101,6 +101,7 @@ class AttentionMixin:
         self.attn_srv = L.serve(os.path.join(a.folder, '.sock'), self.h_attention_sock, 'agent')
         self.srvs.append(self.attn_srv)
         doors.open_all(a)
+        doors.untold(a)
 
     def h_attention_sock(self, argv, stdin, out):
         try:

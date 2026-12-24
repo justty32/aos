@@ -131,6 +131,9 @@ class Attention:
     def tell_later(self, it):
         """The expiry letter of an item that came through a door: one thread a door, so a hanging asker holds up only itself."""
         name = it['door']
+        if not it.get('untold'):
+            it['untold'] = True      # kept on the item: a stop before the letter went loses nothing
+            self.store.put(it)
         first = name not in self.late
         self.late.setdefault(name, []).append(it)
         if first:
@@ -145,6 +148,10 @@ class Attention:
                 it = self.late[name].pop(0)
             try:
                 user.tell_expired(self, it)
+                with self.cv:
+                    if not self.closed:
+                        it.pop('untold', None)
+                        self.store.put(it)
             except Exception as e:      # one letter must not end the others
                 self.log(f'{it["id"]}: the expiry letter was not sent ({type(e).__name__}: {e})')
 
@@ -175,6 +182,8 @@ class Attention:
             raise L.unknown_word('', HELP, NAME)
         w, rest = argv[0], argv[1:]
         with self.cv:
+            if door and self.closed:      # taken off while this call waited for the lock
+                raise L.UsageError('this door is closed; nothing done')
             if now() - self.swept > 2 and w not in ('sweep', 'help'):
                 self.sweep()
             if w in ('ask', 'notify'):

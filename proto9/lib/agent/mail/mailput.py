@@ -79,6 +79,21 @@ def _below(fd, n, path, R, want_dir=True):
     return nfd, st
 
 
+def _in_box(R, rfd):
+    """R lies below the root of a proc shut in: what was opened must lie there too, else a link the proc made leads the
+    letter to somebody else. Looked at on the opened folder, so a link put there meanwhile does not get past it."""
+    try:
+        real = os.readlink(f'/proc/self/fd/{rfd}')
+    except OSError:      # no /proc: nothing is shut in here
+        return
+    b = os.path.dirname(os.path.normpath(R))
+    while b != '/':
+        if os.path.basename(os.path.dirname(b)) == 'procs' and os.path.isfile(os.path.join(b, 'ns', 'list.json')) and \
+                not (real + '/').startswith(os.path.realpath(b) + '/'):
+            raise _No(1, f'{_s(R)} leads out of {_s(b)}, which is shut in: not sent')
+        b = os.path.dirname(b)
+
+
 def _walk(R, fds):
     """The fds of R (followed: R itself may be a link), R/agent, R/agent/mail (not followed); each kept in fds."""
     try:
@@ -90,6 +105,7 @@ def _walk(R, fds):
     except OSError as e:
         raise _No(1, f'cannot look at {_s(R)} ({e.strerror or e}): not sent')
     fds.append(rfd)
+    _in_box(R, rfd)
     for n, path in (('agent', os.path.join(R, 'agent')), ('mail', os.path.join(R, 'agent', 'mail'))):
         try:
             fds.append(_below(fds[-1], n, path, R)[0])
