@@ -12,7 +12,7 @@ hr8-small-agent-1224：關進盒子的 eca 開機後會自己醒了；看門狗�
 - 原因：一棵樹裡每個 kernel 各自叫醒底下的 proc，同時進行，每隻只試一次。它的清單寫了 `<root>/kernel/srv/eca-kernel`，清單上的路徑必須在；輪到它約在 12:57:52.8，那個連結要等 eca-kernel 12:57:53.07 起來才有。套不上清單就照規範記成睡著，之後沒人再試。navbot 那隻清單寫一樣的連結，但輪到得晚（53.5），所以都醒。
 - 為什麼看不到：那句話寫在上面那個 agent 的 log，而它起的時候沒要 log。
 - 改法：只有「清單套不上」這種失敗，kernel 在背景再試，每次重讀清單，最多 600 秒（`lib/proc/kernel/kernwake.py`）。別的 proc 和 agent 的 `started` 不等它；中間被 kill、改名、刪掉的就不動。
-- 沒帶 kernel 的樣子也算：普通 kernel、清單是共用的 `kernel/ns.json`、寫著 `…/kernel/srv/<名字>`，走的是同一段（`launch` → `kernns.plan` → `NsError` → 背景再試），所以也會自己醒。這是讀程式讀出來的，測試只試了「agent 帶 kernel、`--ns` 清單」那種。
+- 沒帶 kernel 的樣子也算：普通 kernel、清單是共用的 `kernel/ns.json`、寫著 `…/kernel/srv/<名字>`，走的是同一段（`launch` → `kernns.plan` → `NsError` → 背景再試），所以也會自己醒。12-24 Duet 補了測試 `test/misc/p-wake-late-link.sh`，程式不用改就過。
 - 同一天 srv-simple 那條線把連結改成 `aos-boot` 在叫醒任何 proc 之前就放好（`kernel/links.json`），所以這種連結現在通常第一次就在；背景再試管剩下的（清單寫 sock、別的 proc 才會建的檔）。
 - 重現：`test/misc/p-wake-late.sh`，暫存樹、真的盒子、假模型；清單改寫成一個服務的 sock，不靠 `kernel srv`（同天另一條線拿掉它）。舊程式醒不來。
 
@@ -61,6 +61,8 @@ Duet 要跑：整套，特別看 audit-misc（上面的 p-* 都在裡面）、ke
 8. 看門狗的 `run` 開不了暫存檔，那一輪後面的 proc 沒看。
 
 套法：在 repo 根 `git apply thinking/2026-12/24/hr8-small-agent-1224/review.patch`，再跑 audit-misc、mail、fit。補丁裡第 3、4、5 點有測試，第 1、2、7、8 點沒有。
+
+12-24 Duet 已套上並補了第 1、2、7、8 點的測試（在 p-watch-policy、p-wake-late）；第 3 點多改一處：收件人 log 那行也照實說裝不下。第 6 點只有規範的話，沒有測試。
 
 ## 沒做
 

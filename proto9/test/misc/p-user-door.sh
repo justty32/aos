@@ -114,6 +114,19 @@ for n in ('out', 'near', 'in'):
     except mailput._No as e: print(n, 'refused' if 'shut in' in e.args[1] else e.args)
 PY
 is mail-stays-in-the-box 'out refused near open in open' "$(tr '\n' ' ' < "$W/mp.out" | sed 's/ $//')"
+# a proc with only mem and cpu limits is not shut in (its record as the kernel writes it): a link below it leads where it leads
+python3 -I - "$H" "$W/mp" > "$W/mp2.out" 2>&1 <<'PY'
+import json, os, sys
+H, w = sys.argv[1:]; sys.path[:0] = [H + '/lib', H + '/lib/base']
+import aos_path, mailput
+lim, other = w + '/kernel/procs/lim', w + '/kernel/procs/o'
+os.makedirs(lim + '/ns'); os.symlink(other, lim + '/out')
+open(lim + '/ns/list.json', 'w').write('{"mem": "64M", "cpu": 0.5}')
+r = mailput.put_to(lim + '/out', json.dumps({'id': 1, 'from': '/x/y', 'to': lim + '/out', 'title': 't'}).encode())
+print(r.rc, r.kind, len([f for f in os.listdir(other + '/agent/mail/door/spool') if not f.startswith('.')]))
+if r.rc: print(r.text)
+PY
+is mail-limits-only-not-refused '0 ok 1' "$(cat "$W/mp2.out")"
 
 # ----- refused verbs: exit 2, the item still open
 for v in "answer $I1 yes" "ls" "get $I1" "drop $I1" "next --via terminal" "later $I1" "record ask" "limit ls" "forward mail" "sweep" "confirm" "door ls" "door add --from $R" "readings" ""; do
@@ -225,6 +238,39 @@ ask "$DOOR" stop-late; IT=$id; rq "$R" kernel kill u
 python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.update(state="expired", untold=True, by="2020-01-01T00:00:00Z"); json.dump(d, open(p, "w"))' "$U/attention/items/$IT.json"
 rq "$R" kernel start u; upto 30 has "$A" "$IT"; chk untold-is-told 'expired|passed its --by' "$(letter "$A" "$IT")"
 
+# ----- at a start, a call that comes before the node looks for letters still to go: the item it finds expired gets one letter, not two
+python3 -I - "$H" "$W/once" > "$W/once.out" 2>&1 <<'PY'
+import io, os, sys, time, types
+H, root = sys.argv[1:]; sys.path[:0] = [H + '/lib', H + '/lib/base']
+import aos_path
+import attention_door as doors
+from attention_core import Attention
+sent = []
+class Host:      # attention_host.Host, as far as this goes; mail_send only notes what was sent
+    def __init__(self): self.root, self.a = root, types.SimpleNamespace(srvs=[], save=lambda: None)
+    def stopping(self): return False
+    def up(self): return True
+    def numbers(self): return 0, 0
+    def mail_unread(self): return []
+    def talk_rounds(self): return []
+    def mail_send(self, title, text, topic, extra=None, to=None, re=None):
+        sent.append((extra['item'], extra['attention'])); return len(sent), None
+def door(A, *words, body=b''):
+    out = io.StringIO(); return doors.handle(A, 'd', list(words), io.BytesIO(body), out), out.getvalue()
+os.makedirs(root); A = Attention(Host())
+doors.call(A, ['add', '--from', '/x/y', '--name', 'd'], None, io.StringIO())
+by = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3))
+rc, said = door(A, 'ask', '--by', by, body=b'{"title":"t","text":"x"}'); iid = said.split()[-1]
+doors.close_all(A); A.close(); time.sleep(4.2)
+for start in 1, 2:      # as attention_plug.attention_serve; the second start has nothing more to send
+    A = Attention(Host())
+    with A.cv:
+        doors.open_all(A); door(A, 'status'); doors.untold(A)
+    time.sleep(1.5); it = A.store.get(iid); doors.close_all(A); A.close()
+    print(rc, it['state'], 'untold' in it, sent.count((iid, 'expired')))
+PY
+is expiry-letter-once '3 expired False 1 3 expired False 1' "$(tr '\n' ' ' < "$W/once.out" | sed 's/ $//')"
+
 # ----- restart, ext rm/add, door rm
 ino=$(stat -c %i "$DOOR")
 rq "$R" kernel kill u; rq "$R" kernel start u; upto 30 test -S "$DOOR/.sock"
@@ -243,6 +289,24 @@ rq "$U" attention door rm asker-a; is rm-door 0 $rc
 [ ! -e "$DOOR" ] && ok rm-door-folder || no rm-door-folder "$(ls -a "$DOOR")"
 is rm-door-items-stay answered "$(j "$U" "$I1" 'd["state"]')"
 rq "$U" attention door rm asker-a; is rm-door-again 1 $rc
+
+# a question on its way in while its door is taken off: rm ends its input, and it is not taken any more
+rq "$U" attention door add --from "$A" --name going; DG=$(printf '%s\n' "$out" | tail -1); before=$(count)
+python3 -I - "$DG" "$W/going.up" >"$W/going.out" 2>&1 <<'PY' &
+import os, socket, sys, time
+os.chdir(sys.argv[1]); s = socket.socket(socket.AF_UNIX); s.settimeout(30); s.connect('.sock')
+s.sendall(b'attention ask\n{"title":"going","text":"x"}'); time.sleep(1); open(sys.argv[2], 'w').close()
+got = b''
+while True:      # its input is not ended here: the node waits for the rest of it
+    b = s.recv(4096)
+    if not b: break
+    got += b
+print(got.decode('utf-8', 'replace'))
+PY
+GP=$!
+upto 10 test -e "$W/going.up"; rq "$U" attention door rm going; is rm-going 0 $rc; wait $GP
+chk rm-ends-a-late-ask 'this door is closed; nothing done.*x 2' "$(cat "$W/going.out")"
+is rm-late-ask-not-queued "$before" "$(count)"
 
 # ----- who answers
 UNSAID='its kernel does not say who answers there'

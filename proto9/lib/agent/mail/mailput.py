@@ -5,7 +5,7 @@
 # answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole
 # spool). R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an
 # exception; R and paths in what it says are made fit to print (mailspool.shown). deliver(to, data): mail send's way in
-# (put_to). Standard library, mailspool, kernfd, aos_wire and aos_sock only.
+# (put_to). Standard library, mailspool, kernfd, aos_box, aos_wire and aos_sock only.
 import errno, os, socket, stat, time
 from collections import namedtuple
 

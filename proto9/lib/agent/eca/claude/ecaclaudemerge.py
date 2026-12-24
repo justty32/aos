@@ -13,12 +13,12 @@ import ecaopts as O
 TEXT = (lambda v: isinstance(v, str), 'a string')
 FLAG = (lambda v: isinstance(v, bool), 'true or false')
 TEXTS = (lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v), 'a list of strings')
-BIG = 1 << 53      # above it a number is no exact one to Claude Code (JavaScript)
+BIG = (1 << 53) - 1      # above it a whole number is not exact to Claude Code (JavaScript's MAX_SAFE_INTEGER)
 MODES = ('default', 'acceptEdits', 'plan', 'bypassPermissions', 'dontAsk')
 KNOWN = {'model': (lambda v: isinstance(v, str) and v != '', 'a non-empty string'),
          '$schema': TEXT, 'language': TEXT, 'outputStyle': TEXT,
          'includeCoAuthoredBy': FLAG, 'autoMemoryEnabled': FLAG, 'alwaysThinkingEnabled': FLAG,
-         'cleanupPeriodDays': (lambda v: type(v) is int and 1 <= v <= BIG, 'a whole number of 1 or more (up to 2**53)')}
+         'cleanupPeriodDays': (lambda v: type(v) is int and 1 <= v <= BIG, 'a whole number of 1 or more (up to 2**53 - 1)')}
 KNOWN_PERMISSIONS = {'allow': TEXTS, 'deny': TEXTS, 'ask': TEXTS, 'additionalDirectories': TEXTS,
                      'defaultMode': TEXT}      # a mode not in MODES: check() names it as one aos cannot check
 OBJECT = 'an object'
@@ -79,7 +79,7 @@ def check_group(group, at, want, unknown):
             continue
         want(isinstance(h.get('command'), str) and h['command'] != '', f'{here}.command', 'a non-empty string')
         t = h.get('timeout', 1)
-        want(type(t) in (int, float) and 0 < t <= BIG, f'{here}.timeout', 'a number over 0 (up to 2**53)')
+        want(type(t) in (int, float) and 0 < t <= BIG, f'{here}.timeout', 'a number over 0 (up to 2**53 - 1)')
         unknown.extend(f'{here}.{quoted(k)}' for k in h if k not in ('type', 'command', 'timeout'))
 
 

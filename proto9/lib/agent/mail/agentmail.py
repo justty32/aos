@@ -82,7 +82,7 @@ class MailMixin:
                     self.mail['box'].append(row)
                     self.__dict__.setdefault('mail_sizes', {})[row['n']] = size
             if why:      # one line in X/log (at most once a minute), the sender is told
-                self.door_note(('full',), 'refused a letter: the mailbox is full, or its sender\'s share of it (it takes letters again once some are read)')
+                self.door_note(('full',), f'refused a letter: {why}')
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
             self.save()
             self.mail_event([row])

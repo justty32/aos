@@ -79,6 +79,15 @@ chk default-level-high ' --level high ' "$(cat "$W/said")"
 aos-boot "$O" >"$W/setup" 2>&1 || bad_setup boot-other-2
 chk added-back "^other${T}ok${T}" "$(look)"
 chk added-recovered '^2$' "$(letters other)"
+# Only whether it answers counts: what its status lines say of a wait, a parked round, a late round or a background is not told of.
+mkdir -p "$O/agent"; old=2020-01-01T00:00:00Z
+for line in 'waiting: m1 (their round stopped: x)' 'parked: m1 (no answer yet: x)' "round: m1 llm since $old step 1 deadline $old" \
+            "background: 1 program since $old"; do
+  printf 'busy\n%s\n' "$line" >"$O/agent/status"
+  chk "added-${line%%:*}-not-told" "^other${T}ok${T}-\$" "$(look)"
+done
+rm "$O/agent/status"
+chk added-no-more-letters '^2$' "$(letters other)"
 
 # "run": once per incident, without a shell, with the three names in its env; "level" goes to attention.
 printf '#!/bin/sh\necho "$AOS_WATCH_KERNEL $AOS_WATCH_PROC $AOS_WATCH_WHAT $1" >>"%s/ran"\necho noise\necho last words\nexit 3\n' "$W" >"$W/fails"
@@ -101,6 +110,16 @@ policy gone "{\"other\": {\"run\": [\"$W/nothing\"]}}"
 aos-shutdown "$O" >"$W/setup" 2>&1 || bad_setup down-other-3
 look >/dev/null
 chk run-not-there 'run: not run: ' "$(look)"
+# No room for the output of "run": that one is not run, the procs after it are still looked at.
+policy noroom "{\"gone\": {\"run\": [\"$W/mend\"]}, \"later\": {}}"; : >"$W/ran"
+table=$(timeout 90 python3 -c 'import runpy, sys, tempfile
+def full(*a, **k): raise OSError(28, "No space left on device")
+tempfile.TemporaryFile = full
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")' "$H/bin/aos-watch" "$R" "$P" --state "$S" --act 2>&1)
+chk run-no-room "^gone${T}missing${T}run: not run: .*No space left" "$table"
+chk run-no-room-goes-on "^later${T}missing${T}" "$table"
+chk run-no-room-not-run '^0$' "$(grep -c . "$W/ran")"
 
 # "not_woken": "start": after grace a proc its kernel did not wake is started on the crash budget; why a start failed is said.
 printf '#!/bin/sh\nexec sleep 300\n' >"$W/noted"
@@ -110,6 +129,12 @@ for p in wk1 wk2; do
 done
 aos-shutdown "$R" >"$W/setup" 2>&1 || bad_setup shutdown
 chmod -x "$W/t-wk1" "$W/t-wk2"
+cp "$W/noted" "$W/t-old"; chmod +x "$W/t-old"
+# old: as an older registry has it, no "since"; it stays asleep, its list is not there.
+python3 -I -c 'import json, sys
+d = json.load(open(sys.argv[1])); e = d["old"] = dict(d["wk1"], target=sys.argv[2], nsopt=[sys.argv[3]]); del e["since"]
+json.dump(d, open(sys.argv[1], "w"))' "$R/kernel/registry.json" "$W/t-old" "$W/no-list"
+mkdir "$R/kernel/procs/old"
 aos-boot "$R" >"$W/setup" 2>&1 || bad_setup reboot
 for i in {1..50}; do [[ $(status wk1) = stopped && $(status wk2) = stopped ]] && break; sleep 0.1; done
 policy wake '{"wk1": {"not_woken": "start"}, "wk2": {"not_woken": "start"}}'
@@ -127,5 +152,11 @@ chk wake-gave-up "^wk1${T}gave_up${T}last start failed: .*t-wk1" "$table"
 chk wake-gave-up-letter '^1$' "$(letters wk1)"
 chk wake-letter-why 'last start failed: .*t-wk1' "$(cat "$W/said")"
 chk wake-starts '^2$' "$(state wk1 'len(e["starts"])')"
+policy old '{"old": {"not_woken": "start"}}'
+at 0 >/dev/null
+chk old-no-since "^old${T}not_woken${T}.*no since value; no start requested" "$(at 90)"
+chk old-one-letter '^1$' "$(at 91 >/dev/null; letters old)"
+chk old-letter-says 'aos-watch: old not_woken' "$(cat "$W/said")"
+chk old-asleep '^sleeping 0$' "$(status old) $(state old 'len(e.get("starts", []))')"
 chk wake-ok-quiet '^0$' "$(grep -a -c 'aos-watch: wk2 \(not_woken\|gave_up\)' "$W/said")"
 finish

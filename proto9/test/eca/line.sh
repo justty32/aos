@@ -120,6 +120,17 @@ chk mask-shown -- '--a2a-wait 5 --env T_KEY=\*\*\* --env=T_TWO=\*\*\* --model m$
 nohas mask-no-value sekret "$got"
 line claude --env PATH=sekret3
 nohas mask-bad-line sekret "$(A llm) $(ECA peek status)"
+broken() {   # broken NAME WHY ARGS...: a line written wrong with a value "sekret" in it: open refuses with WHY, and the value shows nowhere
+  local name=$1 why=$2 o; shift 2
+  line claude "$@"
+  o=$(ECA open); chk "broken-$name" "eca open: $why.*nothing opened" "$o"
+  nohas "broken-$name-no-value" sekret "$o $(A llm) $(ECA peek status) $(llm claude "$@") $(log)"
+}
+broken env-twice '--env wants NAME=VALUE' --env --env T_K=sekret
+broken env-space '--env wants NAME=VALUE' --env T_K sekret
+broken kernel '--eca-kernel wants' --eca-kernel --env=T_K=sekret
+broken merge '--merge-settings wants' --merge-settings --env=T_K=sekret
+broken wait '--a2a-wait wants' --a2a-wait --env=T_K=sekret
 line claude --model m --env T_K=after
 chk mask-only-own -- '--model m --env T_K=\*\*\*$' "$(A llm)"
 line claude --model m --env T_K=sekret4 --env=T_J=sekret5
@@ -183,6 +194,23 @@ echo '{"model": 5}' > "$W/badtype.json"; echo '{"statusLine": {}}' > "$W/unknown
 refuse merge-bad-type '^1 0 .*its model is not a non-empty string.*not started' --merge-settings "$W/badtype.json"
 reset; o=$(llm claude --claude-carried --merge-settings "$W/unknown.json"); chk merge-unknown-off '"stub ok"' "$o"
 chk merge-unknown-warn "warning: --merge-settings: 'statusLine': not checked by aos" "$(log)"
+python3 - "$W" <<'PY'
+import json, sys
+def put(name, doc):
+    with open(f'{sys.argv[1]}/{name}.json', 'w') as fh:
+        json.dump(doc, fh)
+hook = {'type': 'command', 'command': 'true'}
+put('hookkey', {'hooks': {'Stop': [{'hooks': [dict(hook, **{'async': 'yes'})]}]}})
+put('bigtimeout', {'hooks': {'Stop': [{'hooks': [dict(hook, timeout=10 ** 400)]}]}})
+put('bigdays', {'cleanupPeriodDays': 10 ** 400})
+put('automode', {'permissions': {'defaultMode': 'auto'}})
+PY
+refuse merge-big-timeout '^1 0 .*hooks\[0\]\.timeout is not a number over 0.*not started' --merge-settings "$W/bigtimeout.json"
+refuse merge-big-days '^1 0 .*cleanupPeriodDays is not a whole number.*not started' --merge-settings "$W/bigdays.json"
+reset; o=$(llm claude --claude-carried --merge-settings "$W/hookkey.json"); chk merge-hook-key-off '"stub ok"' "$o"
+chk merge-hook-key-warn "warning: --merge-settings: hooks\.'Stop'\[0\]\.hooks\[0\]\.'async': not checked by aos" "$(log)"
+reset; o=$(llm claude --claude-carried --merge-settings "$W/automode.json"); chk merge-mode-auto-off '"stub ok"' "$o"
+chk merge-mode-auto-warn "warning: --merge-settings: permissions\.defaultMode 'auto': not checked by aos" "$(log)"
 refuse merge-both-flags '^2 0 .*use one of them' --merge-settings "$THEIRS" --settings "$THEIRS"
 refuse merge-relative '^2 0 .*absolute path' --merge-settings theirs.json
 reset; o=$(llm codex --merge-settings "$THEIRS"); rc=$?; chk merge-not-claude '^2 0 .*only for claude' "$rc $(nstarts) $o"
@@ -230,6 +258,8 @@ reset; o=$(llm claude --claude-carried --merge-settings "$THEIRS"); chk block-me
 chk block-merge-guard '^True True$' "$(st "'%s %s' % ('eca-guard-hook' in str(s['settings']['hooks']['PreToolUse']), 'theirs-hook' in str(s['settings']['hooks']['PreToolUse']))" claude)"
 reset; o=$(llm claude --merge-settings "$THEIRS"); chk block-merge-guard-only '^True True$' "$(st "'%s %s' % ('eca-guard-hook' in str(s['settings']), 'theirs-hook' in str(s['settings']))" claude)"
 refuse block-merge-unknown "^1 0 .*'statusLine': aos does not know its type.*not started" --merge-settings "$W/unknown.json"
+refuse block-merge-hook-key "^1 0 .*hooks\[0\]\.'async': aos does not know its type.*not started" --merge-settings "$W/hookkey.json"
+refuse block-merge-mode-auto "^1 0 .*permissions\.defaultMode 'auto': aos does not know its type.*not started" --merge-settings "$W/automode.json"
 echo '{"env": {"T_Z": "sekret"}}' > "$W/env.json"
 refuse block-merge-env '^1 0 .*"env" sets .T_Z..*not started' --merge-settings "$W/env.json"
 line claude --merge-settings "$THEIRS"
@@ -254,6 +284,14 @@ reset; A say SLOW >/dev/null; waitfor 10 sh -c "grep -l '\"cli\": \"claude\"' '$
 mode block
 line claude --env T_A=x
 t0=$SECONDS; o=$(ECA open --wait 40); rc=$?; chk open-before-wait '^1 [0-9] error: eca open: .*--env T_A.*nothing opened' "$rc $((SECONDS - t0 > 9 ? 99 : SECONDS - t0)) $o"
+A ctl cancel >/dev/null
+mk forked      # a forked agent: its first round, which gives the recap, runs: open says that, not that the recap is owed
+line claude
+mkdir -p "$P/eca"; echo 'you were forked' > "$P/eca/fork-recap.txt"
+o=$(ECA open); rc=$?; chk open-recap-idle '^1 error: eca open: .*its recap has not been given.*nothing opened' "$rc $o"
+reset; A say SLOW >/dev/null; waitfor 10 sh -c "grep -l '\"cli\": \"claude\"' '$W'/starts/*.json"
+o=$(ECA open); rc=$?; chk open-recap-round '^1 .*a round is running without the screen.*Nothing opened' "$rc $o"
+nohas open-recap-round-only 'recap' "$o"
 A ctl cancel >/dev/null
 mk gself
 mode block

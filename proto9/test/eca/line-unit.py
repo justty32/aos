@@ -1,21 +1,24 @@
-"""line-unit.py <home> <dir>: the unit block of harness eca-line: the settings check's table, the own-flag walk, masking, the two conf readers on a folder and
-screen_make's own mode reading; prints "ok N" or raises."""
+"""line-unit.py <home> <dir>: the unit block of harness eca-line: the settings check's table, the own-flag walk, masking, the two conf readers on a folder,
+screen_make's own mode reading and the bus address of a screen under a cap (a real tmux on $TMUX_TMPDIR); prints "ok N" or raises."""
 import io
 import json
 import os
 import sys
 import threading
+import time
 
 sys.dont_write_bytecode = True
 home, work = sys.argv[1], sys.argv[2]
 sys.path.insert(0, home + '/lib/base')
 import aos_path  # noqa: E402,F401
 import agentecaopen as OP  # noqa: E402
+import aos_cgcap  # noqa: E402
 import ecaclaudebase as C  # noqa: E402
 import ecaclaudemerge as MS  # noqa: E402
 import ecaguardrules as GR  # noqa: E402
 import ecaopts as O  # noqa: E402
 import ecaquiet as Q  # noqa: E402
+import ecascreen as S  # noqa: E402
 
 n = 0
 
@@ -48,12 +51,13 @@ GOOD = {'model': 'm', 'language': 'en', 'outputStyle': 's', 'includeCoAuthoredBy
 for blocking in (False, True):
     eq(read(dict(GOOD, env={}), blocking), '', 'good')
     eq(read(hook(timeout=0.5), blocking), '', 'timeout')
+    eq(read(dict(hook(timeout=(1 << 53) - 1), cleanupPeriodDays=(1 << 53) - 1), blocking), '', 'the largest')
     for doc, key in [
         ({'model': 5}, 'model'), ({'model': None}, 'model'), ({'model': ''}, 'model'), ({'language': 1}, 'language'), ({'outputStyle': []}, 'outputStyle'),
         ({'autoMemoryEnabled': 'no'}, 'autoMemoryEnabled'), ({'cleanupPeriodDays': 'x'}, 'cleanupPeriodDays'), ({'cleanupPeriodDays': -1}, 'cleanupPeriodDays'),
         ({'cleanupPeriodDays': True}, 'cleanupPeriodDays'), ({'env': {'T_A': 1}}, "env.'T_A'"), ({'env': None}, 'env'),
         ({'permissions': 'all'}, 'permissions'), ({'permissions': {'allow': 'x'}}, 'permissions.allow'), ({'permissions': {'deny': [1]}}, 'permissions.deny'),
-        ({'permissions': {'defaultMode': 1}}, 'permissions.defaultMode'), ({'cleanupPeriodDays': 10 ** 400}, 'cleanupPeriodDays'),
+        ({'permissions': {'defaultMode': 1}}, 'permissions.defaultMode'), ({'cleanupPeriodDays': 1 << 53}, 'cleanupPeriodDays'), ({'cleanupPeriodDays': 10 ** 400}, 'cleanupPeriodDays'),
         (hook(timeout=10 ** 400), "hooks.'Stop'[0].hooks[0].timeout"), ({'hooks': {'Stop': 1}}, "hooks.'Stop'"),
         ({'hooks': {'Stop': ['x']}}, "hooks.'Stop'[0]"), ({'hooks': {'Stop': [{'matcher': 1, 'hooks': []}]}}, "hooks.'Stop'[0].matcher"),
         ({'hooks': {'Stop': [{}]}}, "hooks.'Stop'[0].hooks"), (hook(command=''), "hooks.'Stop'[0].hooks[0].command"),
@@ -83,6 +87,7 @@ eq(O.env_of(['/bin/x', 'claude', '--env', 'T_A=1']), {}, 'env_of other')
 eq(O.shown(line)[-4:], ['--model', 'm', '--env', 'T_C=***'], 'shown')
 eq(O.mask_env(['claude', '--x', '--env=K=v', '--env', 'w']), ['claude', '--x', '--env=K=***', '--env', '***'], 'mask_env')
 eq(O.mask_env(['--env', '--env', 'K=v']), ['--env', '--env', 'K=***'], 'mask_env twice')
+eq(O.mask_env(['--env', 'K', 'v', '--env=', 'K=v', '--env', '--x', 'w']), ['--env', '***', '***', '--env=***', '***', '--env', '***', '***'], 'mask_env no =')
 for f in ('--eca-kernel', '--merge-settings', '--a2a-wait'):
     try:
         O.own_opts([f, '--env=K=sekret'], 'claude')
@@ -118,4 +123,22 @@ for kind, flags, a2a, why in [('codex', [], {}, 'no hook before'), ('claude', ['
     out = io.StringIO()
     rc = Fake().screen_make(kind, flags, a2a, False, 'n', '', out)
     eq((rc, why in out.getvalue(), 'nothing opened' in out.getvalue()), (1, True, True), out.getvalue())
+
+# the screen's start under a cap: a bus address that ends in ";" (a separator of commands to tmux) reaches the pane and what later panes get
+bus = 'unix:path=/nowhere-line-unit;'
+os.environ[S.BUS] = bus
+aos_cgcap.capped = lambda: '/capped'
+name, seen = S.screen_name(work), os.path.join(work, 'pane-bus')
+rc, said = S.start(work, name, work, [], f"sh -c 'printf %s \"${S.BUS}\" > {seen}.tmp; mv {seen}.tmp {seen}; sleep 30'")
+eq(rc, 0, said)
+try:
+    for _ in range(100):
+        if os.path.exists(seen):
+            break
+        time.sleep(0.05)
+    with open(seen) as fh:
+        eq(fh.read(), bus, 'pane bus')
+    eq(S.tmux(work, 'show-environment', '-g', S.BUS), (0, f'{S.BUS}={bus}\n'), 'later panes bus')
+finally:
+    S.tmux(work, 'kill-server')
 print('ok', n)

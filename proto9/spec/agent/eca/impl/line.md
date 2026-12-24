@@ -26,7 +26,7 @@ The messages never hold a value. A name aos sets or a name that loads programs c
 
 A line with a refused flag: eca-llm exits 2, and `eca open` refuses with the same sentence, nothing opened.
 
-`X agent llm` and the `cli:` line of `peek status` print each `--env` value of a line that runs eca-llm as `***`, also one among the CLI's own flags (those are not refused). So when the line is set again, give the values again.
+`X agent llm` and the `cli:` line of `peek status` print each `--env` value of a line that runs eca-llm as `***`, also one among the CLI's own flags (those are not refused); after a value with no `=` (`--env NAME VALUE`), the words up to the next flag too. So when the line is set again, give the values again.
 
 `--env` is not for secrets: the values are kept in the agent's save file and show in process arguments.
 

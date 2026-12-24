@@ -8,7 +8,7 @@ W=$(realpath -m -- "$W") || exit 1
 rm -rf "$W"; mkdir -p "$W/work"
 R=$W/r; PAR=$R/kernel/procs/par; LLMS=$R/kernel/procs/llms; BOX=$PAR/kernel/procs/box
 SVC=$LLMS/kernel/procs/svc/.sock
-trap 'rm -f "$W/hold"; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
+trap 'rm -f "$W/hold"; chmod u+w "$PAR/kernel" 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
 ok() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1"; printf '  want %s\n  got  %s\n' "$2" "$3" | sed 's/^/  | /'; fi; }
 die() { fail=$((fail+1)); echo "FAIL $1"; printf '%s\n' "$2" | sed 's/^/  | /'; finish; exit 1; }
 upto() { local end=$((SECONDS+$1)); shift; while ! "$@" >/dev/null 2>&1; do [ "$SECONDS" -lt "$end" ] || return 1; sleep 0.1; done; }
@@ -68,4 +68,14 @@ upto 20 is "$PAR" open running
 rm -f "$W/hold"; out=$(aos-shutdown "$R" 2>&1); ok stop-while-trying 0 $?
 out=$(aos-boot "$R" 2>&1) || die boot-4 "$out"
 upto 40 is "$PAR" box running; ok woken-after-that 0 $?
+
+# The registry cannot be written when the first is started: the next one is still tried.
+aos-shutdown "$R" >/dev/null 2>&1; touch "$W/hold"
+out=$(aos-boot "$R" 2>&1) || die boot-5 "$out"
+upto 20 is "$PAR" open running
+ok both-asleep 'sleeping sleeping' "$(row "$PAR" box status) $(row "$PAR" moved status)"
+chmod a-w "$PAR/kernel"; rm -f "$W/hold"
+upto 40 is "$PAR" box running; upto 40 is "$PAR" moved running
+ok no-registry-both-woken 'running running' "$(row "$PAR" box status) $(row "$PAR" moved status)"
+chmod u+w "$PAR/kernel"
 finish

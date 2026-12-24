@@ -60,6 +60,8 @@ def mask_env(words):
             out[i] = '--env=' + mask(f[6:])
         elif i and words[i - 1] == '--env' and f != '--env':
             out[i] = mask(f)
+        elif i and out[i - 1] in (MASK, '--env=' + MASK) and not f.startswith('-'):      # no "=" in "--env NAME VALUE": the value is what stands before the next flag
+            out[i] = MASK
     return out
 
 

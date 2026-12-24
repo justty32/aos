@@ -25,6 +25,9 @@ t not-hooks 0 $'odd|60\nplain|60\nrec|7' '' rows A hook ls -l
 t argv-listed 0 1 '' eval 'A hook cancelled ls | grep -c -F "\"one two\" \$\$X"'
 t of-one-event 0 3 '' eval 'A hook cancelled ls -l | grep -c "	notify	"'
 t one-shot 0 $'odd|60\nplain|60\nrec|7' '' rows aos exec "$S" agent hook ls -l
+S2=$W/src2; cp -a "$H/src/fsm-text" "$S2"; mkdir -p "$S2/agent/hooks/cancelled/notify"      # the big one alone
+cp "$N/rec" "$S2/agent/hooks/cancelled/notify/big"; cp "$S/agent/hooks/tool/notify/big.json" "$S2/agent/hooks/cancelled/notify/"
+t big-alone 0 'big|60' '' rows aos exec "$S2" agent hook ls -l
 t warned 0 1 '' eval 'A status | grep -c "odd.json.*timeout.*keeps the defaults"'
 t unreadable-warned 0 2 '' eval 'A status | grep -c -E "(big|deep).json.*keeps the defaults"'
 A ctl pause >/dev/null
