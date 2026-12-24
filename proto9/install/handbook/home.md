@@ -117,5 +117,5 @@ What `aos req X` does, in the order it happens:
 
 1. It finds where X takes requests, most often `X/.sock`. `spec/base/cmd/req.md#/Find where requests are accepted`
 2. It sends the words and stdin, and nothing else of yours goes along. `spec/base/req/main.md#/Only argv and stdin go with a request`
-3. The reply comes as frames to stdout and stderr, and the end frame's number is the exit code. `spec/base/cmd/req.md#/Send and receive`
+3. The reply comes as frames to stdout and stderr, and the end frame's number is the exit code. On a terminal, control bytes from a shut-in X show as `?`. `spec/base/cmd/req.md#/Send and receive`
 4. It never falls back to running X. `spec/base/cmd/req.md#/No switching to run`

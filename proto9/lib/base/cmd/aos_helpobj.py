@@ -5,10 +5,12 @@
 # requests now has no request side group: nothing is read in its place; what is said of tools and attached programs: aos_helpatt.
 import os
 import shlex
+import sys
 
 import aos_mt
 import aos_req
 from aos_helpatt import attached_lines, is_tool, tool_row
+from aos_plain import plain
 from aos_quick import TIMED_OUT, WAIT, run_quick
 
 OK, NOTHING, WRONG = 0, 1, 2      # at least one answer; X is there but nothing answered; a wrong call or word
@@ -66,14 +68,18 @@ def main(x, words, env, say):
         say(msg)
         return WRONG
     groups, wrong, notes = [], [], []
-    asked = aos_req.find(x) is not None
+    t = aos_req.find(x)
+    asked = t is not None
     if asked:      # the request side ("Find where requests are accepted")
         x_said = []
         rc, text = aos_req.capture(x, ['help'] + list(words), timeout=WAIT, answered=x_said)
+        box = aos_req.shut_in(x, t)      # its words are not trusted: plain on a terminal ("aos help" in aos-spec/base/cmd/help)
+        shown = plain(text) if box and sys.stdout.isatty() else text
+        text = plain(text) if box and sys.stderr.isatty() else text      # from here on: for the notes (stderr)
         if rc == OK:
-            groups.append(header('req', x, words) + text)
+            groups.append(header('req', x, words) + shown)
         elif rc == WRONG:
-            wrong.append(text)
+            wrong.append(shown)
         elif rc in (126, 127) and not x_said:      # not reached (X itself answering 126 / 127 is said as any other code)
             notes.append(text.strip().removeprefix('error: '))      # "... is not running (cannot connect: ...)"
         else:      # 124 not from X: capture gave up waiting

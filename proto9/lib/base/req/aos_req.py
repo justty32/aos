@@ -1,9 +1,10 @@
 # aos_req.py: sending one request (aos-spec/base/req): find where X takes requests (a sock: aos_sock; .in/.out), then send it.
-# stream: output to write; capture: all at once, with a timeout and a cancel.
-import os, select, socket, stat, threading, time
+# stream: output to write; print_reply: to this process's own streams; capture: all at once, with a timeout and a cancel.
+import os, select, socket, stat, sys, threading, time
 
 import aos_box
 import aos_mt
+from aos_plain import Plain, plain
 from aos_sock import NotOk, addr_once, connect, is_sock, unix_addr  # noqa: F401 (addr_once, unix_addr: for the servers that import them here)
 
 from aos_wire import NO_TRAILER, Unframe, argv_line, no_trailer_text
@@ -42,6 +43,16 @@ def find(x):
         if is_fifo(base + 'in') and is_fifo(base + 'out'):
             return ('inout', base)
     return None
+
+
+def shut_in(x, t):
+    """Is the reply to a request to X the word of an agent shut in a namespace ("Send and receive" in aos-spec/base/cmd/req)?
+    t: find(x). True when X, or the place t that will answer (a link or a meta "mapping" can lead from an X outside to one
+    inside), is in a shut-in instance as seen by this caller (aos_box.place), or when that cannot be told."""
+    paths = [x]
+    if t is not None:
+        paths += [t[1]] if t[0] == 'sock' else [t[1] + 'in', t[1] + 'out']
+    return any(aos_box.place(p) is not None for p in paths)
 
 
 def _no_target(x):
@@ -170,7 +181,11 @@ def stream(x, argv, in_file, write, note=None, write_err=None):
     to write_err, or to write too when there is none). Returns the exit code: the N of the closing frame; 127 = X takes
     no requests, 126 = cannot connect, 125 = the reply is not whole (no closing frame, not in frames, "Exit codes and
     frames" in aos-spec/base/req). For 127, 126, 125 see _tell: the one-line English goes to note, or to write when there is no note."""
-    t = find(x)
+    return _stream(find(x), x, argv, in_file, write, note, write_err)
+
+
+def _stream(t, x, argv, in_file, write, note, write_err):
+    """stream, with t = find(x) done by the caller."""
     if t is None:
         _tell(_no_target(x), b'', write, note)
         return 127
@@ -225,6 +240,49 @@ def stream(x, argv, in_file, write, note=None, write_err=None):
         return n
     _tell(no_trailer_text(target, False, x, why).rstrip('\n'), u.last, write, note)
     return NO_TRAILER
+
+
+def print_reply(x, argv, note=None):
+    """The one way a reply is streamed to this process's own stdin, stdout and stderr: stream's request and exit code, the
+    data of o frames to stdout, of e frames to stderr, each flushed at once; a stream whose reader is gone
+    (BrokenPipeError) gets no more. note: as for stream.
+    "Send and receive" in aos-spec/base/cmd/req: the bytes of a shut-in X are chosen by an agent that is not trusted and a
+    terminal obeys them, so on a stream that is a terminal they are shown through a Plain of its own, and note's s (it can
+    hold a path name chosen inside) through plain. Otherwise nothing is changed. X is found once: what is looked at is what
+    is connected to."""
+    t = find(x)
+    box = shut_in(x, t)
+    closed, ends = {None}, []      # None: a stream this process was started without (2>&-)
+
+    def put(f, b):
+        if f in closed:
+            return
+        try:
+            f.write(b)
+            f.flush()
+        except BrokenPipeError:
+            closed.add(f)
+
+    def shower(std):
+        f = std and std.buffer
+        if not (f and box and std.isatty()):
+            return lambda b: put(f, b)
+        p = Plain()
+        ends.append(lambda: put(f, p.feed(b'', end=True)))
+        return lambda b: put(f, p.feed(b))
+
+    def end():
+        for e in ends:
+            e()
+
+    def said(s, first):
+        end()
+        note(plain(s) if box and sys.stderr and sys.stderr.isatty() else s, first)
+    if sys.stdout:
+        sys.stdout.flush()
+    rc = _stream(t, x, argv, sys.stdin.buffer, shower(sys.stdout), None if note is None else said, shower(sys.stderr))
+    end()
+    return rc
 
 
 def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answered=None, maxout=None):

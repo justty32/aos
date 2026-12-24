@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py i
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 import aos_lib as L
+import aos_req
 import aos_sock
 from aos_mt import obj_of_self
 import mailput
@@ -66,14 +67,7 @@ def main(argv):
         sys.stdout.write(L.err_text(f'mail put: {mailput.busy(X, "it lets no more callers wait now")}'))
         return BUSY
     if up:      # hand it to the agent on its .sock; its o frames to our stdout, e to our stderr, its N is ours
-        def write(b):
-            sys.stdout.buffer.write(b)
-            sys.stdout.buffer.flush()
-
-        def write_err(b):
-            sys.stderr.buffer.write(b)
-            sys.stderr.buffer.flush()
-        rc = L.req_stream(ASOCK, ['mail', 'put'], sys.stdin.buffer, write, write_err)
+        rc = aos_req.print_reply(ASOCK, ['mail', 'put'])
         os._exit(rc)     # do not wait for the stdin pump thread (a stdin left open made python abort, 134)
     raw = sys.stdin.buffer.read(M.MAIL_MAX + 1)      # 1 MiB, as through the door
     why = M.check_letter(raw)[1] if len(raw) <= M.MAIL_MAX else M.too_big_why()

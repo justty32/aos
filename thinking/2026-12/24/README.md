@@ -7,3 +7,4 @@
 | 份 | 一句話 |
 |---|---|
 | [relay-patches-1224](relay-patches-1224/README.md) | relay-patches-1224：Duet 冷審 `eca open -a` 轉接的四份補丁都收進 main 了；按 Ctrl-] 平常不會變慢；打 `/exit` 離開，關進盒子和沒關的 eca 都乾淨。 |
+| [req-tty-filter-1224](req-tty-filter-1224/README.md) | req-tty-filter-1224：關進盒子的 agent 回覆請求，印到終端機時控制字元換成 `?`，不能再動到人的終端機；接管道照舊原樣。經上層 kernel 轉的那條路還沒擋。 |

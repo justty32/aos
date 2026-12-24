@@ -29,6 +29,7 @@ For X shut in (see "Words that need the caller's side" in call.md), look from X'
 
 - Write the first line per "Two ways to send a request" in aos-spec/base/req, then send stdin.
 - Split the arriving reply into frames (see "Exit codes and frames" in aos-spec/base/req). Print `o` data to stdout and `e` data to stderr immediately. Use N from the end frame as the exit code.
+- From an X that is shut in, on a stream that is a terminal, what is not printable text is shown as `?`. Piped or redirected output, and an X not shut in, are unchanged. See "Send and receive" in details.
 
 ### When aos req fails
 
@@ -76,6 +77,13 @@ Choose before sending or running anything. Never choose again.
 - When stdin is a terminal, nothing special is done; it is read directly as usual.
 - When the other side closes the connection first, any stdin not yet sent is dropped silently; this is not an error.
 - A sock path longer than the system's limit for sock addresses can still be connected to.
+- The reply of a shut-in X (see "Words that need the caller's side" in call.md) is chosen by an agent that is not trusted, and a terminal obeys control bytes. So on a terminal they are shown as `?`, as `ls` does with file names.
+  - Kept: newline, tab, and every other valid UTF-8 character.
+  - Shown as one `?` each: every other control character from U+0000 to U+001F (ESC, CR, BS and BEL among them), DEL, U+0080 to U+009F, and each byte that is not valid UTF-8.
+  - A character split between two pieces of the reply is still one character.
+  - It holds for stdout, stderr, and `aos`'s own line about a failed request; for `aos req`, `aos call`, and attached programs that pass words on as a request.
+  - X counts as shut in also when X is outside but the place that takes its requests leads inside.
+  - It is judged from the caller: a caller inside the same instance is not covered.
 
 ### When aos req fails
 

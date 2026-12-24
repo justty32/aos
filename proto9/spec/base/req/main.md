@@ -75,7 +75,7 @@ The end frame is always the last frame; close the connection after sending it.
 
 ### How the caller receives
 
-Use the data from `o` unchanged as output, the data from `e` as error output (if the caller cannot keep the two apart, joining them is fine), and the N of the end frame as the exit code.
+Use the data from `o` unchanged as output, the data from `e` as error output (if the caller cannot keep the two apart, joining them is fine), and the N of the end frame as the exit code. A caller that shows the reply of a shut-in endpoint on a terminal replaces control characters first (see "Send and receive" in aos-spec/base/cmd).
 
 ### Incomplete reply
 

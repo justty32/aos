@@ -59,6 +59,7 @@ Apply every matching row in order; skip the others.
 - Follow with the queried side's unchanged "usage TAB sentence" lines per "help".
 - To call, remove `# ` from the header and append a line's usage. If words already end at an action, the header itself is the call.
 - Print this on stdout. `aos`'s own messages go to stderr per "Its own output and exit code".
+- Control characters in what a shut-in X answers are shown as `?` on a terminal, as in a reply (see "Send and receive" in req.md); a byte that is not valid UTF-8 is U+FFFD here, on a terminal or not.
 - Repeated queries to unchanged X print the same answer.
 
 ### aos help starts nothing

@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 import aos_box
 import aos_lib as L
+import aos_req
 import ecatty
 from aos_mt import obj_of_self
 from ecalib import ATTACH_ROWS as ROWS      # "help" in aos-spec/base/call: only the words it does here, on the caller's side
@@ -111,15 +112,8 @@ def attach(X, wait):
 
 def forward(X, argv):
     """The request "eca <argv>" to X, stdin passed on, its stdout frames to ours, its stderr to ours; its exit code is ours
-    (125-127 with the caller's English line when it could not be delivered)."""
-    def write(b):
-        sys.stdout.buffer.write(b)
-        sys.stdout.buffer.flush()
-
-    def write_err(b):
-        sys.stderr.buffer.write(b)
-        sys.stderr.buffer.flush()
-    rc = L.req_stream(X, ['eca'] + argv, sys.stdin.buffer, write, write_err)
+    (125-127 with the caller's English line when it could not be delivered); on a terminal a shut-in X shows plain (aos_req.print_reply)."""
+    rc = aos_req.print_reply(X, ['eca'] + argv)
     os._exit(rc)     # do not wait for the stdin pump thread (as mail-exec)
 
 
