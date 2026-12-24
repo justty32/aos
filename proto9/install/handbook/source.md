@@ -27,7 +27,7 @@ Spec, for mapping: `spec/base/main-metatable.md#/File names and lookup`
 
 ## files
 
-Defaults may sit in `S/agent/`: `llm`, `system`, `llm-timeout`, `tools/`, `hooks/<event>/notify/` and `hooks/<event>/blockable/`.
+Defaults may sit in `S/agent/`: `llm`, `system`, `llm-timeout`, `tools/`, `hooks/<event>/notify/` and `hooks/<event>/blockable/`. A file `<name>.json` next to a hook gives it `{"timeout": <seconds>, "argv": [<word>, ...]}` (60 s and no argv without it).
 Spec: `spec/agent/source.md#/Folder layout`
 
 ## extensions

@@ -1,5 +1,5 @@
 # agentsrc.py: an agent source folder S (aos-spec/agent/source): load_source reads its defaults, and the shared listings.
-# The defaults: S/agent/llm, system, tools/, hooks/. The listings are shared by `S agent ...` (agent-src) and the running
+# The defaults: S/agent/llm, system, tools/, hooks/ (a hook's <name>.json: its time limit and argv). The listings are shared by `S agent ...` (agent-src) and the running
 # agent (hook ls, tools ls [-j], tools get). SRC_WORDS: the words S itself takes (its help).
 import json, os
 
@@ -17,10 +17,10 @@ SRC_WORDS = {(): [('agent', 'the defaults of this agent source, read-only; agent
                            'start it once, give it the message (the words, or stdin), print the answer, end it'),
                           ('llm', 'the default model command'), ('system', 'the default system text'),
                           ('tools', 'the default tools: tools ls [-j], tools get <name>'),
-                          ('hook', 'the default hooks: hook ls [-a], hook <event> ls')],
+                          ('hook', 'the default hooks: hook ls [-a|-l], hook <event> ls [-l]')],
              ('agent', 'tools'): [('ls [-j]', 'the default tools, one a line'), ('get <name>', 'one default tool')],
-             ('agent', 'hook'): [('ls [-a]', 'each event and how many hooks it has; -a every hook'),
-                                 ('<event> ls', 'the default hooks of one event')]}
+             ('agent', 'hook'): [('ls [-a|-l]', 'each event and how many hooks it has; -a every hook; -l its time limit too'),
+                                 ('<event> ls [-l]', 'the default hooks of one event')]}
 for _rows in SRC_WORDS.values():      # help is a word every level takes: listed as the agent's own levels list it
     _rows.append(L.HELP_ROW)
 
@@ -106,7 +106,9 @@ def load_source(S, doms):
             if kind == 'blockable' and not ev.startswith('before_'):
                 log(f'source hooks skipped: {kd}: only before_ events can be blockable')
                 continue
-            for n in sorted(os.listdir(kd)):
+            names = os.listdir(kd)
+            settings = {n for n in names if n.endswith('.json') and n[:-5] in names and not n.startswith('.')}
+            for n in sorted(set(names) - settings):
                 hp = os.path.join(kd, n)
                 if not n.startswith('.') and os.path.islink(hp) and not os.path.exists(hp):    # a broken link: said plainly
                     log(f'source hook {hp}: a link to nothing ({os.readlink(hp)}); it is kept and fails when called')
@@ -114,7 +116,43 @@ def load_source(S, doms):
                 if not n.startswith('.'):
                     d['hooks'].setdefault(ev, {})[n] = {'target': os.path.join(kd, n), 'blockable': kind == 'blockable',
                                                        'timeout': HOOK_TIMEOUT}
+                    if n + '.json' in settings:
+                        try:
+                            d['hooks'][ev][n].update(hook_settings(hp + '.json'))
+                        except (OSError, ValueError) as e:
+                            log(f'source hook settings skipped: {hp}.json: {L.one_line(str(e), 200)}; the hook {n} keeps the defaults')
     return d
+
+
+def hook_settings(path):
+    """S/agent/hooks/<event>/<kind>/<name>.json ("Folder layout" in aos-spec/agent/source): {"timeout": seconds, "argv": [words]},
+    each may be left out -> the keys of the hook to set. Raises ValueError (the reason) or OSError; nothing of a wrong file is used."""
+    if not os.path.isfile(path):
+        raise ValueError('not a file')
+    with open(path, encoding='utf-8') as fh:
+        v = json.load(fh)
+    if not isinstance(v, dict):
+        raise ValueError('not a JSON object')
+    bad = sorted(set(v) - {'timeout', 'argv'})
+    if bad:
+        raise ValueError(f'unknown key "{bad[0]}" (the keys are "timeout" and "argv")')
+    out = {}
+    if 'timeout' in v:
+        t = v['timeout']
+        if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 < t < float('inf'):
+            raise ValueError('"timeout" is not a number of seconds more than 0')
+        out['timeout'] = t
+    if 'argv' in v:
+        a = v['argv']
+        if not isinstance(a, list) or not all(isinstance(w, str) and '\0' not in w and not any('\ud800' <= c <= '\udfff' for c in w)
+                                              for w in a):
+            raise ValueError('"argv" is not a list of words')
+        why = aos_later.refused(a)
+        if why:
+            raise ValueError(why)
+        if a:
+            out['argv'] = a
+    return out
 
 
 def hook_words(h):
@@ -153,8 +191,9 @@ def tool_def(v):
     return L.read_tooldef(w[0], argv=w[1:])
 
 
-def hook_lines(hooks, all_=False, event=None):
-    out = []
+def hook_lines(hooks, all_=False, event=None, long=False):
+    """long (hook ls -l): every hook, with its time limit in seconds as a last column."""
+    out, all_ = [], all_ or long
     for ev in sorted(hooks):
         hs = hooks[ev]
         if event is not None and ev != event:
@@ -166,7 +205,7 @@ def hook_lines(hooks, all_=False, event=None):
             continue
         for n, h in hs.items():
             kind = 'blockable' if h['blockable'] else 'notify'
-            tg = hook_target_text(h)
+            tg = hook_target_text(h) + (f'\t{h.get("timeout", HOOK_TIMEOUT):g}' if long else '')
             out.append(f'{n}\t{kind}\t{tg}' if event is not None else f'{ev}\t{n}\t{kind}\t{tg}')
     return ''.join(x + '\n' for x in out)
 

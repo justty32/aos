@@ -123,6 +123,9 @@ def _write(s, home, new):
         _remove(os.path.join(agent, 'tools', t))
     for h in s.hooks_rm:
         _remove(os.path.join(agent, 'hooks', h))
+    for h in list(s.hooks_rm) + list(s.hooks_add):      # the settings file <name>.json goes with the hook it was for
+        if h + '.json' not in s.hooks_add:
+            _remove(os.path.join(agent, 'hooks', h + '.json'))
     for sub, table in (('tools', s.tools_add), ('hooks', s.hooks_add)):
         for n, p in table.items():
             link = os.path.join(agent, sub, n)

@@ -169,9 +169,10 @@ class HookMixin:
         if argv[0] == 'ls':
             p = L.AP('agent hook ls')
             p.add_argument('-a', '--all', action='store_true')
+            p.add_argument('-l', '--long', action='store_true')      # every hook, its time limit too ("hook" in aos-spec/agent)
             a = p.parse_args(argv[1:])
             with self.cv:
-                out.write(hook_lines(self.hooks, a.all))
+                out.write(hook_lines(self.hooks, a.all, long=a.long))
             return 0
         ev, rest = argv[0], argv[1:]
         bad = check_event(ev)
@@ -181,8 +182,11 @@ class HookMixin:
             raise L.UsageError(f'usage: agent hook {ev} add|rm|ls ...')
         sub, rest = rest[0], rest[1:]
         if sub == 'ls':
+            long = rest in (['-l'], ['--long'])
+            if rest and not long:
+                raise L.UsageError(f'usage: agent hook {ev} ls [-l]')
             with self.cv:
-                out.write(hook_lines(self.hooks, event=ev))
+                out.write(hook_lines(self.hooks, event=ev, long=long))
             return 0
         if sub == 'add':      # add [-b] [-t S] [--name N] [--] <target> [argv...] ("Registered by a request" in aos-spec/base/req)
             p = L.AP(f'agent hook {ev} add', usage=f'agent hook {ev} add [-b] [-t S] [--name N] [--] <target> [argv...]')

@@ -47,10 +47,10 @@ AGENT_WORDS = {
                           'target; a word $AOS_X or $AOS_X/... is kept as written and replaced at each run'),
                          ('rm <name>', 'take a tool out'),
                          ('call <name>', 'run a tool as the model would, args JSON on stdin')],
-    ('agent', 'hook'): [('ls [-a]', 'each event and how many hooks it has; -a every hook'),
+    ('agent', 'hook'): [('ls [-a|-l]', 'each event and how many hooks it has; -a every hook; -l its time limit in seconds too'),
                         (EVENT, 'the hooks of one event: add, rm, ls')],
     ('agent', 'hook', EVENT): [('add [-b] [-t S] [--name N] [--] <target> [argv...]', 'add a hook to this event; argv '
                                 'needs "--" before the target; a word $AOS_X or $AOS_X/... is replaced at each run'),
                                ('rm <name>', 'take a hook off this event'),
-                               ('ls', 'the hooks of this event')]}
+                               ('ls [-l]', 'the hooks of this event')]}
 HISTORY_ECA = 'the conversation: ls, append (its CLI keeps it: rm, set, summarize are refused on an eca; clear starts a new one)'     # row_here

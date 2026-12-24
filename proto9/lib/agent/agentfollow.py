@@ -4,7 +4,7 @@
 import copy
 
 import aos_lib as L
-from agentbase import log
+from agentbase import HOOK_TIMEOUT, log
 from agentsrc import load_source, tool_words
 from extdom import names_of, write_meta
 
@@ -39,15 +39,21 @@ def decide(b, s, x):
 def base_of(d):
     """The base of the items as the source d (load_source) gives them: what apply_source took."""
     o = {'llm': list(d['llm']), 'system': d['system'], 'tools': dict(d['tools']),
-         'hooks': {ev: {n: {'target': h['target'], 'blockable': h['blockable']} for n, h in hs.items()}
-                   for ev, hs in d['hooks'].items()}}
+         'hooks': {ev: {n: hook_kept(h) for n, h in hs.items()} for ev, hs in d['hooks'].items()}}
     if d.get('llm_timeout') is not None:
         o['llm_timeout'] = d['llm_timeout']
     return o
 
 
+def hook_kept(h):
+    """What of a hook is compared: the time limit and argv only when they are not the defaults (a base kept before has neither)."""
+    return {'target': h['target'], 'blockable': bool(h['blockable']),
+            **({'timeout': h['timeout']} if h.get('timeout', HOOK_TIMEOUT) != HOOK_TIMEOUT else {}),
+            **({'argv': list(h['argv'])} if h.get('argv') else {})}
+
+
 def hook_val(h):
-    return None if h is None else {'target': fold(h['target']), 'blockable': bool(h['blockable'])}
+    return None if h is None else fold(hook_kept(h))
 
 
 def tool_val(v):

@@ -23,7 +23,7 @@ Use the same names as the running agent to read this definition's defaults: how 
 - `S agent llm`: the default llm (path and arguments).
 - `S agent system`: the default system prompt text.
 - `S agent tools ls`, `S agent tools ls -j`, `S agent tools get <name>`: the default tools.
-- `S agent hook ls [-a]`, `S agent hook <event> ls`: the hooks registered by default.
+- `S agent hook ls [-a|-l]`, `S agent hook <event> ls [-l]`: the hooks registered by default.
 
 All of these run S (exec), passing the following words as argv: `S agent llm` runs S with argv `agent llm`. They only read; there is no set, add, or rm. Missing items print nothing. The source's internal layout is not specified. S answers `help` the same way: `S help` and `S agent help` print what that level accepts (see "help" in aos-spec/base). Words after `help` should look deeper, as on the running agent (see "help followed by words" in aos-spec/base).
 
@@ -35,7 +35,7 @@ When S is a folder, defaults can also be placed directly under `S/agent/`, visib
 - `S/agent/system`: the system prompt text.
 - `S/agent/llm-timeout`: one line containing seconds, the limit for one model call (see the branch [timeout.md](timeout.md)); without this file, use the default.
 - `S/agent/tools/`: one entry per tool (a file, folder, or link that follows the tooldef interface).
-- `S/agent/hooks/<event>/notify/`, `S/agent/hooks/<event>/blockable/`: one entry per hook; its folder determines its kind. Always use the default timeout.
+- `S/agent/hooks/<event>/notify/`, `S/agent/hooks/<event>/blockable/`: one entry per hook; its folder determines its kind. Time limit 60 seconds and no argv, unless a file next to it says otherwise (see details).
 - `S/agent/timer/timers.json`: the timers the agent sets up at each start; see "Timers from the source" in the subdomain [timer](timer/main.md).
 
 For file lookup, see details.
@@ -81,3 +81,5 @@ The line in `S/agent/llm`:
 - Each later model call then fails with that same reason, not with "no llm set". Once fixed (the missing env given at a new start, or another line set with `llm set`), calls proceed as usual.
 
 Each entry in `S/agent/tools/` and `S/agent/hooks/` is one target, without argv.
+
+Next to a hook `<name>`, an optional file `<name>.json` is `{"timeout": <seconds>, "argv": [<word>, ...]}`, each key optional: that hook's time limit (above 0) and its arguments (read per "Words with $"). It is not a hook. A file that is not that (another key, a wrong value, a word that cannot be replaced) is not used: one warning, and the hook keeps the defaults. `src diff` and `src merge` compare a hook's time limit and argv too.

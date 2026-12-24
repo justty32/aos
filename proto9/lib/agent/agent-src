@@ -135,11 +135,12 @@ def main(argv):
     if sub == 'hook' and rest and rest[0] == 'ls':
         p = L.AP('agent hook ls')
         p.add_argument('-a', '--all', action='store_true')
+        p.add_argument('-l', '--long', action='store_true')
         a = p.parse_args(rest[1:])
-        sys.stdout.write(hook_lines(d['hooks'], a.all))
+        sys.stdout.write(hook_lines(d['hooks'], a.all, long=a.long))
         return 0
-    if sub == 'hook' and len(rest) == 2 and rest[1] == 'ls':
-        sys.stdout.write(hook_lines(d['hooks'], event=rest[0]))
+    if sub == 'hook' and rest[1:] in (['ls'], ['ls', '-l'], ['ls', '--long']):
+        sys.stdout.write(hook_lines(d['hooks'], event=rest[0], long=len(rest) == 3))
         return 0
     sys.stdout.write(L.err_text(f'unknown call (nothing done): an agent source is read-only here (no set, add, rm); {USAGE}'))
     return 2

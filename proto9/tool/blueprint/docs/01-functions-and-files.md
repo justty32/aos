@@ -8,7 +8,7 @@
 |---|---|
 | `blueprint({id: proc(…)})` | 整棵樹，一個檔叫一次 |
 | `proc(target, cwd=, env=, env_set=, ext_add=, ext_rm=, procs=, mail=, goal=, ns=, log=)` | 一隻：`kernel exec`（`ns`、`log` 見下），再 `ext add`／`ext rm`，再 `goal`、`mail`；`procs` 是它底下的 |
-| `src(name, base, system=, llm=, tools_add=, tools_rm=, hooks_add=, hooks_rm=, ext_add=, ext_rm=, timers=)` | 自己的原始碼夾：從 `base` 複製到 `<--src>/<name>`，改給的那幾樣 |
+| `src(name, base, system=, llm=, tools_add=, tools_rm=, hooks_add=, hooks_rm=, ext_add=, ext_rm=, timers=)` | 自己的原始碼夾：從 `base` 複製到 `<--src>/<name>`，改給的那幾樣；拿掉或換掉一個 hook 時，旁邊給它的 `<name>.json`（時限與參數）一起拿掉 |
 | `ref('work/llm')` | 指樹裡另一隻的根，建的時候換成真路徑；用在 `env_set` 的值與信的 `from` |
 | `var('work')` | `--var work=<值>` 的值（一個 str，照字面）；只在載入藍圖檔時能叫；沒給就是藍圖的錯 |
 

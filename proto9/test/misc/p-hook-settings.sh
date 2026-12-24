@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# p-hook-settings.sh: a source hook's <name>.json gives that hook its time limit and argv; a wrong one is a warning, not a hook.
+. "$(dirname "$(realpath "$0")")/../decl/lib.sh"
+init hook-settings "$1" "$2"
+rm -rf "$W"; mkdir -p "$W/work"
+R=$W/r; X=$R/kernel/procs/g; S=$W/src
+trap 'aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
+cp -a "$H/src/fsm-text" "$S"
+N=$S/agent/hooks/cancelled/notify; mkdir -p "$N"
+printf '#!/bin/sh\nfor a; do printf "[%%s]" "$a"; done >>"%s/argv"; echo >>"%s/argv"\n' "$W" "$W" >"$N/rec"; chmod +x "$N/rec"
+cp "$N/rec" "$N/odd"; cp "$N/rec" "$N/plain"
+echo '{"timeout": 7, "argv": ["one two", "$$X"]}' >"$N/rec.json"
+echo '{"timeout": 0, "argv": ["a"]}' >"$N/odd.json"
+aos-boot "$R" >"$W/boot" 2>&1 || { echo "FAIL boot"; sed 's/^/  | /' "$W/boot"; finish; exit 1; }
+aos req "$R" kernel exec --name g --cwd "$W/work" "$S" >/dev/null 2>&1
+for i in $(seq 100); do aos req "$X" agent status >/dev/null 2>&1 && break; sleep 0.1; done
+A() { timeout 20 aos req "$X" agent "$@" </dev/null; }
+A llm set "$H/lib/llm/fake-llm" >/dev/null
+rows() { "$@" | grep '^cancelled' | awk -F'\t' '{print $2 "|" $5}'; }
+t not-hooks 0 $'odd|60\nplain|60\nrec|7' '' rows A hook ls -l
+t argv-listed 0 1 '' eval 'A hook cancelled ls | grep -c -F "\"one two\" \$\$X"'
+t of-one-event 0 3 '' eval 'A hook cancelled ls -l | grep -c "	notify	"'
+t one-shot 0 $'odd|60\nplain|60\nrec|7' '' rows aos exec "$S" agent hook ls -l
+t warned 0 1 '' eval 'A status | grep -c "odd.json.*timeout.*keeps the defaults"'
+A ctl pause >/dev/null
+m=$(A say x); A ctl cancel "$m" >/dev/null
+for i in $(seq 50); do [ "$(cat "$W/argv" 2>/dev/null | wc -l)" = 3 ] && break; sleep 0.1; done
+t run-with-argv 0 1 '' grep -c -F -x '[one two][$X]' "$W/argv"
+t same-as-source 1 '' '' eval 'aos req "$X" src diff | grep hook'
+echo '{"timeout": 9, "argv": ["new"]}' >"$N/rec.json"
+t diff-sees-it 0 'take agent hook cancelled rec' '' eval 'aos req "$X" src diff | grep hook'
+aos req "$X" src merge >/dev/null
+t merged 0 $'odd|60\nplain|60\nrec|9' '' rows A hook ls -l
+t merged-argv 0 1 '' eval 'A hook cancelled ls | grep -c "rec	notify	.* new$"'
+finish

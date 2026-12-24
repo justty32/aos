@@ -10,7 +10,7 @@ The hook interface (register, remove, list, notify-only and blocking, event ids,
 
 ### Hooks are registered under agent
 
-Per aos-spec/proc/hook, register hooks under the domain name agent: `X agent hook <event> add …`, `X agent hook <event> rm <name>`, `X agent hook <event> ls`, `X agent hook ls [-a]`.
+Per aos-spec/proc/hook, register hooks under the domain name agent: `X agent hook <event> add …`, `X agent hook <event> rm <name>`, `X agent hook <event> ls [-l]`, `X agent hook ls [-a|-l]` (`-l`: every hook, its time limit in seconds as a last column).
 
 - The event JSON always has `"agent"`: this agent's endpoint (absolute path). A hook uses it to call back (say, status…). It is not passed when a tool is called.
 - Set the extra env variable `AOS_HOOK_EVENT` when calling hooks for both built-in and emitted events.
