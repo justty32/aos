@@ -30,10 +30,20 @@ Nothing here is required by the spec. The request, the records and what the call
 - The same with 8-bit introducers (the screen may switch the terminal to them), as UTF-8 or bare bytes.
 - Key releases, modifier keys alone, and replies, mouse and focus reports do not cancel a pending Ctrl-].
 - An answerback text or a reported title looks like typing, and may come between Ctrl-] and d; that d does not leave. A screen can ask for them all the time.
-- A spoiled leave: a d with no Ctrl-] pending, at most 2 s after one. Counted once per Ctrl-]; Ctrl-] twice (it sends one to the CLI) then d is none.
-- With two spoiled leaves in the last 10 s, a Ctrl-] stops all writing to the terminal for 2 s, so it is asked nothing new; no key ends that early. Else no key waits.
-- So against such a screen the first two or three tries of Ctrl-] d may be spoiled; keep trying.
-- One Ctrl-] with an 8-bit introducer and one without are not Ctrl-] twice (a title may hold one).
+- A spoiled leave: a d that does not leave, at most 2 s after a Ctrl-], without the time it takes to read a backlog of answers (reads under 0.03 s apart, or of 256 bytes and more). Counted once per Ctrl-]; Ctrl-] twice (it sends one to the CLI) then d is none. 64 s without one: counted anew.
+- After two spoiled leaves a Ctrl-] stops all writing to the terminal for 2 s, so it is asked nothing new; after three for 4 s, then 8, 16, 32, at most 64 s. Else no key waits.
+- A Ctrl-] put to use ends that and the count: right after it one key other than d and Ctrl-] is read, by itself, then nothing for 0.03 s. Mouse and focus reports do not matter. A key is one character (UTF-8 too), an arrow and the like, or Alt with a letter or digit but O, P, X.
+- Not known as put to use, so a person who only types may see long stops: several characters or keys in one read, plain keys sent as CSI u or win32-input (tmux does not ask for these), another Ctrl key right after Ctrl-] with modifyOtherKeys on.
+- So against such a screen press Ctrl-] d again, with nothing between the two and within 2 s. With a terminal at most 3 s behind with its answers it leaves at the 5th try or before at one try every 3 s, at the 8th or before at one every 30 s; further behind, later.
+- Exceptions, where the person may be kept in:
+  - an answerback text of one character: it looks like a key;
+  - an answer that ends in the leave key's own byte (1D for Ctrl-]): with the person's own after it that is Ctrl-] twice, which counts as no spoiled leave. An answerback text may end in any. C-s and C-q (XON/XOFF) and C-f (ACK, for ENQ) are weaker choices, as some terminals send these bytes by themselves; no such terminal was tried;
+  - C-g as the leave key. It is also the BEL that ends a string: when a reported 8-bit title was cut inside a character, the person's C-g only ends that string, no spoiled leave is counted, and no try leaves. Choose another key;
+  - a terminal over a minute behind with its answers. The screen can bring that about on a slow link, by asking for more than the link carries;
+  - a terminal the screen can make stand still, sending nothing, for over 2 s between Ctrl-] and d;
+  - the keyboard lock (`CSI 2 h`), in terminals that have it: not tried.
+- Nothing is written to the terminal while its input waits to be read: a flood of questions delays the keys less.
+- One Ctrl-] with an 8-bit introducer and one without are not Ctrl-] twice (a title may hold one). `CSI M` with one is no mouse report.
 
 ## Buffers and leaving
 

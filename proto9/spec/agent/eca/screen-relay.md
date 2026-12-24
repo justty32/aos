@@ -58,7 +58,7 @@ The screen stays open unless it was closed.
 The other end may be shut in, and the caller does not trust it.
 
 - Until the line `relay`, the terminal stays as it is. Any other reply is printed without control characters (newline and tab stay), and its exit code is returned.
-- The caller sees the leave keys itself: Ctrl-] then d. So the other side cannot keep the person in. Ctrl-] is passed on (Ctrl-] twice sends one to the CLI); the d after it is not.
+- The caller sees the leave keys itself: Ctrl-] then d. The other side can spoil some tries (it makes the terminal send text between the two), not all of them: tried again at most 30 s apart, one of the next tries leaves (exceptions: [impl/screen-relay.md](impl/screen-relay.md#the-leave-keys)). Ctrl-] is passed on (Ctrl-] twice sends one to the CLI); the d after it is not.
 - The person may choose another first key, a Ctrl key, in place of Ctrl-]. Only the caller's side reads the choice, so the other side cannot make it. It is sent as `<key>` only when it is not Ctrl-]. A choice the caller cannot take is refused in one line, exit 2, before anything is asked or opened.
 - An agent that does not know `<key>` answers 2 with its usage: the caller says in one line that this agent takes only Ctrl-], and returns 1. The screen is open by then.
 - On leaving, it ends its stdin and returns 0. If the relay ends first, it returns the reply's exit code.

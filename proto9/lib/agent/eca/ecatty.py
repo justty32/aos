@@ -88,6 +88,11 @@ def key_name(key):
 
 GROUND, ESC, CSI, SS3, STRING, MOUSE = range(6)
 _C1 = {0x8f: SS3, 0x90: STRING, 0x98: STRING, 0x9b: CSI, 0x9d: STRING, 0x9e: STRING, 0x9f: STRING}      # one-character forms of ESC x (the others end what is read)
+# one key typed after Ctrl-], as no terminal answers: a character other than d (none of the C1 controls, C2 80-9F), an arrow and the like, or Alt with a letter
+# or digit (not O, P, X: ESC and one of those begins a sequence); feed leaves out the leave key itself
+_KEY = re.compile(rb'[^\x1bd\x80-\xff]|\xc2[\xa0-\xbf]|[\xc3-\xdf][\x80-\xbf]|[\xe0-\xef][\x80-\xbf]{2}|[\xf0-\xf4][\x80-\xbf]{3}'
+                  rb'|\x1b(?:\[[0-9]*(?:;[0-9]+)?[A-H~]|O[A-Z]|[A-NQ-WYZa-z0-9])')
+_POINTER = re.compile(rb'\x1b\[(?:<[0-9;]+[Mm]|[IO])')      # mouse and focus reports: neither typed nor asked for
 
 
 class LeaveKeys:
@@ -98,20 +103,40 @@ class LeaveKeys:
     Ctrl-]: the screen cannot keep the person in by making the terminal talk. It may also have made the terminal send ESC [ and the like as one 8-bit
     character (S8C1T): as UTF-8 (C2 9B) or as the bare byte, both are read. Only an answerback text the person set up, or a reported title,
     cannot be told from typing. Against those there is hold, the time until which _loop writes nothing to the terminal, so that it is asked nothing new.
-    It is set only after leaving was spoiled twice: a d with no Ctrl-] pending, at most HOLD s after one (counted once per Ctrl-]; Ctrl-] twice
-    is none). With two of them in the last 5*HOLD s, a Ctrl-] sets hold HOLD s ahead, and nothing ends it early. Else no key waits for anything."""
+    It is set only after leaving was spoiled twice: a d that does not leave, also one lost in a string, at most HOLD s after a Ctrl-] (counted once
+    per Ctrl-]; Ctrl-] twice is none; the time it takes to read a backlog of answers is left out, the d waits behind them). From the second one on a
+    Ctrl-] sets hold 2, 4, 8 ... 64 s ahead, so at any pace a later try falls into one; HOLD_MAX s without any: counted anew. A person who only types is
+    told by what the screen cannot forge, a Ctrl-] put to use: right after it one single key other than d and Ctrl-] is read, and then nothing for
+    ALONE s (an answer is longer and comes in one go; mouse and focus reports do not matter). That ends the hold and the count, see settle; nothing
+    else ends a hold. Without a hold no key waits for anything."""
     def __init__(self, key=LEAVE_KEY):
         ch = key[2:]
         self.ctl = ord(ch) & 0x1f      # the byte the key sends, and the codes of its key press with the ctrl bit
         self.codes = {ord(ch), ord(ch.upper())}
         self.state, self.pending, self.left, self.params, self.skip = GROUND, False, False, '', 0
         self.hold, self.c1 = 0, False
-        self.last, self.spoiled = -math.inf, (-math.inf, -math.inf)      # the last Ctrl-] not yet used up; the last two spoiled leaves
+        self.last, self.spoiled, self.n = -math.inf, -math.inf, 0      # the last Ctrl-] not yet used up; the last spoiled leave; how many in a row
+        self.at, self.used = 0, None      # the last read; set if it put a Ctrl-] to use, unless more follows at once
+        self.late = 0      # of the time since last, what went by reading a backlog
         self.more, self.c2, self.c2_at = 0, False, 0      # bytes of a UTF-8 character still to come; its first byte was C2, and where
 
-    def feed(self, data):
+    def settle(self):
+        """A Ctrl-] put to use, and nothing for ALONE s: the hold and the count are over. For _loop to call before it looks at hold."""
+        if self.used and time.monotonic() - self.at >= ALONE:
+            self.hold, self.last, self.n, self.used = 0, -math.inf, 0, None
+
+    def feed(self, data):      # data: what one read gave
         if self.left:
             return b'', True
+        self.settle()
+        now, own = time.monotonic(), _POINTER.sub(b'', data)
+        if own:
+            after = self.pending == 1 and self.last == self.at and self.state == GROUND      # the last read ended in a Ctrl-]
+            if now - self.at < ALONE or len(own) >= BULK:
+                self.late += now - self.at
+            lead = bytes([self.ctl])
+            one = own[1:] if own[:1] == lead else own if after else b''
+            self.at, self.used = now, one != lead and _KEY.fullmatch(one)
         start = 0      # where the sequence now being read began in data (0: in an earlier read)
         for i, c in enumerate(data):
             key, st, at = None, self.state, i
@@ -159,24 +184,25 @@ class LeaveKeys:
                 self.state = SS3 if c in b'0123456789;' else GROUND
             if key == 'lead':
                 kind = 2 if self.c1 else 1      # twice is two of a kind: after one that a title held, the person's own is a first one
-                self.pending = 0 if self.pending == kind else kind
-                now = time.monotonic()
-                self.last = now if self.pending or self.c1 else -math.inf      # an answer may hold 8-bit ones, also a pair: those forget nothing
-                if now - self.spoiled[0] <= 5 * HOLD:
-                    self.hold = now + HOLD
+                self.pending = 0 if self.pending == kind and self.last > -math.inf else kind      # used up: a d came between the two, lost in a string
+                self.last, self.late = now if self.pending or self.c1 else -math.inf, 0      # an answer may hold 8-bit ones, also a pair: those forget nothing
+                if self.n > 1 and now - self.spoiled <= HOLD_MAX:
+                    self.hold = max(self.hold, now + (min(HOLD << self.n - 2, HOLD_MAX) if now >= self.hold else HOLD))      # in one already: for this try only
             elif key == 'd' and self.pending:
                 self.left = True
                 return data[:start], True
-            elif key:
-                if key == 'd' and not self.pending and time.monotonic() - self.last <= HOLD:
-                    self.spoiled, self.last = (self.spoiled[1], time.monotonic()), -math.inf
-                self.pending = False
+            elif key or st == STRING:
+                if (key == 'd' or c == 0x64) and now - self.last <= HOLD + self.late:
+                    self.n = min(self.n + 1, 7) if now - self.spoiled <= HOLD_MAX else 1
+                    self.spoiled, self.last = now, -math.inf
+                if key:
+                    self.pending = False
         return data, False
 
     def _csi(self, final):
         """-> 'lead' (the first leave key), 'd', 'other' (another key press) or None (no key press: does not count)."""
         p = self.params
-        if final == 'M' and not p:      # old mouse report: three raw bytes follow, any of which may be a d
+        if final == 'M' and not p and not self.c1:      # old mouse report: three raw bytes follow, any of which may be a d (an 8-bit one may be a title's)
             self.state, self.skip = MOUSE, 3
             return None
         if p[:1] in ('<', '=', '>', '?'):
@@ -208,7 +234,9 @@ class LeaveKeys:
 ANSWER_WAIT = 20        # the first line "relay" comes within this, or nothing is opened
 SEND_MAX = 8 << 20      # typed bytes waiting for an agent that does not read: over this they are dropped (the leave keys are still seen)
 SHOW_MAX = 256 << 10    # screen bytes waiting for the terminal: over this the socket is not read
-HOLD = 2                # s: see LeaveKeys (a spoiled leave; for how long nothing is written to the terminal after that)
+HOLD, HOLD_MAX = 2, 64  # s: see LeaveKeys (a spoiled leave; for how long nothing is written to the terminal after that: at first, at most)
+ALONE = 0.03            # s: see LeaveKeys (nothing comes this long after a key that was typed)
+BULK = 256              # bytes: one read of so many is no typing; on a slow link a backlog comes in such pieces, over ALONE s apart
 NOTE_MAX = 64 << 10     # a reply that is no relay: at most this much of it is kept
 
 # CAN and ST first: whatever half sequence the screen's bytes ended in does not swallow the rest.
@@ -296,8 +324,9 @@ def _loop(c, u, term, wake, key):
         if u.n is not None or u.bad is not None:
             return None
         r = [0, wake] + ([c] if len(term.q) < SHOW_MAX else [])
+        keys.settle()
         hold = max(keys.hold - time.monotonic(), 0)
-        r, w, _ = select.select(r, ([c] if send and can_send else []) + ([term.fd] if term.q and not hold else []), [], hold or None)
+        r, w, _ = select.select(r, ([c] if send and can_send else []) + ([term.fd] if term.q and not hold else []), [], min(hold, ALONE if keys.used else hold) or None)
         if wake in r:
             sigs = os.read(wake, 512)
             for s in sigs:
@@ -327,7 +356,7 @@ def _loop(c, u, term, wake, key):
             except OSError:      # it reads no more; what it still sends is read
                 can_send = False
                 send.clear()
-        if term.fd in w and time.monotonic() >= keys.hold:
+        if term.fd in w and 0 not in r and time.monotonic() >= keys.hold:      # its answers are read first
             term.write_some()
         if c in r:
             try:

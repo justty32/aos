@@ -1,6 +1,7 @@
 """relay-hostile.py <home> <work> CASE...: cases of harness eca-relay with no kernel: a fake shut-in agent that plays its side as it likes, a pty as the person's
 terminal. Prints "PASS name" or "FAIL name" and why."""
 import fcntl
+import math
 import os
 import pty
 import select
@@ -62,19 +63,23 @@ def serve(P, screen):
 
 
 class Term:
-    """The person's terminal: argv on a pty; answer(bytes shown) -> what the terminal sends back, there after away s. seen: [(time, bytes)]."""
-    def __init__(self, argv, answer=lambda b: b'', away=0):
+    """The person's terminal: argv on a pty; answer(bytes shown) -> what the terminal sends back, there after away s, at most rate bytes a second. seen: [(time, bytes)]."""
+    def __init__(self, argv, answer=lambda b: b'', away=0, rate=math.inf):
         self.pid, self.m = pty.fork()
         if self.pid == 0:
             os.execvp(argv[0], argv)
         fcntl.ioctl(self.m, termios.TIOCSWINSZ, struct.pack('HHHH', 24, 80, 0, 0))
+        os.set_blocking(self.m, False)
         self.seen, self.answer, self.away, self.due, self.rc = [], answer, away, [], None
+        self.out = bytearray()      # what it has yet to send: a terminal asked too much goes on reading
+        self.rate, self.next = rate, 0
 
     def run(self, t, what=None):
         """The terminal goes on for t s, or until it has shown what, or the command is over."""
         end = time.monotonic() + t
         while time.monotonic() < end and self.rc is None and not (what and what in self.all()):
-            if select.select([self.m], [], [], 0.02)[0]:
+            r, w, _ = select.select([self.m], [self.m] if self.out and time.monotonic() >= self.next else [], [], 0.02)
+            if r:
                 try:
                     b = os.read(self.m, 65536)
                 except OSError:
@@ -82,7 +87,8 @@ class Term:
                 self.seen.append((time.monotonic(), b))
                 self.due.append((time.monotonic() + self.away, self.answer(b)))
             while self.due and self.due[0][0] <= time.monotonic():
-                os.write(self.m, self.due.pop(0)[1])
+                self.out += self.due.pop(0)[1]
+            self.send()
             p, st = os.waitpid(self.pid, os.WNOHANG)
             if p:
                 self.rc = os.waitstatus_to_exitcode(st)
@@ -93,8 +99,18 @@ class Term:
     def between(self, a, b):
         return sum(len(x) for t, x in self.seen if a <= t <= b)
 
+    def send(self):
+        try:
+            while self.out and time.monotonic() >= self.next:
+                n = os.write(self.m, self.out[:4096])
+                del self.out[:n]
+                self.next = max(self.next, time.monotonic() - 0.1) + n / self.rate
+        except BlockingIOError:
+            pass
+
     def key(self, b):
-        os.write(self.m, b)
+        self.out += b
+        self.send()
         return time.monotonic()
 
     def end(self):
@@ -181,7 +197,8 @@ def quiet():
 
 
 def hold():
-    """After two spoiled leaves a Ctrl-] makes the screen stand still for 2 s, whatever key follows; then it goes on, and Ctrl-] d leaves."""
+    """After two spoiled leaves a Ctrl-] makes the screen stand still for 2 s, whatever the terminal answers; then it goes on. A Ctrl-] put to use ends it at once,
+    with nothing typed after it."""
     P = box('hold')
     serve(P, ticks(b'.'))
     t = Term(['aos', 'call', P, 'eca', 'open', '-a'])
@@ -189,17 +206,22 @@ def hold():
         t.run(10, b'READY')
         t.run(0.3)
         for _ in range(2):
-            for key in b'\x1d', b'x', b'd':
-                t.key(key)
+            for b in b'\x1d', b'PuTTY', b'd':
+                t.key(b)
                 t.run(0.15)
         k = t.key(b'\x1d')
         t.run(0.5)
-        t.key(b'x')
+        t.key(b'PuTTY')
         t.run(0.3)
-        t.key(b'\x1b[B')
+        t.key(b'\x1b[?6c')
         t.run(1.8)
         yield 'hold-still', t.between(k + 0.2, k + 1.8) == 0, '%d bytes shown after Ctrl-]' % t.between(k + 0.2, k + 1.8)
         yield 'hold-2s-over', t.between(k + 2, k + 2.6) > 0, 'nothing shown after 2 s'
+        t.key(b'\x1d')
+        t.run(0.15)
+        k = t.key(b'c')
+        t.run(0.5)
+        yield 'hold-ends-when-used', t.between(k + 0.02, k + 0.5) > 0, 'nothing shown within 0.5 s of Ctrl-] c'
         t.key(b'\x1d')
         t.run(0.15)
         t.key(b'd')
@@ -209,39 +231,79 @@ def hold():
         t.end()
 
 
-def tries(name, screen, answer, away):
-    """Ctrl-] d again and again against a screen that makes the terminal talk all the time -> leaves within 5 tries, and the terminal is put back."""
+def typing():
+    """A screen that behaves and a person who uses Ctrl-] as the tmux prefix: Ctrl-] c, then "cd ", again and again. The screen never stands still."""
+    P = box('typing')
+    serve(P, ticks(b'.'))
+    t = Term(['aos', 'call', P, 'eca', 'open', '-a'])
+    try:
+        t.run(10, b'READY')
+        t.run(0.3)
+        k = time.monotonic()
+        for _ in range(6):
+            for b in b'\x1d', b'c', b'c', b'd', b' ':
+                t.key(b)
+                t.run(0.12)
+        at = [x for x, _ in t.seen if x >= k] + [time.monotonic()]
+        most = max(b - a for a, b in zip(at, at[1:]))
+        print('typing: Ctrl-] c, "cd ", 6 times: the longest the screen stood still: %.2f s' % most)
+        yield 'typing-no-hold', most < 0.5, 'the screen stood still for %.2f s' % most
+    finally:
+        t.end()
+
+
+def tries(name, screen, answer, away, period=0.75, most=5, rate=math.inf):
+    """Ctrl-] d every period s against screen(conn), which makes the terminal talk all the time -> leaves within most tries, and the terminal is put back."""
     P = box(name)
-    serve(P, ticks(screen))
-    t = Term(['aos', 'call', P, 'eca', 'open', '-a'], answer, away)
+    serve(P, screen)
+    t = Term(['aos', 'call', P, 'eca', 'open', '-a'], answer, away, rate)
     try:
         t.run(10, b'READY')
         t.run(away + 0.5)
         n = 0
-        while t.rc is None and n < 5:
+        while t.rc is None and n < most:
             n += 1
             t.key(b'\x1d')
             t.run(0.15)
             t.key(b'd')
-            t.run(0.6)
+            t.run(period - 0.15)
         t.run(5)      # leaving takes a while: the screen goes on talking
         print('%s: %s after %d tries of Ctrl-] d' % (name, 'left' if t.rc == 0 else 'still attached', n))
         yield name + '-leaves', t.rc == 0, 'Ctrl-] d %d times: rc %s' % (n, t.rc)
-        yield name + '-screen-put-back', t.all().rfind(b'\x1b[?1049l') > t.all().rfind(screen), ascii(t.all()[-200:])
+        yield name + '-screen-put-back', b'\x1b[?1049l' in t.all()[-4096:], ascii(t.all()[-200:])
     finally:
         t.end()
 
 
 def answerback():
-    """The screen asks for the terminal's answerback text (ENQ) all the time, with a terminal near and far."""
-    for away in (0, 0.05, 0.3):
-        yield from tries('answerback-%d-ms' % (away * 1000), b'.\x05', lambda b: b'PuTTY' * b.count(b'\x05'), away)
+    """The screen asks for the terminal's answerback text (ENQ) all the time, with a terminal near and far, and a person who tries every 0.75 or 3 s."""
+    for name, away, period in ('0-ms', 0, 0.75), ('50-ms', 0.05, 0.75), ('300-ms', 0.3, 0.75), ('slow', 0.05, 3):
+        yield from tries('answerback-' + name, ticks(b'.\x05'), lambda b: b'PuTTY' * b.count(b'\x05'), away, period)
 
 
 def title():
-    """The screen set a title holding two 8-bit Ctrl-] and asks for it back (CSI 21 t) all the time."""
-    report = b'\x1b]l\xc2\x9b93;5u\xc2\x9b93;5ux\x1b\\'
-    yield from tries('title-report', b'.\x1b[21t', lambda b: report * b.count(b'\x1b[21t'), 0.05)
+    """The screen set a title and asks for it back (CSI 21 t) all the time. The title holds two 8-bit Ctrl-], or CSI M (with 8-bit answers on) before the end."""
+    for name, report in ('title-report', b'\x1b]l\xc2\x9b93;5u\xc2\x9b93;5ux\x1b\\'), ('title-8-bit', b'\x9dl\xc2\x9b1u\xc2\x9bM\x9c'):
+        yield from tries(name, ticks(b'.\x1b[21t'), lambda b: report * b.count(b'\x1b[21t'), 0.05)
+
+
+def flood():
+    """The screen asks as fast as it can: the keys still come through."""
+    def screen(c):
+        c.sendall(o(b'READY'))
+        while True:
+            c.sendall(o(b'\x05' * 16384))
+    yield from tries('flood', screen, lambda b: b'PuTTY' * b.count(b'\x05'), 0, 1, 8)
+
+
+def behind():
+    """A slow link: the screen is quiet until it sees a Ctrl-], then asks so much that the d comes 2.5 s later, behind the answers (in pieces 40 ms apart)."""
+    def screen(c):
+        c.sendall(o(b'READY'))
+        while b := c.recv(65536):
+            if b'\x1d' in b:
+                c.sendall(o(b'\x05' * 50000))
+    yield from tries('behind', screen, lambda b: b'PuTTY' * b.count(b'\x05'), 0, 4, 4, 100000)
 
 
 def capture(P, *a):
@@ -322,7 +384,7 @@ def full_pipe():
     yield 'long-stdin-closed-early', got == repr((0, 'early')), got[:200]
 
 
-CASES = {f.__name__: f for f in (quiet, hold, answerback, title, pipes_maxout, full_pipe)}
+CASES = {f.__name__: f for f in (quiet, hold, typing, answerback, title, flood, behind, pipes_maxout, full_pipe)}
 for case in sys.argv[3:] or CASES:
     try:
         for name, good, why in CASES[case]():
