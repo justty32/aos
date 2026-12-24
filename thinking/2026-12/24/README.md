@@ -28,3 +28,4 @@
 | [hr12-small-holes-1224](hr12-small-holes-1224/README.md) | 關在盒子裡的程式不能再冒名擋住別隻 proc 改名，一個寄件人也塞不滿別人的信箱；只寫沒跑，測試交給 Duet。 |
 | [hr2-box-tools-1224](hr2-box-tools-1224/README.md) | hr2-box-tools-1224：關進盒子的 agent，它的 shell 和 write_file 現在照清單做：清單給的夾讀得到、寫得到；sock 和網路清單點名才給；測試寫好了，還沒跑。 |
 | [hr11-cwd-leak-1224](hr11-cwd-leak-1224/README.md) | 關起來的 proc 不能再靠工作夾碰到起它的 kernel；`hide` 寫錯路徑會被擋；信的寄件人不能帶換行和控制字元；共享記憶體預設不通（都還沒跑過測試）。 |
+| [watch-simple-1224](watch-simple-1224/README.md) | watch-simple-1224：看門狗簡化的三個方案，等他選；推薦乙：「掛了再起」改成 kernel 裡每隻 proc 自己的一個設定，外面只剩一支小腳本問一聲、寄信（只讀程式寫的，沒跑、沒建任何東西）。 |
