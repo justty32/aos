@@ -27,7 +27,6 @@ class PeekMixin:
                 new, n, busy = self.history[n:], len(self.history), self.state == 'busy'
             for h in new:
                 out.write(f'{h.get("role", "?")}: {L.one_line(str(h.get("text", "")), 300)}\n')
-            out.flush()
             if not busy:
                 return 0
             time.sleep(0.2)

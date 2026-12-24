@@ -6,6 +6,7 @@ import shutil
 import stat
 import time
 
+import aos_box
 from aos_file import write_json
 from aos_path import home_unfold
 from aos_time import utc_iso
@@ -24,15 +25,22 @@ RESET = {'usage': {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0},
 OMIT = ('goal', 'mail', 'forked', 'log')
 
 
-def _regular(path, flags):
-    fd = os.open(path, flags | os.O_NONBLOCK)
+def _checked(fd, path, kind=stat.S_ISREG, what='a regular file'):
+    """fd, opened as path in the parent, or OSError (fd closed) when it is not of that kind or, for a shut-in parent, lies outside its
+    box (aos_box.check_fd): the agent in it could else link something from outside into the child."""
     try:
-        if stat.S_ISREG(os.fstat(fd).st_mode):
-            return fd
-        raise OSError(f'{path}: not a regular file')
+        if not kind(os.fstat(fd).st_mode):
+            raise OSError(f'{path}: not {what}')
+        aos_box.check_fd(fd, path)
+        return fd
     except OSError:
         os.close(fd)
         raise
+
+
+def _regular(path, flags):
+    """Opener for every file read here."""
+    return _checked(os.open(path, flags | os.O_NONBLOCK), path)
 
 
 def _object(path, optional=False):
@@ -218,13 +226,40 @@ def prepare(parent, row, final, cwd=None, recap=None, finished=False):
     return child, media, timers, eca_recap, registers, preview
 
 
-def _skip_memory_files(path, names):
-    return [name for name in names if (name.startswith('settings') and name.endswith('.json'))
-            or os.path.islink(os.path.join(path, name))]
-
-
 def _plain(path, flags):
     return _regular(path, flags | os.O_NOFOLLOW)
+
+
+def _copy_memory(source, dest, at=None):
+    """Copy the folder source to dest without settings*.json and links. at: the open folder source is in. Every folder and file is
+    opened in the open folder above it and never through a link: the agent may swap one for a link while this runs."""
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    name = source if at is None else os.path.basename(source)
+    folder = _checked(os.open(name, flags | os.O_DIRECTORY, dir_fd=at), source, stat.S_ISDIR, 'a folder')
+    try:
+        os.makedirs(dest)
+        for name in os.listdir(folder):
+            if name.startswith('settings') and name.endswith('.json'):
+                continue
+            mode = os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode
+            path, to = os.path.join(source, name), os.path.join(dest, name)
+            if stat.S_ISDIR(mode):
+                _copy_memory(path, to, folder)
+            elif not stat.S_ISLNK(mode):
+                with open(_checked(os.open(name, flags, dir_fd=folder), path), 'rb') as f, open(to, 'xb') as g:
+                    shutil.copyfileobj(f, g)
+                    g.flush()      # a later write would move the time set below
+                    _keep_mode_and_time(f.fileno(), g.fileno())
+        _keep_mode_and_time(folder, dest)
+    finally:
+        os.close(folder)
+
+
+def _keep_mode_and_time(fd, dest):
+    """Give dest (a path or an fd) the mode and times of the open fd."""
+    st = os.fstat(fd)
+    os.chmod(dest, stat.S_IMODE(st.st_mode))
+    os.utime(dest, ns=(st.st_atime_ns, st.st_mtime_ns))
 
 
 def _copy_guard(stage, parent):
@@ -264,7 +299,7 @@ def write_child(stage, child, media, timers, parent, eca_recap, registers):
         if os.path.lexists(source):
             if os.path.realpath(source) != os.path.join(os.path.realpath(parent), CLAUDE_MEMORY):
                 raise OSError(f'{source}: Claude memory folder is reached through a link')
-            shutil.copytree(source, os.path.join(stage, CLAUDE_MEMORY), ignore=_skip_memory_files)
+            _copy_memory(source, os.path.join(stage, CLAUDE_MEMORY))
         _copy_guard(stage, parent)
     for level, doc in registers.items():
         write_meta(meta_path(stage, level), doc)

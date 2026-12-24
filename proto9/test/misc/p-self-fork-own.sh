@@ -39,6 +39,17 @@ t cwd-below-instance-with-flag 0 kid2 '' own_fork homebody kid2 --cwd "$D" --app
 t cwd-flag-child-ready 0 '' '' ready "$P/homebody/kernel/procs/kid2"
 t cwd-flag-used 0 "$D" '' cwd_of "$P/homebody/kernel/procs/kid2"
 
+# The log: "." has no --like to carry it over, so the child gets the parent's log name when the parent has one.
+logs_of() { find "$1" -maxdepth 1 \( -name log -o -name 'log.*' \) -printf '%f\n'; }
+start_agent logged --cwd "$D" --log log.txt
+setup logged-kernel aos req "$P/logged" ext add kernel
+t logged-parent-has-log 0 log.txt '' logs_of "$P/logged"
+t logged-fork 0 logkid '' own_fork logged logkid --apply --start
+t logged-child-ready 0 '' '' ready "$P/logged/kernel/procs/logkid"
+t logged-child-has-the-log 0 log.txt '' logs_of "$P/logged/kernel/procs/logkid"
+t unlogged-parent-has-no-log 0 '' '' logs_of "$P/homebody"
+t unlogged-child-has-no-log 0 '' '' logs_of "$P/homebody/kernel/procs/kid"
+
 # (g): an eca forks itself in its own turn
 mkdir -p "$W/stub"
 cat >"$W/stub/claude" <<'PY' || bad_setup write-eca-stub

@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 sys.path.insert(0, HERE)      # agentfork.py lives beside this file
 import aos_path  # noqa: E402,F401
 import aos_box
+import aos_logfind
 import aos_req
 import agentfork
 import procview
@@ -112,7 +113,10 @@ def main(argv):
         words = ['kernel', 'exec', '--stopped', *([] if own else ['--like', a.parent]), '--staging', '--name', name]
         if cwd is not None:
             words += ['--cwd', cwd]
-        if own:
+        if own:      # no --like to carry the parent's --log over: give the name of the log it has (none: the child has none)
+            log = aos_logfind.find_log(endpoint)
+            if log is not None:
+                words += ['--log', os.path.basename(log)]
             words.append(row['target'])
         created = request(a.kernel, *words)
         if created != name:
