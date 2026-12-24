@@ -30,7 +30,7 @@ The registry list keeps each proc's process `pid`, start time, and boot id from 
 
 The kernel can take back an old process when its pid, start time, and boot id match the registry and its env has `AOS_PROC_SELF` set to this endpoint. It opens a pidfd first, then checks the process identity. It watches and signals the process through that pidfd and signals its process group with `killpg` while it lives. A process known only by `P/.sock` is not taken back.
 
-To find what is still alive under an instance, the kernel uses the same process scan as `aos-shutdown`. It looks for live processes whose environment at start names the instance or a path below it in `AOS_PROC_SELF` or `AOS_KERNEL`.
+To find what is still alive under an instance, the kernel uses the same process scan as `aos-shutdown`. It looks for live processes whose environment at start names the instance or a path below it in `AOS_PROC_SELF` or `AOS_KERNEL`. A program shut in (aos-spec/proc/ns) can write any environment for what it starts, so a process in another mount namespace is judged by its box: the kernel puts a mount at `P/ns` in the box of `P`, and nothing inside can change the box's own mount table. In namespaces a program made for itself, the box above them is asked. What the environment says counts only if it names the box's instance or a path above or below it; a process whose environment names nothing counts for the box's instance. One in the box of nobody known does not count. A process in no box is taken at its word.
 
 ## One kernel per endpoint
 

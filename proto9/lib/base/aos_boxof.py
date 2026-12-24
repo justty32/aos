@@ -19,17 +19,19 @@ def _id(st):
 
 
 def _ns_mounts(n):
-    """The instances P for which the process n ('self', a pid) sees a mount at P/ns; as a set of real paths."""
-    out = set()
+    """The instances P for which the process n ('self', a pid) sees a mount at P/ns, as a set of real paths; None when its table
+    does not start at the top: its root was moved (chroot into another namespace: "/" as its root, and an empty table)."""
+    out, top = set(), False
     with open(f'/proc/{n}/mountinfo', 'rb') as fh:
         for row in fh:
             f = row.split(b' ')
+            top = top or len(f) > 4 and f[4] == b'/'
             if len(f) < 5 or not f[4].endswith(b'/ns'):
                 continue
             at = os.fsdecode(re.sub(rb'\\([0-7]{3})', lambda m: bytes([int(m.group(1), 8)]), f[4]))
             if aos_box.INSTANCE.fullmatch(at[:-3]):
                 out.add(os.path.realpath(at[:-3]))
-    return out
+    return out if top else None
 
 
 class Boxes:
@@ -41,7 +43,7 @@ class Boxes:
         self.homes = {}
         try:
             self.mnt, self.user = _id(os.stat('/proc/self/ns/mnt')), _id(os.stat('/proc/self/ns/user'))
-            self.own = _ns_mounts('self')      # a box in a box sees the outer one's mounts too
+            self.own = _ns_mounts('self') or set()      # a box in a box sees the outer one's mounts too
         except OSError:
             self.mnt = None
 
@@ -57,7 +59,9 @@ class Boxes:
         if first:
             try:
                 if os.readlink(f'/proc/{pid}/root') == '/':
-                    self.homes[key] = self.homes.get(key, set()) | (_ns_mounts(pid) - self.own)
+                    seen = _ns_mounts(pid)
+                    if seen is not None:
+                        self.homes[key] = self.homes.get(key, set()) | (seen - self.own)
             except OSError:      # it ended meanwhile, or is not to be looked at: no witness
                 pass
         return key
@@ -88,11 +92,11 @@ def boxed_in(pid):
     key = b.look(pid)
     if key is None:
         return ''
-    if key not in b.homes:
+    if not b.homes.get(key):
         for n in os.listdir('/proc'):
             if n.isdigit():
                 b.look(n)
-                if key in b.homes:
+                if b.homes.get(key):
                     break
     if key not in b.homes:
         return '?'

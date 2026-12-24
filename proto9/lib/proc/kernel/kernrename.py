@@ -42,7 +42,7 @@ def rename(k, argv, out):
                                    'kernel does not change those for it)')
             if os.path.islink(old) or not os.path.isdir(old):
                 return k.fail(out, f'kernel rename: its root {old} is not a folder (a link, or missing); nothing was changed')
-            alive = kernold.alive_under(old, e.get('pid'), 'AOS_PROC_SELF')
+            alive = kernold.alive_under(old, e.get('pid'), 'AOS_PROC_SELF', e.get('pid_start'))
             if alive:
                 return k.fail(out, f'kernel rename: something under {old} is still alive ({alive}): not renamed while it '
                                    'runs on the old root (it did not end cleanly, or a kernel there was cut off and what it '

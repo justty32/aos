@@ -26,7 +26,7 @@ Afterward, `X/kernel/procs/<new name>` is its instance, and the old path is gone
 What stays the same:
 
 - The instance's contents: its log, what each domain stored, and the procs under it with their own proc ids.
-- State: `stopped` stays `stopped`; `sleeping` stays `sleeping`, and is woken when the kernel starts again per "When the kernel stops and starts again" in main.
+- State: `stopped` stays `stopped`; `sleeping` stays `sleeping`, and what happens to it when the kernel starts again follows "When the kernel stops and starts again" in main.
 - The kernel does not change the values of `--cwd` and `--env`. If they point inside the old instance, that is the caller's responsibility.
 - `--log` records the name the caller gave, resolved against the current endpoint at each start (see "exec --log" in the branch [log.md](log.md)), so after renaming it still writes to that file inside the new instance.
 
@@ -34,7 +34,7 @@ In each of these cases, return a non-zero exit code, explain in English on stdou
 
 - A `running` proc: explain that it must be stopped first (`kill` or `sleep`). Its `AOS_PROC_SELF`, open `.sock`, and the `AOS_KERNEL` of the procs under it all use the old path, and the kernel does not change them for it.
 - One proc does one thing at a time: while an `exec`, `start`, `wake`, `kill`, or `sleep` call on it has not finished replying, `rename` treats it as `running`.
-- Something under the old instance is still alive: it did not clean up fully itself (the old process still alive, in the details of "When the kernel stops and starts again" in main), or, as a kernel, procs it started are still alive ("The kernel dies before cleaning up" in main, for example after it was killed by `kill -9`). How to check is up to the implementation.
+- Something under the old instance is still alive: it did not clean up fully itself (the old process still alive, in the details of "When the kernel stops and starts again" in main), or, as a kernel, procs it started are still alive ("The kernel dies before cleaning up" in main, for example after it was killed by `kill -9`). How to check is up to the implementation; a program shut in (aos-spec/proc/ns) that only says in its env that it belongs to the old instance does not count.
 - `<new name>` does not fit the rules (the same rules as "exec --name" in the branch [exec.md](exec.md)).
 - A proc with the same name already exists, or `X/kernel/procs/<new name>` already exists; this includes a new name identical to the old one.
 - There is no proc `<proc id>`.

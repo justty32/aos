@@ -14,6 +14,9 @@ import stat
 import subprocess
 import threading
 import time
+
+import aos_box
+import aos_boxof
 from aos_sock import unix_addr
 
 
@@ -144,8 +147,8 @@ def alive_under(proc, pid, env_name, start=None):
     """-> None when nothing is alive on the root proc or under it; else a short English description of
     one that is: still_there (the pid kept in the registry, proc/.sock maybe listened on), or any process of ours
     procs_under finds -- a proc that did not end cleanly, one a kernel at proc started (still alive after that kernel
-    was cut off), their tools, an eca's CLI in a screen left behind. Only /proc entries we may read are looked at;
-    zombies do not count."""
+    was cut off), their tools, an eca's CLI in a screen left behind; a program shut in elsewhere that only says it is
+    there is not. Only /proc entries we may read are looked at; zombies do not count."""
     old = still_there(proc, pid, env_name, start)
     if old:
         return old
@@ -158,12 +161,17 @@ def procs_under(proc, skip=(), first=False, lower=True):
     or below it: their env, as they were started, has AOS_PROC_SELF or AOS_KERNEL there, or AOS_AGENT_SELF there with
     AOS_KERNEL (any) or AOS_TIMER beside it. AOS_AGENT_SELF alone is a person's shell (see ROOT_ENVS), not counted;
     nor is a clipboard helper (NOT_OURS).
+    A process shut in may write any env for what it starts: for one in a box (aos_boxof) the box says whose it is. What its env
+    says counts only where it agrees (at, below or above the instance of that box); without it the box alone counts, said
+    as "the box of <instance>"; in a box nobody can be named for, nothing counts. One in no box is taken at its word: it
+    could signal and write everything here anyway. So a tree somebody in a box started on a root of its own, outside its
+    instance, is seen from inside that box, not from outside it.
     alive_under's look; aos-boot and aos-shutdown list them, skipping themselves and the processes above them. first:
-    stop at the first one found. lower False: without those on the roots under proc/kernel/procs/: when proc is a kernel
-    they are its procs, and it takes them back itself when it starts again."""
+    stop at the first one found (those in no box before those in one). lower False: without those on the roots under
+    proc/kernel/procs/: when proc is a kernel they are its procs, and it takes them back itself when it starts again."""
     at, below = proc.encode(), proc.encode() + b'/'
     lower_env = b'AOS_PROC_SELF=' + below + b'kernel/procs/'
-    found = []
+    found, boxed, boxes = [], [], aos_boxof.Boxes()
     try:
         names = os.listdir('/proc')
     except OSError:
@@ -182,27 +190,64 @@ def procs_under(proc, skip=(), first=False, lower=True):
                 env = fh.read().split(b'\0')
         except (OSError, ValueError, IndexError):
             continue
+        box = boxes.look(n)
+        if box is not None:      # looked at below: another process may be the one that tells whose box it is
+            boxed.append((int(n), env, box))
+            continue
         if not lower and any(kv.startswith(lower_env) for kv in env):
             continue
-        hit, agent, marked = None, None, False
-        for kv in env:
-            k, eq, v = kv.partition(b'=')
-            if not eq:
-                continue
-            if k in (TIMER_ENV, b'AOS_KERNEL'):
-                marked = True
-            if (k in ROOT_ENVS or k == AGENT_ENV) and (v == at or v.startswith(below)):
-                if k == AGENT_ENV:
-                    agent = agent or kv
-                else:
-                    hit = hit or kv
-        kv = (agent if marked else None) or hit      # the agent it is for says more than the kernel over it
+        kv = _names(env, at, below)
         if kv:
-            k, _, v = kv.partition(b'=')
-            found.append((int(n), f'{k.decode()}={v.decode("utf-8", "replace")}'))
+            found.append((int(n), kv))
+        if first and found:
+            return found
+    real = os.path.realpath(proc)
+    for n, env, box in boxed:
+        homes = boxes.homes.get(box)
+        if homes is None:
+            continue
+        env = [kv for kv in env if _agrees(kv, at, below, homes)] if homes else env      # no homes: not a kernel's box
+        if not lower and (any(kv.startswith(lower_env) for kv in env) or
+                          homes and all(h.startswith(real + '/kernel/procs/') for h in homes)):
+            continue
+        kv = _names(env, at, below)
+        if not kv and len(homes) == 1 and aos_box.under(min(homes), real):
+            kv = f'the box of {min(homes)}'
+        if kv:
+            found.append((n, kv))
         if first and found:
             break
-    return found
+    return sorted(found)
+
+
+def _names(env, at, below):
+    """The "NAME=value" of env that puts a process at the root at or below it (procs_under), or None."""
+    hit, agent, marked = None, None, False
+    for kv in env:
+        k, eq, v = kv.partition(b'=')
+        if not eq:
+            continue
+        if k in (TIMER_ENV, b'AOS_KERNEL'):
+            marked = True
+        if (k in ROOT_ENVS or k == AGENT_ENV) and (v == at or v.startswith(below)):
+            if k == AGENT_ENV:
+                agent = agent or kv
+            else:
+                hit = hit or kv
+    kv = (agent if marked else None) or hit      # the agent it is for says more than the kernel over it
+    return kv.decode('utf-8', 'replace') if kv else None
+
+
+def _agrees(kv, at, below, homes):
+    """May the env entry kv of a process in the box of homes be believed? Only a root at at or below it is asked about: it
+    must lie at, below or above the instance of the box, and be written straight (a ".." part leads elsewhere)."""
+    k, _, v = kv.partition(b'=')
+    if not (k in ROOT_ENVS or k == AGENT_ENV) or not (v == at or v.startswith(below)):
+        return True
+    if b'..' in v.split(b'/'):
+        return False
+    r = os.path.realpath(os.fsdecode(v))
+    return any(aos_box.under(r, h) or aos_box.under(h, r) for h in homes)
 
 
 def ancestors(pid=None):

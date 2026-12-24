@@ -13,6 +13,7 @@
 | `aos_data` | 讀原始碼夾與 tooldef |
 | `aos_mt` | metatable 的找法 |
 | `aos_box` | 關進 namespace 的實例：哪些路徑在裡面、外面可以跑什麼、連哪個 socket；只限 mem、cpu 的清單不算關（`limits_only`、`record_shuts`） |
+| `aos_boxof` | 一個行程在哪隻 proc 的盒子裡：看它的 mount namespace 與 user namespace，不看它自己寫的環境變數（`Boxes`、`boxed_in`） |
 | `aos_cgcap` | 這個行程頭上有沒有 mem、cpu 上限的 cgroup（`capped`）：有的話，它起的東西不另開 scope；不 import aos 的東西 |
 | `aos_log` | proc 的 log：一行的格式、修剪、開檔 |
 | `aos_logfind` | 找 X 的 log、加一行、看尾巴 |

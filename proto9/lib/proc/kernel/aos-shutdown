@@ -10,7 +10,8 @@
   puts it under <root>, the start of its command line), then all the pids (kill it yourself, then run this again).
   Under <root>: its env has AOS_PROC_SELF or AOS_KERNEL at <root> or below, or AOS_AGENT_SELF there with AOS_KERNEL or
   AOS_TIMER beside it. A shell of yours that only exports AOS_AGENT_SELF (for me) is not counted, nor is a
-  clipboard helper a CLI started when you copied text from its screen (wl-copy, xclip, xsel).
+  clipboard helper a CLI started when you copied text from its screen (wl-copy, xclip, xsel). A program shut in counts
+  for the proc whose box it is in, whatever its env says ("the box of <root>" when its env does not say it).
   A webchat under <root> that is sending or being answered (its webchat/status says busy) is stopped too, after a
   "warning:" line on stderr naming it.
   <root>  a kernel root (a folder with kernel/ in it) that aos-boot started. Not given: $HOME/aos/run/root
