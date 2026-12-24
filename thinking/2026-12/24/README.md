@@ -25,3 +25,4 @@
 | [hr9-mail-lang-1224](hr9-mail-lang-1224/README.md) | hr9-mail-lang-1224：已經結束的幫手寄的信，執事也會請翻譯員翻了；標準檔要一個不認得的語言會被擋下並說認得哪些，語言可以自己加；測試寫好了，還沒跑。 |
 | [hr10-llm-peer-1224](hr10-llm-peer-1224/README.md) | hr10-llm-peer-1224：港口可以不讓對面知道某些 agent（也不替它們送信），llm kernel 可以不重起就重讀模型名單；第 10 列其他幾條今天沒人撞到，照任務書只記不做；測試寫好、還沒跑。 |
 | [hr4-proc-set-1224](hr4-proc-set-1224/README.md) | hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel set`），歷史照舊；proc 可以帶參數、選開機時起不起、停的時候等多久，拿下清單時夾子可以留著；測試寫好、還沒跑。 |
+| [hr12-small-holes-1224](hr12-small-holes-1224/README.md) | 關在盒子裡的程式不能再冒名擋住別隻 proc 改名，一個寄件人也塞不滿別人的信箱；只寫沒跑，測試交給 Duet。 |
