@@ -1,8 +1,8 @@
 """aos_blueprint_destroy: takes the procs and source folders a blueprint lists away again, and only those, only when they are the blueprint's and hold nothing else.
 
 Per proc (last listed first, a holder's children before it): the one that is not there is 'not there'; one that is not
-the blueprint's (kernel add, other target, cwd, env names, a log or ns) or is held by something the blueprint does not
-list is kept and reported ('differs'); the rest is removed with 'kernel rm --kill'. Source folders are removed only
+the blueprint's (kernel add, other target, cwd, env names, log, ns lists) or is held by something the blueprint does not
+list is kept and reported ('differs'); the rest is removed with 'kernel rm --kill' (force: a holder goes with all under it). Source folders are removed only
 when no proc was kept and they are what the blueprint writes. Never touches <root> itself, sends no goal or mail.
 Failures: check_destroy() returns why; destroy() raises aos_blueprint_run.Stop when a request fails (what was done stays).
 """
@@ -11,7 +11,8 @@ import shutil
 
 import aos_blueprint_src as bsrc
 from aos_blueprint import root_of
-from aos_blueprint_run import Stop, _differs, aos, kernel_ls, line, srcs_of
+from aos_blueprint_diff import _differs
+from aos_blueprint_run import Stop, aos, kernel_ls, line, srcs_of
 
 
 def check_destroy(bp, root, home, src_dir):
@@ -35,10 +36,11 @@ def check_destroy(bp, root, home, src_dir):
     return out
 
 
-def destroy(bp, root, home, src_dir, say):
-    """Remove what the blueprint lists, then its source folders. say(line) prints one line.
+def destroy(bp, root, home, src_dir, say, force=False):
+    """Remove what the blueprint lists, then its source folders. say(line) prints one line. force: a proc that is the
+    blueprint's is removed also when its kernel still holds something, which goes with it.
     -> the number of things kept (0: everything listed is gone). Raises Stop; OSError or SrcError from a source folder."""
-    kept = _level(bp.procs, (), root, home, src_dir, say)
+    kept = _level(bp.procs, (), root, home, src_dir, say, force)
     srcs = srcs_of(bp)
     if kept and srcs:
         say(f'differs {src_dir}: not looked at, a proc was kept')
@@ -60,8 +62,8 @@ def destroy(bp, root, home, src_dir, say):
     return kept
 
 
-def _level(procs, proc_ids, root, home, src_dir, say):
-    """The procs of one kernel, last first. -> how many were kept."""
+def _level(procs, proc_ids, root, home, src_dir, say, force):
+    """The procs of one kernel, last first. -> how many were kept (what was kept under a holder that then goes is not)."""
     k = root_of(root, proc_ids)
     listed, why = kernel_ls(home, k)
     if why:
@@ -77,39 +79,29 @@ def _level(procs, proc_ids, root, home, src_dir, say):
             else:
                 say(f'not there {line(rm)}')
             continue
-        diffs = _not_ours(entry, p, home, src_dir)
+        diffs, _ = _differs(entry, p, home, src_dir, k, x)
         if diffs:
             for d in diffs:
                 say(f'differs {x}: {d}')
             kept += 1
             continue
         running = entry['status'] not in ('stopped', 'sleeping')
-        if running and p.procs:
-            kept += _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say)
+        below = _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, force) if running and p.procs else 0
         held = _holds(x)
         if _caller_under(x):
             say(f'differs {x}: the caller runs under it')
-        elif held and running:
+        elif held and not force and running:
             say(f"differs {x}: holds {', '.join(held)}")
-        elif held:
+        elif held and not force:
             say(f'differs {x}: stopped with procs under it')
         else:
             rc, out = aos(home, rm)
             if rc != 0:
                 raise Stop(f'stopped at {x}: {line(rm)} failed (exit {rc}): {out}')
-            say(f'done {line(rm)}')
+            say(f'done {line(rm)}' + (f" (with: {', '.join(held)})" if held else ''))
             continue
-        kept += 1
+        kept += below + 1
     return kept
-
-
-def _not_ours(entry, p, home, src_dir):
-    """-> what makes the listed proc not the one the blueprint starts (kernel add, target, cwd, env names, a log or ns); empty when it is."""
-    diffs, _ = _differs(entry, p, home, src_dir)
-    for key in ('log', 'ns'):
-        if entry.get(key):
-            diffs.append(f'it was started with --{key} {entry[key]}; the blueprint starts none')
-    return diffs
 
 
 def _holds(x):

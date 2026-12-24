@@ -12,6 +12,7 @@ import time
 
 import aos_blueprint_src as bsrc
 from aos_blueprint import ROOT_LEVEL, Ref, Src, expand, refs_of, root_of, walk
+from aos_blueprint_diff import _differs, ns_files, target_of
 
 CALL_TIMEOUT = 60      # s: one 'aos req' call; 'kernel exec' answers once the proc has started
 READY_WAIT = 30        # s: how long build waits for a proc just started to answer its first request
@@ -66,11 +67,6 @@ def read_ext(x, level):
     return ext if isinstance(ext, list) else None
 
 
-def target_of(p, home, src_dir):
-    """-> the absolute target 'kernel exec' is given for proc p."""
-    return bsrc.dest_of(p.target, src_dir) if isinstance(p.target, Src) else expand(p.target, home)
-
-
 def env_words(p, root, show):
     """-> the '--env NAME=VALUE' words of p; with show, values that may be secrets are '...'."""
     out = []
@@ -87,6 +83,10 @@ def exec_words(k, proc_id, p, root, home, src_dir, show):
     words = ['req', k, 'kernel', 'exec', '--name', proc_id]
     if p.cwd:
         words += ['--cwd', p.cwd]
+    if p.log is not None:
+        words += ['--log', p.log]
+    for one in ns_files(p, home):
+        words += ['--ns', one]
     return words + env_words(p, root, show) + [target_of(p, home, src_dir)]
 
 
@@ -166,6 +166,7 @@ def check(bp, root, home, src_dir):
                 [f'{where}: target {p.target}: {b}' for b in broken_links(t)]
         if p.cwd and not os.path.isdir(p.cwd):
             out.append(f'{where}: cwd {p.cwd} is not a folder')
+        out += [f'{where}: ns {f} is not a file' for f in p.ns if not os.path.isfile(expand(f, home))]
         for k in p.env:
             v = os.environ.get(k)
             if v is None:
@@ -237,9 +238,10 @@ def _check_src_dir(src_dir, home):
     return []
 
 
-def build(bp, root, home, src_dir, say):
+def build(bp, root, home, src_dir, say, stopped='stop'):
     """Make the missing source folders, then start the missing procs level by level. say(line) prints one line.
-    -> list of roots started now. Raises Stop (what was done stays), OSError or SrcError from making a folder."""
+    stopped: what to do at a proc there but stopped or sleeping: 'stop' the build, 'start' it, or 'skip' it.
+    -> list of roots started now with kernel exec. Raises Stop (what was done stays), OSError or SrcError from making a folder."""
     for s in srcs_of(bp):
         status, diff = bsrc.make(s, home, src_dir)
         word = {bsrc.MADE: 'done', bsrc.SAME: 'there', bsrc.DIFFERS: 'differs'}[status]
@@ -247,12 +249,13 @@ def build(bp, root, home, src_dir, say):
         for d in diff:
             say(f'  {d}')
     started = []
-    _level(bp.procs, (), root, home, src_dir, say, started, [])
+    _level(bp.procs, (), root, home, src_dir, say, started, [], stopped)
     return started
 
 
-def _level(procs, proc_ids, root, home, src_dir, say, started, left):
-    """left: the proc ids of procs already there that are not the blueprint's; nothing under them is built."""
+def _level(procs, proc_ids, root, home, src_dir, say, started, left, stopped):
+    """left: the proc ids of procs already there that are not the blueprint's, or stopped and skipped or not started; nothing
+    under them is built. stopped: see build()."""
     k = root_of(root, proc_ids)
     listed, why = kernel_ls(home, k)
     if why:
@@ -272,14 +275,32 @@ def _level(procs, proc_ids, root, home, src_dir, say, started, left):
                 raise Stop(f'stopped at {x}: kernel exec failed (exit {rc}): {out}')
             say(f'done {shown}')
             started.append(x)
-        elif entry['status'] in ('stopped', 'sleeping'):
+        elif entry['status'] in ('stopped', 'sleeping') and stopped == 'stop':
             raise Stop(f"stopped at {x}: it is {entry['status']}; nothing was sent to it or below it. "
-                       f'If it should run, start it: aos req {k} kernel start {proc_id}')
+                       f'If it should run, start it: aos req {k} kernel start {proc_id} '
+                       '(or run build with --start, which starts it, or --skip-stopped, which leaves it and builds the rest)')
+        elif entry['status'] in ('stopped', 'sleeping') and stopped == 'skip':
+            under = f'; the {len(list(walk(p.procs)))} proc(s) the blueprint puts under it are not built' if p.procs else ''
+            say(f"skipped {x}: it is {entry['status']}; nothing sent to it{under}")
+            left.append(proc_ids + (proc_id,))
+            continue
         else:
-            say(f'there {shown}')
-            diffs, other = _differs(entry, p, home, src_dir)
+            diffs, other = _differs(entry, p, home, src_dir, k, x)
+            down = entry['status'] in ('stopped', 'sleeping')
+            if down and not diffs:
+                _start(k, proc_id, x, home, say, shown)
+            else:
+                say(f'there {shown}')
+                if down:      # only a proc without any difference is started (the rule destroy removes by)
+                    say(f"differs {x}: it is {entry['status']}; not started")
             for d in diffs:
                 say(f'differs {x}: {d}')
+            if down and diffs and not other:
+                if p.procs:
+                    say(f'differs {x}: it does not run; the {len(list(walk(p.procs)))} proc(s) the blueprint puts under it '
+                        'are not built')
+                left.append(proc_ids + (proc_id,))
+                continue
         if other:       # someone else's (a kernel add points into another tree): no ext call, nothing started under it
             if p.ext_add or p.ext_rm:
                 say(f'differs {x}: it is not the proc the blueprint describes; its ext calls are not sent')
@@ -288,12 +309,30 @@ def _level(procs, proc_ids, root, home, src_dir, say, started, left):
                     'the blueprint puts under it are not built')
             left.append(proc_ids + (proc_id,))
             continue
-        if new:
-            _calls(p, x, root, home, say)
+        if new or entry['status'] in ('stopped', 'sleeping'):      # started now: wait for it before the calls and its children
+            _calls(p, x, root, home, say, new)
         else:
             _ext(p, x, False, home, say)
         if p.procs:
-            _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started, left)
+            _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started, left, stopped)
+
+
+def _start(k, proc_id, x, home, say, shown):
+    """'kernel start' of a stopped or sleeping proc (build --start). A kernel still waking its children may start it first:
+    one that runs by now, before the call or after it failed, is printed as 'there'."""
+    def runs():
+        listed, _ = kernel_ls(home, k)
+        return (listed or {}).get(proc_id, {}).get('status') == 'running'
+
+    words = ['req', k, 'kernel', 'start', proc_id]
+    if not runs():
+        rc, out = aos(home, words)
+        if rc == 0:
+            say(f'done {line(words)}')
+            return
+        if not runs():
+            raise Stop(f'stopped at {x}: {line(words)} failed (exit {rc}): {out}')
+    say(f'there {shown}')
 
 
 def _refs_built(p, x, left):
@@ -302,21 +341,22 @@ def _refs_built(p, x, left):
     for what, v in refs_of(p):
         itself = what.startswith('mail')
         if any(v.proc_ids[:len(ids)] == ids and (itself or len(v.proc_ids) > len(ids)) for ids in left):
-            raise Stop(f"stopped at {x}: {what} = ref({'/'.join(v.proc_ids)!r}) is a proc that is not the blueprint's, or "
-                       f"under one, so it was not built; {x} was not started")
+            raise Stop(f"stopped at {x}: {what} = ref({'/'.join(v.proc_ids)!r}) is a proc that is not the blueprint's or is "
+                       f"stopped, or one under such a proc, so it was not built or does not run; {x} was not started")
 
 
-def _calls(p, x, root, home, say):
-    """Wait for 'agent status' or 'ext ls' as needed, send ext calls, goal and letters, then wait for 'kernel ls -j'
-    if the proc has children. A failure raises Stop; the goal and letters not sent are in it, one 'not sent: <line>'
-    each."""
-    calls, sent = sends(p, x, root), 0
+def _calls(p, x, root, home, say, new):
+    """A proc just started: wait for 'agent status' or 'ext ls' as needed, send ext calls, goal and letters, then wait
+    for 'kernel ls -j' if the proc has children. new False: it was there and only 'kernel start' was sent: ext calls
+    as for one that was there, no goal, no letters. A failure raises Stop; the goal and letters not sent are in it, one
+    'not sent: <line>' each."""
+    calls, sent = sends(p, x, root) if new else [], 0
     try:
         if os.path.isdir(os.path.join(folder_of(p, home), 'agent')) and (calls or p.ext_add or p.ext_rm or p.procs):
             _wait_ready(x, home, ['req', x, 'agent', 'status'], 'agent status')
         elif p.ext_add or p.ext_rm or p.procs:
             _wait_ready(x, home, ['req', x, 'ext', 'ls'], 'ext ls')
-        _ext(p, x, True, home, say)
+        _ext(p, x, new, home, say)
         for words, stdin in calls:
             rc, out = aos(home, words, stdin)
             if rc != 0:
@@ -339,30 +379,6 @@ def _wait_ready(x, home, words, what):
         if time.monotonic() >= end:
             raise Stop(f'stopped at {x}: {what} did not answer in {READY_WAIT} s (last: exit {rc}: {out})')
         time.sleep(READY_STEP)
-
-
-def _differs(entry, p, home, src_dir):
-    """-> (what the proc already there differs in, other): other is True when it is not the proc the blueprint
-    describes (added with kernel add, or started from another target): no ext call is sent to it and nothing
-    the blueprint puts under it is built."""
-    out = []
-    if entry.get('kind') == 'add':
-        return ['it was added with kernel add; the blueprint starts it with kernel exec'], True
-    want = target_of(p, home, src_dir)
-    other = os.path.normpath(entry.get('target') or '') != os.path.normpath(want)
-    if other:
-        out.append(f"target is {entry.get('target')}, the blueprint says {want}")
-    if _norm(entry.get('cwd')) != _norm(p.cwd):
-        out.append(f"cwd is {entry.get('cwd')}, the blueprint says {p.cwd}")
-    names = sorted(list(p.env) + list(p.env_set))
-    if sorted(entry.get('env', [])) != names:
-        out.append(f"env names are {sorted(entry.get('env', []))}, the blueprint says {names}")
-    return out, other
-
-
-def _norm(path):
-    """A cwd as compared: '/a/b/' is '/a/b'; none stays None."""
-    return os.path.normpath(path) if path else None
 
 
 def _ext(p, x, new, home, say):

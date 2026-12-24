@@ -1,26 +1,37 @@
 #!/usr/bin/env python3
 # aos-blueprint: shows, builds, or reads back a tree of procs written as a blueprint (a Python file; the shipped ones are in proto9/blueprints/example); not installed.
 """usage: aos-blueprint show    <blueprint.py> <root> [--src <folder>] [--var name=value]...
-       aos-blueprint build   <blueprint.py> <root> [--src <folder>] [--var name=value]...
-       aos-blueprint destroy <blueprint.py> <root> [--src <folder>] [--var name=value]...
+       aos-blueprint build   <blueprint.py> <root> [--src <folder>] [--var name=value]... [--start | --skip-stopped]
+       aos-blueprint destroy <blueprint.py> <root> [--src <folder>] [--var name=value]... [--force]
        aos-blueprint read    <root>
   show   print the source folders it would write and the aos calls it would send, in order; looks at nothing
-  build  check everything first (root kernel answers, targets, cwds, env names, --src, goal and letters): any problem, no call at all;
-         then write the missing source folders and start the missing procs, level by level. A proc already
-         running is skipped (only an ext_add it never had is sent); a stopped or sleeping one stops the build;
+  build  check everything first (root kernel answers, targets, cwds, ns list files, env names, --src, goal and letters): any problem, no
+         call at all; then write the missing source folders and start the missing procs, level by level. A proc already
+         running is skipped (only an ext_add it never had is sent); a stopped or sleeping one stops the build (see --start,
+         --skip-stopped);
          one there under the same id that is not the blueprint's (added with kernel add, or another target) is
          reported: no ext call is sent to it and nothing under it is built. A proc started now gets, once its agent
          answers, its ext calls, then its goal and its letters (proc(goal=, mail=)); one that was there gets neither.
          nothing there is changed or removed, so build can run again. Each line is show's line after: done | there (nothing needed) | differs (reported)
-  destroy  take away what the blueprint lists, last first, only a proc that is the blueprint's (same id, kernel exec, target, cwd, env names)
-         and holds nothing else (its kernel/procs is empty), then each src() folder if it is what the blueprint writes and no proc was kept;
+  destroy  take away what the blueprint lists, last first, only a proc that is the blueprint's (same id, kernel exec, target, cwd, env names,
+         log, ns lists) and holds nothing else (its kernel/procs is empty; see --force), then each src() folder if it is what the
+         blueprint writes and no proc was kept;
          anything else is kept and reported (differs); sends no goal or mail, never touches <root>. Each line: done | not there | differs
   read   print a blueprint of the running tree under <root> (stdout)
   <root>      the root of a running top kernel (aos-boot <root>)
   --src       where the blueprint's own source folders (src()) are written: <folder>/<name>; the folder must be there; no default; once
   --var       name=value (split at the first =; the value is the next word, even one starting with -): what var('name') gives
               in the blueprint file; repeatable, each name once; a var read and not given, or given and not read, is a problem
-  options     are read left to right; any other word starting with - is a mistake; read takes neither --src nor --var
+  --start     build only: a stopped or sleeping proc that differs in nothing from the blueprint (what destroy compares: target,
+              cwd, env names, log, ns lists) is started (kernel start) and the build goes on; it gets no goal and no letters.
+              One with any difference (or added with kernel add) is not started: its differs lines, nothing under it is built
+  --skip-stopped  build only: leave a stopped or sleeping proc alone (a 'skipped' line), build nothing under it, go on; exit 0
+              when nothing else went wrong. Not with --start
+  --force     destroy only: a proc that is the blueprint's goes also when its kernel holds procs the blueprint does not list, or it
+              is stopped with procs under it: everything under it goes with it, unlisted folders and procs that differ too
+              (the line ends with what else went). A proc that is not the blueprint's, one the caller runs under and an
+              unlisted folder stay only where no holder above them is removed; an edited src() folder stays
+  options     are read left to right; any other word starting with - is a mistake; read takes no option
   env         AOS_HOME (required): every call is $AOS_HOME/bin/aos; the env names a blueprint lists come from here
   exit        0 done | 1 build or destroy stopped part way or kept something, or read could not read a level | 2 bad use, bad blueprint, check failed"""
 import os
@@ -36,6 +47,7 @@ import aos_blueprint_src  # noqa: E402
 
 PROG = 'aos-blueprint'
 OK, STOPPED, BAD = 0, 1, 2
+FLAGS = {'--start': 'build', '--skip-stopped': 'build', '--force': 'destroy'}     # flag -> the action that takes it
 
 
 def err(s):
@@ -47,11 +59,12 @@ def say(s):
 
 
 def parse(argv):
-    """-> (action, blueprint path or None, root, --src or None, {var name: value}) or raises ValueError(why).
-    Options are read left to right; the word after --src or --var is always its value."""
+    """-> (action, blueprint path or None, root, --src or None, {var name: value}, set of flags) or raises ValueError(why).
+    Options are read left to right; the word after --src or --var is always its value; a flag takes none."""
     if not argv or argv[0] not in ('show', 'build', 'destroy', 'read'):
         raise ValueError('the first word is show, build, destroy or read')
     action, rest, src_dir, values, words, i = argv[0], argv[1:], None, {}, [], 0
+    flags = set()
     while i < len(rest):
         w = rest[i]
         if w in ('--src', '--var'):
@@ -71,19 +84,28 @@ def parse(argv):
             if name in values:
                 raise ValueError(f'--var {name} is given twice')
             values[name] = value
+        elif w in FLAGS:
+            if action != FLAGS[w]:
+                raise ValueError(f'{w} is for {FLAGS[w]}, not {action}')
+            if w in flags:
+                raise ValueError(f'{w} is given twice')
+            flags.add(w)
+            i += 1
         elif w.startswith('-'):
             raise ValueError(f'{w}: not an option of aos-blueprint')
         else:
             words.append(w)
             i += 1
+    if {'--start', '--skip-stopped'} <= flags:
+        raise ValueError('--start and --skip-stopped: give one of them')
     want = 1 if action == 'read' else 2
     if len(words) != want or any(not w for w in words):
         raise ValueError(f'{action} takes {"<root>" if want == 1 else "<blueprint.py> <root>"}')
     path = None if action == 'read' else words[0]
-    return action, path, os.path.abspath(words[-1]), src_dir, values
+    return action, path, os.path.abspath(words[-1]), src_dir, values, flags
 
 
-def destroy(bp, root, home, src_dir):
+def destroy(bp, root, home, src_dir, force):
     problems = aos_blueprint_destroy.check_destroy(bp, root, home, src_dir)
     for why in problems:
         err(why)
@@ -91,7 +113,7 @@ def destroy(bp, root, home, src_dir):
         err(f'{len(problems)} problem(s); nothing was done')
         return BAD
     try:
-        kept = aos_blueprint_destroy.destroy(bp, root, home, src_dir, say)
+        kept = aos_blueprint_destroy.destroy(bp, root, home, src_dir, say, force)
     except aos_blueprint_run.Stop as e:
         for one in str(e).split('\n'):
             err(one)
@@ -107,7 +129,7 @@ def main(argv):
         print(__doc__)
         return OK
     try:
-        action, path, root, src_dir, values = parse(argv)
+        action, path, root, src_dir, values, flags = parse(argv)
     except ValueError as e:
         err(f'{e}  (aos-blueprint --help)')
         return BAD
@@ -129,7 +151,7 @@ def main(argv):
             err(one)
         return BAD
     if action == 'destroy':
-        return destroy(bp, root, home, src_dir)
+        return destroy(bp, root, home, src_dir, '--force' in flags)
     if action == 'show':
         if any(isinstance(p.target, aos_blueprint.Src) for _, p in aos_blueprint.walk(bp.procs)) and not src_dir:
             err('the blueprint makes source folders of its own (src()); give the folder for them: --src <folder>')
@@ -144,7 +166,8 @@ def main(argv):
         err(f'{len(problems)} problem(s); nothing was done')
         return BAD
     try:
-        started = aos_blueprint_run.build(bp, root, home, src_dir, say)
+        stopped = 'start' if '--start' in flags else 'skip' if '--skip-stopped' in flags else 'stop'
+        started = aos_blueprint_run.build(bp, root, home, src_dir, say, stopped)
     except aos_blueprint_run.Stop as e:
         for one in str(e).split('\n'):
             err(one)

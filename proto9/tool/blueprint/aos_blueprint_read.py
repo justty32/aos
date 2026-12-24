@@ -1,18 +1,20 @@
 """aos_blueprint_read: reads a running tree back into the text of a blueprint that builds the same shape.
 
-What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names) and the instance's meta.json of each level
+What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names, log, ns lists) and the instance's meta.json of each level
 (ext-added, ext-deleted) that the proc rebuilt from its source will have, down to X/eca/claude: a level its parent lists
 now, or claude carried by default when the source's llm line is eca-llm claude (llm_cli; build does not carry the llm
 line) and not taken off. Targets inside the install are written as '$AOS_HOME/...'. It does not write what changed
 after start (llm line, tools, goals, timers; a changed llm line gets a comment that says so), env values (only names: the shell gives them at build), or procs added
-with 'kernel add'. A level it cannot read (a stopped kernel) becomes a comment in the text. Reads only; sends only
-'kernel ls -j'.
+with 'kernel add', or a kernel's shared list (K/kernel/ns.json; a comment names it). A list that only limits use and
+that 'kernel ls -j' does not name becomes a comment, so does a proc never started (its lists are not known). A level it cannot read (a stopped kernel) becomes a comment in the
+text. Reads only; sends only 'kernel ls -j'.
 """
 import json
 import os
 import re
 
 from aos_blueprint import LEVEL_RE, ROOT_LEVEL, expand, unexpand
+from aos_blueprint_diff import limited_only, never_started, own_lists
 from aos_blueprint_run import kernel_ls, read_meta
 
 INDENT = '    '
@@ -40,12 +42,19 @@ def _level(k, home, depth, missing):
         missing.append(why)
         return [f'{pad}# not read: {why}']
     out = []
+    shared = os.path.join(k, 'kernel', 'ns.json')
+    if listed and os.path.lexists(shared):
+        out.append(f'{pad}# {shared} is given to every proc of this kernel; a blueprint does not write it')
     for proc_id, entry in listed.items():
         x = os.path.join(k, 'kernel', 'procs', proc_id)
         if entry.get('kind') == 'add':
             out.append(f"{pad}# {proc_id}: added with kernel add ({entry.get('target')}); a blueprint does not write it")
             continue
-        args = [repr(unexpand(entry.get('target', ''), home))] + _kwargs(entry, x, home)
+        args = [repr(unexpand(entry.get('target', ''), home))] + _kwargs(entry, k, x, home)
+        if limited_only(entry, k, x) and not os.path.lexists(shared):
+            out.append(f"{pad}# {proc_id}: started with an --ns list that only limits use; 'kernel ls -j' does not name it")
+        if never_started(entry, k, x):
+            out.append(f'{pad}# {proc_id}: it was never started; its --ns lists are not known')
         top = read_meta(x, ROOT_LEVEL)          # an agent that carries kernel says so; a plain kernel has no meta.json
         if _llm_changed(x):
             out.append(f"{pad}# {proc_id}: its llm line was changed after start; a blueprint does not write it "
@@ -77,12 +86,17 @@ def _llm_changed(x):
         return False
 
 
-def _kwargs(entry, x, home):
+def _kwargs(entry, k, x, home):
     out = []
     if entry.get('cwd'):
         out.append(f"cwd={entry['cwd']!r}")
     if entry.get('env'):
         out.append(f"env={sorted(entry['env'])!r}")
+    if entry.get('log'):
+        out.append(f"log={entry['log']!r}")
+    ns = own_lists(entry.get('ns') or [], k)
+    if ns:
+        out.append(f'ns={[unexpand(f, home) for f in ns]!r}')
     add, rm = _ext(x, llm_cli(entry.get('target') or '', home))
     if add:
         out.append(f'ext_add={add!r}')

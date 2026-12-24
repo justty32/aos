@@ -84,6 +84,8 @@ class Proc:
     procs: dict = field(default_factory=dict)      # proc id -> Proc, started under this one (it must carry kernel)
     mail: tuple = ()               # Letter: sent to this proc right after it is started (not when it was there)
     goal: object = None            # str: 'agent goal set' on this proc right after it is started; None: no goal
+    ns: tuple = ()                 # list files for 'kernel exec --ns', in this order: absolute or '$AOS_HOME/...'
+    log: object = None             # str: the file name for 'kernel exec --log', at the top level of the instance; None: no log
 
 
 @dataclass(frozen=True)
@@ -258,10 +260,33 @@ def src(name, base, *, system=None, llm=None, tools_add=None, tools_rm=(), hooks
     return Src(name, base, system, llm, tools, tools_rm, hooks, hooks_rm, add, rm, None if timers is None else _timers(call, timers))
 
 
-def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, procs=None, mail=(), goal=None):
+def _ns(call, ns):
+    """-> tuple of list file paths, in the order given; absolute ones normalised, one path given twice is an error."""
+    if isinstance(ns, str) or not isinstance(ns, (list, tuple)):
+        _fail(call, f'ns must be a list of list file paths, got {ns!r}')
+    out = []
+    for f in ns:
+        _path(call, 'ns', f)
+        f = os.path.normpath(f) if f.startswith('/') else f
+        if f in out:
+            _fail(call, f'ns: {f!r} is given twice')
+        out.append(f)
+    return tuple(out)
+
+
+def _log_name(call, log):
+    """The rules of aos_log.log_name_why ("exec --log" in aos-spec/proc/kernel/log): one file name, no path."""
+    if log is not None and (not isinstance(log, str) or log in ('', '.', '..') or log.startswith('-')
+                            or any(c in log for c in ('/', '\0', '\n'))):
+        _fail(call, f"log must be one file name in the instance's top level (no '/', not '.' or '..', not starting with -), got {log!r}")
+    return log
+
+
+def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, procs=None, mail=(), goal=None, ns=(), log=None):
     """-> Proc started with 'kernel exec target' (target: a path, or a Src). Raises BlueprintError.
     mail: letters [{'from': absolute path or ref(), 'title', 'text', 'topic'}] sent to it once it is started;
-    goal: the text of 'agent goal set' on it once it is started (the agent must carry goal)."""
+    goal: the text of 'agent goal set' on it once it is started (the agent must carry goal).
+    ns: list files given to 'kernel exec --ns', in this order (shut in or limited); log: the name given to '--log'."""
     call = f'proc({target.name if isinstance(target, Src) else target!r})'
     if not isinstance(target, Src):
         _path(call, 'target', target)
@@ -289,7 +314,8 @@ def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, p
             _fail(call, f'goal must be a non-empty string, got {goal!r}')
         if 'goal' in rm.get('agent', ()):
             _fail(call, "goal is set but ext_rm takes goal out of 'agent'")
-    return Proc(target, cwd, env, env_set, add, rm, _procs(call, procs or {}), _mail(call, mail), goal)
+    return Proc(target, cwd, env, env_set, add, rm, _procs(call, procs or {}), _mail(call, mail), goal,
+                _ns(call, ns), _log_name(call, log))
 
 
 def _procs(call, procs):

@@ -164,4 +164,5 @@ rd=$(python3 -B "$BP" read "$R" 2>&1 </dev/null)
 chk read-llm-changed "^ *# changed: its llm line was changed after start; a blueprint does not write it" "$rd"
 chk read-llm-not-printed '^0$' "$(printf '%s\n' "$rd" | grep -c key-file-name)"
 chk read-llm-kept '^0$' "$(printf '%s\n' "$rd" | grep -c '# kept:')"
+. "$HERE/blueprint-ns.sh"      # ns=, log=, build --start / --skip-stopped, destroy --force
 finish

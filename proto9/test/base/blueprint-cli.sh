@@ -106,6 +106,32 @@ blueprint({'a': proc(src('c', base='$AOS_HOME/src/human', timers={'t': {'run': '
 P
 chk bad-timers-key 2 "must be a dict with the keys run, every" ab show "$W/timers-key.py" "$R" --src "$S"
 
+# ns= and log=: after --cwd, before --env; $AOS_HOME expanded in ns
+bp nslog <<'P'
+from aos_blueprint import blueprint, proc
+blueprint({'a': proc('$AOS_HOME/src/human', cwd='/tmp', env=['K'], ns=['/l/b.json', '$AOS_HOME/l/a.json', '/l//c.json'], log='log.txt')})
+P
+t show-ns-log 0 "aos req $R kernel exec --name a --cwd /tmp --log log.txt --ns /l/b.json --ns $H/l/a.json --ns /l/c.json --env K=... $H/src/human" "" \
+  ab show "$W/nslog.py" "$R"
+badkw() {   # badkw NAME REGEX KEYWORD: proc(..., KEYWORD) is exit 2
+  printf "from aos_blueprint import blueprint, proc\nblueprint({'a': proc('\$AOS_HOME/src/human', %s)})\n" "$3" > "$W/$1.py"
+  chk "$1" 2 "$2" ab show "$W/$1.py" "$R"
+}
+badkw ns-string "ns must be a list" "ns='/l/a.json'"
+badkw ns-relative "ns 'a.json' is relative" "ns=['a.json']"
+badkw ns-twice "is given twice" "ns=['/l/a.json', '/l/./a.json']"
+badkw log-path "log must be one file name" "log='a/b'"
+badkw log-dots "log must be one file name" "log='..'"
+badkw log-dash "log must be one file name" "log='-x'"
+badkw log-empty "log must be one file name" "log=''"
+badkw log-newline "log must be one file name" "log='a\\nb'"
+
+# the flags of build and destroy
+chk start-on-destroy 2 "--start is for build, not destroy" ab destroy "$W/goal.py" "$R" --var t=x --start
+chk skip-on-show 2 "--skip-stopped is for build, not show" ab show "$W/goal.py" "$R" --var t=x --skip-stopped
+chk force-on-build 2 "--force is for destroy, not build" ab build "$W/goal.py" "$R" --var t=x --force
+chk start-and-skip 2 "--start and --skip-stopped: give one of them" ab build "$W/goal.py" "$R" --var t=x --start --skip-stopped
+
 # src() without --src: show and destroy both say so (destroy before it asks the root anything)
 chk show-src-no-dir 2 "give the folder for them: --src" ab show "$W/plan.py" "$R" --var from=/boss --var g=x
 chk destroy-src-no-dir 2 "give the folder for them: --src" ab destroy "$W/plan.py" "$R" --var from=/boss --var g=x

@@ -16,3 +16,4 @@
 | [policy-eio-1224](policy-eio-1224/README.md) | policy-eio-1224：Claude Code 拒絕工作，是因為 Windows 桌面 12:05 整批掛掉，WSL 從那時起讀不到 C 槽，到 12:27 Windows 重開機才好；aos 沒壞，機器設定不建議動，aos 可以加一行看得懂的提示（等他說）。 |
 | [hr-srv-names-1224](hr-srv-names-1224/README.md) | hr-srv-names-1224：服務叫什麼名字都收；子樹可以有自己的同名服務，底下的人先找到最近的那個；現在樹上的三個服務與寫著它們的 llm 行都不變。 |
 | [fixes-1224b](fixes-1224b/README.md) | fixes-1224b：四個小毛病修好：從外面複製關進盒子的 agent 不再跟著連結讀到盒子外；暫存樹不再帶到 Claude 的變數；`eca watch` 能用了；放在自己底下的孩子跟著本尊有 log。 |
+| [hr6-blueprint-ns-1224](hr6-blueprint-ns-1224/README.md) | hr6-blueprint-ns-1224：藍圖寫得出「關進盒子」和「留 log」的 proc 了，建、重跑、拿掉都認得；停著的可以選擇叫起來或跳過，`llm-setup` 可以故意起第二隻、也可以換來源；`args` 還沒做，等第 4 條線。 |
