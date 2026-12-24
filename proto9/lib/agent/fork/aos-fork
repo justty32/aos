@@ -12,6 +12,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
 sys.path.insert(0, os.path.join(_L, 'base'))
 sys.path.insert(0, HERE)      # agentfork.py lives beside this file
 import aos_path  # noqa: E402,F401
+import aos_box
 import aos_req
 import agentfork
 import procview
@@ -79,6 +80,13 @@ def main(argv):
         return BAD_ARGS
     stage = None
     try:
+        endpoint = os.path.abspath(a.kernel)
+        if os.path.basename(endpoint) == '.sock':
+            endpoint = os.path.dirname(endpoint)
+        elif not os.path.isdir(endpoint) and endpoint.endswith('.sock'):
+            endpoint = endpoint[:-len('.sock')]
+        if aos_box.place(endpoint) is not None:      # before any request: its agent controls the folders the child is written in
+            raise ValueError('K is in a shut-in instance: the agent inside must run aos-fork itself')
         rows, err = procview.ls(a.kernel)      # for ".": refuses an agent without the kernel domain, in the preview too
         if err is not None:
             raise ValueError(err)
@@ -86,11 +94,6 @@ def main(argv):
         row = None if own else next((row for row in rows if row['id'] == a.parent), None)
         if row is None and not own:
             raise ValueError(f'no proc {a.parent!r}')
-        endpoint = os.path.abspath(a.kernel)
-        if os.path.basename(endpoint) == '.sock':
-            endpoint = os.path.dirname(endpoint)
-        elif not os.path.isdir(endpoint) and endpoint.endswith('.sock'):
-            endpoint = endpoint[:-len('.sock')]
         if own:
             row = own_row(a.kernel, endpoint, a.cwd)
             parent, procs = endpoint, os.path.join(endpoint, 'kernel', 'procs')

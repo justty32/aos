@@ -18,6 +18,7 @@ SAVE = os.path.join('agent', 'save.json')
 MEDIA = os.path.join('agent', 'media')
 TIMERS = os.path.join('agent', 'timer', 'list.json')
 CLAUDE_MEMORY = os.path.join('eca', 'claude', 'memory')
+GUARD = os.path.join('eca', 'guard')
 RESET = {'usage': {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0},
          'groups': [], 'inbox': [], 'known': [], 'answers': {}, 'heard': []}
 OMIT = ('goal', 'mail', 'forked', 'log')
@@ -213,13 +214,32 @@ def prepare(parent, row, final, cwd=None, recap=None, finished=False):
     if left_out:
         preview.append(left_out)
     if eca:
-        preview.append('eca: claude memory copied, session not copied')
+        preview.append('eca: claude memory and guard settings copied, session not copied')
     return child, media, timers, eca_recap, registers, preview
 
 
 def _skip_memory_files(path, names):
     return [name for name in names if (name.startswith('settings') and name.endswith('.json'))
             or os.path.islink(os.path.join(path, name))]
+
+
+def _plain(path, flags):
+    return _regular(path, flags | os.O_NOFOLLOW)
+
+
+def _copy_guard(stage, parent):
+    """The guard's mode and conf.json, so the child keeps the guard."""
+    source = os.path.join(parent, GUARD)
+    if not os.path.lexists(source):
+        return
+    if os.path.realpath(source) != os.path.join(os.path.realpath(parent), GUARD):
+        raise OSError(f'{source}: guard folder is reached through a link')
+    for name in ('mode', 'conf.json'):
+        path = os.path.join(source, name)
+        if os.path.lexists(path):
+            os.makedirs(os.path.join(stage, GUARD), mode=0o700, exist_ok=True)
+            with open(path, 'rb', opener=_plain) as f, open(os.path.join(stage, GUARD, name), 'xb') as g:
+                shutil.copyfileobj(f, g)
 
 
 def write_child(stage, child, media, timers, parent, eca_recap, registers):
@@ -245,6 +265,7 @@ def write_child(stage, child, media, timers, parent, eca_recap, registers):
             if os.path.realpath(source) != os.path.join(os.path.realpath(parent), CLAUDE_MEMORY):
                 raise OSError(f'{source}: Claude memory folder is reached through a link')
             shutil.copytree(source, os.path.join(stage, CLAUDE_MEMORY), ignore=_skip_memory_files)
+        _copy_guard(stage, parent)
     for level, doc in registers.items():
         write_meta(meta_path(stage, level), doc)
     write_json(os.path.join(stage, SAVE), child, ensure_ascii=True)

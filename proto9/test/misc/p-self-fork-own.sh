@@ -71,9 +71,14 @@ setup chmod-stub chmod +x "$W/stub/claude"
 setup exec-eca k exec --name eca-self --cwd "$D" --env "PATH=$W/stub:$PATH" --env "FORK_CLAUDE_LOG=$W/claude.jsonl" "$H/src/eca-claude"
 setup eca-ready ready "$P/eca-self"
 setup eca-first ask "$P/eca-self" 'an earlier turn'
+setup guard-folder mkdir -p "$P/eca-self/eca/guard"
+echo block >"$P/eca-self/eca/guard/mode" || bad_setup guard-mode
+printf '{"scratch": ["%s/"], "repos": ["%s/repo/"]}\n' "$D" "$W" >"$P/eca-self/eca/guard/conf.json" || bad_setup guard-conf
 t eca-turn-forks 0 'stub ok' '' ask "$P/eca-self" 'now fork yourself'
 t eca-without-recap-refused 0 '' '' has '^rc=1 aos-fork: eca agents need --recap FILE: a CLI conversation cannot be copied' "$W/claude.jsonl.fork"
 t eca-with-recap-forked 0 '' '' has '^rc=0 eca-kid' "$W/claude.jsonl.fork"
+t eca-kid-guard-mode 0 '' '' cmp "$P/eca-self/eca/guard/mode" "$P/eca-kid/eca/guard/mode"
+t eca-kid-guard-conf 0 '' '' cmp "$P/eca-self/eca/guard/conf.json" "$P/eca-kid/eca/guard/conf.json"
 t eca-kid-starts 0 '' '' eval 'k start eca-kid >/dev/null && ready "$P/eca-kid"'
 t eca-kid-answers 0 'stub ok' '' ask "$P/eca-kid" 'what next?'
 eca_fresh() {
@@ -123,5 +128,19 @@ PY
   t boxed-child-ready 0 '' '' ready "$BK"
   t boxed-child-answers 0 'fixture answer' '' ask "$BK" 'what do you know?'
   t boxed-child-same-box 0 '' '' eval 'ask "$BK" "do box_run $D/peek.sh" >"$W/peek1.out" && has "cat-rc=1" "$W/peek1.out" && ! grep -q outside-secret "$W/peek1.out"'
+
+  # From outside, nothing is forked in a shut-in instance: the agent there controls the folders the child is written in.
+  shut='^aos-fork: K is in a shut-in instance: the agent inside must run aos-fork itself$'
+  BP=$P/boxed/kernel/procs
+  boxed_fork() { timeout 45 "$FORK" "$P/boxed" "$@"; }      # boxed_fork ID NEW FLAGS...: asked from outside
+  t outside-dot-preview-refused 0 '' '' refuses "$shut" boxed_fork . x
+  t outside-id-preview-refused 0 '' '' refuses "$shut" boxed_fork boxkid x
+  setup plant-folder mkdir "$BP/x.forking"
+  echo 'outside-file' >"$W/outside/victim" || bad_setup victim
+  setup plant-link ln -s "$W/outside/victim" "$BP/x.forking/.meta.json.tmp"
+  t outside-dot-apply-refused 0 '' '' refuses "$shut" boxed_fork . x --apply
+  t outside-id-apply-refused 0 '' '' refuses "$shut" boxed_fork boxkid x --apply
+  t outside-planted-target-unchanged 0 'outside-file' '' cat "$W/outside/victim"
+  t outside-created-nothing 0 '.meta.json.tmp' '' eval 'test ! -e "$BP/x" && ls -A "$BP/x.forking"'
 fi
 finish

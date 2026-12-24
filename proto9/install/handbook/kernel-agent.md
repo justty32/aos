@@ -23,7 +23,7 @@ aos req "$K" kernel kill "$id"                  # stop; kernel start "$id" start
 
 # fork yourself
 
-`aos-fork` makes a new agent from your saved state: your history, tools and settings, not your mail, goal or open messages. In your own tool call your round is open, so give `--finished`: the copy's history ends at your last finished round. Without `--apply` it only prints what it would do.
+`aos-fork` makes a new agent from your saved state: your history, tools, settings and repeating timers, not your mail, goal or open messages. In your own tool call your round is open, so give `--finished`: the copy's history ends at your last finished round. Without `--apply` it only prints what it would do.
 
 ```
 K=${AOS_AGENT_SELF%/kernel/procs/*}             # next to you
@@ -31,8 +31,9 @@ K=${AOS_AGENT_SELF%/kernel/procs/*}             # next to you
 "$AOS_HOME/bin/aos-fork" "$AOS_AGENT_SELF" . NEW --finished --apply --start      # under you, if you carry kernel
 ```
 
+Mind: when you are shut in, the `shell` tool cannot do this (it sends no aos requests); an eca's own shell can, for "under you", and for "next to you" only if your list names the kernel over you.
 Mind: the copy does not know what you want of it; tell it with `say`, as in step 5.
-Mind: an eca also needs `--recap FILE`: write there what the copy must know, since the CLI's conversation is not copied. `spec/agent/fork.md#/--recap`
+Mind: an eca adds `--recap FILE` to either line: write in that file, first, all the copy must know; it sees nothing else of your conversation, which stays in your CLI. `spec/agent/fork.md#/--recap`
 Spec: `spec/agent/fork.md#/Finished rounds only`
 
 # mail from a shut-in agent

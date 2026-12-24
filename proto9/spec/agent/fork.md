@@ -22,6 +22,8 @@ Without `--finished`, both `groups` and `inbox` must be empty or absent. Otherwi
 
 Treat the parent as eca if its source declares `eca` or its instance's `meta.json` lists `eca` in `ext`. Without `--recap FILE`, refuse an eca parent with exit code 1 and print `eca agents need --recap FILE: a CLI conversation cannot be copied`.
 
+If K lies in a shut-in instance as seen by the caller, refuse with exit code 1 before asking K anything: the child's files would be written in a folder that the agent inside controls. A caller inside that box is not refused. To fork an agent under a shut-in kernel, have the agent do it itself.
+
 ## Finished rounds only
 
 With `--finished`, the parent may be in a round. The child gets the finished rounds and nothing of the open ones: from the copied history, leave out each entry that a saved group lists in `added` (the round running, and stopped, parked, or yielded ones), as `agent ctl cancel` would. Do not copy the messages in `inbox`. When the running round is the only open one, the child's history ends at the last finished round. Do this before `--recap` and before copying media.
@@ -36,7 +38,7 @@ If `groups` does not say which entries are open (it is not an array of objects, 
 
 ## Into the agent's own kernel
 
-If ID is `.`, the parent is the agent at K itself, and K must also carry the kernel domain (see as-kernel in aos-spec/proc/kernel). The child is then a proc under the parent, not next to it. Everything needed is asked of K, so this also works for a shut-in agent that cannot reach the kernel that started it.
+If ID is `.`, the parent is the agent at K itself, and K must also carry the kernel domain (see as-kernel in aos-spec/proc/kernel). The child is then a proc under the parent, not next to it. Everything needed is asked of K, so this also works for a shut-in agent that cannot reach the kernel that started it, from a tool that can send requests to its own endpoint: an eca's CLI can, the `shell` tool of a shut-in agent cannot (see aos-spec/proc/ns).
 
 Use the last component of K's path as the parent's id, `K src` as its source, and `K cwd` as its cwd. If that cwd is K's own instance, treat it as not given. If it is a folder below that, refuse with exit code 1 unless `--cwd DIR` is given.
 
@@ -50,7 +52,7 @@ For an eca parent, also print these lines:
 
 ```
 history: replaced by the recap for a fresh CLI conversation
-eca: claude memory copied, session not copied
+eca: claude memory and guard settings copied, session not copied
 ```
 
 ## Apply and start
@@ -92,7 +94,7 @@ For an eca child, use the same copy and reset rules for `agent/save.json`, inclu
 
 `--finished` does not replace `--recap` for an eca parent: its CLI keeps the conversation, and the open round is part of it. An eca that forks itself writes the recap in its own round, before it calls `aos-fork`.
 
-If the parent's `eca/claude/memory/` exists, copy its tree to the child, excluding any `settings*.json` files. Copy nothing else under `eca/`, including `eca/session.json`.
+If the parent's `eca/claude/memory/` exists, copy its tree to the child, excluding any `settings*.json` files. Copy `eca/guard/mode` and `eca/guard/conf.json` if they exist, so the child keeps the guard. Copy nothing else under `eca/`, including `eca/session.json`.
 
 ## Fork notice
 
