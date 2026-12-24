@@ -2,8 +2,9 @@
 
 The agent starts a tool in its own cwd ("Calling a tool" in aos-spec/agent: the tool runs in X's cwd), so the command
 runs where the tool runs: no cwd argument. `bash -c <command>`, stdin /dev/null, in a process group of its own; the
-environment is a small clean one (KEEP, KEEP_PREFIX): nothing else of the agent's env is passed on (no tokens, keys,
-other AOS_*, ANTHROPIC_*, CLAUDE_*). Output: stdout and stderr together, as they came; more than HEAD + TAIL bytes keeps
+environment is a small clean one (KEEP, KEEP_PREFIX, and the names the tool was added with: `agent tools add -- <this folder>
+GH_TOKEN HTTPS_PROXY`, seen in `agent tools get shell`): nothing else of the agent's env is passed on (no tokens, keys, other
+AOS_*, ANTHROPIC_*, CLAUDE_*). Output: stdout and stderr together, as they came; more than HEAD + TAIL bytes keeps
 the first HEAD and the last TAIL with one line saying how many bytes were left out between; then a last line
 "exit: <code>" or "timeout after N s: ...". On a timeout the group and everything below the command (in any session)
 are stopped and killed. When the command has ended but something it left in the background still holds the output
@@ -11,10 +12,12 @@ open, that is ended too after GRACE seconds (the result says so). The tool exits
 the command's own code is in the last line (a tool exit 124 or 130 would read as "the agent stopped the tool").
 
 An agent that is itself shut in (its record ns/list.json names more than mem and cpu: "A proc shut in" in aos-spec/proc/ns) gets the command run one box
-further in (lib/proc/ns/nsinner.py): only the cwd writable, a fresh /tmp (HOME and TMPDIR), $AOS_HOME and sys read only,
-no network, nothing else -- not the agent's instance, not a socket. When that box cannot be made, nothing is run.
+further in (lib/proc/ns/nsinner.py): the cwd and the folders its list names in ro and rw, a fresh /tmp (HOME and TMPDIR),
+$AOS_HOME and sys read only; never the agent's instance; other procs' folders, socks and the network only when the list names them
+("shell" in the list). What of the list the command does not get is said in a [note]. When that box cannot be made, nothing is run.
 Giving an agent that is not shut in this tool gives it everything this account can do (see tool/docs/03-add-to-agent.md)."""
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -23,18 +26,28 @@ import tempfile
 import threading
 import time
 
-from aos_tool import toolio
+from aos_tool import nsrecord, toolio
 
 DEFAULT, MAX = 120, 290     # seconds; MAX stays under the agent's own 300 s limit on a tool (TOOL_TIMEOUT in lib/agent)
 HEAD = TAIL = 8192          # bytes of output kept from the start and from the end
 GRACE = 2                   # seconds the output may stay open after the command itself ended
-KEEP = ("PATH", "HOME", "USER", "LANG", "TERM", "TMPDIR", "AOS_HOME", "AOS_AGENT_SELF")
+KEEP = ("PATH", "HOME", "USER", "LANG", "TERM", "TMPDIR", "AOS_HOME", "AOS_AGENT_SELF", "AOS_KERNEL",
+        "AOS_USER_KERNEL")
 KEEP_PREFIX = ("LC_",)
 
 
-def clean_env(src):
-    """The command's environment: only KEEP and LC_* from src, nothing else."""
-    return {k: v for k, v in src.items() if k in KEEP or k.startswith(KEEP_PREFIX)}
+def clean_env(src, more=()):
+    """The command's environment: only KEEP, LC_* and the names in more from src, nothing else."""
+    return {k: v for k, v in src.items() if k in KEEP or k in more or k.startswith(KEEP_PREFIX)}
+
+
+def more_names(argv):
+    """The words the tool was added with: names of environment variables passed on besides KEEP."""
+    for n in argv:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", n):
+            toolio.die("ToolBad", "this tool was added with a word that is not a name of an environment variable (letters, digits, _); "
+                       "add it again: agent tools add -- <the tool's folder> NAME...; nothing was run")
+    return argv
 
 
 class Output:
@@ -116,57 +129,38 @@ def end_all(pid):
         _signal(seen, pid, signal.SIGKILL)
 
 
-def shut_in():
-    """True when the agent running this tool is itself shut in: its record ns/list.json says so (aos_box.record_shuts;
-    a list of mem and cpu only shuts nothing in)."""
-    me = os.environ.get("AOS_AGENT_SELF", "")
-    if not me.startswith("/") or not os.path.lexists(os.path.join(me, "ns", "list.json")):
-        return False
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "base"))
-    try:
-        import aos_box
-    except ImportError as e:
-        toolio.die("BoxFailed", "this agent has a namespace record, but the module that reads it is missing (%s); nothing was run" % e)
-    return aos_box.record_shuts(me)
-
-
-def nsinner():
-    """The module that makes the inner box (lib/proc/ns/nsinner.py, next to this lib/aos_tool/); loaded only when needed."""
-    lib = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-    sys.path.insert(0, os.path.join(lib, "base"))
-    try:
-        import aos_path  # noqa: F401  (puts every module folder of lib/ on sys.path)
-        import nsinner as mod
-    except ImportError as e:
-        toolio.die("BoxFailed", "this agent is shut in, but the module that makes the box is missing (%s); nothing was run" % e)
-    return mod
-
-
-def run(command, timeout, env, boxed=False):
-    """-> (the text for the model, the command's exit code or None on a timeout). boxed: inside the inner box, or nothing runs."""
+def run(command, timeout, env, rec=None):
+    """-> (the text for the model, the command's exit code or None on a timeout). rec: the list of an agent that is shut in
+    (nsrecord.read): the command runs inside the inner box, or nothing runs; None: no box."""
     tmp = box = None
-    if boxed:
-        box, cwd = nsinner(), os.getcwd()
-        me = os.environ.get("AOS_AGENT_SELF", "")
-        if box.encloses(cwd, os.path.realpath(me)):
+    if rec is not None:
+        cwd = os.getcwd()
+        try:
+            box = nsrecord.lib("nsinner")
+        except nsrecord.Missing as e:
+            toolio.die("BoxFailed", "%s; nothing was run" % e)
+        if box.encloses(cwd, nsrecord.me()):
             toolio.die("BoxFailed", "the cwd %s holds this agent's own instance: nothing was run" % cwd)
         tmp = tempfile.mkdtemp(prefix="aos-shell-")
         env = dict(env, HOME="/tmp", TMPDIR="/tmp")
     try:
-        return _run(command, timeout, env, box, tmp)
+        return _run(command, timeout, env, box, tmp, rec)
     finally:
         if tmp:
             box.drop(tmp)
 
 
-def _run(command, timeout, env, box, tmp):
+def _run(command, timeout, env, box, tmp, rec):
     bash = shutil.which("bash", path=env.get("PATH")) or "/bin/bash"
-    argv, pre = [bash, "-c", command], None
+    argv, pre, notes = [bash, "-c", command], None, []
     if tmp:
-        argv, why = box.make(os.getcwd(), tmp, os.environ.get("AOS_HOME", ""), env, argv)
+        t0 = time.time()
+        argv, why, left = box.make(os.getcwd(), tmp, os.environ.get("AOS_HOME", ""), env, argv, rec, nsrecord.me())
+        notes = ["[note] " + n for n in left]
         if not argv:
             toolio.die("BoxFailed", "the box for the command cannot be made: %s; nothing was run" % why)
         pre = box.limit_self
+        timeout = max(1, min(timeout, MAX - (time.time() - t0)))      # the box took of the agent's own limit on a tool
     try:
         p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              env=env, start_new_session=True, preexec_fn=pre)
@@ -174,21 +168,27 @@ def _run(command, timeout, env, box, tmp):
         toolio.die("CallFailed", "cannot run %s: %s" % (argv[0], getattr(e, "strerror", None) or e))
     out = Output(p.stdout)
     end = time.time() + timeout
-    notes = []
     try:
         p.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         end_all(p.pid)
         p.wait()
         out.thread.join(GRACE)
-        return out.text(), None
+        return _noted(out.text(), notes), None
     out.thread.join(max(0.0, min(GRACE, end - time.time())))
     if out.thread.is_alive():      # it ended, but what it left in the background still holds the output open
         _signal([], p.pid, signal.SIGKILL)
         out.thread.join(GRACE)
         notes.append("[note] the command ended, but processes it left in its group kept the output open: they were "
                      "ended (redirect a background job's output, e.g. > file 2>&1 &, to keep it running)")
-    return out.text() + "".join(n + "\n" for n in notes), p.returncode
+    return _noted(out.text(), notes), p.returncode
+
+
+def _noted(text, notes):
+    """text, then the notes, each on a line of its own."""
+    if notes and text and not text.endswith("\n"):
+        text += "\n"
+    return text + "".join(n + "\n" for n in notes)
 
 
 def main(here):
@@ -202,7 +202,12 @@ def main(here):
         toolio.die("ArgumentsBad", "command holds a NUL character, which bash cannot take")
     if timeout > MAX:
         toolio.die("ArgumentsBad", "timeout must be at most %d (seconds); nothing was run" % MAX)
-    text, rc = run(command, timeout, clean_env(os.environ), shut_in())
+    env = clean_env(os.environ, more_names(sys.argv[1:]))
+    try:
+        rec = nsrecord.read()
+    except nsrecord.Missing as e:
+        toolio.die("BoxFailed", "%s; nothing was run" % e)
+    text, rc = run(command, timeout, env, rec)
     if text and not text.endswith("\n"):
         text += "\n"
     if rc is None:

@@ -251,4 +251,7 @@ def tool_get(tools, name, descs=None):
     td['name'] = name
     if descs and name in descs:
         td['description'] = descs[name]
+    argv = tool_words(tools[name])[1:]
+    if argv:      # the words it was added with, as kept ("Words with $" not replaced)
+        td['argv'] = argv
     return 0, json.dumps(td, ensure_ascii=False, indent=2) + '\n'

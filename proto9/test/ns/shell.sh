@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shell.sh: harness ns-shell: the shell tool of an agent that is itself shut in runs in an inner box (only cwd and a fresh /tmp writable; no instance, socket, door, home, network); else as before.
+# shell.sh: harness ns-shell: a shut-in agent's shell runs in an inner box (cwd, listed ro/rw, a fresh /tmp; no instance, sock or network unasked); more in shell-list.sh.
 # Boots its own kernel at <work>/r; agents run the fake llm ("use shell {json}"). Processes carry a tag made for this run, stopped only by a pid this harness wrote. No PYTHONSAFEPATH (fake-llm).
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -8,7 +8,10 @@ rm -rf "$W"; mkdir -p "$W/work" "$W/sib" "$W/door" "$W/plain" "$W/mem" "$W/direc
 R=$W/r
 TAG=aossectest-$RANDOM$RANDOM
 LISTENER=
-trap '[ -n "$LISTENER" ] && [ "$(readlink /proc/$LISTENER/cwd 2>/dev/null)" = "$W/sib" ] && kill "$LISTENER" 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; rm -f "$W/big" "$W"/work/big; true' EXIT
+LIST_SOCKPID=; LIST_SOCKCWD=      # the listener of shell-list.sh and the folder it runs in
+stop_listener() { [ -n "$1" ] && [ "$(readlink "/proc/$1/cwd" 2>/dev/null)" = "$2" ] && kill "$1" 2>/dev/null; }      # only by our pid, in our folder
+trap 'stop_listener "$LIST_SOCKPID" "$LIST_SOCKCWD"; stop_listener "$LISTENER" "$W/sib"; aos-shutdown "$R" >/dev/null 2>&1
+  rm -f "$W/big" "$W"/work/big; true' EXIT
 chk() { if printf '%s' "$3" | grep -Eq "$2"; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1"; printf '  want /%s/\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'; fi; }
 nochk() { if printf '%s' "$3" | grep -Eq "$2"; then fail=$((fail+1)); echo "FAIL $1"; printf '  unwanted /%s/\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'; else pass=$((pass+1)); echo "PASS $1"; fi; }
 eq() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1"; printf '  want: %s\n  got: %s\n' "$2" "$3" | sed 's/^/  | /'; fi; }
@@ -29,8 +32,8 @@ echo "secret" > "$W/door/letter"
 
 start() {   # start NAME CWD LIST-OR-EMPTY -> the agent's endpoint; the fake llm, the shell and list_dir tools
   local n=$1 k i
-  if [ -n "$3" ]; then echo "$3" > "$W/$n.json"; k=$(aos req "$R" kernel exec --name "$n" --log log --cwd "$2" --ns "$W/$n.json" "$W/srcagent/fsm-text" 2>&1)
-  else k=$(aos req "$R" kernel exec --name "$n" --log log --cwd "$2" "$W/srcagent/fsm-text" 2>&1); fi
+  if [ -n "$3" ]; then echo "$3" > "$W/$n.json"; k=$(aos req "$R" kernel exec --name "$n" --log log --cwd "$2" ${START_ENV:+--env "$START_ENV"} --ns "$W/$n.json" "$W/srcagent/fsm-text" 2>&1)
+  else k=$(aos req "$R" kernel exec --name "$n" --log log --cwd "$2" ${START_ENV:+--env "$START_ENV"} "$W/srcagent/fsm-text" 2>&1); fi
   [ "$k" = "$n" ] || { echo "start $n: $k" >&2; return 1; }
   for i in $(seq 100); do aos req "$R/kernel/procs/$n" agent status >/dev/null 2>&1 && break; sleep 0.1; done
   aos req "$R/kernel/procs/$n" agent llm set "$FAKE" fake >/dev/null 2>&1
@@ -52,12 +55,14 @@ print(json.dumps(a))' "$2" $3)
 }
 alive() { pgrep -f "$1" | wc -l; }
 
-# 3.1 the boxed agent's shell: nothing of the outer box but the cwd, a fresh /tmp, $AOS_HOME and sys
+# 3.1 the boxed agent's shell: of the outer box the cwd, the listed ro and rw folders (no socks), a fresh /tmp, $AOS_HOME and sys
 chk outer-sees-sock-and-door "\\.sock" "$(call "$X" list_dir "{\"path\":\"$W/sib\"}")"
 chk outer-sees-door "letter" "$(call "$X" list_dir "{\"path\":\"$W/door\"}")"
 chk instance-absent "No such file or directory" "$(sh "$X" 'ls -d "$AOS_AGENT_SELF" 2>&1')"
 nochk instance-no-save-json "save.json" "$(sh "$X" 'ls "$AOS_AGENT_SELF" 2>&1')"
-eq sibling-door-source-absent "" "$(sh "$X" 'ls -A '"$W/sib"' 2>/dev/null; ls -A '"$W/door"' 2>/dev/null; ls -d '"$W/srcagent/fsm-text"' 2>/dev/null; true' | grep -v '^exit:')"
+eq sibling-sock-source-absent "" "$(sh "$X" 'ls -A '"$W/sib"' 2>/dev/null; ls -d '"$W/srcagent/fsm-text"' 2>/dev/null; true' | grep -v '^exit:')"
+chk door-seen "^secret$" "$(sh "$X" 'cat '"$W/door"'/letter; echo w > '"$W/door"'/from-shell')"
+eq door-written-is-outside "w" "$(cat "$W/door/from-shell" 2>/dev/null)"
 first=${W#"$HOME"/}; first=${first%%/*}
 eq real-home-only-the-way-to-cwd "$first" "$(sh "$X" "ls -A $HOME" | grep -v '^exit:')"
 chk home-is-tmp "^/tmp$" "$(sh "$X" 'echo $HOME; ls -A /tmp | wc -l; echo $TMPDIR' | head -1)"
@@ -83,7 +88,7 @@ out=$(sh "$X" 'aos req "$AOS_AGENT_SELF/agent" tools ls 2>&1; echo "rc=$?"')
 chk aos-req-to-own-agent-fails "rc=[1-9]" "$out"
 nochk aos-req-lists-no-tools "read_file|list_dir" "$out"
 chk aos-env-only-the-kept "^AOS_AGENT_SELF=.*" "$(sh "$X" 'env | sort | grep ^AOS_ | head -3')"
-nochk no-other-aos-env "AOS_(KERNEL|PROC|OBJ|LLM)" "$(sh "$X" 'env')"
+nochk no-other-aos-env "AOS_(PROC|OBJ|LLM)" "$(sh "$X" 'env')"
 chk no-new-userns "(Operation not permitted|No space left|unshare failed)" "$(sh "$X" 'unshare -U true 2>&1')"
 chk own-pid-ns "disable-userns" "$(sh "$X" 'tr "\0" " " < /proc/1/cmdline')"
 nochk proc-few-pids "^([1-9][0-9]|[1-9][0-9][0-9]+)$" "$(sh "$X" 'ls /proc | grep -c "^[0-9]"' | head -1)"
@@ -205,4 +210,5 @@ chk no-proc-still-boxed "(No such file|Read-only)" "$out"
 chk no-proc-tmp-ok "tmp-ok" "$out"
 out=$(direct "/usr/bin:/bin" "cd /; echo ran")
 chk plain-direct-runs-in-box "^ran" "$out"
+. "$HERE/shell-list.sh"
 finish

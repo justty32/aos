@@ -1,8 +1,10 @@
-"""writefile：write_file 的本體——把 content 寫進 path，只准寫在 cwd 底下（使用者 12-10 第 359 段「補」：寫入只准在 agent 的工作夾；
+"""writefile：write_file 的本體——把 content 寫進 path，只准寫在 cwd 底下，和另外給的夾底下（使用者 12-10 第 359 段「補」：寫入只准在 agent 的工作夾；
 agent 的工作夾就是它這個 proc 的 cwd，agent・執行中的本體第28條「proto8的工作夾（ws、AOS_WS）不搬，用proc的cwd就好」）。
 
+另外給的夾（2026-12-24，hardrules A3）：agent 自己被關起來的，是它清單的 rw；掛工具時也可以寫（agent tools add -- <這個夾> /a /b）。
+
 怎麼擋跑出去：不比字串前綴。從 cwd 開一個夾的 fd，path 一段一段往下走，每段都用 O_NOFOLLOW 開在上一段的 fd 底下；遇到連結自己讀出
-它指到哪、把那幾段接回待走的段裡再走（絕對路徑的連結要落在 cwd 底下才接，否則擋），每一跳都檢查；".." 退到 cwd 上面就擋。
+它指到哪、把那幾段接回待走的段裡再走（絕對路徑的連結要落在可以寫的夾底下才接，否則擋），每一跳都檢查；".." 退到夾上面，沒落在另一個可以寫的夾就擋。
 走兩遍：第一遍只看不動（缺的夾當作有、不建），全部過了才第二遍真的建夾、寫檔，所以被擋的那次不留下任何東西。
 最後一段用 O_NOFOLLOW 開；replace 寫到同夾的暫存檔再 rename 過去（換掉目錄項，不改到別處硬連結著的同一個檔），append 遇到有別的硬連結的檔就擋。
 另外不寫進這隻 agent 自己的本體夾（AOS_AGENT_SELF）：沒給 --cwd 起的 agent，cwd 就是本體夾（kernel 第5條），那裡放著它的狀態。
@@ -11,8 +13,9 @@ mode：new（預設；已經有就不寫，告訴模型改用 replace 或 append
 缺的夾一律建（mode 0777 扣 umask），回報裡列出建了哪些。"""
 import os
 import stat
+import sys
 
-from aos_tool import fsguard
+from aos_tool import fsguard, nsrecord
 from aos_tool.fsguard import Fail
 
 MAXLINKS = 40           # 跟 OS 一樣：一條路上超過這麼多連結算繞圈
@@ -27,22 +30,97 @@ def show(at, name):
     return at + "/" + name if at else name
 
 
-def walk(path, root, parts, dry):
-    """照 parts 從 root 往下走；回 (那個夾的 fd 或 None, 它從 cwd 起的相對路徑, 檔名, 檔的 lstat 或 None, 建了哪些夾, 要關的 fd)。
+def roots():
+    """可以寫的夾：[(寫下的名字, 實際路徑)]，cwd 第一個。agent 自己被關起來的，加它清單的 rw（nsrecord）；再加掛這支工具時給的夾
+    （agent tools add -- <這個夾> /a /b）。不是夾的（單個檔、裝置、不在的）不算；在 agent 自己本體裡的不算；
+    路上的連結放在可以寫的夾裡的也不算（那條連結可能是它自己改的，會指到外面）。"""
+    cwd = os.getcwd()
+    more = sys.argv[1:]
+    for p in more:
+        if not p.startswith("/"):
+            raise Fail("ToolBad", "this tool was added with %s, which is not an absolute path; add it again: agent tools add -- "
+                       "<the tool's folder> /a/folder..." % p)
+    try:
+        rec = nsrecord.read()
+        more = (nsrecord.rw_paths(rec) if rec else []) + more
+    except nsrecord.Missing as e:
+        raise Fail("ToolBad", "%s; nothing was written" % e)
+    more = [(os.path.normpath(p), os.path.realpath(p)) for p in more]
+    out = [(cwd, cwd)]
+    if more:
+        try:
+            box = nsrecord.lib("nsinner")
+        except nsrecord.Missing as e:
+            raise Fail("ToolBad", "%s; nothing was written" % e)
+        can = [cwd] + [real for _, real in more]
+        out += [(p, real) for p, real in dict.fromkeys(more)
+                if os.path.isdir(real) and (p, real) != out[0] and not box.moved_by(p, can) and not box.within(real, nsrecord.me())]
+    return out
+
+
+def only(rs):
+    """錯誤裡說可以寫哪裡。"""
+    more = [n for n, _ in rs[1:]]
+    return "write_file writes only under the cwd" + (" %s and under %s" % (rs[0][1], ", ".join(more)) if more else "")
+
+
+def pick(rs, path):
+    """絕對路徑 path 落在哪個可以寫的夾：(那個夾的實際路徑, 它底下還要走的段)；都不在回 None。只看第一個 ".." 之前的段，後面的由 walk 走；
+    幾個都合的取最深的。開頭的 ".." 前面是走過的實際路徑，直接退。"""
+    done, todo = [], [c for c in path.split("/") if c not in ("", ".")]
+    best = None
+    names = {}
+    for n, real in rs:
+        names.setdefault(n, real)
+        names.setdefault(real, real)
+    if "/" in names:
+        best = (names["/"], list(todo))
+    while todo and todo[0] != "..":
+        done.append(todo.pop(0))
+        real = names.get("/" + "/".join(done))
+        if real:
+            best = (real, list(todo))
+    return best
+
+
+def label(rs, root, at):
+    """at（從 root 起）給模型看的寫法：cwd 底下的寫相對的，別的夾寫絕對的。"""
+    return at if root == rs[0][1] else os.path.join(root, at) if at else root
+
+
+def walk(path, rs, start, dry):
+    """照 start =（可以寫的夾, 段）往下走；走到夾外面（".."、連結）時，落在另一個可以寫的夾就從那個夾接著走，否則擋。
+    回 (最後在哪個夾 root, 那個夾的 fd 或 None, 它從 root 起的相對路徑, 檔名, 檔的 lstat 或 None, 建了哪些夾, 要關的 fd)。
     dry：缺的夾不建，之後的段當作在一個空夾裡（fd 是 None）。"""
-    rootfd = os.open(root, DIRFLAGS)
-    stack, made, links, via = [(rootfd, "")], [], 0, ""
-    todo = parts[::-1]
+    root, parts = start
+    stack, made, links, via = [(os.open(root, DIRFLAGS), "")], [], 0, ""
+    todo = parts[::-1] or ["."]
+    say = lambda x: label(rs, root, x)
+
+    def move(to):      # 換到 to =（root, 段）
+        close(stack)
+        stack[:] = []
+        stack.append((os.open(to[0], DIRFLAGS), ""))
+        todo[:] = to[1][::-1] or ["."]
+        return to[0]
+
     try:
         while True:
             c = todo.pop()
             last = not todo
             fd, at = stack[-1]
             if c in (".", ".."):
+                if c == ".." and len(stack) == 1:
+                    up = os.path.dirname(root)
+                    while todo and todo[-1] in ("..", "."):
+                        up = os.path.dirname(up) if todo.pop() == ".." else up
+                    to = pick(rs, up + "/" + "/".join(todo[::-1]))
+                    if to is None:
+                        raise Fail("OutsideCwd", '%s: ".." goes above %s %s%s; %s'
+                                   % (path, "the cwd" if root == rs[0][1] else "the folder", root, via, only(rs)))
+                    root = move(to)
+                    continue
                 if c == "..":
-                    if len(stack) == 1:
-                        raise Fail("OutsideCwd", '%s: ".." goes above the cwd %s%s; write_file writes only under the cwd'
-                                   % (path, root, via))
                     old = stack.pop()[0]
                     if old is not None:
                         os.close(old)
@@ -60,33 +138,29 @@ def walk(path, root, parts, dry):
                 if links > MAXLINKS:
                     raise Fail("LinkLoop", "%s: more than %d links on the way (a link loop?)" % (path, MAXLINKS))
                 to = os.readlink(c, dir_fd=fd)
-                via = " (through the link %s -> %s)" % (show(at, c), to)
+                via = " (through the link %s -> %s)" % (say(show(at, c)), to)
                 if to.startswith("/"):
-                    if not under(to, root):
+                    there = pick(rs, to + "/" + "/".join(todo[::-1]))
+                    if there is None:
                         raise Fail("LinkOutside", "%s: the link %s points to %s, outside the cwd %s; write_file does not "
-                                   "follow links out of the cwd" % (path, show(at, c), to, root))
-                    while len(stack) > 1:
-                        old = stack.pop()[0]
-                        if old is not None:
-                            os.close(old)
-                    to = to[len(root):]
-                new = [x for x in to.split("/") if x]
-                if not new:
-                    new = ["."]
-                todo.extend(new[::-1])
+                                   "follow links out of the cwd%s" % (path, say(show(at, c)), to, rs[0][1],
+                                                                      " and the folders given to it" if len(rs) > 1 else ""))
+                    root = move(there)
+                    continue
+                todo.extend([x for x in to.split("/") if x][::-1] or ["."])
                 continue
             if last:
                 if st is not None and stat.S_ISDIR(st.st_mode):
                     raise Fail("IsFolder", '%s is a folder; give a file path, e.g. "%s"' % (path, show(path.rstrip("/"), "out.txt")))
-                return fd, at, c, st, made, stack
+                return root, fd, at, c, st, made, stack
             if st is None:
                 if not dry:
                     os.mkdir(c, 0o777, dir_fd=fd)
-                made.append(show(at, c))
+                made.append(say(show(at, c)))
                 stack.append((None if dry else os.open(c, DIRFLAGS, dir_fd=fd), show(at, c)))
                 continue
             if not stat.S_ISDIR(st.st_mode):
-                raise Fail("NotAFolder", "%s: %s is a %s, not a folder" % (path, show(at, c), fsguard.kind(st.st_mode)))
+                raise Fail("NotAFolder", "%s: %s is a %s, not a folder" % (path, say(show(at, c)), fsguard.kind(st.st_mode)))
             stack.append((os.open(c, DIRFLAGS, dir_fd=fd), show(at, c)))
     except BaseException:
         close(stack)
@@ -97,6 +171,14 @@ def close(stack):
     for fd, _ in stack:
         if fd is not None:
             os.close(fd)
+
+
+def same(fd, folder):
+    """fd 開著的就是 folder（換個名字走到的也算）。"""
+    try:
+        return fd is not None and os.path.samestat(os.fstat(fd), os.stat(folder))
+    except OSError:
+        return False
 
 
 def put(fd, data):
@@ -146,24 +228,19 @@ def write(fd, name, st, mode, data):
 def work(a):
     path, content, mode = a["path"], a["content"], a.get("mode", "new")
     fsguard.check_path(path)
-    root = os.getcwd()
-    if os.path.isabs(path):
-        if not under(path, root):
-            raise Fail("OutsideCwd", '%s is not under the cwd %s; write_file writes only under the cwd: give a path '
-                       'relative to it, e.g. "out.txt"' % (path, root))
-        rel = path[len(root.rstrip("/")):]
-    else:
-        rel = path
+    rs = roots()
+    cwd = rs[0][1]
+    start = pick(rs, path) if os.path.isabs(path) else (cwd, [c for c in path.split("/") if c])
+    if start is None:
+        raise Fail("OutsideCwd", '%s is not under the cwd %s; %s: give a path relative to the cwd, e.g. "out.txt"' % (path, cwd, only(rs)))
     if path.endswith("/"):
         raise Fail("IsFolder", '%s ends with "/"; give a file path, e.g. "%s"' % (path, show(path.rstrip("/"), "out.txt")))
-    parts = [c for c in rel.split("/") if c] or ["."]
-    me = os.environ.get("AOS_AGENT_SELF")
-    me = os.path.realpath(me) if me else None
+    me = nsrecord.me()
     for dry in (True, False):
-        fd, at, name, st, made, stack = walk(path, root, parts, dry)
+        root, fd, at, name, st, made, stack = walk(path, rs, start, dry)
         try:
             real = os.path.join(root, show(at, name))
-            if me and under(real, me):
+            if me and (under(real, me) or any(same(f, me) for f, _ in stack)):
                 raise Fail("OwnBody", "%s is inside this agent's own folder %s, which holds the agent's state; write_file "
                            "does not write there. Ask for a work folder (the cwd: kernel exec --cwd, or X cwd set)" % (path, me))
             if dry:

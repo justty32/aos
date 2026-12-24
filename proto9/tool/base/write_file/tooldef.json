@@ -1,12 +1,12 @@
 {
  "name": "write_file",
- "description": "Write text to a file under the cwd (only there). Makes missing folders. mode: new (default), replace, append.",
+ "description": "Write text to a file under the cwd, or under another folder given to this agent (a refusal names them); nowhere else. Makes missing folders. mode: new (default), replace, append.",
  "inputSchema": {
   "type": "object",
   "properties": {
    "path": {
     "type": "string",
-    "description": "the file, under the cwd (relative, or absolute under it)"
+    "description": "the file: relative to the cwd, or absolute"
    },
    "content": {
     "type": "string",

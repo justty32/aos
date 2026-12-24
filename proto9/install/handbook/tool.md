@@ -9,7 +9,7 @@ Spec: `spec/llm/tooldef/readme.md#/What the description holds`
 
 ## shipped
 
-`$AOS_HOME/tool/base/` holds, among others: `now`, `json_get`, `json_ls`, `index_view`, `read_file`, `list_dir`, `write_file`, `mail_ls`, `mail_send`, `mail_show`, and `shell` (one bash command line in X's cwd), which no source gives: it reaches everything this account can run, so give it only to an agent you trust or behind a `before_tool -b` whitelist (`doc/handbook/hook.md`); an X that is itself shut in (`exec --ns`) runs it in a box of its own: only the cwd writable, a fresh `/tmp`, no network, no aos requests. `$AOS_HOME/tool/demo/` holds examples.
+`$AOS_HOME/tool/base/` holds, among others: `now`, `json_get`, `json_ls`, `index_view`, `read_file`, `list_dir`, `write_file`, `mail_ls`, `mail_send`, `mail_show`, and `shell` (one bash command line in X's cwd), which no source gives: it reaches everything this account can run, so give it only to an agent you trust or behind a `before_tool -b` whitelist (`doc/handbook/hook.md`); an X that is itself shut in (`exec --ns`) runs it in a box of its own: the cwd, the `ro` and `rw` folders of its list, a fresh `/tmp`; the network and aos requests only when the list says `"shell": {"net": "on", "sock": ["/abs/root/.sock"]}` (`spec/proc/ns/main-detail.md#/shell: the shell tool`). Words after the tool are its settings: `agent tools add -- $AOS_HOME/tool/base/shell GH_TOKEN` passes that variable on to commands; `agent tools add -- $AOS_HOME/tool/base/write_file /abs/folder` lets it write there too (a shut-in X: its list's `rw` folders without asking). `agent tools get` shows them. `$AOS_HOME/tool/demo/` holds examples.
 Spec: `spec/base/home/main.md#/The toolkit is called tool`
 
 ## tooldef

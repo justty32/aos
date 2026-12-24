@@ -65,7 +65,7 @@ The agent itself does not distinguish between non-zero llm exit codes (for examp
 - `add [--] <target> [argv...]`: add a tool. Use the name from its tooldef; a name clash causes failure. Use `--name N` for another name. Record the target's path without copying it. `<target> [argv...]` is written per "Programs to run later" in aos-spec/base/req; to pass argv, write `--` before target.
 - `rm <name>`: remove it.
 - `ls`: one tool per line (name TAB description).
-- `get <name>`: print its tooldef.
+- `get <name>`: print its tooldef, with `"argv"`, the words after target it was added with, when there are any.
 
 For the conditions of `add` and `--desc`, see details.
 
