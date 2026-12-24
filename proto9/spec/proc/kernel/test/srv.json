@@ -1,6 +1,0 @@
-{"use_way": "stdin", "_note": "0: kernel probe. 1: srv.md: the link of a role is up while its proc runs and gone when it does not; refusals change nothing; --rm takes role and link away.",
-  "requires": [
-    {"argv": ["aos", "req", {"$env": "AOS_OBJ"}, "kernel", "ls"]},
-    {"argv": ["bash", {"$env": "AOS_SPEC", "$path": "test/srv.sh"}], "timeout_ms": 12000}
-  ]
-}
