@@ -105,7 +105,7 @@ if keep == "unset":
 for s in (signal.SIGPIPE, signal.SIGXFSZ):
     signal.signal(s, signal.SIG_DFL)
 try:
-    os.execv(p, [p])
+    os.execv(p, sys.argv[3:])
 except OSError as x:
     os.write(w, b"F")
     sys.exit(f"cannot run {p}: {x.strerror}")
@@ -113,12 +113,12 @@ except OSError as x:
 
 
 def limits_command(m, program, env, word_fd):
-    """-> (the argv that runs program in the cgroup of m's mem and cpu and nothing else, the env to start it with). On
+    """-> (the argv that runs program (its file, then its arguments) in the cgroup of m's mem and cpu and nothing else, the env to start it with). On
     word_fd: "x" and then its end when the program runs; anything else when it does not (WORD)."""
     keep = 'keep'
     if not env.get('XDG_RUNTIME_DIR'):      # systemd-run needs it; the program does not get it
         env, keep = dict(env, XDG_RUNTIME_DIR=runtime_env()['XDG_RUNTIME_DIR']), 'unset'
-    return scope_prefix(m) + [sys.executable, '-I', '-S', '-c', WORD, str(word_fd), keep, program], env
+    return scope_prefix(m) + [sys.executable, '-I', '-S', '-c', WORD, str(word_fd), keep, *program], env
 
 
 def what_cannot(m, origin):
@@ -160,7 +160,7 @@ def depth(p):
 
 
 def command(m, places, cwd, program, env):
-    """-> (the argv that runs program shut in by the merged list m, the fds it opened for it, the env to start it with);
+    """-> (the argv that runs program (its file, then its arguments) shut in by the merged list m, the fds it opened for it, the env to start it with);
     env: the target's env; the caller passes and closes the fds of places and the ones returned here.
     places: [(where inside, kind, src)] -- kind 'ro' or 'rw' (src: an O_PATH fd, bound at that place, or a path), 'tmp'
     (the proc's own temp folder, bound like 'rw'), 'dev' (src: the path of a device, bound so it can be opened), 'link'
@@ -215,5 +215,5 @@ def command(m, places, cwd, program, env):
     if pre and not env.get('XDG_RUNTIME_DIR'):      # systemd-run needs it; bwrap takes it away again
         a += ['--unsetenv', 'XDG_RUNTIME_DIR']
         env = dict(env, XDG_RUNTIME_DIR=runtime_env()['XDG_RUNTIME_DIR'])
-    a += ['--chdir', cwd, '--', program]
+    a += ['--chdir', cwd, '--', *program]
     return pre + a, extra, env

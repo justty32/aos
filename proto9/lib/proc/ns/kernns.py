@@ -25,12 +25,12 @@ under = nslist.under
 NS_DIR, TMP = kernnsrec.NS_DIR, kernnsrec.TMP
 
 
-def ns_file_why(p):
-    """`exec --ns <list file>`: '' when p can be one, else why ("exec --ns" in the details of the branch kernel)."""
+def ns_file_why(p, what='kernel exec', none='nothing was started'):
+    """`exec --ns <list file>`, `set --ns`: '' when p can be one, else why ("exec --ns" in the details of the branch kernel)."""
     if not p.startswith('/'):
-        return f'kernel exec --ns: "{p}" is not an absolute path; nothing was started'
+        return f'{what} --ns: "{p}" is not an absolute path; {none}'
     if not os.path.isfile(p):
-        return f'kernel exec --ns: {p} is not a regular file (missing, or a folder); nothing was started'
+        return f'{what} --ns: {p} is not a regular file (missing, or a folder); {none}'
     return ''
 
 
@@ -63,7 +63,7 @@ def target_env(m, env):
 
 
 def plan(k, proc_id, e, cwd, m_target, make_env):
-    """The start of the proc proc_id of kernel k (entry e: e['nsopt'] its --ns files), cwd where it starts, m_target =
+    """The start of the proc proc_id of kernel k (entry e: e['nsopt'] its --ns files, e['args'] what its program gets), cwd where it starts, m_target =
     (program, source folder or None), make_env(base env) -> the target's env with what the kernel gives it in addition.
     -> None without a list, else (argv, env, fds to pass and close, the list files used, whether it is shut in: False for a
     list of mem and cpu only, which only gets the cgroup, and then also (the merged list, the pipe the start says a word on) for record_unboxed). A start that shuts nothing in does
@@ -81,14 +81,14 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
             raise NsError(why)
         r, w = os.pipe()
         said = os.fdopen(r, 'rb', buffering=0)      # an object: closed with it when the start is refused after this
-        argv, env = nsbwrap.limits_command(m, m_target[0], make_env(os.environ), w)
+        argv, env = nsbwrap.limits_command(m, [m_target[0], *(e.get('args') or ())], make_env(os.environ), w)
         return argv, env, [w], files, False, (m, said)
     why = nslist.own_dirs_why(m, origin) or nsbwrap.what_cannot(m, origin)
     if why:
         raise NsError(why)
     pl = kernnsplace.Plan(os.path.join(os.path.realpath(k.K), 'kernel', 'procs'))
     try:
-        argv, env = _build(pl, m, origin, k, P, cwd, m_target, make_env(target_env(m, os.environ)), files)
+        argv, env = _build(pl, m, origin, k, P, cwd, m_target, e.get('args') or (), make_env(target_env(m, os.environ)), files)
         return argv, env, pl.fds, files, True
     except BaseException:
         pl.close()
@@ -129,7 +129,7 @@ def shared_of(k):
     return os.path.join(k.dir, SHARED)
 
 
-def _build(pl, m, origin, k, P, cwd, m_target, env, files):
+def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
     fs = m.get('fs')
     rest = fs.get('rest', 'hidden') if fs is not None else 'open'
     private = fs is not None and rest != 'open'      # a temp folder of its own at /tmp
@@ -205,6 +205,6 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
     named = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else []) + [(P, rP)] + needs
     kernnsplace.place_names(pl, named, lambda q: kernnsplace.inside_name(q, see, hide_covers, real_shown, made))
     kernnsrec.write_record(nfd, P, m)
-    argv, extra, env = nsbwrap.command(m, pl.places, cwd, m_target[0], env)
+    argv, extra, env = nsbwrap.command(m, pl.places, cwd, [m_target[0], *args], env)
     pl.fds += extra
     return [SHIM] + argv, env
