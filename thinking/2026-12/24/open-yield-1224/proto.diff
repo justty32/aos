@@ -1,0 +1,307 @@
+The throw-away prototype of open-yield-1224 as a diff against the installed proto9/lib (626a9bb21), for the build line to read, not to apply.
+--- a/lib/agent/agent_state.py
++++ b/lib/agent/agent_state.py
+@@ -157,6 +157,8 @@
+         st['added'] += [e for e in g['added'] if not any(e is x for x in st['added'])]
+         st['entries'].update(g['entries'])
+         st['reason'] = g.get('reason') or st['reason']
++        if g.get('yielded'):
++            st['yielded'] = True
+         if g.get('cut'):        # "Reminder when sent again" in aos-spec/agent/timeout: a round cut off by the time limit goes again with the reminder
+             st['cut'] = g['cut']
+ 
+--- a/lib/agent/agentround.py
++++ b/lib/agent/agentround.py
+@@ -22,7 +22,7 @@
+             with self.cv:
+                 # "compact pauses first" in aos-spec/agent/compact: compact holds the agent like ctl pause (self.compacting). This check and the claim
+                 # of the round (self.round = r, below) are one cv hold, and compact reads "round is None" under cv too: a round is never claimed after compact took the hold
+-                while not self.stopping and (self.paused or self.compacting or (not self.inbox and not self.retryq)):
++                while not self.stopping and (self.paused or self.compacting or self.yield_held() or (not self.inbox and not self.retryq)):
+                     self.cv.wait()
+                 if self.stopping:
+                     break
+@@ -30,15 +30,16 @@
+                     g = self.retryq.pop(0)
+                     r = {'ids': list(g['ids']), 'cancel': threading.Event(), 'tools_used': 0, 'added': list(g['added']),
+                          'entries': dict(g['entries']), 'retry': True, 'kind': g.get('kind', 'stalled'),
+-                         'cut': g.get('cut')}
++                         'cut': g.get('cut'), 'yielded': g.get('yielded')}
+                 else:
+                     m = self.inbox.pop(0)
+                     r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': [], 'entries': {}}
+-                    if self.stalled:    # "Failed llm call" in aos-spec/agent: the sentences of a stopped round ride along, share this round's answer
++                    if self.stalled and not self.stalled.get('apart'):    # "Failed llm call" in aos-spec/agent: the sentences of a stopped round ride along, share this round's answer
+                         r['ids'][:0] = self.stalled['ids']
+                         r['added'] = list(self.stalled['added'])
+                         r['entries'].update(self.stalled['entries'])
+                         r['cut'] = self.stalled.get('cut')     # it was cut off by the time limit
++                        r['yielded'] = self.stalled.get('yielded')
+                         self.stalled = None
+                     self.take(r, m)
+                 self.round = r
+@@ -66,6 +67,12 @@
+             self.down = True
+             self.cv.notify_all()
+ 
++    def yield_held(self):
++        """PROTO (with self.cv held): no round starts while a yield opens the screen or its round waits for the screen."""
++        st = self.stalled
++        return bool(getattr(self, 'yield_opening', False)
++                    or st and st.get('yielded') and not st.get('apart') and 'the eca screen' in (st.get('reason') or ''))
++
+     def keep_group(self, g, kind):
+         """(with self.cv held) a stopped round goes back where it waits: parked (aos-spec/agent/park) or along with the next one."""
+         if kind == 'parked':
+@@ -147,7 +154,7 @@
+                 req = {'system': effective_system(self), 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
+                 if self.proc:
+                     req['agent'] = self.proc      # "Calling the llm" in aos-spec/agent/main/llm: who calls (as "agent" in the event JSON)
+-                if r.get('cut'):
++                if r.get('cut') or r.get('yielded'):
+                     self.cut_note(r, req)
+             ns = {}
+             limit = self.llm_limit()
+@@ -164,6 +171,10 @@
+             # the plugs at llm_after (an eca's screen, agentscreen.screen_after): its turn stopped when cancelled or timed out; a person's Escape on it drops the round
+             if any(agent_plug.call(self, self.PLUGS, 'llm_after', r, t0, self.timed_out(rc, sec, limit, ns))):
+                 r['cancel'].set()
++            if r.get('yield') and not self.stopping:      # PROTO: an answer that came anyway counts
++                if rc != 0:
++                    return self.finish(r, 1, 'the person opened the eca screen: yielded', stall=True)
++                r['cancel'].clear()
+             if r['cancel'].is_set() or self.stopping:
+                 return self.finish(r, 1, self.halted())
+             if self.timed_out(rc, sec, limit, ns):
+@@ -247,10 +258,12 @@
+             g = {'ids': list(r['ids']), 'added': list(r['added']), 'entries': dict(r['entries'])}
+             if cut or r.get('cut'):
+                 g['cut'] = cut or r['cut']
++            if r.get('yield') or r.get('yielded'):
++                g['yielded'] = True
+             if rc and self.stopping and not self.oneshot:
+                 g['reason'] = 'the agent stopped'
+                 self.keep_group(g, 'parked' if r.get('kind') == 'parked' else 'stalled')
+-            elif rc and r['cancel'].is_set():   # ctl cancel: all this round put in the history goes, the sentences too
++            elif rc and r['cancel'].is_set() and not (stall and r.get('yield')):   # ctl cancel: all this round put in the history goes, the sentences too
+                 ids = {id(e) for e in r['added']}
+                 self.history[:] = [e for e in self.history if id(e) not in ids]
+                 cancelled = list(r['ids'])
+@@ -269,7 +282,8 @@
+                 g['reason'] = short_reason(text)     # for the status "waiting:" line (and an ask -k timeout)
+                 self.merge_stalled(g)
+                 for i in r['ids']:      # an ask (no -k) waiting on one of them ends at once, the reason as it is
+-                    self.stall_notes[i] = text
++                    if not r.get('yield'):
++                        self.stall_notes[i] = text
+             else:
+                 for i in r['ids']:
+                     self.answers[i] = (rc, text)
+--- a/lib/agent/agentsave.py
++++ b/lib/agent/agentsave.py
+@@ -50,6 +50,7 @@
+         return {'ids': list(g['ids']), 'added': [at[id(e)] for e in g['added'] if id(e) in at],
+                 'entries': {i: at[id(e)] for i, e in g['entries'].items() if id(e) in at},
+                 'reason': g.get('reason', ''), 'seq': g.get('seq', 0), 'where': where,
++                **({'yielded': True} if g.get('yielded') else {}),
+                 **({'cut': g['cut']} if g.get('cut') else {})}      # it was cut off by the time limit (aos-spec/agent/timeout)
+ 
+     def group_in(self, d):
+@@ -58,6 +59,7 @@
+         return {'ids': list(d.get('ids') or []), 'added': [h[i] for i in d.get('added') or [] if ok(i)],
+                 'entries': {k: h[i] for k, i in (d.get('entries') or {}).items() if ok(i)},
+                 'reason': d.get('reason', ''), 'seq': d.get('seq', 0),
++                **({'yielded': True} if d.get('yielded') else {}),
+                 **({'cut': d['cut']} if isinstance(d.get('cut'), (int, float)) and d['cut'] > 0 else {})}
+ 
+     def save(self):
+--- a/lib/agent/agenttimeout.py
++++ b/lib/agent/agenttimeout.py
+@@ -7,6 +7,10 @@
+ CUT_NOTE = '(the last try at this was cut off after {:g} s; check what is already done before doing it again)'
+ 
+ 
++YIELD_NOTE = ('(a person opened the screen while you were at this and stopped you; tools shown as rejected were cut, not '
++              'refused; look at the conversation and the files, do not repeat what is done, then finish and answer)')
++
++
+ class TimeoutMixin:
+     """The limit of one model call, set, printed, and the reminder put before a round it cut off."""
+ 
+@@ -65,7 +69,7 @@
+         first = next((i for i in r['ids'] if i in r['entries']), None)
+         if first is None:
+             return
+-        note = CUT_NOTE.format(r['cut']) + '\n'
++        note = (YIELD_NOTE if r.get('yielded') else CUT_NOTE.format(r['cut'])) + '\n'
+         e = r['entries'][first]
+         for k, h in enumerate(self.history):
+             if h is e:
+--- a/lib/agent/eca/agenteca.py
++++ b/lib/agent/eca/agenteca.py
+@@ -35,6 +35,7 @@
+ def open_args(rest):
+     """eca open's words -> (-a given, seconds to --wait or None); ValueError when they are not [-a] [--wait [S]]."""
+     att, wait, i = False, None, 0
++    rest = [w for w in rest if w != '--yield']
+     while i < len(rest):
+         w = rest[i]
+         if w in ('-a', '--attach') and not att:
+@@ -118,7 +119,16 @@
+                 att, wait = open_args(rest)      # -a was refused above
+             except ValueError:
+                 raise L.UsageError(USAGE)
+-            return self.eca_open(out, wait)
++            return self.eca_open(out, wait, '--yield' in rest)
++        if sub == 'go' and not rest:
++            return self.eca_go(out)
++        if sub == 'go' and rest == ['--queue']:      # PROTO V9: the queue flows, the yielded round stays kept, apart
++            with self.cv:
++                if self.stalled and self.stalled.get('yielded'):
++                    self.stalled['apart'] = True
++                    self.cv.notify_all()
++            out.write('the queue goes on; the yielded round stays kept\n')
++            return 0
+         if sub == 'close' and not rest:
+             return self.eca_close(out)
+         if sub == 'watch' and not rest:
+@@ -127,7 +137,20 @@
+             return self.eca_peek(cli, rest[0], out)
+         raise L.UsageError(USAGE)
+ 
+-    def eca_open(self, out, wait=None):
++    def eca_go(self, out):
++        """PROTO: end the hold: the yielded round goes first (into the screen when it is up)."""
++        with self.cv:
++            st = self.stalled
++            ids = list(st['ids']) if st and st.get('yielded') else []
++        if not ids:
++            return reply(out, 1, 'eca go: nothing is held')
++        rc, why = self.ctl('retry', mid=ids[0])
++        if rc:
++            return reply(out, rc, why)
++        out.write(f'held round {" ".join(ids)} goes now\n')
++        return 0
++
++    def eca_open(self, out, wait=None, yield_=False):
+         """"open" in aos-spec/agent/eca: open the screen (not again when it is open); the last line is its name, the line before it the
+         command that attaches to it (the screen has a tmux server of its own, tmux -L <name>).
+         Not while a model call runs without the screen ("No open while running outside the screen"): refused, or with --wait (wait =
+@@ -142,7 +165,8 @@
+         if refused:
+             return reply(out, *refused)
+         end = None if wait is None else time.time() + wait
+-        refused = self.kept_claim(wait, end)      # no model call in flight and no CLI staying, one deadline
++        yielded = self.yield_claim() if yield_ else None
++        refused = None if yielded else self.kept_claim(wait, end)      # no model call in flight and no CLI staying, one deadline
+         if refused:
+             return reply(out, 1, refused)
+         try:
+@@ -159,11 +183,21 @@
+         finally:
+             self.slot_drop()      # a slot not handed to the pane is returned
+             self.screen_release()
++            if yielded:      # PROTO: watch only once the screen is open; not opened: rerun at once
++                with self.cv:
++                    self.yield_opening = False
++                    self.cv.notify_all()
++                    reason = self.stalled.get('reason') if self.stalled else ''
++                if self.screen_up():
++                    self.screen_watch(reason)
++                else:
++                    self.retry_screen_blocked('did not open after yield')
+ 
+ 
+ HELP_ROW = ('eca', 'the CLI screen of this eca: open, close, watch, peek')
+ HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (aos call X eca open -a also attaches)'),
+              ('close', 'close the screen, keeping the conversation'),
++             ('go', 'PROTO: the round held by open --yield goes now'),
+              ('watch', 'follow what it does until this round is answered'),
+              ('peek status|usage', 'the answer at once, not queued'),
+              ('tty [<rows> <cols> <TERM>]', 'used by a program: open -a relays the screen through it'),
+--- a/lib/agent/eca/agentecacall.py
++++ b/lib/agent/eca/agentecacall.py
+@@ -2,7 +2,10 @@
+ # llm_begin / llm_end mark a model call in flight (every agent's rounds and compact call them; compact's llm_begin has a time limit); eca open claims the
+ # screen only while none is (screen_claim), and no call starts while the screen is opening. A round's call on an eca
+ # also takes in sentences said meanwhile (agentinterject.py) from llm_begin to llm_end.
+-import threading, time
++import os, threading, time
++
++import ecainterject as I
++from agentbase import log
+ 
+ OPEN_WAIT = 600        # "No open while running outside the screen" in aos-spec/agent/eca: eca open --wait with no number waits at most 600 s for the model call to end
+ 
+@@ -54,6 +57,34 @@
+         if not self.llm_call and hasattr(self, 'kept_watch'):
+             self.kept_watch()      # a CLI that stayed after this call (agentkept.py)
+ 
++    def yield_claim(self):
++        """PROTO (eca open --yield): a round's call runs off screen: claim the screen first, stop the call softly, kill after 2 s;
++        returns once the round is put away. None: no such call (nothing claimed)."""
++        with self.cv:
++            r, c = self.round, getattr(self, 'llm_call', None)
++            if r is None or c is None or c['what'] != 'round' or getattr(self, 'screen_opening', False):
++                return None
++            self.screen_opening = self.yield_opening = True
++            r['yield'] = True
++        t0 = time.time()
++        stop = os.path.join(I.folder(self.proc), 'stop')
++        soft = os.environ.get('AOS_PROTO_KILL') != '1' and not os.path.exists(os.path.join(self.proc, 'proto-kill'))
++        if not soft:
++            r['cancel'].set()
++        asked = False
++        while getattr(self, 'llm_call', None) is not None:
++            if soft and not asked and os.path.isdir(I.folder(self.proc)):
++                asked = I.put(self.proc, 'stop', '')
++            if time.time() - t0 > 2:
++                r['cancel'].set()      # today's kill
++            time.sleep(0.02)
++        I.remove(stop)
++        with self.cv:
++            while self.round is r:
++                self.cv.wait(0.1)
++        log(f'PROTO yield: the call ended in {time.time() - t0:.2f} s ({"killed" if r["cancel"].is_set() else "soft"})')
++        return r
++
+     def screen_release(self):
+         """(not with self.cv held) Give the claim of screen_claim back."""
+         with self.cv:
+--- a/lib/agent/eca/agentscreen.py
++++ b/lib/agent/eca/agentscreen.py
+@@ -127,7 +127,7 @@
+         """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
+         SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
+         the CLI quit), then run it again."""
+-        if E.SCREEN_MARK not in (reason or '') or not self.proc:
++        if E.SCREEN_MARK not in (reason or '') or not self.proc or getattr(self, 'yield_opening', False):
+             return
+         with self.cv:
+             if getattr(self, 'screen_watching', False):
+--- a/lib/agent/eca/ecallmkeep.py
++++ b/lib/agent/eca/ecallmkeep.py
+@@ -336,6 +336,23 @@
+                 quiet = None
+             continue
+         t.tell()
++        stop = os.path.join(I.folder(root), 'stop')      # PROTO: the person opens the screen: soft stop
++        if os.path.exists(stop):
++            term = os.path.exists(os.path.join(root, 'proto-term'))
++            I.remove(stop)
++            if t.open and term:      # PROTO V7: SIGTERM to the CLI in place of the interrupt
++                p.terminate()
++                t.shut()
++                CL.log(root, 'PROTO yield: SIGTERM sent to the CLI')
++            elif t.open:
++                try:
++                    p.stdin.write((json.dumps({'type': 'control_request', 'request_id': str(uuid.uuid4()),
++                                               'request': {'subtype': 'interrupt'}}) + '\n').encode())
++                    p.stdin.flush()
++                except OSError:
++                    pass
++                t.shut()
++                CL.log(root, 'PROTO yield: interrupt written, stdin closed')
+         if closing is None:
+             if t.open and not t.closed and time.time() - last >= I.POLL:
+                 last = time.time()
