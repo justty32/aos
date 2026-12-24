@@ -27,13 +27,19 @@ mput() {   # mput ID [FROM]: through mail-put, into the running door, or the doo
 }
 read_all() { for n in $(aos req "$X" agent mail ls | cut -f1); do aos req "$X" agent mail show "$n" >/dev/null 2>&1; done; }
 
+echo '{"bytes": 10}' >"$L"
+chk box-bytes '^1 .*at most 10 bytes.*does not fit' "$(put 4)"
+chk box-bytes-log 'refused a letter: .*does not fit' "$(cat "$X/log.txt")"      # the first door note of this run (NOTE_EVERY: one 'full' note a minute)
+b=$(printf '{"id": 4, "from": "/x/y", "to": "%s", "title": "t4"}' "$X" | wc -c)      # one such letter fits, a second waits for a read
+echo "{\"bytes\": $((b + 20))}" >"$L"
+chk box-bytes-one '^0 ' "$(put 4)"
+chk box-bytes-full '^1 .*is full .*once some are read' "$(put 5)"
+read_all
 echo '{"letters": 2}' >"$L"
 chk box-first '^0 ' "$(put 1)"
 chk box-second '^0 ' "$(put 2 /x/z)"
 chk box-full '^1 .*at most 2 unread letters.*agent/mail/limits.json' "$(put 3 /x/w)"
 read_all
-echo '{"bytes": 10}' >"$L"
-chk box-bytes '^1 .*at most 10 bytes.*does not fit' "$(put 4)"
 echo '{"letters": "many"}' >"$L"
 chk wrong-takes-default '^0 ' "$(put 5)"
 read_all
