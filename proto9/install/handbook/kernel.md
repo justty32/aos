@@ -16,6 +16,7 @@ Spec, added: `spec/proc/kernel/main-restart.md#/Added procs in ls -l`
 ## registry
 
 K's list of its procs, kept after they stop so they can start again. `{"registry": "off"}` in `K/kernel/conf.json` keeps it in memory only.
+`{"log_max": N, "log_keep": N}` in the same file sets at what size a log K opens is cut and how much stays (bytes; 0 = never).
 Spec: `spec/proc/kernel/registry.md#/Switch for saving the registry list`
 
 ## AOS_KERNEL

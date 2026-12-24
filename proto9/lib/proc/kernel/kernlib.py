@@ -233,7 +233,7 @@ class Kernel(KernelCalls, WakeMixin):
             try:      # "Shutting in again on a start after a stop": the lists as they are now, or not started
                 ns = kernns.plan(self, pid_, e, e['cwd'] or proc, m, make_env)
             except kernns.NsError as x:
-                e['late'] = str(x)      # kernwake tries again
+                e['late'] = str(x)      # kernwake tries again; "ls -j" shows it
                 return 1, f'{pid_} not started: it cannot be shut in as its lists say: {x}.'
             fds = ns[2] if ns else ()
             # "exec --log": the --log name as given, read against its root as it is now (a rename moves it along)
@@ -242,7 +242,7 @@ class Kernel(KernelCalls, WakeMixin):
                 # "Opening the file before start" in aos-spec/proc/kernel/log: asked for a log (--log): open PROC/<name> (appending, 0600; never
                 # through a link), trim it, write the separator, join it; not asked: /dev/null
                 try:
-                    lf = L.open_proc_log(lp, 'kernel', e['target']) if lp else L.devnull_out()
+                    lf = L.open_proc_log(lp, 'kernel', e['target'], L.log_limits(os.path.join(self.dir, 'conf.json'))) if lp else L.devnull_out()
                 except L.LogRefused as x:
                     return 1, f'cannot start {e["target"]}: {x}'
                 except OSError as x:

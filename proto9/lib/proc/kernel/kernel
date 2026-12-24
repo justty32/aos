@@ -77,7 +77,7 @@ if not started and LOGNAME is None:      # "The kernel's own log" in aos-spec/pr
     L.quiet()
 elif not started:     # the same, "exec --log"; "Who opens the file" in aos-spec/proc/log: the top kernel asked for a log joins its own stdout and stderr to K/<name>
     try:
-        L.open_log(os.path.join(K, LOGNAME), 'kernel', K)
+        L.open_log(os.path.join(K, LOGNAME), 'kernel', K, L.log_limits(os.path.join(K, 'kernel', 'conf.json')))
     except (L.LogRefused, OSError) as e:      # a link, a FIFO, a folder, not writable ...: one line, not a traceback
         print(f'error: kernel: cannot open its log: {e.strerror if isinstance(e, OSError) and e.strerror else e}'
               + (f' ({e.filename})' if isinstance(e, OSError) and e.filename else ''))

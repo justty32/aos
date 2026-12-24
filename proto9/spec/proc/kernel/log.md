@@ -28,11 +28,15 @@ When the target exits right after start (see "target exits right after start" in
 For a proc with `--log`, before `exec`, `start`, or `wake` starts it, the kernel follows "Who opens the file" and "Limits" in the log of aos-spec/proc:
 
 - Open the proc's `P/<name>` in append mode, with permissions for the owner only (0600 on unix).
-- If it exceeds 1 MiB, keep only the last 64 KiB, starting at a whole line.
+- If it exceeds the limit (1 MiB), keep only the last part (64 KiB), starting at a whole line; see "Log limits".
 - Write a separator line: `<time> kernel: starting <target>`.
 - Then connect the target's stdout and stderr to it.
 
 A proc without `--log` gets no file; its output goes to `/dev/null` (on a system without it, to its equivalent).
+
+## Log limits
+
+`X/kernel/conf.json` may hold `"log_max"` and `"log_keep"`, whole numbers of bytes (default 1048576 and 65536). A log larger than `log_max` is cut to its last `log_keep` bytes (never more than `log_max`). `log_max` 0 means never cut. It covers the logs the kernel opens: its procs' `--log` files and the top kernel's own. It is read at each start, so a change counts from the next start. A wrong value is not used: the default is, and the kernel writes one line in its own log.
 
 ## The kernel's own log
 

@@ -46,7 +46,7 @@ Only if whoever requests startup asks for a log does what starts it open the fil
 
 Before each start, whoever opens the file does two things:
 
-- If `X/log` exceeds 1 MiB, keep the last 64 KiB, starting at a whole line.
+- If `X/log` exceeds 1 MiB, keep the last 64 KiB, starting at a whole line. Whoever opens the file may let both numbers be set (the kernel does: "Log limits" in aos-spec/proc/kernel/log).
 - Write a separator: `<time> <domain>: starting <target>`.
 
 ## What to write
