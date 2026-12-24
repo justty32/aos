@@ -24,6 +24,11 @@ Nothing here is required by the spec. The request, the records and what the call
 - Ctrl-] is also taken as CSI u (`ESC [ 93 ; m u`), modifyOtherKeys (`ESC [ 27 ; m ; 93 ~`) and win32-input, with the ctrl bit; d likewise. A sequence may be split over reads.
 - The same with 8-bit introducers (the screen may switch the terminal to them), as UTF-8 or bare bytes.
 - Key releases, modifier keys alone, and replies, mouse and focus reports do not cancel a pending Ctrl-].
+- An answerback text or a reported title looks like typing, and may come between Ctrl-] and d; that d does not leave. A screen can ask for them all the time.
+- A spoiled leave: a d with no Ctrl-] pending, at most 2 s after one. Counted once per Ctrl-]; Ctrl-] twice (it sends one to the CLI) then d is none.
+- With two spoiled leaves in the last 10 s, a Ctrl-] stops all writing to the terminal for 2 s, so it is asked nothing new; no key ends that early. Else no key waits.
+- So against such a screen the first two or three tries of Ctrl-] d may be spoiled; keep trying.
+- One Ctrl-] with an 8-bit introducer and one without are not Ctrl-] twice (a title may hold one).
 
 ## Buffers and leaving
 

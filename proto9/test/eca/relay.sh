@@ -11,6 +11,10 @@ trap '[ -n "$SRV" ] && kill "$SRV" 2>/dev/null; tmux -L $TM kill-server 2>/dev/n
 ok() { if [ "$2" = 0 ]; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1"; printf '%s\n' "$3" | tail -n 30 | sed 's/^/  | /'; fi; }
 
 u=$(python3 "$HERE/relay-unit.py" "$H" 2>&1); ok unit $? "$u"
+while IFS= read -r l; do      # a hostile agent played by a script: its own PASS and FAIL lines
+  echo "$l"
+  case $l in "PASS "*) pass=$((pass+1));; "FAIL "*) fail=$((fail+1));; esac
+done < <(python3 "$HERE/relay-hostile.py" "$H" "$W" 2>&1 || echo "FAIL hostile")
 
 # the person's terminal: a shell in a pane of a tmux server of our own
 T() { tmux -L $TM -f /dev/null "$@"; }

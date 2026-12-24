@@ -1,5 +1,6 @@
 # ecatty.py: the relayed terminal of "eca open -a": the records both sides use, clean(), the leave keys, and relay(X), the caller's side ("open -a" in aos-spec/agent/eca).
 # The other end may be a shut-in agent and is not trusted: the leave keys are seen here only, nothing here blocks on it, and the terminal is put back however this ends.
+import math
 import os
 import re
 import select
@@ -73,9 +74,14 @@ class LeaveKeys:
     reads, the part already passed on is gone) and what follows it. The screen may have switched the terminal to another key encoding, so CSI u, modifyOtherKeys
     and win32-input forms count too. A sequence that is not a key press (a reply to a query the screen made, mouse, focus) does not cancel the pending
     Ctrl-]: the screen cannot keep the person in by making the terminal talk. It may also have made the terminal send ESC [ and the like as one 8-bit
-    character (S8C1T): as UTF-8 (C2 9B) or as the bare byte, both are read. Only an answerback text the person set up cannot be told from typing."""
+    character (S8C1T): as UTF-8 (C2 9B) or as the bare byte, both are read. Only an answerback text the person set up, or a reported title,
+    cannot be told from typing. Against those there is hold, the time until which _loop writes nothing to the terminal, so that it is asked nothing new.
+    It is set only after leaving was spoiled twice: a d with no Ctrl-] pending, at most HOLD s after one (counted once per Ctrl-]; Ctrl-] twice
+    is none). With two of them in the last 5*HOLD s, a Ctrl-] sets hold HOLD s ahead, and nothing ends it early. Else no key waits for anything."""
     def __init__(self):
         self.state, self.pending, self.left, self.params, self.skip = GROUND, False, False, '', 0
+        self.hold, self.c1 = 0, False
+        self.last, self.spoiled = -math.inf, (-math.inf, -math.inf)      # the last Ctrl-] not yet used up; the last two spoiled leaves
         self.more, self.c2, self.c2_at = 0, False, 0      # bytes of a UTF-8 character still to come; its first byte was C2, and where
 
     def feed(self, data):
@@ -84,6 +90,11 @@ class LeaveKeys:
         start = 0      # where the sequence now being read began in data (0: in an earlier read)
         for i, c in enumerate(data):
             key, st, at = None, self.state, i
+            if st == MOUSE and (c >= 0x20 or not c):      # a byte of an old mouse report: up to 255, or a UTF-8 character of 2 bytes, no control either way
+                self.skip -= not (self.more and 0x80 <= c < 0xc0)
+                self.more = int(0xc2 <= c < 0xe0)
+                self.state = MOUSE if self.skip else GROUND
+                continue
             c2, self.c2 = self.c2, False
             if 0x80 <= c < 0xc0 and self.more:      # inside a UTF-8 character: counted at its first byte, but for C2, which may start a C1 control
                 self.more -= 1
@@ -97,15 +108,19 @@ class LeaveKeys:
                     self.c2, self.c2_at = True, i
                     continue
             if 0x80 <= c < 0xa0:
-                self.state, self.params, start = _C1.get(c, GROUND), '', at
+                self.state, self.params, start, self.c1 = _C1.get(c, GROUND), '', at, True
             elif c == 0x1b:      # always starts a sequence anew (the ST that ends a string is one too)
-                self.state, start = ESC, i
+                self.state, self.params, start, self.c1 = ESC, '', i, False
             elif c < 0x20:      # a control character ends whatever was being read and is a key: Ctrl-] is seen after any half sequence
-                self.state = GROUND
+                self.state, self.c1 = GROUND, False
                 if not (st == STRING and c == 7):
                     key, start = (']' if c == 0x1d else 'other'), i
             elif st == GROUND:
                 key, start = ('d' if c == 0x64 else 'other'), i
+            elif st == ESC and c < 0x30:      # an intermediate byte, the final one follows (a VT52 answers ESC / Z)
+                self.params = '/'
+            elif st == ESC and self.params:
+                self.state = GROUND
             elif st == ESC:
                 self.state = CSI if c == 0x5b else SS3 if c == 0x4f else STRING if c in b']P_^X' else GROUND
                 self.params = ''
@@ -117,15 +132,19 @@ class LeaveKeys:
                     key = self._csi(chr(c)) if c < 0x7f else None
             elif st == SS3:
                 self.state = SS3 if c in b'0123456789;' else GROUND
-            elif st == MOUSE:
-                self.skip -= 1
-                self.state = MOUSE if self.skip else GROUND
             if key == ']':
-                self.pending = not self.pending
+                kind = 2 if self.c1 else 1      # twice is two of a kind: after one that a title held, the person's own is a first one
+                self.pending = 0 if self.pending == kind else kind
+                now = time.monotonic()
+                self.last = now if self.pending or self.c1 else -math.inf      # an answer may hold 8-bit ones, also a pair: those forget nothing
+                if now - self.spoiled[0] <= 5 * HOLD:
+                    self.hold = now + HOLD
             elif key == 'd' and self.pending:
                 self.left = True
                 return data[:start], True
             elif key:
+                if key == 'd' and not self.pending and time.monotonic() - self.last <= HOLD:
+                    self.spoiled, self.last = (self.spoiled[1], time.monotonic()), -math.inf
                 self.pending = False
         return data, False
 
@@ -164,6 +183,7 @@ class LeaveKeys:
 ANSWER_WAIT = 20        # the first line "relay" comes within this, or nothing is opened
 SEND_MAX = 8 << 20      # typed bytes waiting for an agent that does not read: over this they are dropped (the leave keys are still seen)
 SHOW_MAX = 256 << 10    # screen bytes waiting for the terminal: over this the socket is not read
+HOLD = 2                # s: see LeaveKeys (a spoiled leave; for how long nothing is written to the terminal after that)
 NOTE_MAX = 64 << 10     # a reply that is no relay: at most this much of it is kept
 
 # CAN and ST first: whatever half sequence the screen's bytes ended in does not swallow the rest.
@@ -251,7 +271,8 @@ def _loop(c, u, term, wake):
         if u.n is not None or u.bad is not None:
             return None
         r = [0, wake] + ([c] if len(term.q) < SHOW_MAX else [])
-        r, w, _ = select.select(r, ([c] if send and can_send else []) + ([term.fd] if term.q else []), [])
+        hold = max(keys.hold - time.monotonic(), 0)
+        r, w, _ = select.select(r, ([c] if send and can_send else []) + ([term.fd] if term.q and not hold else []), [], hold or None)
         if wake in r:
             sigs = os.read(wake, 512)
             for s in sigs:
@@ -281,7 +302,7 @@ def _loop(c, u, term, wake):
             except OSError:      # it reads no more; what it still sends is read
                 can_send = False
                 send.clear()
-        if term.fd in w:
+        if term.fd in w and time.monotonic() >= keys.hold:
             term.write_some()
         if c in r:
             try:
