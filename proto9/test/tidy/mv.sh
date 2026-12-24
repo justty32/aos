@@ -56,5 +56,4 @@ new_agent "$R" s
 . "$HERE/mv_cuts.sh"
 . "$HERE/mv_more.sh"
 . "$HERE/mv_args.sh"
-. "$HERE/mv_role.sh"
 finish

@@ -14,7 +14,6 @@
   --allow-stopped      --do although NEW does not answer "state"
   -j                   one JSON object per hit, then {"summary": ...}
 A value that is empty or starts with "-" is refused, never replaced by a default; so is an empty $AOS_REFS_*, $AOS_HOME.
-A link of kernel/srv whose role a proc holds ("kernel srv") is its kernel's: listed "no" with the call to use, never repointed.
 Exit: 0 nothing left to do, 1 something is left or a change failed, 2 bad use."""
 import json
 import os
@@ -23,7 +22,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import aos_refs_change as change      # noqa: E402
-from aos_refs_scan import CLASSES, Scan, aos_srv, default_root, outside_places, srv_why, under      # noqa: E402
+from aos_refs_scan import CLASSES, Scan, default_root, outside_places, top_of, under      # noqa: E402
 
 ONE = ('--root', '--outside', '--to')
 MANY = ('--also', '--repo-history', '--only')
@@ -65,8 +64,6 @@ def arguments(argv):
     for name in ('AOS_REFS_ROOT', 'AOS_REFS_OUTSIDE', 'AOS_HOME'):
         if os.environ.get(name) == '':
             bad(f'${name} is set but empty: unset it for the default, or give it a value; nothing changed')
-    if srv_why():
-        bad(srv_why())
     if len(rest) != 1:
         bad('give one OLD path (see --help)')
     if not rest[0].startswith('/'):
@@ -88,7 +85,7 @@ def root_for(given, old):
         root = default_root()
     except ValueError as e:      # no default for this shell: only OLD can name the tree
         try:
-            top = aos_srv.top_of(old)
+            top = top_of(old)
         except ValueError:
             top = old
         if top == old:
@@ -110,7 +107,6 @@ def places_for(o):
 def scan_tree(o, root, old, new):
     scan = Scan(root, old, places_for(o), o['--repo-history'] or ['thinking/', 'proto8/'])
     scan.run()
-    change.keep_held(scan, new)
     if new:
         change.plan(scan, new)
     if o['--only']:

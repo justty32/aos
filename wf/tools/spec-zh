@@ -14,7 +14,7 @@ check only runs the checks (no model, no write).
 titles lists quoted headings of other pages whose Chinese text differs from that page's current heading (report only, exit 0).
 --model sol|sol-high (default sol: the live llm proxy, effort low/high) | haiku|sonnet (claude -p); --effort E overrides the effort of sol.
 --via ROOT: send each page to the fsm agent spec-translator at ROOT instead (one at a time, its history cleared).
-Env: SPEC_ZH_PROXY (defaults to the fixed link for api-proxy under the live tree: kernel/srv/api-proxy, or under $AOS_SRV),
+Env: SPEC_ZH_PROXY (defaults to the fixed link for api-proxy under the live tree: kernel/srv/api-proxy),
 SPEC_ZH_FROM (--from; defaults to AOS_AGENT_SELF or the live repo-aos main). Exit: 0 all ok; 1 a page or pairing failed; 2 usage error."""
 import functools
 import os

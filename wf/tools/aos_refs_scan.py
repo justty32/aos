@@ -1,5 +1,4 @@
 # aos_refs_scan.py: the finding half of aos-refs: every place in a tree, outside it and in /proc that names a proc's path.
-import importlib.util
 import json
 import os
 import re
@@ -10,17 +9,6 @@ import sys
 
 sys.dont_write_bytecode = True
 
-
-def _load_srv():
-    """aos_srv.py of the repo this file stands in: not the install's (it may lack it), and not through sys.path (it would shadow that)."""
-    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'proto9', 'lib', 'base', 'aos_srv.py')
-    spec = importlib.util.spec_from_file_location('aos_srv', os.path.normpath(path))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-aos_srv = _load_srv()
 CLASSES = ('llm', 'link', 'hand', 'restart', 'via', 'content', 'unknown')
 BIG = 20 * 1024 * 1024
 PLACES = 'crontab:~/aos/watch:~/aos/peer:~/repo/aos:~/repo/aos-comp-wsl:~/repo/aos-private:~/repo/llm_proxy'
@@ -40,19 +28,26 @@ def note(text):
     print(f'aos-refs: note: {text}', file=sys.stderr)
 
 
-def srv_why():
-    """'' when $AOS_SRV can be used, else why not."""
-    try:
-        aos_srv.place()
-    except ValueError as e:
-        return f'{e}; nothing changed'
-    return ''
+def top_of(kernel):
+    """The top root above the kernel at kernel: up while the path is exactly <X>/kernel/procs/<id>;
+    ValueError when what is found has no kernel/ folder."""
+    top = os.path.abspath(kernel)
+    while m := re.match(r'(.*)/kernel/procs/[^/]+$', top):
+        top = m[1] or '/'
+    if not os.path.isdir(os.path.join(top, 'kernel')):
+        raise ValueError(f'the top root above {kernel} is {top}, which has no kernel/ folder, so there is no tree there')
+    return top
 
 
 def default_root():
-    """$AOS_REFS_ROOT, else the shell's own tree (aos_srv.shell_top, which may raise), else ~/aos/run/root or ~/aos/run."""
-    root = os.environ.get('AOS_REFS_ROOT') or aos_srv.shell_top(os.environ, HOME)
+    """$AOS_REFS_ROOT, else the top root above $AOS_KERNEL, else ~/aos/run/root or ~/aos/run; ValueError when there is no
+    tree above $AOS_KERNEL, or when that last default is asked for and $AOS_HOME is another install than ~/aos/home."""
+    root, kernel = os.environ.get('AOS_REFS_ROOT'), os.environ.get('AOS_KERNEL')
+    if not root and kernel:
+        root = top_of(kernel)
     if not root:
+        if os.path.realpath(aos_home()) != os.path.realpath(os.path.join(HOME, 'aos', 'home')):
+            raise ValueError(f'$AOS_HOME is {aos_home()}, another install than ~/aos/home, so the tree must be named: give --root')
         root = os.path.join(HOME, 'aos', 'run', 'root')
         if not os.path.isdir(os.path.join(root, 'kernel')):
             root = os.path.dirname(root)
@@ -306,13 +301,12 @@ class Scan:
             return
         folder = os.path.dirname(path)
         holder, file = self.holder(path)
-        if folder.endswith('/' + aos_srv.place()):
-            self.leading.append(path)
-            self.add('link', 'yes', holder, file, '', f'link to {raw}', link=path, raw=raw, to=to)
-        elif folder.endswith('/kernel/procs'):
-            self.add('link', 'no', holder, file, '', f'a "kernel add" link to {raw}: kernel rm and add', 'kernel rm it, then kernel add')
+        if folder.endswith('/kernel/procs'):
+            self.add('link', 'no', holder, file, '', f'a "kernel add" link to {raw}: kernel rm and add', 'kernel rm it, then kernel add', link=path)
         else:
-            self.add('unknown', 'no', holder, file, '', f'link to {raw}: look at it', 'make the link again by hand')
+            self.leading.append(path)
+            self.add('unknown', 'no', holder, file, '', f'link to {raw}: look at it',
+                     "if the kernel's links.json names it, edit that and run aos-link; else make the link again by hand", link=path)
 
     def outer_link(self, path):
         raw, to, leads = self.target_of(path)

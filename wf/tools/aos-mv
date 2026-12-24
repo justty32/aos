@@ -3,7 +3,6 @@
 """usage: aos-mv [--stop] [--wait SEC] [--timer-margin SEC] [--close-screen] [--ns-change] [--env NAME=VALUE]...
               [--staging-name NAME] [--also PATH]... [--root R] [--outside LIST] [--dry] OLD NEW
 OLD, NEW: K/kernel/procs/<id>, absolute. Modules from $AOS_HOME/lib; aos-refs beside this file, or $AOS_REFS.
-A role the proc has ("kernel srv") goes with it: the new kernel puts the role's link up when it starts.
 --dry checks, changes nothing and prints the move as a sh script.
 An option value that is empty or starts with "-" is refused, never replaced by a default.
 paused: an agent that gets mail without end may never be free for --wait. "aos req OLD agent ctl pause -t 600"
@@ -154,13 +153,6 @@ class Move:
         rc, text = ch.req(self.kn, *words, e['target'])
         if rc:
             self.fail(f'no staging entry ({ch.last_line(text)}); OLD is where it was; {self.start_a()}', f'then: {self.rerun()}')
-        if e.get('srv'):
-            rc, text = ch.req(self.kn, 'kernel', 'srv', self.staging, e['srv'])
-            if rc:
-                rc, left = ch.req(self.kn, 'kernel', 'rm', '--kill', self.staging)
-                gone = 'staging entry removed' if rc == 0 else f'staging entry left ({ch.last_line(left)})'
-                self.fail(f'no role {e["srv"]} on the staging entry ({ch.last_line(text)}); {gone}; OLD is where it was; '
-                          f'{self.start_a()}', f'then: {self.rerun()}')
         self.step(3, f'staging entry {self.staging} in {self.kn}')
 
     def move_folder(self):
@@ -195,11 +187,6 @@ class Move:
     def publish(self):
         old = ch.registry(self.ko).get(self.a)
         if old is not None:
-            if old.get('srv') and not ch.registry(self.kn).get(self.staging, {}).get('srv'):      # a move cut before that
-                rc, text = ch.req(self.kn, 'kernel', 'srv', self.staging, old['srv'])
-                if rc:
-                    self.fail(f'no role {old["srv"]} on the staging entry ({ch.last_line(text)}); content is at {self.tmp}',
-                              f'go on: {self.rerun()}')
             rc, text = ch.req(self.ko, 'kernel', 'rm', '--kill', self.a)
             if rc:
                 self.fail(f'the old entry was not removed ({ch.last_line(text)}); content is at {self.tmp}',
@@ -324,8 +311,6 @@ class Move:
             for f in e.get('nsopt') or []:
                 words += ['--ns', v(f)]
             out.append(aos('"$KN"', *words, v(e['target'])))
-        if e.get('srv') and (stage == 'new' or not self.kn_reg.get(self.staging, {}).get('srv')):
-            out.append(aos('"$KN"', 'kernel', 'srv', s, shlex.quote(e['srv'])))
         out += ['python3 -c \'import os,sys; os.rename(*sys.argv[1:])\' "$OLD" "$T"   # never cp or mv',
                 'if [ -e "$OLD" ] || [ -L "$OLD" ] || [ "$(stat -c %i "$T")" != "$I" ]; then',
                 '  echo "OLD is there again or T is another folder: nothing removed" >&2; exit 1', 'fi',
@@ -337,7 +322,7 @@ class Move:
 
     def script_links(self, v):
         rc, text, err = self.refs(self.old, '--to', self.new, '-j')
-        out, posted = [], ch.role_links(self)
+        out = []
         for line in text.splitlines():
             try:
                 h = json.loads(line)
@@ -345,8 +330,6 @@ class Move:
                 continue
             if h.get('class') == 'link' and h.get('do') == 'yes':
                 path = h['file'] if h['holder'] == '-' else os.path.join(h['holder'], h['file'])
-                if os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)) in posted:
-                    continue      # its kernel puts it up
                 out.append(f'ln -sfn {v(h["new"]) if h["new"].startswith("/") else shlex.quote(h["new"])} {v(path)}')
         if rc == 2:
             out.append('# aos-refs failed, links not listed: ' + ch.last_line(err))
@@ -362,8 +345,6 @@ class Move:
         rc, out, err = self.refs(self.old, '--to', self.new)
         lines += ['', f'# then by hand or by aos-refs {self.old} --to {self.new} --do (aos-refs, exit {rc}):']
         lines += ['# ' + x for x in (out + err).splitlines()]
-        for link in sorted(ch.role_links(self)) if self.entry else []:
-            lines.append(f'# {link}: leave it, its role moves along and the kernel there puts it up')
         print('\n'.join(lines))
         return 2 if bad else 0
 

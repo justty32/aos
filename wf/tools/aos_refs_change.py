@@ -4,8 +4,7 @@ import os
 import sys
 import time
 
-import aos_srv_held as holding
-from aos_refs_scan import aos_home, aos_srv, under, unfold
+from aos_refs_scan import aos_home, under, unfold
 
 sys.dont_write_bytecode = True
 
@@ -39,40 +38,16 @@ def swap(want, word, new):
     return new + m[1] if m else word
 
 
-def keep_held(scan, new):
-    """A link or a mark ".<role>" in the fixed folder of a kernel of the tree, of a role held for that kernel ("kernel srv"),
-    is the holder's kernel's: not to repoint. new: NEW or None."""
-    if new and leads_to(new, scan.old):      # plan leaves every link alone then
-        return
-    place, kernels = aos_srv.place(), {}
-    for h in scan.hits:
-        folder, name = os.path.split(h.get('link', ''))
-        kernel = folder[:-len(place) - 1]
-        if h['cls'] != 'link' or not folder.endswith('/' + place) or not under(kernel, scan.root):
-            continue
-        if kernel not in kernels:
-            kernels[kernel] = holding.held_in(kernel)
-        held, role = kernels[kernel], name.removeprefix('.')
-        if role not in held:
-            continue
-        how = 'leave the link to its kernel'
-        if new and os.path.dirname(new).endswith('/kernel/procs'):
-            if not aos_srv.above(kernel) or under(new, kernel):      # only a proc below it can serve a sub-tree
-                how = holding.held_fix(held, role, new, kernel)
-        h.update(do='no', how=how, detail=f'{h["detail"]}: {holding.held_why(held, role)}')
-
-
 def plan(scan, new):
     """Fill in "new" of every hit: what a yes hit becomes, what to do about a no hit."""
     kept = leads_to(new, scan.old)
     for h in scan.hits:
-        if h['cls'] == 'link' and kept:
+        if 'link' in h and kept:
             h.update(do='none', detail=h['detail'] + ': NEW leads to OLD, left alone')
         elif h['cls'] == 'llm' and h['do'] == 'yes':
             h['new'] = swap(scan.direct, h['word'], new)
         elif h['cls'] == 'link' and h['do'] == 'yes':
             to = swap(scan.direct, h['to'], new)
-            h['abs'] = to
             h['new'] = to if os.path.isabs(h['raw']) else os.path.relpath(to, os.path.dirname(h['link']))
         if h['do'] == 'no':
             h['new'] = f'{h["how"]}; the new path is {new}'
@@ -113,12 +88,6 @@ def set_llm(scan, holder, new, req):
 
 def set_link(h):
     path = h['link']
-    folder = os.path.dirname(path)
-    place = aos_srv.place()
-    if folder.endswith('/' + place):
-        kernel = folder[:-len(place) - 1]
-        if not under(os.path.normpath(h['abs']), kernel):
-            return False, f'a {place} link may not leave its kernel {kernel}'
     tmp = f'{path}.aos-refs-{os.getpid()}'
     try:
         os.symlink(h['new'], tmp)

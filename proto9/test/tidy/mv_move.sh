@@ -48,12 +48,15 @@ new_agent "$R" q
 A "$P/q" agent llm set "$H/bin/aos" req "$P/m" llm call work >/dev/null || die llm-q failed
 mkdir -p "$R/kernel/srv"; ln -s ../procs/m "$R/kernel/srv/role"
 out=$(M --stop "$P/m" "$N/m2"); rc=$?
-chk llm-exit '^0$' "$rc"
-[ "$rc" = 0 ] || printf '%s\n' "$out" | sed 's/^/  | /'
-chk llm-link "^\.\./procs/kn/kernel/procs/m2\$" "$(readlink "$R/kernel/srv/role")"
+chk llm-exit '^1$' "$rc"
+chk llm-step7 '^7/9 links repointed$' "$out"
+chk llm-left '^aos-mv: moved; left: aos-refs exit 1' "$out"
+chk llm-listed "^unknown.no.$R.kernel/srv/role#" "$out"
+chk llm-advice "edit that and run aos-link; else make the link again by hand; the new path is $N/m2\$" "$out"
+chk llm-link '^\.\./procs/m$' "$(readlink "$R/kernel/srv/role")"
 words() { python3 -I -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["llm"][1:]))' "$1/agent/save.json"; }
 chk llm-line "^req $N/m2 llm call work\$" "$(words "$P/q")"
-up "$R/kernel/srv/role"; chk llm-through-link '.' "$(A "$R/kernel/srv/role" agent status)"
+rm "$R/kernel/srv/role"
 
 # (3) a sub-kernel with a child agent
 A "$R" kernel exec --name g "$H/src/kernel" >/dev/null || die exec-g failed

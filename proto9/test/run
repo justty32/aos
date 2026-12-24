@@ -24,7 +24,7 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('eca-yield', 'eca/yield.sh'), ('eca-yield-more', 'eca/yield-cases.sh'), ('eca-yield-faults', 'eca/yield-faults.sh'),
              ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh'), ('ns-env-default', 'ns/env-default.sh'),
              ('ns-list', 'ns/list.sh'), ('ns-limits', 'ns/limits.sh'), ('eca-cap', 'eca/cap.sh'),
-             ('aos-refs', 'tidy/refs.sh'), ('aos-mv', 'tidy/mv.sh'), ('aos-srv', 'tidy/srv.sh')]
+             ('aos-refs', 'tidy/refs.sh'), ('aos-mv', 'tidy/mv.sh')]
 NEEDS_BWRAP = ('ns-exec-link', 'ns-sock', 'ns-updoor', 'ns-nest-ro', 'ns-widen', 'ns-proc', 'ns-hide', 'ns-shell', 'ns-env-default', 'ns-list')      # all of it is exec --ns
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
 TIMEOUT = 1800

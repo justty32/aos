@@ -16,7 +16,7 @@ class LiveProxy(unittest.TestCase):
         env = mock.patch.dict(os.environ, {'HOME': self.home, 'SPEC_ZH_SCRATCH': os.path.join(self.home, 'scratch')})
         env.start()
         self.addCleanup(env.stop)
-        for name in ('SPEC_ZH_PROXY', 'SPEC_ZH_FROM', 'AOS_AGENT_SELF', 'AOS_HOME', 'AOS_SRV'):
+        for name in ('SPEC_ZH_PROXY', 'SPEC_ZH_FROM', 'AOS_AGENT_SELF', 'AOS_HOME'):
             os.environ.pop(name, None)
         self.root = os.path.join(self.home, 'aos', 'run', 'root')
         os.makedirs(os.path.join(self.root, 'kernel'))
@@ -47,7 +47,7 @@ class LiveProxy(unittest.TestCase):
 
     def assert_line(self, said):
         path = os.path.join(self.root, 'kernel', 'srv', 'api-proxy')
-        for part in (path, 'wf/tools/aos-srv check', 'aos req <its kernel> kernel srv <id> api-proxy', 'SPEC_ZH_PROXY'):
+        for part in (path, 'aos-link --check', 'SPEC_ZH_PROXY'):
             self.assertIn(part, said)
         self.assertNotIn('\n', said)
 
@@ -68,21 +68,6 @@ class LiveProxy(unittest.TestCase):
     def test_dangling_link(self):
         self.link(target=False)
         self.assert_line(self.refused())
-
-    def test_aos_srv_renames_the_folder(self):
-        self.link()
-        other = os.path.join(self.root, 'other', 'place')
-        os.makedirs(other)
-        os.symlink('../../kernel/procs/px', os.path.join(other, 'api-proxy'))
-        os.environ['AOS_SRV'] = 'other/place'
-        self.assertEqual(C.live_proxy(), os.path.join(other, 'api-proxy'))
-
-    def test_bad_aos_srv(self):
-        self.link()
-        os.environ['AOS_SRV'] = '/abs'
-        said = self.refused()
-        self.assertIn('$AOS_SRV', said)
-        self.assertNotIn('\n', said)
 
     def test_env_proxy_wins(self):
         self.link()

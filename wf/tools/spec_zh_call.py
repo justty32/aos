@@ -1,6 +1,5 @@
 # Calls a model to translate one page: sol/sol-high via the live llm proxy, haiku/sonnet via the Claude Code CLI, or (--via) the fsm agent spec-translator.
 """The call runs outside the repo (so no CLAUDE.md is loaded), with AOS_* variables removed and a separate config dir."""
-import importlib.util
 import json
 import os
 import subprocess
@@ -13,18 +12,6 @@ TIMEOUT = 300
 PROXY_MODELS = {'sol': 'low', 'sol-high': 'high'}   # model name -> default effort; the others go to the claude CLI
 EFFORT = None   # set by the --effort flag
 VIA = None      # set by the --via flag: the root of the fsm agent spec-translator, which then gets every page
-
-
-def load_srv():
-    """-> proto9/lib/base/aos_srv.py of the repo this file stands in, loaded by path."""
-    path = os.path.join(HERE, '..', '..', 'proto9', 'lib', 'base', 'aos_srv.py')
-    spec = importlib.util.spec_from_file_location('aos_srv', path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-aos_srv = load_srv()
 
 
 class CallFailed(Exception):
@@ -78,15 +65,11 @@ def run_root():
 
 
 def live_proxy():
-    """-> the live tree's fixed link to the llm proxy (the link's own path; kernel/srv unless $AOS_SRV); raises CallFailed if no folder."""
-    try:
-        link = aos_srv.link(run_root(), 'api-proxy')
-    except ValueError as e:
-        raise CallFailed(f'no live llm proxy: {e}') from None
+    """-> the live tree's fixed link to the llm proxy (the link's own path); raises CallFailed if it leads to no folder."""
+    link = os.path.join(run_root(), 'kernel/srv/api-proxy')
     if os.path.isdir(link):
         return link
-    raise CallFailed(f"no live llm proxy at {link}: it is down (see `wf/tools/aos-srv check`) or has no role yet"
-                     ' (`aos req <its kernel> kernel srv <id> api-proxy`); or set SPEC_ZH_PROXY to name another')
+    raise CallFailed(f'no live llm proxy at {link} (see aos-link --check); or set SPEC_ZH_PROXY to name another')
 
 
 def call_proxy(model, message):
