@@ -64,7 +64,7 @@ def apply_source(T, S):
     """Apply S's timers.json to T's list ("by name"); -> the warnings (one line each). S empty: nothing is done."""
     if not S:
         return []
-    path = os.path.join(S, REL)
+    path, there = os.path.join(S, REL), True
     folder = os.path.dirname(path)
     try:
         with open(path, encoding='utf-8') as fh:
@@ -72,12 +72,13 @@ def apply_source(T, S):
         if not isinstance(data, dict):
             raise ValueError('not a JSON object')
     except FileNotFoundError:
-        data = {}
+        data, there = {}, False
     except (OSError, ValueError) as x:
         return [f'{path}: not read, the timers are left as they are: {x}']
     warns, done = [], set()
     with T.cv:
-        T.removed &= set(data)      # a name the file no longer has is forgotten ("Timers from the source")
+        if there:      # a name the file no longer has is forgotten ("Timers from the source"); a source away for one start forgets nothing
+            T.removed &= set(data)
     for name, e in data.items():
         if name in T.removed:       # taken out with rm in this instance: not added, whatever the definition is now
             continue

@@ -119,7 +119,7 @@ def load_source(S, doms):
                     if n + '.json' in settings:
                         try:
                             d['hooks'][ev][n].update(hook_settings(hp + '.json'))
-                        except (OSError, ValueError) as e:
+                        except (OSError, ValueError, OverflowError, RecursionError) as e:
                             log(f'source hook settings skipped: {hp}.json: {L.one_line(str(e), 200)}; the hook {n} keeps the defaults')
     return d
 
@@ -141,7 +141,7 @@ def hook_settings(path):
         t = v['timeout']
         if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 < t < float('inf'):
             raise ValueError('"timeout" is not a number of seconds more than 0')
-        out['timeout'] = t
+        out['timeout'] = float(t)      # a whole number too big for that: OverflowError, not used
     if 'argv' in v:
         a = v['argv']
         if not isinstance(a, list) or not all(isinstance(w, str) and '\0' not in w and not any('\ud800' <= c <= '\udfff' for c in w)

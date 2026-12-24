@@ -20,6 +20,8 @@ A mailbox takes no new letter while it holds 2000 unread ones, or would hold ove
 
 `X/agent/mail/limits.json` `{"letters": N, "bytes": N}` sets both numbers for the mailbox and for each spool: whole numbers, 0 or more; a missing key keeps its default. It is read at each use. It may lie in a shut-in agent's folder, so it is read with no link followed below X, only as a plain file of at most 4096 bytes. A wrong file is not used: the defaults are, and X writes one line in its log. The limit of one letter (1 MiB) does not change.
 
+Letters taken in from a spool are counted after each one, so they may go over the bytes by one letter. A sender shut in that sees only R's `door`, not `R/agent/mail`, uses the default numbers for the spool. In a box `agent/mail` is read-only: X's file is written from outside.
+
 ## send
 
 The `-j` JSON:

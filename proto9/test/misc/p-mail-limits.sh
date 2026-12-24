@@ -28,7 +28,7 @@ chk box-second '^0 ' "$(put 2)"
 chk box-full '^1 .*at most 2 unread letters.*agent/mail/limits.json' "$(put 3)"
 read_all
 echo '{"bytes": 10}' >"$L"
-chk box-bytes '^1 .*or 10 bytes' "$(put 4)"
+chk box-bytes '^1 .*at most 10 bytes.*does not fit' "$(put 4)"
 echo '{"letters": "many"}' >"$L"
 chk wrong-takes-default '^0 ' "$(put 5)"
 read_all

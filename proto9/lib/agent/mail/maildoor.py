@@ -62,6 +62,9 @@ class DoorMixin:
         letters, most, why = M.limits_of(self.proc)
         if why:
             self.door_note(('limits', why), why)
+        if more > most:
+            return (f'the letter is {more} bytes as kept and this mailbox takes at most {most} bytes of unread letters, set in the '
+                    f"receiver's agent/mail/{M.LIMITS_FILE}: it does not fit however many are read")
         if n >= letters or b + more > most:
             return (f'the mailbox is full ({n} unread letters, {b} bytes; it keeps at most {letters} unread letters or {most} '
                     f"bytes of them, set in the receiver's agent/mail/{M.LIMITS_FILE}): it takes letters again once some are read")

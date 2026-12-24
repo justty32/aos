@@ -29,6 +29,9 @@ t auto-name 0 'list k t1' '' eval 'start "add --every 1h -- /bin/true" | grep li
 t add-ends 0 'list k m t1' '' eval 'start "add --name m --every 3h -- /bin/true" | grep list'
 t back-is-the-file 0 1 '' eval 'start "ls" | grep -c "^m	.*every 2h"'
 start "rm m" >/dev/null
+rm "$F"; start >/dev/null      # the source away for one start: the rm is still known
+file '{"m": {"every": "2h", "run": "/bin/true"}, "k": {"every": "1h", "run": "/bin/true"}}'
+t kept-while-away 0 'list k t1' '' start
 file '{"k": {"every": "1h", "run": "/bin/true"}}'
 t dropped 0 'list k t1' '' start
 file '{"m": {"every": "1h", "run": "/bin/true"}, "k": {"every": "1h", "run": "/bin/true"}}'

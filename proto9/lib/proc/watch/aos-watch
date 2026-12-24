@@ -81,6 +81,8 @@ def verdict(row, restart, gave_up, at, timing, unresponsive):
         return ('down' if down else 'left'), detail
     if unresponsive:
         return 'unresponsive', '-'
+    if row.get('status') == 'added':      # taken in, not started here: only whether it answers is watched
+        return 'ok', '-'
     lines = [row.get('agent', ''), *row.get('notes', ())]
     for line in lines:
         until = watchact.utc_epoch(watchact.deadline_stamp(line))

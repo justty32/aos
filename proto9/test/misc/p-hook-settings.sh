@@ -9,6 +9,10 @@ cp -a "$H/src/fsm-text" "$S"
 N=$S/agent/hooks/cancelled/notify; mkdir -p "$N"
 printf '#!/bin/sh\nfor a; do printf "[%%s]" "$a"; done >>"%s/argv"; echo >>"%s/argv"\n' "$W" "$W" >"$N/rec"; chmod +x "$N/rec"
 cp "$N/rec" "$N/odd"; cp "$N/rec" "$N/plain"
+mkdir -p "$S/agent/hooks/tool/notify"      # two files no time limit can be read from: warned about, and the agent still starts
+for h in big deep; do cp "$N/rec" "$S/agent/hooks/tool/notify/$h"; done
+python3 -c 'print("{\"timeout\": 1" + "0" * 400 + "}")' >"$S/agent/hooks/tool/notify/big.json"
+python3 -c 'print("[" * 200000)' >"$S/agent/hooks/tool/notify/deep.json"
 echo '{"timeout": 7, "argv": ["one two", "$$X"]}' >"$N/rec.json"
 echo '{"timeout": 0, "argv": ["a"]}' >"$N/odd.json"
 aos-boot "$R" >"$W/boot" 2>&1 || { echo "FAIL boot"; sed 's/^/  | /' "$W/boot"; finish; exit 1; }
@@ -22,6 +26,7 @@ t argv-listed 0 1 '' eval 'A hook cancelled ls | grep -c -F "\"one two\" \$\$X"'
 t of-one-event 0 3 '' eval 'A hook cancelled ls -l | grep -c "	notify	"'
 t one-shot 0 $'odd|60\nplain|60\nrec|7' '' rows aos exec "$S" agent hook ls -l
 t warned 0 1 '' eval 'A status | grep -c "odd.json.*timeout.*keeps the defaults"'
+t unreadable-warned 0 2 '' eval 'A status | grep -c -E "(big|deep).json.*keeps the defaults"'
 A ctl pause >/dev/null
 m=$(A say x); A ctl cancel "$m" >/dev/null
 for i in $(seq 50); do [ "$(cat "$W/argv" 2>/dev/null | wc -l)" = 3 ] && break; sleep 0.1; done

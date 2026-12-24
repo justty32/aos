@@ -67,7 +67,12 @@ class WakeMixin:
                     i = next((i for i, x in self.procs.items() if x is e), None)
                     if e['status'] != 'sleeping' or e.get('since') != since:
                         i = None
-                if i is None or not self.wake_one(i):
+                try:
+                    again = i is not None and self.wake_one(i)
+                except OSError as x:      # e.g. the registry cannot be written: the others are still tried
+                    again = None
+                    self.log(f'{i}: waking it again failed: {x}')
+                if not again:
                     left.remove((e, since))
         for e, _ in left:
             with self.lock:

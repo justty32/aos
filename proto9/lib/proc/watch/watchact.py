@@ -278,7 +278,11 @@ class WatchPass:
         """The policy's "run", once, without a shell; -> how it ended and its last line. Its output goes to a file, not a pipe: a
         daemon it leaves behind would hold a pipe open."""
         env = {**os.environ, 'AOS_WATCH_KERNEL': self.kernel, 'AOS_WATCH_PROC': proc_id, 'AOS_WATCH_WHAT': what}
-        with tempfile.TemporaryFile() as out:
+        try:
+            out = tempfile.TemporaryFile()
+        except OSError as e:      # no room for its output: this one is not run, the other procs are still watched
+            return f'run: not run: {" ".join(str(e).split())}'
+        with out:
             try:
                 p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env,
                                      start_new_session=True)
@@ -333,7 +337,8 @@ class WatchPass:
         if inc is not None and 'ended' in inc:      # its recovery was never told, and now something is wrong again
             del entry['incident']
             inc = None
-        quiet = verdict == 'not_woken' and own['start_unwoken']      # as a crash: a letter only when the starts are spent
+        # as a crash: a letter only when the starts are spent; one without "since" is never started, so it is told at once
+        quiet = verdict == 'not_woken' and own['start_unwoken'] and bool(row.get('since'))
         told_of = verdict in TELL_ONLY and not quiet or never and verdict == 'down'
         if told_of and (inc is None or inc['what'] != verdict):
             inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
