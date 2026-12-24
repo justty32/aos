@@ -1,5 +1,5 @@
 # kerncalls.py: the calls a kernel answers, a mixin of kernlib.Kernel (which has the registry, the serving, the running).
-# aos-spec/proc/kernel: exec (kernexec.py), set (kernset.py), kill, add, rm (--keep: kernkeep.py), ls [-l|-j] [-c K [-p P]], start,
+# aos-spec/proc/kernel: exec (kernexec.py), setenv (kernsetenv.py), kill, add, rm (--mv: kernmv.py), ls [-l|-j] [-c K [-p P]], start,
 # sleep, wake, procs, rename (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word this
 # level does not know). USAGE is the kernel's usage line.
 import json, os, shutil
@@ -7,22 +7,22 @@ import json, os, shutil
 import aos_lib as L
 from aos_req import find
 import kernexec
-import kernkeep
+import kernmv
 import kernold
 import kernreg
 import kernrename
-import kernset
+import kernsetenv
 
-KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: seconds after SIGTERM before SIGKILL, unless --stop-wait says
+KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: seconds after SIGTERM before SIGKILL, unless --grace-wait says
 KERNEL_WAIT = 20       # the same in aos-spec/proc/kernel/impl for a proc that is a kernel too (PROC/kernel/ is there): it first puts its own to sleep
 USAGE = ('usage: kernel exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... '
-         '[--boot wake|stay|always] [--stop-wait <seconds>] [<target> | -- <target> <argument>...] | set <id> [the same flags but --name, --stopped] [-- <target> [<argument>...]] | '
+         '[--boot-behavior wake|stay|always] [--grace-wait <seconds>] [<target> | -- <target> <argument>...] | setenv <id> [the same flags but --name, --stopped] [-- <target> [<argument>...]] | '
          'kill [--if-since <since>] <id> | '
-         'add <target> | rm [--kill | --keep <folder>] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
+         'add <target> | rm [--kill | --mv <folder>] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
          'procs <id> <argv...> | rename <id> <new id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
-HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [--boot wake|stay|always] '
-         '[--stop-wait <seconds>] [<target> | -- <target> <argument>...]',
+HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [--boot-behavior wake|stay|always] '
+         '[--grace-wait <seconds>] [<target> | -- <target> <argument>...]',
          'start a target as a new proc and print its proc id', [
              ('--stopped', 'register the instance without running it'),
              ('--like <id>', 'with --stopped, copy an exec proc\'s setup instead of giving a target'),
@@ -31,22 +31,22 @@ HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>]
              ('--env NAME=VALUE', 'one more environment variable; can be given again'),
              ('--log <name>', 'one file name in its instance: its stdout and stderr go there'),
              ('--ns <list file>', 'what it may see and use (aos-spec/proc/ns); can be given again'),
-             ('--boot wake|stay|always', 'when this kernel starts again: wake it if it was sleeping (the default); leave it; '
-                                         'start it even if it was stopped'),
-             ('--stop-wait <seconds>', f'how long it gets to stop by itself before it is killed (default {KILL_WAIT}, a kernel {KERNEL_WAIT})'),
+             ('--boot-behavior wake|stay|always', 'when this kernel starts again: wake it if it was sleeping (the default); leave it; '
+                                                  'start it even if it was stopped'),
+             ('--grace-wait <seconds>', f'how long it gets to stop by itself before it is killed (default {KILL_WAIT}, a kernel {KERNEL_WAIT})'),
              ('<target>', 'an absolute path: a program, or a folder with an exec metatable (an agent source)'),
              ('-- <target> <argument>...', 'the same, with the arguments it is started with')]),
-        ("set <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] [--boot wake|stay|always] "
-         "[--stop-wait <seconds>|''] [-- <target> [<argument>...]]",
-         'change what a stopped or sleeping proc keeps, for its next start; what is not given stays', [
+        ("setenv <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] [--boot-behavior wake|stay|always] "
+         "[--grace-wait <seconds>|''] [-- <target> [<argument>...]]",
+         'change what a stopped or sleeping proc keeps (env, log, lists, cwd, target and arguments), from its next start; what is not given stays', [
              ('--env NAME=VALUE', 'set this name, the others stay; \'\' first takes all away'),
              ('--ns <list file>', 'the whole new list of files; \'\' takes all away'),
-             ("--log '', --cwd '', --stop-wait ''", 'take it away: no log, its instance, the default'),
+             ("--log '', --cwd '', --grace-wait ''", 'take it away: no log, its instance, the default'),
              ('-- <target> [<argument>...]', 'the target and all its arguments, both replaced')]),
         ('kill [--if-since <since>] <id>', 'stop a proc; it is kept, stopped (an added one is asked to ctl stop)'),
         ('add <target>', 'take in a running thing that accepts requests as a proc'),
-        ('rm [--kill | --keep <folder>] <id>', 'take a proc out of the list (--kill: stop it and delete its instance)', [
-            ('--keep <folder>', 'of a stopped or sleeping one: move its instance there (an absolute path not there yet)')]),
+        ('rm [--kill | --mv <folder>] <id>', 'take a proc out of the list (--kill: stop it and delete its instance)', [
+            ('--mv <folder>', 'of a stopped or sleeping one: move its instance there (an absolute path not there yet)')]),
         ('ls [-l|-j] [-c <count> [-p <page>]]', 'list the procs, one per line (-l: id, state, target; -j: one JSON object each)'),
         ('start [--if-since <since>] <id>', 'start a stopped or sleeping proc again on its instance'),
         ('sleep <id>', 'stop a proc and record it sleeping, to be woken when the kernel starts again'),
@@ -76,7 +76,7 @@ def ls_json(i, e):
     if e.get('env'):
         d['env'] = sorted(e['env'])
     if e['kind'] == 'exec':
-        for x in ('args', 'nsopt', 'boot', 'stop_wait'):
+        for x in ('args', 'nsopt', 'boot_behavior', 'grace_wait'):
             if e.get(x) not in (None, [], 'wake'):
                 d[x] = e[x]
         if e.get('staging'):
@@ -126,8 +126,8 @@ class KernelCalls:
             return rc
         if sub == 'exec':
             return kernexec.c_exec(self, rest, out)
-        if sub == 'set':
-            return kernset.c_set(self, rest, out)
+        if sub == 'setenv':
+            return kernsetenv.c_setenv(self, rest, out)
         if sub in ('start', 'wake', 'sleep', 'kill'):
             conditional = sub in ('start', 'kill')
             expected = None
@@ -167,13 +167,13 @@ class KernelCalls:
         if sub == 'rm':
             p = L.AP('kernel rm')
             p.add_argument('--kill', action='store_true')
-            p.add_argument('--keep', metavar='<folder>')
+            p.add_argument('--mv', metavar='<folder>')
             p.add_argument('id')
             a = p.parse_args(rest)
-            if a.keep is not None:
+            if a.mv is not None:
                 if a.kill:
-                    p.error('--kill deletes the instance, --keep keeps it: not both')
-                return kernkeep.keep(self, a.id, a.keep, out)
+                    p.error('--kill deletes the instance, --mv keeps it: not both')
+                return kernmv.c_mv(self, a.id, a.mv, out)
             return self.c_rm(a.id, a.kill, out)
         if sub == 'ls':
             p = L.AP('kernel ls')
@@ -307,7 +307,7 @@ class KernelCalls:
             if e['kind'] == 'exec' and not kill:
                 return self.fail(out, f'{i} was started by this kernel and its root lives here ({os.path.join(self.pdir, i)}); '
                                       f'rm alone would leave it behind. Use "kernel rm --kill {i}" to stop it and delete '
-                                      f'its root (history and all), or "kernel rm --keep <folder> {i}" once it is stopped to move it there.')
+                                      f'its root (history and all), or "kernel rm --mv <folder> {i}" once it is stopped to move it there.')
             if e['kind'] == 'add':
                 self.procs.pop(i)
             else:

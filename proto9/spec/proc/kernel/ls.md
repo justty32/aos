@@ -4,7 +4,7 @@ This file covers the "ls paging and -j" branch of the kernel spec: printing `ls`
 
 ← [kernel](readme.md)
 
-`ls` and `ls -l` themselves, and proc id: see main. `--cwd`, `--env`, `--boot`, `--stop-wait`, arguments: see the branch [exec.md](exec.md); `--log`: see the branch [log.md](log.md).
+`ls` and `ls -l` themselves, and proc id: see main. `--cwd`, `--env`, `--boot-behavior`, `--grace-wait`, arguments: see the branch [exec.md](exec.md); `--log`: see the branch [log.md](log.md).
 
 ## ls paging and -j
 
@@ -40,8 +40,8 @@ Keys of `-j`:
 | `"env"` | The variable names given by `--env`, as an array of strings sorted by name; no values | Only if present |
 | `"args"` | The target's arguments, as an array of strings | Exec procs, only if present |
 | `"nsopt"` | The `--ns` files the next start uses (`"ns"` is what the last start used) | Exec procs, only if present |
-| `"boot"` | `stay` or `always` | Exec procs, only when not `wake` |
-| `"stop_wait"` | Seconds given by `--stop-wait` (integer) | Exec procs, only if present |
+| `"boot_behavior"` | `stay` or `always` | Exec procs, only when not `wake` |
+| `"grace_wait"` | Seconds given by `--grace-wait` (integer) | Exec procs, only if present |
 | `"since"` | UTC time when the current status began | Exec procs, when recorded |
 | `"pid"` | Process id (integer) | Running exec procs, when recorded |
 | `"exit"` | Exit code or signal name | Stopped or sleeping exec procs, when recorded |

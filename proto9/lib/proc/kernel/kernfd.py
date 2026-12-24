@@ -84,7 +84,7 @@ def walk(root, parts, create=False, last_dir=True):
 def open_path(p, procs, last_dir=True, links=None):
     """An O_PATH fd of the absolute path p, the way p is meant: a link on the way is followed (whoever wrote p may go
     through links) until the walk is inside the root of one of this kernel's procs (procs: the real K/kernel/procs; the
-    root of a proc is procs/<id>, an added one's link included), or of one shut in that was kept elsewhere ("kernel rm --keep"); from there on nothing is followed. Kinds as walk(), but
+    root of a proc is procs/<id>, an added one's link included), or of one shut in that was kept elsewhere ("kernel rm --mv"); from there on nothing is followed. Kinds as walk(), but
     the last may also be a socket: giving another proc's sock lets the proc send it requests (spec ns/kernel).
     links: a list the real place of every link followed is appended to (the caller judges whether the proc could have made it)."""
     fd = os.open('/', os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)

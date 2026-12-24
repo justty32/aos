@@ -12,7 +12,7 @@ kernel, `exec`, `start`, `wake`, `add`, `ls -j`, proc id, instance, `AOS_KERNEL`
 
 - Several may be given: `--ns /a.json --ns /b.json`; merge them per "Merging" in main.
 - A path in the target's arguments is not given: the list must name it.
-- `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. `set` can change them (aos-spec/proc/kernel).
+- `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. `setenv` can change them (aos-spec/proc/kernel).
 - The kernel records the paths and rereads the files before each start. Changes to a list file take effect at the next start.
 - A list file under a path this proc is given writable (a writable cwd too) is refused at `exec` and at each start: the proc could rewrite its own list.
 

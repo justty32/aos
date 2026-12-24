@@ -13,8 +13,8 @@ import kernold
 # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
 KEPT = ('kind', 'target', 'cwd', 'status', 'log', 'since', 'exit', 'ran', 'by', 'clean', 'left', 'staging')
 PATHS = ('target', 'cwd')      # the kept keys that are paths: written $AOS_HOME/<rest> when they are under it, read back
-SET_KEYS = ('args', 'boot', 'stop_wait')      # written only when there: what its program gets, --boot, --stop-wait
-BOOTS = ('wake', 'stay', 'always')      # --boot: what happens to it when this kernel starts again; the first is the default
+SET_KEYS = ('args', 'boot_behavior', 'grace_wait')      # written only when there: what its program gets, --boot-behavior, --grace-wait
+BOOTS = ('wake', 'stay', 'always')      # --boot-behavior: what happens to it when this kernel starts again; the first is the default
 NS_KEYS = ('nsopt', 'ns')      # exec --ns files (kept with the proc); the list files of its last start (ls -j "ns")
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
 CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off ("Switch for saving the registry list" in aos-spec/proc/kernel/registry)
@@ -94,13 +94,13 @@ def entry_why(i, e):
             continue
         if v is not None and not (isinstance(v, list) and all(isinstance(x, str) and x.startswith('/') for x in v)):
             return f'proc {json.dumps(i)}: "{key}" is not an array of absolute paths'
-    args, wait = e.get('args'), e.get('stop_wait')
+    args, wait = e.get('args'), e.get('grace_wait')
     if args is not None and not (isinstance(args, list) and all(isinstance(x, str) for x in args)):
         return f'proc {json.dumps(i)}: "args" is not an array of strings'
-    if e.get('boot') is not None and e['boot'] not in BOOTS:
-        return f'proc {json.dumps(i)}: "boot" is not one of {", ".join(BOOTS)}'
+    if e.get('boot_behavior') is not None and e['boot_behavior'] not in BOOTS:
+        return f'proc {json.dumps(i)}: "boot_behavior" is not one of {", ".join(BOOTS)}'
     if wait is not None and (not isinstance(wait, int) or isinstance(wait, bool) or wait < 0):
-        return f'proc {json.dumps(i)}: "stop_wait" is not a whole number of seconds'
+        return f'proc {json.dumps(i)}: "grace_wait" is not a whole number of seconds'
     if e.get('pid') is not None and (not isinstance(e['pid'], int) or isinstance(e['pid'], bool)):
         return f'proc {json.dumps(i)}: "pid" is neither a number nor null'
     for key in ('pid_start', 'boot_id'):
@@ -206,12 +206,12 @@ def load(k):
                 k.log(f'{i} was running when this kernel was cut off and is still alive (pid {pid}): taken back as running')
             else:
                 e['status'], slept = 'sleeping', True       # "When the kernel stops and starts again" in aos-spec/proc/kernel: it starts again, with the sleeping ones
-                k.log(f'{i} was running when this kernel was cut off: ' + ('it stays sleeping (--boot stay)' if e.get('boot') == 'stay'
+                k.log(f'{i} was running when this kernel was cut off: ' + ('it stays sleeping (--boot-behavior stay)' if e.get('boot_behavior') == 'stay'
                                                                            else 'it starts again with the sleeping ones'))
         k.procs[i] = e
     if finish_rename(k):
         save(k)
-    elif slept:      # aos-mv and others read the file: it must not go on saying running (--boot stay: no wake writes it)
+    elif slept:      # aos-mv and others read the file: it must not go on saying running (--boot-behavior stay: no wake writes it)
         try:
             save(k)
         except OSError as x:

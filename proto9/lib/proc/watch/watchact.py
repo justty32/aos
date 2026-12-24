@@ -174,7 +174,7 @@ class WatchPass:
         status = by = None
         if row is not None and row.get('kind') == 'exec' and not row.get('staging'):
             status, by = row.get('status'), row.get('by')
-            if status == 'sleeping' and row.get('boot') == 'stay':      # its kernel leaves it so on purpose ("exec --boot")
+            if status == 'sleeping' and row.get('boot_behavior') == 'stay':      # its kernel leaves it so on purpose ("exec --boot-behavior")
                 status = None
         # No by: the kernel was cut off. Stopped by sleep: a wake failed; a proc still sleeping by it was asked to.
         if not (status in ('sleeping', 'stopped') and (by in (None, 'shutdown') or (status, by) == ('stopped', 'sleep'))):

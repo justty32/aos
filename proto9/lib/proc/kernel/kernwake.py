@@ -19,15 +19,15 @@ class WakeMixin:
     def wake_all(self, stop=None):
         """The procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
         it was running when it was cut off that load() did not take back ("When the kernel stops and starts again" in aos-spec/proc/kernel).
-        By "exec --boot" one is left sleeping (stay), or started though it was stopped (always: it counts as sleeping from here on).
+        By "exec --boot-behavior" one is left sleeping (stay), or started though it was stopped (always: it counts as sleeping from here on).
         Each is tried once before this returns. stop: an Event set when a stop is asked; the rest are then left sleeping."""
         with self.lock:
             self.wakes += 1
             for e in self.procs.values():      # busy: a call is starting it right now
-                if e['kind'] == 'exec' and e['status'] == 'stopped' and e.get('boot') == 'always' and not (e.get('staging') or e.get('busy')):
+                if e['kind'] == 'exec' and e['status'] == 'stopped' and e.get('boot_behavior') == 'always' and not (e.get('staging') or e.get('busy')):
                     e['status'] = 'sleeping'
                     kernreg.stamp(e)
-            ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping' and e.get('boot') != 'stay']
+            ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping' and e.get('boot_behavior') != 'stay']
         late = []
         for i in ids:
             if self.closed or (stop is not None and stop.is_set()):      # "Once it starts stopping, it accepts no new calls" in aos-spec/proc/main: the rest stay sleeping
@@ -71,7 +71,7 @@ class WakeMixin:
                     return
                 with self.lock:      # by the entry, not the id: a rename may have come; since: it ran in between (then put to sleep by someone)
                     i = next((i for i, x in self.procs.items() if x is e), None)
-                    if e['status'] != 'sleeping' or e.get('since') != since or e.get('boot') == 'stay':
+                    if e['status'] != 'sleeping' or e.get('since') != since or e.get('boot_behavior') == 'stay':
                         i = None
                 try:
                     again = i is not None and self.wake_one(i)

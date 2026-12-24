@@ -18,11 +18,11 @@ What each command does to each kind of proc under the kernel. The `running`, `st
 | `sleep` | Kills it, records `sleeping` | Fails | Fails | Fails | Fails |
 | `rm` | Refused | Refused | Refused | Removes the link | Fails |
 | `rm --kill` | Kills it, then deletes the instance | Deletes the instance | Deletes the instance | Removes the link, then tells it to stop | Fails |
-| `rm --keep` | Refused | Moves the instance | Moves the instance | Refused | Fails |
-| `set` | Refused | Changes what it keeps | Changes what it keeps | Refused | Fails |
+| `rm --mv` | Refused | Moves the instance | Moves the instance | Refused | Fails |
+| `setenv` | Refused | Changes what it keeps | Changes what it keeps | Refused | Fails |
 | `procs` | Passes the request on | Passes it on, plus a note | Passes it on, plus a note | Passes the request on | 127 |
 
-- Fails, Refused: a non-zero exit code, explained in English on stdout. On success, `start`, `wake`, `kill`, `sleep`, and all forms of `rm` return exit code 0 with empty stdout. For `set`, see the branch [set.md](set.md).
+- Fails, Refused: a non-zero exit code, explained in English on stdout. On success, `start`, `wake`, `kill`, `sleep`, and all forms of `rm` return exit code 0 with empty stdout. For `setenv`, see the branch [setenv.md](setenv.md).
 - `kill` on a sleeping proc: it is no longer running, so there is nothing to kill; the kernel only records it as `stopped` instead. When the kernel starts again, it does not wake it.
 - `kill` on an added proc: send it the request `ctl stop` and wait at most 10 seconds for the reply; if it answers 0, return 0. Do not wait for it to finish stopping and do not kill it by force; the kernel does not record its state either. If the request is not delivered or it does not answer 0, return a non-zero exit code and explain in English on stdout.
 - `rm --kill` kills a `running` proc per "kill lets it stop itself first".
@@ -39,7 +39,7 @@ What each command does to each kind of proc under the kernel. The `running`, `st
 - The kernel gives a target no argv but the arguments given to `exec`. A target that is a folder, run by someone with the single word `help`, becomes no proc: it prints how it is started and ends with exit code 0 (see "A folder run with help only prints" in aos-spec/base).
 - Exit code 0 means the process has started and is still alive when `exec` answers. It does not guarantee that `P/.sock` is open yet: whoever sends it requests waits for `P/.sock` to appear, or tries again when it cannot connect. The same goes for `start` and `wake`.
 - When the kernel starts a proc (`exec`, `start`, `wake`, or waking on restart), env does not carry `AOS_MT_BUSY` (see "Recursion guard" in aos-spec/base).
-- More exec flags: `--cwd`, `--name`, `--env`, `--boot`, `--stop-wait`, and arguments in the branch [exec.md](exec.md); `--log` in the branch [log.md](log.md).
+- More exec flags: `--cwd`, `--name`, `--env`, `--boot-behavior`, `--grace-wait`, and arguments in the branch [exec.md](exec.md); `--log` in the branch [log.md](log.md).
 
 ## target exits right after start
 
@@ -56,7 +56,7 @@ What each command does to each kind of proc under the kernel. The `running`, `st
 
 - How the proc is told to stop is up to the implementation, for example by sending SIGTERM. Killing by force means, for example, sending SIGKILL. On a system without signals (Windows), for example: send it the request `ctl stop`; kill by force with the system's call that ends a process.
 - `sleep` (which kills the same way as `kill`) and killing the procs still running in "When the kernel stops and starts again" also follow this rule.
-- `--stop-wait` gives a proc its own wait.
+- `--grace-wait` gives a proc its own wait.
 - When the proc being killed is itself a kernel, 5 seconds is not enough: before ending, it first kills the procs under it per this rule. Its default is up to the implementation, but must be long enough to kill those under it and then end; kill it by force only if it has not ended by then. This covers two kinds of kernel: "A kernel under a kernel", and an agent that carries the kernel domain (see the branch [as-kernel.md](as-kernel.md)).
 - Exit code and output follow "kill". Thus `kill` can take a little over that wait to answer.
 
@@ -68,11 +68,11 @@ This rule governs the commands' replies. The kernel's long-running process loggi
 
 An object with only `.exec` (runnable, but not accepting requests) is not accepted: return a non-zero exit code and explain in English on stdout that it does not accept requests. Start such an object as a proc with `exec`.
 
-## rm --keep
+## rm --mv
 
 - The instance is moved to `<folder>` by one rename, so all or nothing. Bringing it back is not offered.
 - Refused (as above), and nothing changed, when: the proc was added; it is `running`; a call on it has not finished replying; something under P is alive; P is not a folder; `<folder>` is relative (exit code 2), exists, has no parent folder, is on another file system, is where a kernel keeps instances (`.../kernel/procs/...`), or is inside a shut-in instance; or P has no record itself but is in a shut-in instance.
-- `--keep` with `--kill` returns exit code 2.
+- `--mv` with `--kill` returns exit code 2.
 - A kept shut-in instance stays marked: those outside go on treating it as shut in, and no link in it is followed.
 
 ## ls

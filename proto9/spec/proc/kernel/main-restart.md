@@ -24,7 +24,7 @@ The kernel records a state for each proc started by exec:
 |---|---|
 | `running` | Running |
 | `stopped` | Stopped |
-| `sleeping` | Asleep; woken automatically when the kernel starts again, unless `--boot stay` |
+| `sleeping` | Asleep; woken automatically when the kernel starts again, unless `--boot-behavior stay` |
 
 After `kill`, it records `stopped`. A proc that ends by itself (`ctl stop`, a crash) is also recorded as `stopped`.
 
@@ -82,7 +82,7 @@ If either condition fails, change nothing and return exit code 1 under "Success 
 ### When the kernel stops and starts again
 
 - When the kernel stops, it kills all procs still running and records `sleeping`.
-- When the kernel starts again, it automatically wakes those recorded as `sleeping`. `--boot` changes this for a proc (see "exec --boot" in the branch [exec.md](exec.md)): `wake` is the default, `stay` leaves it `sleeping`, `always` also starts it when it is `stopped`.
+- When the kernel starts again, it automatically wakes those recorded as `sleeping`. `--boot-behavior` changes this for a proc (see "exec --boot-behavior" in the branch [exec.md](exec.md)): `wake` is the default, `stay` leaves it `sleeping`, `always` also starts it when it is `stopped`.
 - A proc shut in whose lists cannot be applied at that moment ("Shutting in again on a start after a stop" in the kernel branch of aos-spec/proc/ns) stays `sleeping`, and the kernel tries it again for a while. See details.
 
 When the kernel dies before cleaning up (for example when killed by `kill -9`), it does not separately clean up what its procs left behind; see "The kernel dies before cleaning up".

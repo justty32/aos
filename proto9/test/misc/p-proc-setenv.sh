@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# p-proc-set.sh checks `kernel set <id>`: it changes what a stopped or sleeping proc keeps, all or nothing; same id and instance.
+# p-proc-setenv.sh checks `kernel setenv <id>`: it changes what a stopped or sleeping proc keeps, all or nothing; same id and instance.
 # One root at <work>/r; the probe writes what it was started with to P/seen, then waits. The shut-in part needs bwrap.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
-init proc-set "$1" "$2"
+init proc-setenv "$1" "$2"
 W=$(realpath -m -- "$W") || exit 1
 rm -rf "$W"; mkdir -p "$W/cwd" "$W/ad"
 R=$W/r; P=$R/kernel/procs/p; S=$R/kernel/procs/s
@@ -23,7 +23,7 @@ sv() { sed -n "s/^$2=//p" "$R/kernel/procs/$1/seen" 2>/dev/null; }      # sv ID 
 sargs() { grep -E '^arg(c=|=)' "$R/kernel/procs/$1/seen" 2>/dev/null | paste -sd' ' -; }
 go() { rm -f "$R/kernel/procs/$1/seen"; call start "$1"; upto 10 test -f "$R/kernel/procs/$1/seen"; }
 stop() { call kill "$1"; }
-setok() { local name=$1; shift; call set "$@"; eq "$name" "0 " "$RC $OUT"; }
+setok() { local name=$1; shift; call setenv "$@"; eq "$name" "0 " "$RC $OUT"; }
 refused() {   # refused NAME ID RC TEXT WORDS...: `kernel WORDS` exits RC, says TEXT, and the row of ID stays as it was
   local name=$1 id=$2 rc=$3 text=$4 b; shift 4; b=$(line "$id"); call "$@"
   eq "$name" "$rc said same" "$RC $(printf '%s' "$OUT" | grep -qF -- "$text" && echo said || echo "[$OUT]") $([ -n "$b" ] && [ "$(line "$id")" = "$b" ] && echo same || echo changed)"
@@ -54,11 +54,11 @@ call exec --name p --env PV_A=a1 --env PV_B=b1 "$W/probe"; [ "$RC" = 0 ] || die 
 upto 10 test -f "$P/seen" || die probe-up "$(k ls -l)"
 wrote=$(cat "$P/wrote")
 
-refused running-refused p 1 'p is running: stop it first' set p --env PV_A=x
+refused running-refused p 1 'p is running: stop it first' setenv p --env PV_A=x
 stop p; since=$(row p since)
 
 # --env
-call set p --env PV_A=a2; eq set-env-one "0  $since" "$RC $OUT $(row p since)"
+call setenv p --env PV_A=a2; eq set-env-one "0  $since" "$RC $OUT $(row p since)"
 go p; eq set-env-seen '<a2> <b1>' "$(sv p PV_A) $(sv p PV_B)"
 stop p; setok set-env-clear p --env ''
 eq set-env-clear-row - "$(row p env)"
@@ -100,27 +100,27 @@ stop p
 eq id-file-after-all "$wrote" "$(cat "$P/wrote" 2>/dev/null)"
 
 # a "~" value: taken, one warning line
-call set p --env 'PV_H=~/x'
-eq set-tilde-warns '0 1 1' "$RC $(printf '%s\n' "$OUT" | wc -l) $(printf '%s\n' "$OUT" | grep -c '^warning: kernel set --env PV_H: ')"
+call setenv p --env 'PV_H=~/x'
+eq set-tilde-warns '0 1 1' "$RC $(printf '%s\n' "$OUT" | wc -l) $(printf '%s\n' "$OUT" | grep -c '^warning: kernel setenv --env PV_H: ')"
 
 # secrets
 sec=s3cr3t-v4lue-$$
-call set p --env PV_S="$sec"; eq set-secret-silent "0 " "$RC $OUT"
+call setenv p --env PV_S="$sec"; eq set-secret-silent "0 " "$RC $OUT"
 eq set-secret-name-listed 1 "$(row p env | grep -c '"PV_S"')"
 eq set-secret-not-listed 0 "$( { k ls -j; k ls -l; } | grep -c -- "$sec")"
-call set p --env PV_S="$sec" --ns "$W/none.json"
+call setenv p --env PV_S="$sec" --ns "$W/none.json"
 eq set-secret-not-in-refusal '1 0' "$RC $(printf '%s\n' "$OUT" | grep -c -- "$sec")"
 
 # refused (PV_NEW would show in the row)
-refused unknown-id p 1 'no proc "nosuch"' set nosuch --env PV_NEW=1
+refused unknown-id p 1 'no proc "nosuch"' setenv nosuch --env PV_NEW=1
 (cd "$W/ad" && python3 -I -c 'import socket; socket.socket(socket.AF_UNIX).bind(".sock")')
 call add "$W/ad"; ad=$(printf '%s\n' "$OUT" | tail -n 1)
-refused added-refused "$ad" 1 'was added' set "$ad" --env PV_NEW=1
+refused added-refused "$ad" 1 'was added' setenv "$ad" --env PV_NEW=1
 call rm "$ad"
-refused nothing-given p 2 'nothing to set' set p
-refused bad-boot p 2 '--boot bad' set p --env PV_NEW=1 --boot bad
-refused missing-list p 1 'is not a regular file' set p --env PV_NEW=1 --ns "$W/none.json"
-refused bad-target p 1 'cannot be run' set p --env PV_NEW=1 -- "$W/nothing"
+refused nothing-given p 2 'nothing to set' setenv p
+refused bad-boot p 2 '--boot-behavior bad' setenv p --env PV_NEW=1 --boot-behavior bad
+refused missing-list p 1 'is not a regular file' setenv p --env PV_NEW=1 --ns "$W/none.json"
+refused bad-target p 1 'cannot be run' setenv p --env PV_NEW=1 -- "$W/nothing"
 
 # the settings survive a kernel stop and boot
 setok set-all p --env '' --env PV_K=kept --log k.log --cwd "$W/cwd" -- "$W/probe2" q
@@ -134,7 +134,7 @@ stop p
 
 # shut in: only a successful start without a box ends the record
 if ! command -v bwrap >/dev/null; then
-  echo "NOTE proc-set: no bwrap, the shut-in part is skipped"
+  echo "NOTE proc-setenv: no bwrap, the shut-in part is skipped"
 else
   echo '{"fs":{"rest":"hidden","ro":["sys"]}}' >"$W/ns.json"
   inner() { IOUT=$(timeout 20 aos exec "$S/sub" 2>&1); IRC=$?; }
@@ -142,7 +142,7 @@ else
   upto 10 test -f "$S/seen" || die shut-up "$(k ls -j)"
   inner; eq shut-refused-outside 126 "$IRC"
   stop s
-  call set s --ns ''
+  call setenv s --ns ''
   eq shut-set-note '0 1 1' "$RC $(printf '%s\n' "$OUT" | wc -l) $(printf '%s\n' "$OUT" | grep -c '^note: s last ran shut in\. Nothing shuts it in from its next start')"
   inner; eq shut-still-refused-after-set '126 record' "$IRC $([ -f "$S/ns/list.json" ] && echo record || echo none)"
   setok shut-set-log-no-note s --log blocked

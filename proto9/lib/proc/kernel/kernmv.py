@@ -1,4 +1,4 @@
-# kernkeep.py: `kernel rm --keep <folder> <id>` ("rm --keep" in aos-spec/proc/kernel): the proc leaves the list, its instance is moved to a folder the caller names.
+# kernmv.py: `kernel rm --mv <folder> <id>` ("rm --mv" in aos-spec/proc/kernel): the proc leaves the list, its instance is moved to a folder the caller names.
 # The move is one rename, so all or nothing. The instance of a proc shut in was written from inside: outside X/kernel/procs/ the
 # place no longer tells that, so its record gets the mark P/ns/kept first (aos_box.KEPT), and those outside go on running nothing from it.
 import errno, os
@@ -8,7 +8,7 @@ import aos_lib as L
 import kernfd
 import kernold
 
-WHAT, NONE = 'kernel rm --keep', 'nothing was changed'
+WHAT, NONE = 'kernel rm --mv', 'nothing was changed'
 
 
 def _mark(P):
@@ -46,8 +46,8 @@ def _to_why(k, to):
     return ''
 
 
-def keep(k, i, to, out):
-    """rm --keep on kernel k. Success: 0, nothing printed. Any refusal: not 0, English, nothing changed."""
+def c_mv(k, i, to, out):
+    """rm --mv on kernel k. Success: 0, nothing printed. Any refusal: not 0, English, nothing changed."""
     bad = L.path_check(WHAT, to, 'the folder to keep it at is a unix path')
     if bad:
         return k.fail(out, f'{bad[1]}; {NONE}', bad[0])

@@ -1,4 +1,4 @@
-This file is the implementation file of the kernel spec: how long exec waits, the proc id it picks, how the standard kernel kills a proc, how `rm --keep` marks and what a cut-off one leaves, how it tells an old process is still alive, one kernel per endpoint, a registry list it cannot read, and the env it drops at start.
+This file is the implementation file of the kernel spec: how long exec waits, the proc id it picks, how the standard kernel kills a proc, how `rm --mv` marks and what a cut-off one leaves, how it tells an old process is still alive, one kernel per endpoint, a registry list it cannot read, and the env it drops at start.
 
 # kernel: implementation
 
@@ -16,10 +16,10 @@ Without `--name`, the proc id is the target's file name, with characters other t
 
 ## kill lets it stop itself first
 
-- The kernel sends SIGTERM to the proc's process group, waits up to the proc's `--stop-wait` (by default 5 seconds), then sends SIGKILL to the group and to every process below the proc's process, in any session. It stops them first so they cannot start another process between the scan and the kill. The scan does not reach a process already handed over to init because its parent ended.
+- The kernel sends SIGTERM to the proc's process group, waits up to the proc's `--grace-wait` (by default 5 seconds), then sends SIGKILL to the group and to every process below the proc's process, in any session. It stops them first so they cannot start another process between the scan and the kill. The scan does not reach a process already handed over to init because its parent ended.
 - A proc whose instance has a `kernel/` folder (not a link) counts as a kernel itself and by default gets 20 seconds.
 
-## rm --keep
+## rm --mv
 
 - Before moving the instance of a proc shut in, the kernel leaves an empty file `P/ns/kept` in it. Programs run from outside treat a folder with that mark as an instance.
 - If the kernel dies between the move and the write of the registry list, the entry stays with its instance missing; `rm --kill <id>` clears it.

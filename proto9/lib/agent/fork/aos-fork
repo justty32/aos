@@ -113,8 +113,8 @@ def main(argv):
         words = ['kernel', 'exec', '--stopped', *([] if own else ['--like', a.parent]), '--staging', '--name', name]
         if cwd is not None:
             words += ['--cwd', cwd]
-        if not own and row.get('boot') == 'always' and not a.start:      # a child nobody asked to start is not started by the next boot either
-            words += ['--boot', 'wake']
+        if not own and row.get('boot_behavior') == 'always' and not a.start:      # a child nobody asked to start is not started by the next boot either
+            words += ['--boot-behavior', 'wake']
         if own:      # no --like to carry the parent's --log over: give the name of the log it has (none: the child has none)
             log = aos_logfind.find_log(endpoint)
             if log is not None:

@@ -171,7 +171,7 @@ def new_env(e, old, new, overrides):
 
 def facts(e, env):
     return {'target': e['target'], 'args': e.get('args') or [], 'cwd': e.get('cwd'), 'env': env, 'log': e.get('log'),
-            'nsopt': e.get('nsopt') or [], 'boot': e.get('boot') or 'wake', 'stop_wait': e.get('stop_wait')}
+            'nsopt': e.get('nsopt') or [], 'boot_behavior': e.get('boot_behavior') or 'wake', 'grace_wait': e.get('grace_wait')}
 
 
 def stage_of(c):

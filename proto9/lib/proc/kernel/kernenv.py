@@ -1,4 +1,4 @@
-# kernenv.py: --env NAME=VALUE of kernel exec and set ("exec --env" in aos-spec/proc/kernel/exec): checks the pairs, makes the dict the proc keeps.
+# kernenv.py: --env NAME=VALUE of kernel exec and setenv ("exec --env" in aos-spec/proc/kernel/exec): checks the pairs, makes the dict the proc keeps.
 # Start, wake and a kernel started again give it the same; a value is never put in a message (it may be a secret), only the name.
 import json, re
 

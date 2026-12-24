@@ -45,9 +45,9 @@ Spec: `spec/proc/kernel/main.md#/AOS_KERNEL`
 - Give the program arguments, at every start:
   `aos req K kernel exec -- /abs/program one two`
 - Say what it does when K starts again (`wake`, `stay`, `always`):
-  `aos req K kernel exec --boot always S`
+  `aos req K kernel exec --boot-behavior always S`
 - Give it 60 seconds to stop by itself before it is killed:
-  `aos req K kernel exec --stop-wait 60 S`
+  `aos req K kernel exec --grace-wait 60 S`
 - Start an agent under you and give it work, step by step:
   the page `doc/handbook/kernel-agent.md`
 
@@ -55,26 +55,26 @@ Mind: the last line it prints is the id, and the new root is `K/kernel/procs/<id
 Spec: `spec/proc/kernel/main.md#/exec`
 Spec, its flags: `spec/proc/kernel/exec.md`
 Spec: `spec/proc/kernel/exec.md#/exec arguments`
-Spec: `spec/proc/kernel/exec.md#/exec --boot`
-Spec: `spec/proc/kernel/exec.md#/exec --stop-wait`
+Spec: `spec/proc/kernel/exec.md#/exec --boot-behavior`
+Spec: `spec/proc/kernel/exec.md#/exec --grace-wait`
 Spec: `spec/proc/kernel/log.md#/exec --log`
 Spec: `spec/proc/ns/kernel.md#/exec --ns`
 Spec, the list: `spec/proc/ns/main.md#/The list`
 
-## set
+## setenv
 
 - Change one env name of stopped or sleeping `<id>`, the others stay:
-  `aos req K kernel set <id> --env NAME=VALUE`
+  `aos req K kernel setenv <id> --env NAME=VALUE`
 - Give it a whole new list:
-  `aos req K kernel set <id> --ns /abs/list.json`
+  `aos req K kernel setenv <id> --ns /abs/list.json`
 - Change its log file:
-  `aos req K kernel set <id> --log new.txt`
+  `aos req K kernel setenv <id> --log new.txt`
 - Take its list away:
-  `aos req K kernel set <id> --ns ''`
+  `aos req K kernel setenv <id> --ns ''`
 
 Mind: stopped or sleeping only; it counts from the next start. One that ran shut in, if not shut in next, runs with all it wrote while shut in.
-Spec: `spec/proc/kernel/set.md#/set`
-Spec: `spec/proc/kernel/set.md#/set on a proc that ran shut in`
+Spec: `spec/proc/kernel/setenv.md#/setenv`
+Spec: `spec/proc/kernel/setenv.md#/setenv on a proc that ran shut in`
 
 ## kill
 
@@ -125,13 +125,13 @@ Spec: `spec/proc/kernel/ls.md#/ls paging and -j`
 - Delete a proc and its root:
   `aos req K kernel rm --kill <id>`
 - Take a stopped or sleeping one off the list, its root moved to a folder not there yet:
-  `aos req K kernel rm --keep /abs/folder <id>`
+  `aos req K kernel rm --mv /abs/folder <id>`
 - Take an added one off the list, its root left where it is:
   `aos req K kernel rm <id>`
 
-Mind: without `--kill` or `--keep`, one that K started is refused. `spec/proc/kernel/main.md#/rm does not delete exec-started procs`
+Mind: without `--kill` or `--mv`, one that K started is refused. `spec/proc/kernel/main.md#/rm does not delete exec-started procs`
 Spec: `spec/proc/kernel/main.md#/add and rm`
-Spec: `spec/proc/kernel/main.md#/rm --keep`
+Spec: `spec/proc/kernel/main.md#/rm --mv`
 
 ## add
 
@@ -200,6 +200,6 @@ How procs stop and start again with their kernel:
 1. A proc that is killed or ends by itself is recorded `stopped`, and its root is kept. `spec/proc/kernel/main-restart.md#/Kept after stopping`
 2. When K stops, it kills the procs still running and records them `sleeping`. `spec/proc/kernel/main-restart.md#/When the kernel stops and starts again`
 3. When K starts again, it wakes the sleeping ones; `stopped` ones stay stopped. `spec/proc/kernel/main-restart.md#/When the kernel stops and starts again`
-   `--boot stay` leaves one sleeping, `--boot always` starts a stopped one too. `spec/proc/kernel/exec.md#/exec --boot`
+   `--boot-behavior stay` leaves one sleeping, `--boot-behavior always` starts a stopped one too. `spec/proc/kernel/exec.md#/exec --boot-behavior`
 4. A kernel under a kernel does the same, level by level down. `spec/proc/kernel/main-restart.md#/A kernel under a kernel`
 5. An agent that is a kernel stops its procs when it stops and wakes them when it starts. `spec/proc/kernel/as-kernel.md#/How to carry it`

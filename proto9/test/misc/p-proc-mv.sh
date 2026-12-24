@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# p-proc-keep.sh checks `kernel rm --keep <folder> <id>`: off the list, the instance moved there; one that was shut in stays refused to outside callers (ns/kept).
+# p-proc-mv.sh checks `kernel rm --mv <folder> <id>`: off the list, the instance moved there; one that was shut in stays refused to outside callers (ns/kept).
 # One root at <work>/r; the probe leaves a file and a program under its instance. The shut-in part needs bwrap.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
-init proc-keep "$1" "$2"
+init proc-mv "$1" "$2"
 W=$(realpath -m -- "$W") || exit 1
 rm -rf "$W"; mkdir -p "$W/probe" "$W/ad" "$W/kept"
 R=$W/r; PD=$R/kernel/procs; KD=$W/kept
@@ -40,26 +40,26 @@ new() {   # new ID [FLAGS]...: a running probe
 
 out=$(aos-boot "$R" 2>&1) || die boot "$out"
 new k
-refused running-refused k 1 'k is running: stop it first' rm --keep "$KD/k" k
+refused running-refused k 1 'k is running: stop it first' rm --mv "$KD/k" k
 call kill k
 wrote=$(cat "$PD/k/wrote")
-refused relative-path k 2 'relative path' rm --keep kept-rel k
-refused path-is-there k 1 'is there already' rm --keep "$KD" k
-refused no-parent k 1 'is not a folder' rm --keep "$W/nope/k" k
-refused with-kill k 2 'not both' rm --kill --keep "$KD/k" k
-refused among-procs k 1 'where a kernel keeps the instances' rm --keep "$PD/elsewhere" k
+refused relative-path k 2 'relative path' rm --mv kept-rel k
+refused path-is-there k 1 'is there already' rm --mv "$KD" k
+refused no-parent k 1 'is not a folder' rm --mv "$W/nope/k" k
+refused with-kill k 2 'not both' rm --kill --mv "$KD/k" k
+refused among-procs k 1 'where a kernel keeps the instances' rm --mv "$PD/elsewhere" k
 (cd "$W/ad" && python3 -I -c 'import socket; socket.socket(socket.AF_UNIX).bind(".sock")')
 call add "$W/ad"; ad=$(printf '%s\n' "$OUT" | tail -n 1)
-b=$(line "$ad"); call rm --keep "$KD/ad" "$ad"
+b=$(line "$ad"); call rm --mv "$KD/ad" "$ad"
 said=$(printf '%s\n' "$OUT" | grep -c 'was added'); same=changed; [ -n "$b" ] && [ "$(line "$ad")" = "$b" ] && same=same
 eq added-refused '1 1 same none' "$RC $said $same $([ -e "$KD/ad" ] && echo there || echo none)"
 call rm "$ad"
 
-call rm --keep "$KD/k" k
-eq keep-moves '0 ' "$RC $OUT"
-eq keep-off-the-list 0 "$(listed k)"
-eq keep-old-path-gone gone "$([ -e "$PD/k" ] && echo there || echo gone)"
-eq keep-file-moved "$wrote" "$(cat "$KD/k/wrote" 2>/dev/null)"
+call rm --mv "$KD/k" k
+eq mv-moves '0 ' "$RC $OUT"
+eq mv-off-the-list 0 "$(listed k)"
+eq mv-old-path-gone gone "$([ -e "$PD/k" ] && echo there || echo gone)"
+eq mv-file-moved "$wrote" "$(cat "$KD/k/wrote" 2>/dev/null)"
 out=$(aos-shutdown "$R" 2>&1) || die down "$out"
 out=$(aos-boot "$R" 2>&1) || die boot-again "$out"
 eq not-back-after-boot '0 gone' "$(listed k) $([ -e "$PD/k" ] && echo there || echo gone)"
@@ -67,19 +67,19 @@ call exec --name k "$W/probe"; eq id-free-again '0 k' "$RC $OUT"
 
 # never shut in: no mark, its program runs where it was moved to
 new n; call kill n
-call rm --keep "$KD/n" n; eq plain-kept '0 ' "$RC $OUT"
+call rm --mv "$KD/n" n; eq plain-moved '0 ' "$RC $OUT"
 eq plain-no-mark none "$([ -e "$KD/n/ns/kept" ] && echo mark || echo none)"
 inner "$KD/n"; eq plain-runs-from-there '0 inner-ran' "$IRC $IOUT"
 
 # shut in: it stays so wherever it is moved
 if ! command -v bwrap >/dev/null; then
-  echo "NOTE proc-keep: no bwrap, the shut-in part is skipped"
+  echo "NOTE proc-mv: no bwrap, the shut-in part is skipped"
 else
   echo '{"fs":{"rest":"hidden","ro":["sys"]}}' >"$W/ns.json"
   new s --ns "$W/ns.json"
   inner "$PD/s"; eq shut-refused-before 126 "$IRC"
   call kill s
-  call rm --keep "$KD/s" s; eq shut-kept '0 ' "$RC $OUT"
+  call rm --mv "$KD/s" s; eq shut-moved '0 ' "$RC $OUT"
   eq shut-mark mark "$([ -f "$KD/s/ns/kept" ] && echo mark || echo none)"
   inner "$KD/s"; eq shut-still-refused '126 1' "$IRC $(grep -c 'shut in a namespace' "$W/inner.err")"
   # a link the agent made in there is not followed by those outside: not for a letter, not for a list path or a cwd
@@ -98,6 +98,6 @@ PY
   ids=$(k ls); call exec --name x --ns "$W/ns2.json" "$W/probe"
   eq shut-list-link-refused '1 same' "$(printf '%s\n' "$OUT" | grep -c 'is a symbolic link') $([ "$(k ls)" = "$ids" ] && echo same || echo changed)"
   new m; call kill m
-  refused into-shut-instance m 1 'is in an instance shut in a namespace' rm --keep "$KD/s/inside" m
+  refused into-shut-instance m 1 'is in an instance shut in a namespace' rm --mv "$KD/s/inside" m
 fi
 finish

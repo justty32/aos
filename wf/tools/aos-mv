@@ -150,10 +150,10 @@ class Move:
             words += ['--env', f'{n}={v}']
         for f in e.get('nsopt') or []:
             words += ['--ns', f]
-        if e.get('boot') is not None:
-            words += ['--boot', e['boot']]
-        if e.get('stop_wait') is not None:
-            words += ['--stop-wait', str(e['stop_wait'])]
+        if e.get('boot_behavior') is not None:
+            words += ['--boot-behavior', e['boot_behavior']]
+        if e.get('grace_wait') is not None:
+            words += ['--grace-wait', str(e['grace_wait'])]
         rc, text = ch.req(self.kn, *words, *(['--', e['target'], *e['args']] if e.get('args') else [e['target']]))
         if rc:
             self.fail(f'no staging entry ({ch.last_line(text)}); OLD is where it was; {self.start_a()}', f'then: {self.rerun()}')
@@ -314,10 +314,10 @@ class Move:
                 words += ['--env', f'"{n}=${{MV_{n}:?set it to the value of {n} the proc has}}"']
             for f in e.get('nsopt') or []:
                 words += ['--ns', v(f)]
-            if e.get('boot') is not None:
-                words += ['--boot', e['boot']]
-            if e.get('stop_wait') is not None:
-                words += ['--stop-wait', str(e['stop_wait'])]
+            if e.get('boot_behavior') is not None:
+                words += ['--boot-behavior', e['boot_behavior']]
+            if e.get('grace_wait') is not None:
+                words += ['--grace-wait', str(e['grace_wait'])]
             last = [v(e['target'])] if not e.get('args') else ['--', v(e['target'])] + [shlex.quote(x) for x in e['args']]
             out.append(aos('"$KN"', *words, *last))
         out += ['python3 -c \'import os,sys; os.rename(*sys.argv[1:])\' "$OLD" "$T"   # never cp or mv',

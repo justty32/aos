@@ -1,4 +1,4 @@
-This file covers the "exec flags" branch of the kernel spec: cwd, proc id, env, arguments, `--boot`, `--stop-wait`, and stopped instances; details are at the end.
+This file covers the "exec flags" branch of the kernel spec: cwd, proc id, env, arguments, `--boot-behavior`, `--grace-wait`, and stopped instances; details are at the end.
 
 # kernel: exec flags
 
@@ -27,7 +27,7 @@ Without `--name`, the kernel picks the proc id itself.
 - If the kernel's own env has the same name, use the given value.
 - Several may be given: `--env A=1 --env B=2`.
 - The kernel does not expand `~`. A value that starts with `~/` or is just `~` is taken as it is, and stdout has one line starting with `warning:` before the last line. For the home folder, write the absolute path, for example `--env CLAUDE_CONFIG_DIR=$HOME/.claude`.
-- This set of env variables stays with the proc: `start`, `wake`, and waking when the kernel starts again all carry it. A stopped or sleeping proc's can be changed: see [set.md](set.md).
+- This set of env variables stays with the proc: `start`, `wake`, and waking when the kernel starts again all carry it. A stopped or sleeping proc's can be changed: see [setenv.md](setenv.md).
 
 Without `--env`, nothing is added.
 
@@ -38,19 +38,19 @@ Without `--env`, nothing is added.
 - `ls -j` shows them, so give a secret with `--env` instead.
 - For a proc shut in, a path named in an argument is not given by that: the list must name it.
 
-## exec --boot
+## exec --boot-behavior
 
-`exec --boot wake|stay|always` says what happens to this proc when the kernel starts again:
+`exec --boot-behavior wake|stay|always` says what happens to this proc when the kernel starts again:
 
 - `wake`, the default: a `sleeping` proc is woken.
 - `stay`: it is not woken and stays `sleeping`. So do one that was cut off and one shut in that ended because its kernel was gone.
 - `always`: it is started even if it is `stopped` (killed, ended by itself, or never started), but not while staging.
 
-A proc still alive and taken back stays `running`, whatever `--boot` says.
+A proc still alive and taken back stays `running`, whatever `--boot-behavior` says.
 
-## exec --stop-wait
+## exec --grace-wait
 
-`exec --stop-wait <seconds>`: the time from telling the proc to stop to killing it. For the default see "kill lets it stop itself first" in main.
+`exec --grace-wait <seconds>`: the time from telling the proc to stop to killing it. For the default see "kill lets it stop itself first" in main.
 
 ## Stopped instances
 
@@ -66,9 +66,9 @@ Without `--stopped`, `exec` starts the proc as usual. If `--like` or `--staging`
 
 ### exec --like
 
-With `--stopped`, `--like <id>` copies the target, arguments, cwd, env, `--ns` list, log, `--boot`, and `--stop-wait` from that proc's registry entry. The entry must exist and have kind `exec`; otherwise return exit code 1 and change nothing. With `--like`, give no target and no `--`; otherwise return exit code 2. Without `--like`, give a target.
+With `--stopped`, `--like <id>` copies the target, arguments, cwd, env, `--ns` list, log, `--boot-behavior`, and `--grace-wait` from that proc's registry entry. The entry must exist and have kind `exec`; otherwise return exit code 1 and change nothing. With `--like`, give no target and no `--`; otherwise return exit code 2. Without `--like`, give a target.
 
-A given `--cwd`, `--log`, `--boot`, or `--stop-wait` replaces the copied value. Given `--env` flags replace the whole copied env, and given `--ns` flags replace the whole copied list. A copied null cwd stays null unless overridden.
+A given `--cwd`, `--log`, `--boot-behavior`, or `--grace-wait` replaces the copied value. Given `--env` flags replace the whole copied env, and given `--ns` flags replace the whole copied list. A copied null cwd stays null unless overridden.
 
 If the resulting cwd points to the `--like` proc's folder `X/kernel/procs/<id>` or a folder below it, even through links, return exit code 1 and change nothing.
 
@@ -135,11 +135,11 @@ A value may be a secret:
 
 - Give the target either alone or after `--` with its arguments. A target before `--` as well, or nothing after `--`, prints usage and returns exit code 2.
 
-### exec --boot
+### exec --boot-behavior
 
 Another value returns exit code 2.
 
-### exec --stop-wait
+### exec --grace-wait
 
 - `<seconds>` is a whole number from 0 to 86400; another value returns exit code 2.
 - A kernel above gives a kernel below only that one's own wait. If the procs under it need longer, raise the lower kernel's too.

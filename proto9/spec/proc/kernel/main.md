@@ -75,7 +75,7 @@ The condition uses `since` rather than `pid` because the operating system reuses
 
 ### kill lets it stop itself first
 
-`kill <proc id>` first lets the proc stop itself, giving it at most 5 seconds to answer its pending calls (see "Answer pending calls before stopping" in aos-spec/proc). Kill it by force only if it has not ended by then. `--stop-wait` changes these 5 seconds (see the branch [exec.md](exec.md)).
+`kill <proc id>` first lets the proc stop itself, giving it at most 5 seconds to answer its pending calls (see "Answer pending calls before stopping" in aos-spec/proc). Kill it by force only if it has not ended by then. `--grace-wait` changes these 5 seconds (see the branch [exec.md](exec.md)).
 
 ## Common rules
 
@@ -101,9 +101,9 @@ If the subcommand after `X kernel` is unknown or missing, return exit code 2 and
 
 `rm <proc id>`: take that proc out of management and do nothing else. To kill it as well, use `rm --kill <proc id>`.
 
-### rm --keep
+### rm --mv
 
-`rm --keep <folder> <proc id>`: take a stopped or sleeping exec proc off the list and move its instance to `<folder>`.
+`rm --mv <folder> <proc id>`: take a stopped or sleeping exec proc off the list and move its instance to `<folder>`.
 
 ### ls
 
@@ -134,6 +134,6 @@ For a proc started by exec, `X/kernel/procs/<proc id>` is its runtime instance; 
 
 ### rm does not delete exec-started procs
 
-For a proc started by exec, `rm` without `--kill` or `--keep` is always refused. Return a non-zero exit code and explain in English on stdout that it was started by exec, its instance is right here, `rm --kill <proc id>` deletes it, and `rm --keep` moves it.
+For a proc started by exec, `rm` without `--kill` or `--mv` is always refused. Return a non-zero exit code and explain in English on stdout that it was started by exec, its instance is right here, `rm --kill <proc id>` deletes it, and `rm --mv` moves it.
 
 An added proc follows "add and rm" and "An added instance is a link": only the link is removed; the instance is not affected.

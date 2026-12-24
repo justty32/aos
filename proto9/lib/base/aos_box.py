@@ -15,7 +15,7 @@ MOUNTINFO = '/proc/self/mountinfo'
 HOPS = 40
 REALS = 8      # "real" in aos-spec/base follows @real at most this often
 LIMITS = ('mem', 'cpu')      # the keys of a list that only limits: no box
-KEPT = 'kept'      # ns/kept: the mark a kernel leaves in the instance of a proc shut in that it moved out of kernel/procs/ ("kernel rm --keep")
+KEPT = 'kept'      # ns/kept: the mark a kernel leaves in the instance of a proc shut in that it moved out of kernel/procs/ ("kernel rm --mv")
 RECORD_MAX = 1 << 20      # bytes of ns/list.json read; a longer one counts as shut in
 
 
