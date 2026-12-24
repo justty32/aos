@@ -1,4 +1,4 @@
-# peerstub.py: the stubs under N/root (one folder an agent of the other machine, holding only a mail door) and this machine's own list of agents.
+# peerstub.py: the stubs under N/root (one folder an agent of the other machine, holding only a mail door): made, listed, read, taken away.
 """"Stubs" in aos-spec/other/peer. A stub for the agent at a/b is N/root/a/b with:
 
   agent/mail/.exec         a small program that runs the install's delivery program for this folder (it finds nobody
@@ -133,34 +133,3 @@ def drop(stubs, rel):
             break
         rel = rel.rpartition('/')[0]
     return True
-
-
-def agents_of(root):
-    """This machine's list: the sorted paths from root of every proc whose real folder has agent/mail (a kernel or a
-    proc without a mailbox is not listed). A proc named "agent", or one deeper than peeraddr.DEPTH_MAX, is left out
-    with what is below it."""
-    out, seen = [], set()
-
-    def walk(real, rel, depth):
-        try:
-            key = os.path.realpath(real)
-        except OSError:
-            return
-        if key in seen:
-            return
-        seen.add(key)
-        if os.path.isdir(os.path.join(real, 'agent', 'mail')):
-            out.append(rel)
-        procs = os.path.join(real, *peeraddr.BETWEEN)
-        if depth >= peeraddr.DEPTH_MAX:
-            return
-        try:
-            names = sorted(os.listdir(procs))
-        except OSError:
-            return
-        for n in names:
-            child = f'{rel}/{n}' if rel else n
-            if peeraddr.rel_ok(child) and os.path.isdir(os.path.join(procs, n)):
-                walk(os.path.join(procs, n), child, depth + 1)
-    walk(root, '', 0)
-    return sorted(out)

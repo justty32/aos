@@ -67,16 +67,24 @@ def _match_stubs(trip):
 
 
 def _own_list(trip):
-    """Write this machine's list into the working copy when its agents (those not left out) are not the ones the repo
-    has."""
-    conf = trip.conf
+    """Write this machine's list into the working copy when the agents shown are not the ones the repo has. When another
+    port's settings cannot be read the list stays as it is: what that port shows would be taken off it."""
+    conf, exposed = trip.conf, trip.exposed
+    if exposed.skipped != trip.state.get('skipped', []):      # said in the log when it changed, not at every sync
+        trip.log('not published: ' + ', '.join(exposed.skipped) if exposed.skipped
+                 else 'every agent in "expose" is published')
+        trip.state['skipped'] = exposed.skipped
+    if exposed.listed is None:
+        trip.count('list not changed')
+        trip.tell(f'expose {exposed.wrong}', f'the list of {conf.me} stays as it is, because another port may share it and its '
+                                             f'settings cannot be used: {exposed.wrong}')
+        return
     path = os.path.join(conf.clone, peerwire.list_path(conf.me))
-    agents = trip.served.shown(peerstub.agents_of(conf.root))
     raw, _ = peerwire.read_list(path)
-    if raw is not None and peerwire.parse_list(raw, conf.me)[0] == agents:
+    if raw is not None and peerwire.parse_list(raw, conf.me)[0] == exposed.listed:
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    peerfile.replace(path, peerwire.list_bytes(conf.me, peerconf.stamp(), agents))
+    peerfile.replace(path, peerwire.list_bytes(conf.me, peerconf.stamp(), exposed.listed))
 
 
 def _held(trip, by_timer):
@@ -159,25 +167,6 @@ def _sail(trip, by_timer):
     return OK, f'received {trip.counts.get("received", 0)}, {sent}' + (f' ({got})' if got else '')
 
 
-def _trip(conf):
-    """The Trip of this sync. When a settings file does not let it start (peerserve), the port's agent is told, once for
-    the same reason: a timer's sync has nobody else to see it. Raises peerconf.ConfError then."""
-    try:
-        trip = peertrip.Trip(conf)
-    except peerconf.ConfError as e:
-        state, why = peerconf.load_state(conf), str(e)
-        if state.get('conf_told') != why:
-            state['conf_told'] = why
-            peernode.say(conf, state, f'[peer {conf.peer}] sync does nothing until a settings file is right: {why}',
-                         lambda s: peerconf.log(conf, s))
-            peerconf.log(conf, f'sync did nothing: {why}')
-        state['last'] = {'at': peerconf.stamp(), 'line': 'did nothing: a settings file is wrong'}
-        peerconf.save_state(conf, state)
-        raise
-    trip.state.pop('conf_told', None)
-    return trip
-
-
 def run(conf, env):
     """One sync of the port conf. env: the caller's environment (AOS_TIMER there means a timer runs it: only then is
     the port's agent told before loading, and waited conf.wait seconds for)."""
@@ -189,7 +178,7 @@ def run(conf, env):
         return OK, f'sync {conf.peer}: a sync of this port is already running; nothing done'
     try:
         peerconf.set_phase(conf, 'waiting')
-        trip = _trip(conf)
+        trip = peertrip.Trip(conf)
         code, line = FAILED, 'ended part way'
         try:
             code, line = _sail(trip, bool(env.get('AOS_TIMER')))
@@ -199,6 +188,8 @@ def run(conf, env):
             trip.save()
         if code != OK or trip.counts or not line.endswith('sent 0'):      # a trip that moved nothing is not written down
             trip.log(line)
+        if trip.exposed.skipped:
+            line += '; not published: ' + ', '.join(trip.exposed.skipped)
         return code, f'sync {conf.peer}: {line}'
     finally:
         peerconf.set_phase(conf, '')

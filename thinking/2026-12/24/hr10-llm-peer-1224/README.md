@@ -1,4 +1,4 @@
-hr10-llm-peer-1224：港口可以不讓對面知道某些 agent（也不替它們送信），llm kernel 可以不重起就重讀模型名單；第 10 列其他幾條今天沒人撞到，照任務書只記不做；測試寫好、還沒跑。
+hr10-llm-peer-1224：港口只公布登記在它設定檔 `expose` 裡的 agent，不再檢索整棵樹，llm kernel 可以不重起就重讀模型名單；第 10 列其他幾條今天沒人撞到，照任務書只記不做；測試寫好、還沒跑。
 
 # hr10-llm-peer-1224
 
@@ -8,20 +8,30 @@ hr10-llm-peer-1224：港口可以不讓對面知道某些 agent（也不替它�
 
 「乙 十條照順序全做」；「四條線現在派，測試交給 Duet」；「以後都不要寫死，就用預設」。任務書：只做今天真有人被卡到的。
 
+港口的做法他當天改掉（先做的 `include`／`exclude` 已拿掉）：「港口把每個有信箱的agent都公布給對面？……應該要是想要的才去註冊給港口，港口那邊就很簡單，一個設定檔，裡面放著這台要暴露的各信箱地址。」
+
 ## 做成什麼
 
-- **港口：`include`、`exclude`**（寫在港口的 `peer/conf.json`）。以前港口把樹上每一隻有信箱的 agent 都公布給對面，沒得挑。列在 `exclude` 的那一隻和它底下全部：不上清單、對面寄來的信退回、它寄過去的信也不送（在這邊就回失敗信，說是哪個檔擋的）。
-- 同一個 hub 上每台機器只有一份清單、大家都讀得到，所以**同一個 hub 的港口合起來算**：一個港口拿掉，其他共用那個 hub 的港口也拿掉。
-- 別的港口的 `conf.json` 壞了、看不出它拿掉誰：`sync` 停下、退 2、說哪個檔，不公布也不送。`status` 多一行 `agents shown: <n> of <m>`。
+- **港口：`expose`**（在港口的 `peer/conf.json`）：一串 agent 的根，寫了誰，對面才看得到誰；沒寫或空的就一隻都不給。沒登記的，兩個方向的信都回失敗信。整棵樹的檢索（`agents_of`）刪了，沒有別的地方要用它。
+- 登記就是改那個檔，或 `aos exec <港口>/peer expose add|rm <agent 的根>`、`expose ls`（只改那一個鍵）。登記了但沒有 agent 或信箱的：不公布，`sync` 說是哪個，其他照走。
+- **同一個 hub 的港口**（這裡是 `duet` 與 `manjaro`）：hub 每台機器只有一份清單，所以公布的是兩邊登記的合起來；信各送各的，只送自己登記的。
 - **`llm reload`**：以前很多 agent 共用的一條線，換一個模型就要拿掉 llm 再裝回來，排隊的全斷。現在重讀 `conf.json` 的模型、preset、金鑰檔，一通都不斷；已經進來的照進來時的名單送。有一項讀不進就整份不換，說原因、退 1。
 
-細節：[spec/other/peer/main.md](../../../../proto9/spec/other/peer/main.md)「Agents left out」、[tool/peer/docs/01](../../../../proto9/tool/peer/docs/01-setup.md)、[spec/llm/kernel/impl/reload.md](../../../../proto9/spec/llm/kernel/impl/reload.md)。
+細節：[spec/other/peer/main.md](../../../../proto9/spec/other/peer/main.md)「Agents shown」、[tool/peer/docs/01](../../../../proto9/tool/peer/docs/01-setup.md)、[spec/llm/kernel/impl/reload.md](../../../../proto9/spec/llm/kernel/impl/reload.md)。
 
 ## 現有的東西有什麼不同
 
-- 沒寫那兩個鍵、不打 `llm reload`：行為照舊，只有 `status` 與 `llm help` 各多一行；金鑰檔或變數不在時，log 不再印出它的名字，只說是哪個模型。
-- 舊的安裝看不懂那兩個鍵，**不會說**，照樣全部公布：要換版之後才算數。
+- **港口換版後一隻都不給**，要登記才有（見下一段）。`status` 多一行 `exposed:`。
+- 不打 `llm reload`：行為照舊，`llm help` 多一行；金鑰檔或變數不在時，log 不再印出它的名字，只說是哪個模型。
 - 已經公布過的名字留在 hub 的 git 歷史裡，拿不掉。
+
+## For the window at the swap
+
+換版後，三個活港口的 `conf.json` 都沒有 `expose`，**第一次 `sync` 就把清單清到只剩港口自己**，信兩個方向都退。要不斷信，在換版後、下一次 `sync` 前（定時器半小時一次）先寫好；先寫進去也行，舊版不看這個鍵。
+
+到今天為止三個港口公布的是同一份 41 個位址；名單不放進 repo（這個 repo 是公開的），窗口有一份在本機，換版前拿給他挑。
+
+`a/b` 寫進 `expose` 是 `<根>/kernel/procs/a/kernel/procs/b`。
 
 ## 沒做（留著寫死，誰會撞到）
 
@@ -36,9 +46,10 @@ hr10-llm-peer-1224：港口可以不讓對面知道某些 agent（也不替它�
 
 | 點 | 預設 | 誰能改 | 在哪看、改 |
 |---|---|---|---|
-| 拿掉算在整個 hub | 同 hub 的港口合起來算 | 替那個港口另開一個 hub | 港口的 `peer/conf.json` |
-| 拿掉的 agent 也寄不出去 | 兩個方向都不送（回信本來就回不來） | 不列進 `exclude` | 同上 |
-| 港口自己的 agent | 拿不掉（失敗信要有地方收回信） | 還不能設 | `spec/other/peer/main.md` |
+| 同 hub 的港口 | 清單合起來，信只送自己登記的 | 替那個港口另開一個 hub | `spec/other/peer/main.md` |
+| 別的港口設定檔壞了 | 清單先不動，跟港口的 agent 說一次；信照送 | 修好那個檔 | 同上 |
+| 一項指誰 | 只有那一隻，不含底下 | 一隻一行 | 港口的 `peer/conf.json` |
+| 港口自己的 agent | 一定在（失敗信要有地方收回信） | 還不能設 | `spec/other/peer/main.md` |
 | 名單裡的 `limit` | 不跟著重讀，只說一聲（上限他還在想） | 重起才換 | `llm reload` 的輸出 |
 | 會讓上限表壞掉的名單 | 不換（表裡點名的模型不見了，整條線會全擋） | 先改 `limits.json` | 同上 |
 
@@ -48,19 +59,17 @@ hr10-llm-peer-1224：港口可以不讓對面知道某些 agent（也不替它�
 
 冷審抓到、已修（修完的那幾處只有我自己再讀過）：
 
-- 港口自己的 agent 被拿掉後，別人沒辦法回它的信；兩個港口之間的報告會悄悄不見。現在合起來算的港口都拿不掉自己。
-- 對面港口寄的報告遇到拿掉的 agent、或別的港口設定檔壞了，原本只寫 log；現在跟港口的 agent 說一次。
-- 退信會把這台的檔案路徑帶到第三台機器；現在只告訴這台的寄件人。
+- 港口：`root` 經過連結時，港口自己的 agent 會上不了清單；港口自己寫的信送不出去時只寫 log，現在也跟港口的 agent 說一次；設定檔壞掉的港口，它的 agent 先不算在一定給的裡面。
 - `llm reload` 被擋下時，名單新點名的金鑰變數還留在環境裡；現在一樣拿掉。金鑰填錯欄位時，原因不再把那個字印出來（起動時的 log 也是）。
 
 ## For Duet
 
-`proto9/test/run <home> --only peer-served llm-reload`（兩支都是新的），再跑整套。
+`proto9/test/run <home> --only peer-served peer-setup-kernel llm-reload`（`peer-setup-kernel` 加了 `expose` 的檢查，另兩支是新的），再跑整套。
 
 | Test | What it must show | A failure most likely means |
 |---|---|---|
-| `peer-served` | `exclude`/`include` change the published list; a second port on the same hub counts, one on another hub does not; a broken conf of a neighbour port stops with the lock free; letters in and out of a left-out agent come back as failure letters | `letters-in` / `letters-out`: the test's hand-made letter or plain-folder mailbox is not what `mailput` / `mailspool` take (test, not program). `list` checks: `peerserve.py` |
+| `peer-served` | Only listed agents are published, no tree walk; a listed one that is not there is skipped; two ports on one hub publish both lists; a broken conf of another port leaves the list alone; letters in and out of an agent not shown come back as failure letters; `expose add/ls/rm` | `letters-in` / `letters-out`: the test's hand-made letter or plain-folder mailbox is not what `mailput` / `mailspool` take (test, not program). The rest: `peerexpose.py` |
 | `llm-reload` | A new model answers after `llm reload`; a running and a waiting call whose model was removed are still answered, with the key they came in with; a bad list changes nothing; no key in any output | Queue checks: timing of the held model. Removed-model checks: `llmkpart.call` keeping its records. Key checks: `llmksend.redact` |
 
 Most at risk from this change: `peer-link`, `peer-setup-kernel`, `fit` (peer status, llm kernel), `llm-from`, `llm-limit-calls`, `llm-stat`, `hook-robust`, `audit-misc` (p-llm, p-imagegen). `llm-*` failing together: `llmkconf.load` was split in two.
-Real port worth one try on a scratch tree: two ports on one local bare hub, `exclude` on one, `sync` both, look at `tree/<machine>.json`.
+Real port worth one try on a scratch tree: two ports on one local bare hub, `expose add` one agent on each, `sync` both, look at `tree/<machine>.json`.

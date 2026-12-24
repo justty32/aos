@@ -1,4 +1,4 @@
-This file contains main of the peer spec: the port, addresses, and stubs; the attached program and its five actions; the port as an agent.
+This file contains main of the peer spec: the port, addresses, and stubs; the attached program and its six actions; the port as an agent.
 
 # peer: main
 
@@ -43,19 +43,21 @@ A letter put in a stub is carried to M by the next `sync` that sends. There the 
 - `"from"` and `"reply_to"` must be agents of this machine or stubs of one of its ports. A letter with any other is not carried; the port answers it here with a failure letter (its title says what was not delivered or carried, and why).
 - A letter that cannot be delivered on M is answered from there with a failure letter. See details.
 
-### Agents left out
+### Agents shown
 
-A port's settings may name agents of this machine that the other machine is not to have. An entry names an agent and everything below it. When there is a list of what to include, every other agent is left out. What is excluded is left out, even when it is also included.
+A port's settings list the agents of this machine it shows, each by its endpoint. The program never searches the tree. An empty list shows nobody. An entry means that one agent and nothing below it.
 
-The hub holds one list for each machine, and every machine of the hub can read it. So an agent left out by one port of this machine is left out by every port of this machine on the same hub. A port on another hub does not count.
+An agent the port does not show:
 
-For every port on that hub, an agent left out:
+- is not on this machine's list, unless another port puts it there (below);
+- takes no letter from the other machine: a failure letter answers it, with the same reason whether or not an agent is there;
+- sends none: a letter with it as `"from"` or `"reply_to"` is answered here with a failure letter.
 
-- is not on this machine's list;
-- takes no letter from the other machine. The letter is answered with a failure letter. Its reason is the same whether or not an agent is at the address;
-- sends none. A letter with it as `"from"` or `"reply_to"` is not carried. It is answered here with a failure letter.
+An entry with no agent or no mailbox there is not published. `sync` names it and goes on.
 
-The agents of these ports are never left out. When a port cannot tell what the other ports leave out, `sync` does nothing and tells the port's agent once which file is wrong.
+The hub holds one list for each machine: what all ports of the machine on that hub show, together. Each port still carries letters only for the agents it shows itself.
+
+The agents of these ports are always shown: a failure letter needs a sender that can be answered.
 
 ## The attached program
 
@@ -63,7 +65,7 @@ The agents of these ports are never left out. When a port cannot tell what the o
 
 The program is `N/peer/.exec` and is called `aos exec N/peer <action>`. It runs in the caller's process, so the caller must be able to write N and reach the hub.
 
-Its actions are `sync`, `ls`, `status`, `hold`, `go`, and `help`. For any other word, return exit code 2 and explain in English on stdout. All output is on stdout.
+Its actions are `sync`, `ls`, `status`, `hold`, `go`, `expose`, and `help`. For any other word, return exit code 2 and explain in English on stdout. All output is on stdout.
 
 ### sync
 
@@ -90,7 +92,7 @@ When a timer runs `sync` (`AOS_TIMER` is set) and letters wait to be sent, the p
 ### ls and status
 
 - `ls`: one line a stub: its address on this machine, TAB, the number of letters waiting in it.
-- `status`: lines of `key: value`: the last `sync` and its result line, failures in a row, letters waiting, the hold, and how many agents are on the list.
+- `status`: lines of `key: value`: the last `sync` and its result line, failures in a row, letters waiting, the hold, how many agents the port shows, and the entries not published.
 
 Neither changes anything.
 
@@ -112,6 +114,13 @@ On success the program, as the port, mails the window: who, until when, and the 
 `go`: release the hold. `go` sails nothing: the next ship sails on schedule, and `sync` sails at once.
 
 The port's own agent releases only a hold it placed itself. Any other caller releases any hold. A refused `hold` or `go` returns exit code 1 and changes nothing.
+
+### expose
+
+- `expose ls`: print that list.
+- `expose add <endpoint>`, `expose rm <endpoint>`: change the port's list, and nothing else. The next `sync` publishes it.
+
+The port's own agent does not run it.
 
 ## The port as an agent
 

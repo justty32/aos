@@ -1,8 +1,8 @@
 # peerconf.py: one port's folder N/peer: its settings (conf.json), its state file, its log, and the lock of a sync.
 """A port is the folder N (an agent's root, or a link to one); everything of this program is in N/peer:
 
-  conf.json   settings, written by whoever sets the port up (read here, never written); "include" and "exclude" in
-              it are judged by peerserve.py
+  conf.json   settings, written by whoever sets the port up ; only `expose add` and `expose rm` change
+              it (peerexpose.py)
   state.json  what one sync leaves for the next (replaced whole: a temp file, then os.replace)
   log         one line a thing worth knowing: "<UTC time> peer: <sentence>"; renamed to log.1 at LOG_MAX
   lock        held (flock) for a whole sync; freed by the system when the process dies
@@ -36,8 +36,8 @@ class ConfError(Exception):
 class Conf:
     """The settings of one port. node: N as found; dir: N/peer; me, peer: machine names; addr: the address of this
     port (peers/<peer>); peers: the folder ports are addressed in; root: this machine's root (real path); repo, branch;
-    wait, hold_max, tell_after, stuck_after: numbers; window: the endpoint reports are mailed to, or ''; include: a
-    list of paths from the root, or None when there is none; exclude: a list of them."""
+    wait, hold_max, tell_after, stuck_after: numbers; window: the endpoint reports are mailed to, or ''; expose: the
+    agent roots this port shows, as written."""
 
     def __init__(self, peer_dir, d):
         self.dir = peer_dir
@@ -46,7 +46,7 @@ class Conf:
         self.peers, self.peer = os.path.split(self.addr)
         self.branch = d.get('branch', BRANCH)
         self.window = d.get('window', '')
-        self.include, self.exclude = d.get('include'), d.get('exclude', [])
+        self.expose = d.get('expose', [])
         for k, default in NUMBERS.items():
             setattr(self, k, d.get(k, default))
         self.stubs = os.path.join(self.node, peeraddr.ROOT_WORD)
@@ -57,12 +57,11 @@ class Conf:
 
 
 def why_bad(d):
-    """-> '' when "include" and "exclude" of d are right or not there, else the English why."""
-    for k in ('include', 'exclude'):
-        if k in d and not (isinstance(d[k], list) and all(peeraddr.rel_ok(x) for x in d[k])):
-            return (f'"{k}" must be a list of paths from the root as the list writes them, "name" or "name/name", with no '
-                    'leading or trailing "/" ("" is the root: everything)')
-    return ''
+    """-> '' when "expose" of d is right or not there, else the English why."""
+    got = d.get('expose', [])
+    if isinstance(got, list) and all(isinstance(x, str) for x in got):
+        return ''
+    return '"expose" must be a list of agent roots, each an absolute path as a string'
 
 
 def load(peer_dir):

@@ -6,12 +6,12 @@ peer 夾裡每個檔做什麼，與還沒做的。
 
 | 檔 | 做什麼 |
 |---|---|
-| `peer` | 入口：sync、ls、status、hold、go、help |
+| `peer` | 入口：sync、ls、status、hold、go、expose、help |
 | `peersync.py` | 一趟出港從頭到尾 |
 | `peerunload.py`、`peerload.py` | 卸（貨櫃 → 信箱，回一封失敗信）；裝（門牌 → 貨櫃）與出港前那一句 |
 | `peerhold.py` | 延後與暫停：`hold.json`、誰能下誰能放、上限 |
-| `peerstub.py` | 門牌（小程式加 mapping）：建、列、拿掉、讀裡面等著的信；這台自己的清單 |
-| `peerserve.py` | 哪些 agent 不讓對面知道：`conf.json` 的 `include`、`exclude`（含同一個 hub 的其他港口） |
+| `peerstub.py` | 門牌（小程式加 mapping）：建、列、拿掉、讀裡面等著的信 |
+| `peerexpose.py` | 這個港口給對面看哪些 agent：`conf.json` 的 `expose`、同一個 hub 的合起來、`expose ls`／`add`／`rm` |
 | `peeraddr.py` | 位址的三種寫法怎麼換（真路徑、hub 裡、別台上） |
 | `peerwire.py` | hub 裡兩種檔的格式：貨櫃、清單 |
 | `peergit.py` | 工作副本：每次先弄成跟 hub 一樣，最後推一筆 |

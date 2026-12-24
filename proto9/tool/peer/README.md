@@ -15,6 +15,7 @@ aos exec ~/aos/peer/manjaro/peer ls            # 每個門牌一行：位址 TAB
 aos exec ~/aos/peer/manjaro/peer status        # 上次出港與結果、連續失敗、等著幾封、擋著沒有
 aos exec ~/aos/peer/manjaro/peer hold 30m 理由  # 延後 30 分鐘；不給時間就是暫停到 go（最久 hold_max）
 aos exec ~/aos/peer/manjaro/peer go            # 放開；go 不開船，要馬上開再叫 sync
+aos exec ~/aos/peer/manjaro/peer expose ls     # 給對面看哪些 agent；expose add、expose rm 改（新港口一隻都不給）
 ```
 
 要 `AOS_HOME`（請求走 `$AOS_HOME/bin/aos`，放信用安裝裡的 `mailput`、`mailspool`）。返回碼：0 做了（被擋住、已經有一個在跑也是 0）、1 失敗或被拒、2 用法或設定不對。輸出都在 stdout、英文。
@@ -27,6 +28,6 @@ aos exec ~/aos/peer/manjaro/peer go            # 放開；go 不開船，要馬�
 
 | 分檔 | 涵蓋的段 |
 |---|---|
-| [docs/01-setup](docs/01-setup.md) | 架一個港口；不讓對面知道某些 agent（`peerserve.py`）（`peer-setup`；`.exec` 與門牌是小程式加 mapping，不是連結） |
+| [docs/01-setup](docs/01-setup.md) | 架一個港口；讓對面看得到哪些 agent（`peerexpose.py`）（`peer-setup`；`.exec` 與門牌是小程式加 mapping，不是連結） |
 | [docs/02-eca](docs/02-eca.md) | 那隻 eca、別的節點要它現在出港 |
 | [docs/03-files](docs/03-files.md) | 檔、還沒做的 |

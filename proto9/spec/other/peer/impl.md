@@ -31,7 +31,7 @@ timer. In the source, `.exec` is a small program with a mapping in `meta.json`, 
 | File | What it is |
 |---|---|
 | `.exec`, `meta.json` | A small program that runs `$AOS_HOME/lib/peer/peer` for this folder, and the mapping of `.exec` to it; no link |
-| `conf.json` | The settings below; written by whoever sets the port up |
+| `conf.json` | The settings below; written by whoever sets the port up, and by `expose add` and `expose rm` |
 | `state.json` | What one `sync` leaves for the next: the bundle number, settled letters of bundles still in the hub, failures in a row, what is kept for the port's agent |
 | `hold.json` | The hold and when the first hold of the chain was placed |
 | `lock`, `phase` | The lock of a `sync` (flock) and whether it is waiting or loading |
@@ -54,10 +54,9 @@ timer. In the source, `.exec` is a small program with a mapping in `meta.json`, 
 | `hold_max` | The limit of a hold, in seconds | 86400 |
 | `tell_after` | Failures in a row before the port's agent is told | 3 |
 | `stuck_after` | Seconds a letter may stay not settled before the port's agent is told | 21600 |
-| `include` | The agents on the list: paths from the root, each with all below it; `""` is all, `[]` none | all |
-| `exclude` | Agents left out, written the same way; wins over `include` | none |
+| `expose` | The agents this port shows: a list of agent roots, absolute paths `<root>/kernel/procs/<name>[/kernel/procs/<name>...]` | none |
 
-A path is written as on the list: names joined by `/`, with no `/` at either end. The ports that count together are those in the folder of ports whose `conf.json` has the same `self`, `root`, `repo` (the same text), and `branch`. When one port must show more than another, give it a hub of its own. A change counts from the next `sync`. Names already published stay in the history of the hub's git repo.
+`aos-peer-setup` writes an empty `expose` and prints how to add to it. Edit the file, or use `aos exec N/peer expose add <agent root>`, `expose rm`, `expose ls`; the allow rules of the port's agent do not have these. The ports that share a list are those in the folder of ports whose `conf.json` has the same `self`, `root`, `repo` (the same text), and `branch`. A change counts from the next `sync`. Names already published stay in the history of the hub's git repo.
 
 ## sync
 

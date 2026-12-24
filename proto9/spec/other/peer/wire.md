@@ -38,15 +38,15 @@ A bundle is one JSON object: the letters one `sync` loaded.
 
 ## List
 
-`tree/<machine>.json` names the agents of one machine that have a mailbox:
+`tree/<machine>.json` names the agents one machine shows on this hub:
 
 ```
 {"aos_peer": 1, "machine": "manjaro", "listed_at": "2026-12-17T08:30:00Z", "agents": ["repo-aos/main", "user"]}
 ```
 
 - Each entry is a path from that machine's root; the root itself is `""`.
-- Kernels and procs without a mailbox are not listed, so they get no stub.
-- An agent left out is not listed (see "Agents left out" in [main.md](main.md)). The list is one for the whole hub, so what any port of this machine on that hub leaves out is listed by none of them.
+- Only an agent named in the settings of a port of that machine is listed, and only while it has a mailbox. The agents of those ports are listed too. See "Agents shown" in [main.md](main.md).
+- There is one list a machine, so it holds what all ports of that machine on this hub show, together.
 - Each machine writes its own list, and rewrites it only when the agents changed.
 
 ## Version

@@ -23,7 +23,7 @@ What the port on the receiving machine does with one letter of a bundle:
 
 | Case | What the port does | The port's agent |
 |---|---|---|
-| The receiver is an agent left out (judged before its folder is looked at) | Settled; answered with a failure letter whose reason is `this port takes no letters for that address`; the port's log names the settings file | Told only of a letter with `"peer_note"`, which is not answered |
+| The receiver is an agent the port does not show (judged before its folder is looked at) | Settled; answered with a failure letter whose reason is `this port takes no letters for that address` | Told only of a letter with `"peer_note"`, which is not answered |
 | The receiver took it, or stored it while stopped | Settled | Not told |
 | Nobody at that address, not an agent, a letter that fails the checks of `put` | Settled; answered with a failure letter (its title says what was not delivered or carried, and why) to its `"from"`, sent as the port, `"re"` set to its id | Not told |
 | The receiver is busy or its mailbox is full | Not settled: tried again by the next `sync`; the bundle stays in the hub | Told once after a set time |
@@ -33,7 +33,7 @@ What the port on the receiving machine does with one letter of a bundle:
 - The failure letter goes into the stub of the sender and sails with the next bundle. It names the letter by its envelope only.
 - A letter the program itself wrote carries the key `"peer_note"`. Such a letter is never answered with a failure letter, so two ports do not answer each other without end.
 - A `sync` that dies part way starts again after the last letter it recorded. The one letter in between may arrive twice; both copies have the same `"id"` and `"from"`.
-- A letter from the other machine is not judged by its `"reply_to"`. A letter loaded here is: a `"reply_to"` naming an agent left out stops it, as such a `"from"` does. The settings file is named only to a sender on this machine.
+- A letter from the other machine is not judged by its `"reply_to"`. A letter loaded here is: a `"reply_to"` naming an agent the port does not show stops it, as such a `"from"` does. The settings file is named only to a sender on this machine.
 - `"reply_to"` of a third machine is rewritten to the stub of the port for that machine. With no such port on the receiving machine, only the reply fails.
 
 ## sync
@@ -46,6 +46,8 @@ The result line is `sync <M>: received <n>, sent <n>`, followed in parentheses b
 | The push is refused because the hub changed | Fetch, put its commit after the hub's, push again; a set number of times | 1 when all are refused |
 | Failures in a row reach a set number | The port's agent is told once, with the reason | 1 |
 | A bundle cannot be read | Left in the hub; the rest is unloaded | 0 |
+| An entry of the port's list has no agent, or no mailbox | Not published; the result line names it with the reason after `; not published:`, the log only when that changed | 0 |
+| The settings of another port that may share the hub cannot be read | This machine's list stays as it is; the port's agent is told once | 0 |
 | A `sync` died after its push and before emptying the stubs | The next `sync` finds its bundle in the hub's history and empties them | 0 |
 | A `sync` died before its push | Its bundle is thrown away; the letters are still in the stubs and are loaded again | 0 |
 | More letters wait than one bundle holds | The oldest are loaded; the rest sail with the next `sync` | 0 |
@@ -70,6 +72,11 @@ It says that `go` sails nothing. If the say fails (the port's agent is stopped),
 - A delay that ran out is taken away by the next `sync` without a letter.
 - `AOS_AGENT_SELF` is not checked. The rule on who may replace or release a hold therefore binds only a caller that cannot change its own environment, such as a model whose shell runs nothing but this program.
 - A hold on one port holds only ships to that port's machine.
+
+## expose
+
+- `add` refuses an endpoint that has no address (exit code 2). One with nobody there yet is taken; it is published once an agent is there.
+- `ls` prints the endpoint, TAB, and `shown` or why it is not published. `rm` of an entry that is not there returns exit code 1.
 
 ## go
 

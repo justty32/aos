@@ -2,7 +2,7 @@
 """"Loading" in aos-spec/other/peer. gather() reads and does not delete: a letter leaves its stub only after the bundle
 holding it was pushed (peersync). Two kinds do leave at once, because no later sync could carry them either: a file
 that is not a letter (deleted, one line in the log), and a letter whose "from" or "reply_to" cannot be written for
-another machine or is an agent left out (answered here with a failure letter, then deleted)."""
+another machine or is an agent this port does not show (answered here with a failure letter, then deleted)."""
 import os
 
 import peeraddr
@@ -17,21 +17,21 @@ def _unsendable(trip, rel, which, name, letter, size, why):
     if isinstance(sender, str) and sender.startswith('/') and letter.get('peer_note') is None:
         trip.mail(sender, f'not carried to {trip.conf.peer}: {why}',
                   f'The port did not load this letter:\n{env}\nwhy: {why}\n', re=letter.get('id'), note='bounce')
+    elif letter.get('peer_note') is not None:      # a port's own letter is not answered: said here instead
+        trip.tell(f'not loaded {rel} {name}', f'a letter a port wrote itself (a report or a failure letter) is not carried and is dropped ({why}): {env}')
     trip.log(f'not loaded ({why}): {env}')
     trip.count('refused')
     peerstub.take_away(trip.conf.stubs, rel, which, name)
 
 
-def _left_out(trip, letter):
-    """-> '' or why the letter is not carried: its "from" or "reply_to" is an agent of this machine that is left out.
-    The file that leaves it out is named to a sender on this machine only; the log has it always."""
+def _not_shown(trip, letter):
+    """-> '' or why the letter is not carried: its "from" or "reply_to" is an agent of this machine this port does not
+    show. The settings file is named to a sender on this machine only."""
     here = peeraddr.rel_of(trip.conf.root, letter['from']) is not None
     for key in ('from', 'reply_to'):
         rel = peeraddr.rel_of(trip.conf.root, letter.get(key))
-        why = trip.served.left_out(rel) if rel is not None else ''
-        if why:
-            trip.log(f'{why} leaves out {peernode.plain(letter[key])}')
-            return f'"{key}" is an agent this port leaves out' + (f' ({why})' if here else '')
+        if rel is not None and not trip.exposed.carries(rel):
+            return f'"{key}" is an agent this port does not show' + (f' (not in "expose" of {trip.conf.path("conf.json")})' if here else '')
     return ''
 
 
@@ -61,7 +61,7 @@ def gather(trip):
                     _unsendable(trip, rel, which, name, letter, len(raw), '"reply_to" is neither under this machine\'s root nor a '
                                                                 'stub of a port')
                     continue
-            why = _left_out(trip, letter)
+            why = _not_shown(trip, letter)
             if why:
                 _unsendable(trip, rel, which, name, letter, len(raw), why)
                 continue

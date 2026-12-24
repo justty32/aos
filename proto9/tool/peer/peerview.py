@@ -2,8 +2,8 @@
 """"ls" and "status" in aos-spec/other/peer. Each returns the lines to print."""
 import peeraddr
 import peerconf
+import peerexpose
 import peerhold
-import peerserve
 import peerstub
 
 
@@ -13,19 +13,15 @@ def ls(conf):
             for rel in peerstub.stubs_there(conf.stubs)]
 
 
-def _shown(conf):
-    """-> "<agents on the list> of <agents with a mailbox>", or why that cannot be said."""
-    try:
-        served = peerserve.load(conf)
-    except peerconf.ConfError as e:
-        return f'cannot say ({e})'
-    agents = peerstub.agents_of(conf.root)
-    return f'{len(served.shown(agents))} of {len(agents)}'
+def _exposed(conf):
+    """-> how many agents this port's "expose" publishes now, and its entries that are not published, with why."""
+    skipped = peerexpose.Exposed(conf).skipped
+    return f'{len(conf.expose) - len(skipped)}' + (f'; not published: {", ".join(skipped)}' if skipped else '')
 
 
 def status(conf):
     """"key: value" lines: the last sync, failures in a row, letters waiting, the hold, what is kept for later, how
-    many agents are on the list."""
+    many agents this port shows."""
     state = peerconf.load_state(conf)
     last = state.get('last') or {}
     waiting = sum(len(peerstub.waiting(conf.stubs, rel)) for rel in peerstub.stubs_there(conf.stubs))
@@ -40,4 +36,4 @@ def status(conf):
             f'kept for the port\'s agent: {len(state.get("pending", []))}',
             'sending: ' + (peerhold.describe(hold, end) if what == 'held' else 'free'),
             'sync running: ' + (running or 'no'),
-            f'agents shown: {_shown(conf)}']
+            f'exposed: {_exposed(conf)}']

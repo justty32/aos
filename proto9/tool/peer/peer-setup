@@ -319,8 +319,9 @@ def peer_folder(home, o, node, say):
         same = all(have.get(k) == v for k, v in conf.items())
         return say(f'{p}: there already' + ('' if same else ', and NOT what was asked for; left as it is: ' +
                                             json.dumps({k: have.get(k) for k in conf}, ensure_ascii=False)))
-    peerfile.write_json(p, conf)
-    say(f'{p}: written')
+    peerfile.write_json(p, dict(conf, expose=[]))
+    say(f'{p}: written. It shows no agent of this machine yet; to show one: '
+        f'{os.path.join(home, "bin", "aos")} exec {o["addr"]}/peer expose add <agent root>')
 
 
 def instance_like_source(home, o, node, src, say):

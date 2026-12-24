@@ -135,10 +135,15 @@ elif case.startswith('run-'):
         assert [(c[1], c[c.index('--name') + 1]) for c in execs()] == [(under, 'comp-duet')], calls
         assert os.readlink(ports + '/other') == node
         assert setup.peeraddr.rel_of(root, node) == 'peer/comp-duet'
-        assert setup.peerfile.read_json(node + '/peer/conf.json', {})['root'] == root
+        conf = setup.peerfile.read_json(node + '/peer/conf.json', {})
+        assert conf['root'] == root and conf['expose'] == [], conf
+        assert f'exec {ports}/other/peer expose add <agent root>' in out, out
         if case == 'run-again':
+            conf['expose'] = [node]
+            setup.peerfile.write_json(node + '/peer/conf.json', conf)
             rc, out = run(given)
-            assert rc == 0 and not execs(), (rc, out, calls)
+            assert rc == 0 and not execs() and 'NOT what was asked for' not in out, (rc, out, calls)
+            assert setup.peerfile.read_json(node + '/peer/conf.json', {}) == conf
         elif case == 'run-without':
             rc, out = run(plain_argv)
             assert rc == 1 and not execs(), (rc, out, calls)
