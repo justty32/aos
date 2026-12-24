@@ -280,7 +280,49 @@ def pipes_maxout():
     yield 'pipes-maxout-read-no-further', sum(sent) < 1 << 20, '%d bytes were read' % sum(sent)
 
 
-CASES = {f.__name__: f for f in (quiet, hold, answerback, title, pipes_maxout)}
+def full_pipe():
+    """.in is a pipe the agent keeps full and never reads, or closes with nothing read; an honest one that reads slowly gets all of a long stdin, and one
+    that reads the first line only is still heard."""
+    P = box('full')
+    os.mkfifo(P + '/.in')
+    os.mkfifo(P + '/.out')
+    fd = os.open(P + '/.in', os.O_RDWR | os.O_NONBLOCK)
+    try:
+        while True:
+            os.write(fd, b'x' * 4096)
+    except BlockingIOError:
+        pass
+    got, t = capture(P, 'timeout=1')
+    yield 'full-pipe-timeout', got == repr((124, 'timed out after 1 s\n')) and t < 6, '%s after %.1f s' % (got, t)
+    got, t = capture(P, 'cancel=late')
+    yield 'full-pipe-cancel', got == repr((130, 'cancelled\n')) and t < 6, '%s after %.1f s' % (got, t)
+    threading.Timer(1, os.close, (fd,)).start()
+    got, _ = capture(P, 'timeout=10')
+    yield 'full-pipe-gone', got.startswith("(126, 'error: %s is not running" % P), got[:200]
+
+    def agent():
+        n = 0
+        with open(P + '/.in', 'rb', buffering=0) as fh:
+            while b := fh.read(9000):
+                n += len(b)
+                time.sleep(0.01)
+        with open(P + '/.out', 'wb') as fh:
+            fh.write(o(b'%d' % n) + b'x 0\n')
+    threading.Thread(target=agent, daemon=True).start()
+    got, _ = capture(P, 'b"y" * 300000', 'timeout=10')
+    yield 'long-stdin-slow-pipe', got == repr((0, str(300000 + len('eca tty\n')))), got[:200]
+
+    def early():
+        with open(P + '/.in', 'rb', buffering=0) as fh:
+            fh.read(100)
+        with open(P + '/.out', 'wb') as fh:
+            fh.write(o(b'early') + b'x 0\n')
+    threading.Thread(target=early, daemon=True).start()
+    got, _ = capture(P, 'b"y" * 300000', 'timeout=10')
+    yield 'long-stdin-closed-early', got == repr((0, 'early')), got[:200]
+
+
+CASES = {f.__name__: f for f in (quiet, hold, answerback, title, pipes_maxout, full_pipe)}
 for case in sys.argv[3:] or CASES:
     try:
         for name, good, why in CASES[case]():

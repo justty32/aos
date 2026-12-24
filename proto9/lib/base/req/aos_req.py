@@ -97,8 +97,20 @@ def inout_call(base, argv, data, end=None, cancel=None, maxout=None):
             time.sleep(0.02)
     try:
         fifo_only(wfd, base + 'in')
-        os.set_blocking(wfd, True)
-        os.write(wfd, argv_line(argv) + data)      # the first line: blanks quoted back
+        out = memoryview(argv_line(argv) + data)      # the first line: blanks quoted back
+        whole = len(out)
+        while out:      # wfd does not block: a pipe that is full and not read must not hold us past end or cancel
+            if expired():
+                raise TimeoutError(base + 'in')
+            if select.select([], [wfd], [], 0.05)[1]:
+                try:
+                    out = out[os.write(wfd, out):]
+                except BlockingIOError:
+                    pass
+                except BrokenPipeError:      # it closed .in before the end of the input: it may answer all the same, as over a sock
+                    if len(out) == whole:
+                        raise
+                    break
     finally:
         os.close(wfd)
     box = {}
