@@ -47,6 +47,15 @@ def title_ctl_why(t):
     return f'the title {CTL_WHY}' if isinstance(t, str) and any(is_ctl(c) for c in t) else None
 
 
+def ends_why(d):
+    """"Letters" in aos-spec/agent/mail: "from", "to", "reply_to" are each one line of text;
+    what they name is not checked; null is taken as before -> why."""
+    for k in ('from', 'to', 'reply_to'):
+        if d.get(k) is not None and (not isinstance(d[k], str) or any(is_ctl(c) for c in d[k])):
+            return f'"{k}" is not one line of text without control characters ("Letters" in aos-spec/agent/mail)'
+    return None
+
+
 def plain(t):
     """"ls" in aos-spec/agent/mail: a title as ls and mail_notify print it: a control character (in a letter put before)
     printed as a blank, so the columns stay as they are; not a string -> as str() prints it."""
@@ -99,7 +108,7 @@ def check_letter(raw, new=True):
     "to" is not compared. Ours on top (the "Letters" shape, so ls stays one line a letter): "title" a string, one line, not
     empty; no lone surrogate in any string, and at most MAIL_MAX bytes as the mailbox keeps it (its JSON written out
     again: "1e9" is kept as "1000000000.0"). new=False: a letter put before (the spool), its
-    "title" and "topic" not checked again for control characters ("When R is running or stopped" in aos-spec/agent/mail).
+    "title", "topic", "from", "to" and "reply_to" not checked again for control characters ("When R is running or stopped" in aos-spec/agent/mail).
     -> (letter, None) or (None, English why it is refused)."""
     sent = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogatepass'))      # its size as sent
     if isinstance(raw, bytes):
@@ -123,6 +132,8 @@ def check_letter(raw, new=True):
         return None, 'the title is not one line of text (it must be one line, not empty: "Letters" in aos-spec/agent/mail)'
     if new and title_ctl_why(t):      # "put" in aos-spec/agent/mail; a letter put before (the spool) is not checked again
         return None, title_ctl_why(t)
+    if new and ends_why(d):
+        return None, ends_why(d)
     if 'topic' in d:      # "put" in aos-spec/agent/mail: a letter without one is taken as before
         why = topic_why(d['topic'], ctl=new)
         if why:

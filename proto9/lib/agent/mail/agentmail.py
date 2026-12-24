@@ -187,7 +187,7 @@ class MailMixin:
             other = l.get('to') if r['dir'] == 'out' else l.get('from')
             top = topic_shown(l.get('topic'))      # "ls" in aos-spec/agent/mail: a column more, when it has one (TAB -> blank)
             top = '' if top is None else f'\t{top}'
-            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{other}\t{plain(l.get("at", "-"))}\t{plain(l.get("title"))}{top}\n'      # TAB -> blank
+            s += f'{r["n"]}\t{r["dir"]}\t{seen}\t{plain(other)}\t{plain(l.get("at", "-"))}\t{plain(l.get("title"))}{top}\n'      # controls -> blank
         out.write(s)
         return 0
 

@@ -20,6 +20,7 @@ Sender and recipient must both be agent instances that follow aos-spec/agent.
 A letter is a JSON object.
 
 - Required: `"id"`, `"from"`, `"to"` (endpoint, absolute path), `"title"` (one nonempty line without TAB or other control characters [Unicode category Cc]).
+- `"from"`, `"to"` and `"reply_to"` are each one line of text without control characters; `put` refuses others. It does not check what they name.
 - Everything else is optional. Common keys: `"at"` (UTC, written as `2026-12-07T14:46:38Z`; send fills it in), `"text"` (body), `"re"` (id of the letter being answered), `"reply_to"` (endpoint for replies instead).
 - Optional: `"topic"` (the matter: a nonempty, single-line tag of at most 80 characters, without TAB or other control characters [Unicode category Cc]). Letters about the same matter share a topic so they can be listed together (`ls --topic`); replies keep it. Receive and read letters without a topic as usual.
 - Suggested keys: `"outputs"` (where results are), `"not_done"` (what was not done), `"decide"` (what the other side must decide). Omit empty keys.

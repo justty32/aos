@@ -8,11 +8,12 @@ This file contains the details of the mail spec; each section uses the correspon
 
 - `"title"` must be one nonempty line without TAB or other control characters.
 - If present, `"topic"` must be a string: one nonempty line of at most 80 characters, without TAB or other control characters.
+- `"from"`, `"to"` and, if present, `"reply_to"` must be strings without TAB, line breaks or other control characters.
 - Do not check other keys' formats or compare `"to"`. Keys not named in "Letters" are kept as they are.
 
 ## When R is running or stopped
 
-Do not recheck stored letters for control characters when taking them into the mailbox. Mailbox `"title"` and `"topic"` values may therefore contain control characters; `ls` and `mail_notify` print these as spaces.
+Do not recheck stored letters for control characters when taking them into the mailbox. Mailbox `"title"`, `"topic"`, `"from"`, `"to"` and `"reply_to"` values may therefore contain control characters; `ls` prints these as spaces, and so does `mail_notify` with the title and topic.
 
 ## Box and spool limits
 
@@ -43,7 +44,7 @@ One letter per line:
 number TAB in|out TAB new|seen|- TAB other side TAB at TAB title
 ```
 
-For a letter without `"at"`, print `-` in that column. For a letter with `"topic"`, add one column after the title: TAB topic. Omit it otherwise. Print control characters in title and topic as spaces to preserve the column count.
+For a letter without `"at"`, print `-` in that column. For a letter with `"topic"`, add one column after the title: TAB topic. Omit it otherwise. Print control characters in every column as spaces to preserve the column count.
 
 ## show and rm
 
