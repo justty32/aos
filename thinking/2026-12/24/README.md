@@ -22,3 +22,4 @@
 | [srv-simple-1224](srv-simple-1224/README.md) | srv-simple-1224：固定位置改成一個設定檔 `kernel/links.json` 配一支小腳本 `aos-link`；kernel 裡管門牌的那一整套拿掉。 |
 | [hr3-user-door-1224](hr3-user-door-1224/README.md) | hr3-user-door-1224：問使用者的 agent 只拿到一扇「只能問」的門，不能替他回答；哪個 proc 是使用者節點、那裡誰在回話，由 kernel 的設定檔說。 |
 | [hr8-small-agent-1224](hr8-small-agent-1224/README.md) | hr8-small-agent-1224：關進盒子的 eca 開機後會自己醒了；看門狗、排隊的訊息、log、信箱、目標檢查等幾條寫死的規矩改成可以設。 |
+| [hr9-mail-lang-1224](hr9-mail-lang-1224/README.md) | hr9-mail-lang-1224：已經結束的幫手寄的信，執事也會請翻譯員翻了；標準檔要一個不認得的語言會被擋下並說認得哪些，語言可以自己加；測試寫好了，還沒跑。 |
