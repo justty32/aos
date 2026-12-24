@@ -43,6 +43,9 @@ class WakeMixin:
         was = e.get('late')
         try:
             rc, msg = self.launch(i, ('sleeping',), by='kernel')
+        except OSError as x:      # only this one: the others are still tried
+            self.log(f'{i} did not wake: {x}')
+            return None
         finally:
             self.release(e)
         late = e.get('late') if rc else None
@@ -73,12 +76,7 @@ class WakeMixin:
                     i = next((i for i, x in self.procs.items() if x is e), None)
                     if e['status'] != 'sleeping' or e.get('since') != since or e.get('boot_behavior') == 'stay':
                         i = None
-                try:
-                    again = i is not None and self.wake_one(i)
-                except OSError as x:      # e.g. the registry cannot be written: the others are still tried
-                    again = None
-                    self.log(f'{i}: waking it again failed: {x}')
-                if not again:
+                if i is None or not self.wake_one(i):
                     left.remove((e, since))
         for e, _ in left:
             with self.lock:

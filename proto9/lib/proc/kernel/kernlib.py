@@ -292,7 +292,7 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
                 e.pop('restarts', None)
             if ns and ns[4]:      # "ns in ls -j": the list files used, the shared one first; only of one shut in
                 e['ns'] = ns[3]
-        self.save()
+        kernreg.save_or_say(self, f'{pid_} started')      # it runs: it must get to its watch below
         self.log(f'{pid_} started: {e["target"]} (pid {p.pid}' + (f'; {"shut in" if ns[4] else "limited"} by {", ".join(ns[3])})' if ns else ')'))
         threading.Thread(target=self.watch, args=(pid_, e, p, e['done']), daemon=True).start()
         end = time.time() + 0.8
@@ -381,7 +381,7 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
                          (f'; took away {len(gone)} call entr{"y" if len(gone) == 1 else "ies"} it left' if gone else ''))
                 if wait is not None:
                     self.start_again(pid_, e, wait)
-        self.save()
+        kernreg.save_or_say(self, f'{pid_} ended')
         done.set()
         if again:
             late = self.wake_one(pid_)

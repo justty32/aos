@@ -213,7 +213,7 @@ def c_exec(k, rest, out):
         with k.lock:
             k.procs.pop(pid_, None)
         shutil.rmtree(os.path.join(k.pdir, pid_), ignore_errors=True)
-        k.save()
+        kernreg.save_or_say(k, f'{pid_} not started')
         return k.fail(out, msg)
     k.release(e)
     out.write(warn + pid_ + '\n')

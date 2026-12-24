@@ -1,4 +1,4 @@
-This file is the implementation file of the kernel spec: how long exec waits, the proc id it picks, how the standard kernel kills a proc, how `rm --mv` marks and what a cut-off one leaves, how it tells an old process is still alive, one kernel per endpoint, a registry list it cannot read, and the env it drops at start.
+This file is the implementation file of the kernel spec: how long exec waits, the proc id it picks, how the standard kernel kills a proc, how `rm --mv` marks and what a cut-off one leaves, how it tells an old process is still alive, one kernel per endpoint, a registry list it cannot read or write, and the env it drops at start.
 
 # kernel: implementation
 
@@ -41,6 +41,10 @@ To find what is still alive under an instance, the kernel uses the same process 
 ## A registry list it cannot read
 
 When the registry list is not JSON, not an object, or an entry lacks `kind`, `target`, `cwd`, or `status` or has the wrong type, the kernel exits 1 with one `error:` line and leaves the file as it is. This line and the lock's are printed before the output goes to the log or `/dev/null`, so whoever started it sees them.
+
+## When the registry list cannot be written
+
+A proc that started or ended while the registry list cannot be written (a full disk, no permission) stands as it is: `exec`, `start`, `wake`, and waking at a start answer as usual, and the kernel sees the proc end. It says so in its log, and the list on disk is out of date until the next write that succeeds. A kernel cut off before then knows only what the old list says.
 
 ## Inherited env is dropped
 

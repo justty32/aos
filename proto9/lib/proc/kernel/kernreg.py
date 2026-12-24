@@ -182,6 +182,15 @@ def save(k):
         write_private(k.reg, json.dumps(d, indent=1))
 
 
+def save_or_say(k, what):
+    """save() after a proc started or ended, which stands whether it is written down or not ("When the registry list cannot be
+    written" in aos-spec/proc/kernel/impl): a failure is a line in the log, never an exception."""
+    try:
+        k.save()
+    except OSError as x:
+        k.log(f'{what}, but the registry cannot be written ({x}): it is out of date until the next write')
+
+
 def load(k):
     """Read the registry back into k.procs, taking back identifiable live procs. A rename cut off half-way is finished or
     undone first (finish_rename), and the registry written again if that, or a proc found cut off, changed it. One it cannot read: Unreadable. Off: nothing read,

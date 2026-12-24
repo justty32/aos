@@ -123,7 +123,7 @@ class EndMixin:
                 self.hold(i)
             try:
                 rc, msg = self.launch(i, ('sleeping',), by='end')      # the same start as a wake: its lists, log, env as they are now
-            except (OSError, KeyError) as x:      # the registry cannot be written; deleted this moment
+            except (OSError, KeyError) as x:      # e.g. its lists or log cannot be read; deleted this moment
                 rc, msg = 1, f'{type(x).__name__}: {x}'
             finally:
                 self.release(e)
@@ -148,7 +148,4 @@ class EndMixin:
         """No more starts: the proc i is stopped, no longer sleeping."""
         e['status'] = 'stopped'
         kernreg.stamp(e)
-        try:
-            self.save()
-        except OSError as x:
-            self.log(f'the registry cannot be written ({x}): it still says {i} is sleeping')
+        kernreg.save_or_say(self, f'{i} is left stopped')
