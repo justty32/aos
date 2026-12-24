@@ -82,6 +82,10 @@ def entry_why(i, e):
     for key in ('cwd', 'log', 'srv'):
         if e.get(key) is not None and not isinstance(e[key], str):
             return f'proc {json.dumps(i)}: "{key}" is neither a string nor null'
+    local = e.get('srv_local')
+    if local is not None and not (isinstance(local, dict) and isinstance(local.get('role'), str)
+                                  and type(local.get('up')) is int and local['up'] >= 0):
+        return f'proc {json.dumps(i)}: "srv_local" is not an object of a "role" and a number "up", 0 or more'
     env = e.get('env')
     if env is not None and not (isinstance(env, dict) and all(isinstance(k, str) and isinstance(v, str)
                                                              for k, v in env.items())):
@@ -163,7 +167,8 @@ def save(k):
         d = {i: dict({x: home_fold(e.get(x)) if x in PATHS else e.get(x) for x in KEPT},
                      pid=e.get('pid'), pid_start=e.get('pid_start'), boot_id=e.get('boot_id'),
                      **{x: [home_fold(f) for f in e[x]] if isinstance(e[x], list) else e[x] for x in NS_KEYS if e.get(x)}, **({'env': e['env']} if e.get('env') else {}),
-                     **({'srv': e['srv']} if e.get('srv') else {}))      # its role (kernsrv.py), written only when set
+                     **({'srv': e['srv']} if e.get('srv') else {}),      # its role (kernsrv.py), written only when set
+                     **({'srv_local': e['srv_local']} if e.get('srv_local') else {}))      # a role for a tree below the top
              for i, e in k.procs.items()}
         write_private(k.reg, json.dumps(d, indent=1))
 

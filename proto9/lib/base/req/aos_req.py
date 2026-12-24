@@ -4,6 +4,7 @@ import os, select, socket, stat, sys, threading, time
 
 import aos_box
 import aos_mt
+import aos_srv
 from aos_plain import Plain, plain
 from aos_sock import NotOk, addr_once, connect, is_sock, unix_addr  # noqa: F401 (addr_once, unix_addr: for the servers that import them here)
 
@@ -22,7 +23,9 @@ def find(x):
     Order: X itself a sock; the ".sock" X's meta "mapping" points at; X/.sock, X.sock; X/.in with X/.out, X.in with
     X.out (both FIFOs). A sock is a unix socket or a pointer file ("sock" in aos-spec/base/req).
     Shut in a namespace, X is looked at where it really is, and a "mapping" leading out of the instance counts for nothing;
-    an X leading out of it stays as typed, so that connecting refuses it."""
+    an X leading out of it stays as typed, so that connecting refuses it.
+    X that names a fixed link, <Y>/kernel/srv/<role>, means the nearest holder from Y up (aos_srv.nearest)."""
+    x = aos_srv.nearest(x)      # on the words as typed, before the box looks
     hit = aos_box.place(x)
     if hit is None:
         x = os.path.abspath(x)
@@ -81,7 +84,18 @@ def shut_in(x, t, argv=()):
 
 
 def _no_target(x):
-    return f'{x} takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests'
+    why = f'{x} takes no requests now (no .sock, no .in/.out there): it is not running, or it never takes requests'
+    at = aos_srv.nearest(x)
+    if at != x:
+        why += f' (looked last at {at})'
+    if aos_srv.role_path(at) and not os.path.lexists(at):      # no link, but a mark: someone holds the role there
+        folder, role = os.path.split(os.path.abspath(at))
+        try:
+            holder = os.path.normpath(os.path.join(folder, os.readlink(os.path.join(folder, '.' + role))))
+        except OSError:
+            return why
+        why += f'; the service that holds the role ({holder}) is not running'
+    return why
 
 
 def _not_running(x, e):

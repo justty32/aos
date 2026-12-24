@@ -39,7 +39,7 @@ When the registry list is not JSON, not an object, or an entry lacks `kind`, `ta
 
 ## srv
 
-The accepted roles are `ROLES` in `proto9/lib/base/aos_srv.py`: `eca-kernel`, `api-proxy`, `api-local`. The top kernel looks for links to remove once as it starts and then every 2 seconds. Kernels of one tree take `flock` on the folder `T/kernel` to change a link or a role, waiting at most 1 second.
+The form of a role name and the lookup of the nearest holder (`nearest`) are in `proto9/lib/base/aos_srv.py`. A role for an S below T is in the registry under `"srv_local"` (`{"role", "up"}`, `up`: how many kernels above X), not `"srv"`: a kernel from before it sees no role and links nothing at T; it drops the key when it writes the list. The top kernel looks for links to remove once as it starts and then every 2 seconds. Kernels of one tree take `flock` on the folder `S/kernel` to change a link or a role, waiting at most 1 second.
 
 ## Inherited env is dropped
 

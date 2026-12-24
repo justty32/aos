@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import shlex
 import sys
 import time
 
@@ -297,14 +298,46 @@ def check_role(c, e, bad):
                     'start that kernel again on this version, or take the role away first'))
 
 
+def served(c):
+    """-> (kernel root, id, role, S) of OLD and of every proc below it that has a role: it serves the tree of the kernel S."""
+    procs = [(c.ko, c.a, c.entry)]
+    procs += [(os.path.dirname(os.path.dirname(os.path.dirname(p))), os.path.basename(p), e) for p, e in entries_under(c.old)]
+    procs = [x for x in procs if (x[2].get('srv') or x[2].get('srv_local')) and not x[2].get('staging')]
+    if not procs:
+        return []
+    srv, out = __import__('aos_srv'), []
+    for k, i, e in procs:
+        try:
+            got = srv.serves(k, e)
+        except ValueError:      # it serves nothing
+            got = None
+        if got:
+            out.append((k, i, *got))
+    return out
+
+
+def check_near_roles(c, bad):
+    """A role for a sub-tree is kept as a distance above the holder's kernel: a move across that would serve another tree."""
+    for k, i, role, s in served(c):
+        srv = __import__('aos_srv')
+        if under(s, c.old) or not srv.above(s):      # it moves along, or it is the top's
+            continue
+        take = shlex.join(['aos', 'req', k, 'kernel', 'srv', '--rm', i])
+        give = shlex.join(['aos', 'req', k, 'kernel', 'srv', '--under', s, i, role])
+        bad.append((f'{proc_path(k, i)} has the role {role} for the sub-tree of {s} only, which a move does not keep',
+                    f'take it away first: {take}; after the move give it again, with the new paths (as they are now: {give})'))
+
+
 def role_links(c):
-    """-> the links a kernel itself puts up for the roles at or under OLD: not to be repointed by hand."""
-    roles = [c.entry.get('srv')] + [e.get('srv') for _, e in entries_under(c.old)]
-    if not any(roles):
-        return set()
-    srv = __import__('aos_srv')
-    folder = os.path.realpath(os.path.join(srv.top_of(c.ko), srv.place()))
-    return {os.path.join(folder, r) for r in roles if r}
+    """-> the links and marks a kernel itself puts up for the roles at or under OLD: not to be repointed by hand."""
+    out = set()
+    for _, _, role, s in served(c):
+        srv = __import__('aos_srv')
+        folder = os.path.realpath(os.path.join(s, srv.place()))
+        out.add(os.path.join(folder, role))
+        if srv.above(s):
+            out.add(os.path.join(folder, f'.{role}'))
+    return out
 
 
 def check_all(c):
@@ -337,4 +370,5 @@ def check_all(c):
     check_queues(c, e, bad)
     check_places(c, e, c.env, bad)
     check_role(c, e, bad)
+    check_near_roles(c, bad)
     return stage, bad

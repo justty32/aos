@@ -230,10 +230,18 @@ is change-old-gone eca-kernel - "$R" a api-local running
 must rm-role "$R" srv --rm a
 is rm-role api-local - "$R" a - running
 refused rm-without-role 'has no role' "$R" srv --rm a
-refused unapproved-name 'eca-kernel, api-proxy, api-local' "$R" srv a my-proxy
+must own-name "$R" srv a my-proxy.v2
+is own-name my-proxy.v2 "$P/a" "$R" a my-proxy.v2 running
+long=$(printf 'n%.0s' {1..65})
+refused name-with-slash 'kernel srv:' "$R" srv a my/proxy
+refused name-leading-dot 'kernel srv:' "$R" srv a .proxy
+refused name-too-long 'kernel srv:' "$R" srv a "$long"
+must longest-name "$R" srv a "${long:1}"
+is longest-name "${long:1}" "$P/a" "$R" a "${long:1}" running
+must rm-longest-name "$R" srv --rm a
 refused unknown-proc 'no proc' "$R" srv nobody eca-kernel
 call "$R" srv a
-[[ $RC = 2 && $OUT = *'srv <id> <role>'* && $(leads api-local) = - ]]
+[[ $RC = 2 && $OUT = *'srv [--under <kernel>] <id> <role>'* && $(leads api-local) = - ]]
 chk usage "$?" "rc=$RC $OUT"
 mkdir -p "$W/thing"      # something that takes requests, to be added: a bound socket is enough
 (cd "$W/thing" && python3 -I -c 'import socket; socket.socket(socket.AF_UNIX).bind(".sock")') >"$W/setup" 2>&1 || bad_setup thing

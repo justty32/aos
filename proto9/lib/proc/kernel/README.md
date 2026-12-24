@@ -19,7 +19,7 @@ kernel：起、停、列 proc 的那支程式與它的模組，還有起停最�
 - `kernenv.py`：`exec --env` 的檢查；訊息裡只說名字，不說值。
 - `kernreg.py`：名冊 `K/kernel/registry.json`（只有擁有者讀寫，因為存著 `--env` 的值）；起來時讀回，做到一半的 rename 在這時做完或退回。
 - `kernrename.py`：`kernel rename`，全做或全不做，靠 `kernreg` 的紀錄。
-- `kernsrv.py`：`srv` 的固定連結。
+- `kernsrv.py`：`srv` 的連結與記號。
 - `kernold.py`：根上的鎖（`take_root`），與上一次跑的 proc 還活不活著。`kernel`、`aos-boot`、`aos-shutdown` 與 agent 用。
 - `kernclean.py`：proc 結束時從本體拿掉收請求的入口（`.sock`、`.in`、`.out`）。
 - `kernfd.py`：kernel 在 proc 的根裡不跟著連結走：一律經夾的 fd 開。關起來的那邊（`lib/proc/ns`）與寄信的 `mailput` 也用。

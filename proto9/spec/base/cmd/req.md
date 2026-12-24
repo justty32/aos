@@ -14,7 +14,9 @@ X is required. An empty X is a usage error: exit code 2, nothing sent; write the
 
 ### Find where requests are accepted
 
-Look in this order:
+`Y/kernel/srv/<role>`: nearest holder (aos-spec/proc/kernel/srv).
+
+In this order:
 
 - X itself is a sock.
 - The `.sock` that X's meta points to (see "Two ways to send a request" in aos-spec/base/req).

@@ -8,19 +8,20 @@
                     ~/aos/run; refused when $AOS_HOME is another install than ~/aos/home)
   ls                role, link text, real path or "leads nowhere"; reads only
   check             ok or bad for the named links, or all there are; a link that is there gets a last column, "service"
-                    (its proc has that role, "kernel srv": the kernel puts it up and takes it away) or "by hand";
-                    a role a proc of the tree has without a good link to it is bad, with the reason
+                    (its proc has that role for K, "kernel srv": the kernel puts it up and takes it away) or "by hand";
+                    a role a proc has for K without a good link to it is bad, with the reason; then the same for each
+                    role held for a sub-tree S below K, with a last column "under <S>"
   set               make or repoint the link (relative text); PROC is an absolute path under K/kernel/procs/
   --allow-stopped   set although PROC does not answer "state" or is not there
   rm                remove the link, unless something still names it, in the tree, in a running process or in the
-                    outside places of aos-refs ($AOS_REFS_OUTSIDE, else its list) that are not git repos
-ROLE is a name of letters, digits, ".", "_" and "-". The folder is $AOS_SRV below K (default: proto9/lib/base/aos_srv.py).
-set and rm are for a proc without a role: they refuse a role some proc of the tree has and print the "kernel srv" call.
+                    outside places of aos-refs ($AOS_REFS_OUTSIDE, else its list) that are not git repos;
+                    a mark .ROLE that no proc holds any more goes too
+ROLE is 1 to 64 letters, digits, ".", "_" and "-", not starting with "." or "-". The folder is $AOS_SRV below K (default: proto9/lib/base/aos_srv.py).
+set and rm are for a proc without a role: they refuse a role some proc has for K and print the "kernel srv" call.
 A value that is empty or starts with "-" is refused, never replaced by a default; so is an empty $AOS_REFS_*, $AOS_HOME.
 Exit: 0 done or all ok, 1 a link is bad or rm is refused, 2 bad use, nothing changed."""
 import json
 import os
-import re
 import shlex
 import sys
 
@@ -30,7 +31,6 @@ import aos_refs_change as change      # noqa: E402
 import aos_srv_held as holding      # noqa: E402
 from aos_refs_scan import Scan, aos_srv, default_root, outside_places, srv_why, under      # noqa: E402
 
-ROLE = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
 COUNTS = {'ls': (0, 0), 'check': (0, None), 'set': (2, 2), 'rm': (1, 1)}      # how many words a command takes
 
 
@@ -81,19 +81,19 @@ def arguments(argv):
     if allow and cmd != 'set':
         bad('--allow-stopped goes with set only')
     for role in words[:1] if cmd == 'set' else words:
-        if not ROLE.fullmatch(role):
+        if not aos_srv.ROLE.fullmatch(role):
             bad(f'not a role name: {json.dumps(role)}; nothing changed')
     return root, allow, cmd, words
 
 
 class Links:
-    def __init__(self, k):
+    def __init__(self, k, held=None):
         self.k = k
         self.place = aos_srv.place()
         self.folder = os.path.join(k, self.place)
         self.procs = os.path.join(k, 'kernel', 'procs')
         self.real_procs = os.path.join(os.path.realpath(k), 'kernel', 'procs')
-        self.held = holding.held_in(k)
+        self.held = holding.held_in(k) if held is None else held
 
     def path(self, role):
         return os.path.join(self.folder, role)
@@ -152,15 +152,15 @@ class Links:
             return f'held by {holding.holder_path(self.held, role)} ({status}): {why}'
         dead = '' if status != 'running' else change.answers_state(root)
         if dead:      # its registry is from before it was cut off
-            above = os.path.dirname(os.path.dirname(os.path.dirname(root)))
-            start = holding.call(above, 'start', os.path.basename(root)) if root != self.k else shlex.join(['aos-boot', root])
+            above = aos_srv.above(root)
+            start = holding.call(above, 'start', os.path.basename(root)) if above else shlex.join(['aos-boot', root])
             return f'held by {holding.holder_path(self.held, role)}, no link: its kernel {root} does not answer ({dead}): start that: {start}'
         if status != 'running':
             reason = f'its proc is down: start it: {holding.call(root, "start", i)}'
         elif os.path.lexists(self.path(role)):
             reason = f'it is running, but something else is there: {why or "a link to " + os.path.realpath(self.path(role))}'
         else:
-            reason = f'it is running and nothing is there (the log of {root} says why): {holding.call(root, "srv", i, role)}'
+            reason = f'it is running and nothing is there (the log of {root} says why): {holding.give(root, self.k, i, role)}'
         return f'held by {holding.holder_path(self.held, role)} ({status}), no link: {reason}'
 
     def ls(self):
@@ -172,23 +172,36 @@ class Links:
             print(f'aos-srv: no links in {self.folder}', file=sys.stderr)
         return 0
 
+    def row(self, role):
+        """-> (is it bad?, the columns of the check line of this role)."""
+        why = self.why_bad(role)
+        if role in self.held and (why or not self.leads_to_holder(role)):
+            return True, ['bad', role, self.why_unposted(role, why)]
+        line = ['bad', role, why] if why else ['ok', role, os.path.realpath(self.path(role))]
+        if os.path.islink(self.path(role)):
+            line.append('service' if self.leads_to_holder(role) else 'by hand')
+        return bool(why), line
+
     def check(self, roles):
-        roles = roles or sorted({*self.names(), *self.held})
-        if not roles:
+        below = holding.held_below(self.k)
+        near = [(s, role) for s in sorted(below) for role in sorted(below[s]) if not roles or role in roles]
+        if roles:      # a name held below only has no line for K
+            lower = {role for _, role in near}
+            own = [r for r in roles if r in self.held or os.path.lexists(self.path(r)) or r not in lower]
+        else:
+            own = sorted({*self.names(), *self.held})
+        if not own and not near:
             print(f'aos-srv: no links in {self.folder}; make one: {self.command("set")} ROLE PROC', file=sys.stderr)
             return 1
         wrong = 0
-        for role in roles:
-            why = self.why_bad(role)
-            if role in self.held and (why or not self.leads_to_holder(role)):
-                wrong += 1
-                print('\t'.join(['bad', role, self.why_unposted(role, why)]))
-                continue
-            wrong += bool(why)
-            line = ['bad', role, why] if why else ['ok', role, os.path.realpath(self.path(role))]
-            if os.path.islink(self.path(role)):
-                line.append('service' if self.leads_to_holder(role) else 'by hand')
+        for role in own:
+            isbad, line = self.row(role)
+            wrong += isbad
             print('\t'.join(line))
+        for s, role in near:
+            isbad, line = Links(s, below[s]).row(role)
+            wrong += isbad
+            print('\t'.join([*line, f'under {s}']))
         return 1 if wrong else 0
 
     def text_for(self, proc):
@@ -254,7 +267,10 @@ class Links:
     def held_why(self, role, proc=None):
         """Why set (to proc) and rm leave the link of a held role alone, with the call to use."""
         root, i, _ = self.held[role]
-        fix = f'to take it away: {holding.call(root, "srv", "--rm", i)}' if proc is None else holding.held_fix(self.held, role, proc)
+        if proc is None:
+            fix = f'to take it away: {holding.call(root, "srv", "--rm", i)}'
+        else:
+            fix = holding.held_fix(self.held, role, proc, self.k)
         return f'{holding.held_why(self.held, role)}; {fix}'
 
     def way_back(self, role, top):
@@ -271,7 +287,11 @@ class Links:
         if role in self.held:
             print(f'aos-srv: {link} is kept: {self.held_why(role)}', file=sys.stderr)
             return 1
+        mark = aos_srv.mark(self.k, role)
+        left = os.path.islink(mark) and not holding.kept_for(self.k, role)      # its holder is gone
         if not os.path.islink(link):
+            if left:
+                return self.unmark(mark, role)
             bad(f'no link at {link}; nothing changed')
         top = self.k.split('/kernel/procs/')[0]      # the whole tree: a line above K may name a sub-kernel's link
         places = [p for p in outside_places() if not os.path.exists(os.path.join(p, '.git'))]      # a doc there is no user
@@ -288,6 +308,13 @@ class Links:
         os.unlink(link)
         print(f'removed {link}')
         print(f'undo: {undo}')
+        return self.unmark(mark, role) if left else 0
+
+    def unmark(self, mark, role):
+        text = os.readlink(mark)
+        os.unlink(mark)
+        print(f'removed {mark}: a mark left behind, no proc has the role {role} for {self.k}')
+        print(f'undo: {shlex.join(["ln", "-s", "--", text, mark])}')
         return 0
 
 

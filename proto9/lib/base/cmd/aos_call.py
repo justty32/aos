@@ -9,6 +9,7 @@ import aos_box
 import aos_mt
 import aos_ops
 import aos_req
+import aos_srv
 from aos_wire import one_line
 
 
@@ -76,7 +77,8 @@ def main(args, env, say, do_req):
     """aos call X [WORDS...]: chooses once, before anything is sent or run. Only the exec side (or an attached program): aos exec; only the req
     side: aos req (do_req); both (X's own program): one line, exit 2, nothing sent or run; the program of a shut-in X lost (lost()): 126; neither: a folder is 126 (with the aspect
     hint), anything else aos exec. Never the other side after a failure."""
-    x, words = args[0], args[1:]
+    x, words = aos_srv.found(args[0]), args[1:]      # a fixed link: the nearest holder, for both sides
+    args = [x] + words
     c = choose(x, words, env)
     if c['side'] == 'both':
         say(both_line(x, words, c['exec'], c['req']))

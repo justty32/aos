@@ -5,7 +5,7 @@
 # answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole
 # spool). R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an
 # exception; R and paths in what it says are made fit to print (mailspool.shown). deliver(to, data): mail send's way in
-# (put_to). Standard library, mailspool, kernfd, aos_wire and aos_sock only.
+# (put_to). Standard library, mailspool, kernfd, aos_wire, aos_sock and aos_srv only.
 import errno, os, socket, stat, time
 from collections import namedtuple
 
@@ -21,6 +21,11 @@ try:
 except ImportError:      # same: base/req
     import aos_path      # noqa: F401
     import aos_sock
+try:
+    import aos_srv
+except ImportError:      # in base
+    import aos_path      # noqa: F401
+    import aos_srv
 
 CONNECT_WAIT = 5      # ours: 5 s to connect to the receiver's .sock ...
 REPLY_WAIT = 20       # ... and 20 s from then to hand the letter over and have the whole answer (at most M.REPLY_MAX bytes)
@@ -148,7 +153,9 @@ def put_to(R, raw):
 def deliver(to, data):
     """"Delivery" in aos-spec/agent/mail, the sender's side (mail send): put the letter (data) into the receiver's mail
     door in this process -- nothing of the receiver's is run (mailput.put_to). -> mailput.Put (rc, text, kind). Kept in one function: whoever changes how a
-    sender delivers changes this."""
+    sender delivers changes this. to that names a fixed link, <Y>/kernel/srv/<role>, means the nearest holder from Y up."""
+    if isinstance(to, str) and to.startswith('/') and '\0' not in to and '..' not in to.split('/'):      # else root_why refuses it
+        to = aos_srv.nearest(to)
     return put_to(to, data)
 
 

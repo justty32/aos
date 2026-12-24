@@ -73,7 +73,12 @@ def rename(k, argv, out):
                 kernreg.journal_done(k)
             except OSError:
                 pass       # the journal stays: the next start finishes or undoes it from what is there
+            if not os.path.lexists(old):      # it could not be put back: the marks follow the root
+                kernsrv.moved(k, old, to)
             return k.fail(out, f'kernel rename: cannot write the registry ({x}); put back as it was')
         kernreg.journal_done(k)
+        kernsrv.moved(k, old, to)
+        if staging is not None and e.get('srv_local'):      # published now: its mark, if the old holder's went
+            kernsrv.tell(k, e)
     k.log(f'{i} renamed {new}' + (' (an added one: its link only)' if e['kind'] == 'add' else ''))
     return 0

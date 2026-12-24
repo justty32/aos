@@ -2,8 +2,8 @@
 # aos-top: prints a read-only view of the procs under a kernel, including their agent status, waits, and usage.
 # Usage: aos-top [-j] [-d DEPTH] [-q] [--eca-kernel K] [--attention U] [--watch PATH] [<kernel>]
 # The kernel defaults to $AOS_KERNEL, or ~/aos/run/root if that is unset.
-# -q reads the eca kernel at --eca-kernel K, else at $AOS_TOP_ECA_KERNEL, else at the fixed link <top>/kernel/srv/eca-kernel
-# (<top>: the top root above <kernel>, the only one with links; kernel/srv is the default of base/aos_srv.py; $AOS_SRV renames it).
+# -q reads the eca kernel at --eca-kernel K, else at $AOS_TOP_ECA_KERNEL, else at the nearest fixed link kernel/srv/eca-kernel from
+# <kernel> up to its top root (kernel/srv is the default of base/aos_srv.py; $AOS_SRV renames it).
 # The WATCH column is what aos-watch last saw of each proc (- if it does not watch it), and how long ago it looked.
 # It is read from --watch PATH (a state file, or a folder of *.state.json); else from $AOS_WATCH_DIR, else ~/aos/watch.
 # Not in any spec: a tool of this install, like install.
@@ -38,7 +38,7 @@ def args(argv):
     p.add_argument('-h', '--help', action='store_true', help='show this help')
     p.add_argument('-j', action='store_true', help='print one JSON object per proc')
     p.add_argument('-d', metavar='DEPTH', type=int, help='maximum depth (0 lists only the top kernel\'s procs)')
-    p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue, at $AOS_TOP_ECA_KERNEL, else at the fixed link of the top root above <kernel>')
+    p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue, at $AOS_TOP_ECA_KERNEL, else at the nearest fixed link from <kernel> up')
     p.add_argument('--eca-kernel', metavar='K', help='the eca kernel -q reads, instead of the default')
     p.add_argument('--attention', metavar='U', help='also read the open attention items at U')
     p.add_argument('--watch', metavar='PATH', help='read aos-watch state from this file, or from each *.state.json in this folder, for the WATCH '
@@ -83,11 +83,12 @@ def ask_queue(endpoint):
 
 
 def queue_waits(kernel, given=None):
-    """The waiting callers at the eca kernel given, else at the one behind the fixed link of the top root above kernel."""
+    """The waiting callers at the eca kernel given, else at the one behind the nearest fixed link from kernel up."""
     endpoint = given
     if endpoint is None:
-        try:      # a sub-kernel has no links of its own: they are in the top root alone
-            endpoint = aos_srv.link(aos_srv.top_of(kernel), ECA_KERNEL_ROLE)
+        try:
+            aos_srv.top_of(kernel)      # ValueError: no tree there
+            endpoint = aos_srv.nearest(aos_srv.link(kernel, ECA_KERNEL_ROLE))      # a sub-tree may have its own
         except ValueError as e:
             print(f'! {kernel}: -q found no eca-kernel: {e}', file=sys.stderr)
             return set()

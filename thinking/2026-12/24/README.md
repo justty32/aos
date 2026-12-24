@@ -14,3 +14,4 @@
 | [hardrules-1224](hardrules-1224/README.md) | hardrules-1224：正規調查「還有沒有這種寫死的規矩」：有，74 條：15 條該拿掉、24 條改成能換的預設、20 條留著、2 條要他裁、13 條跟成本上限有關先放著；程式還沒動。 |
 | [hr5-self-fork-1224](hr5-self-fork-1224/README.md) | hr5-self-fork-1224：agent 工作到一半可以自己複製自己了（`aos-fork … --finished`），孩子的對話停在最後一輪做完的地方；帶著 kernel 的 agent 也能把孩子放在自己底下。 |
 | [policy-eio-1224](policy-eio-1224/README.md) | policy-eio-1224：Claude Code 拒絕工作，是因為 Windows 桌面 12:05 整批掛掉，WSL 從那時起讀不到 C 槽，到 12:27 Windows 重開機才好；aos 沒壞，機器設定不建議動，aos 可以加一行看得懂的提示（等他說）。 |
+| [hr-srv-names-1224](hr-srv-names-1224/README.md) | hr-srv-names-1224：服務叫什麼名字都收；子樹可以有自己的同名服務，底下的人先找到最近的那個；現在樹上的三個服務與寫著它們的 llm 行都不變。 |

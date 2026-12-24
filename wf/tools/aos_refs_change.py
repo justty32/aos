@@ -40,20 +40,25 @@ def swap(want, word, new):
 
 
 def keep_held(scan, new):
-    """A link in the tree's own fixed folder whose role a proc holds ("kernel srv") is its kernel's: not to repoint. new: NEW or None."""
+    """A link or a mark ".<role>" in the fixed folder of a kernel of the tree, of a role held for that kernel ("kernel srv"),
+    is the holder's kernel's: not to repoint. new: NEW or None."""
     if new and leads_to(new, scan.old):      # plan leaves every link alone then
         return
-    folder, held = os.path.join(scan.root, aos_srv.place()), None
+    place, kernels = aos_srv.place(), {}
     for h in scan.hits:
-        if h['cls'] != 'link' or os.path.dirname(h.get('link', '')) != folder:
+        folder, name = os.path.split(h.get('link', ''))
+        kernel = folder[:-len(place) - 1]
+        if h['cls'] != 'link' or not folder.endswith('/' + place) or not under(kernel, scan.root):
             continue
-        held = holding.held_in(scan.root) if held is None else held
-        role = os.path.basename(h['link'])
+        if kernel not in kernels:
+            kernels[kernel] = holding.held_in(kernel)
+        held, role = kernels[kernel], name.removeprefix('.')
         if role not in held:
             continue
         how = 'leave the link to its kernel'
         if new and os.path.dirname(new).endswith('/kernel/procs'):
-            how = holding.held_fix(held, role, new)
+            if not aos_srv.above(kernel) or under(new, kernel):      # only a proc below it can serve a sub-tree
+                how = holding.held_fix(held, role, new, kernel)
         h.update(do='no', how=how, detail=f'{h["detail"]}: {holding.held_why(held, role)}')
 
 
