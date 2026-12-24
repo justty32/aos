@@ -13,7 +13,7 @@
 | [ns-updoor-1224](ns-updoor-1224/README.md) | ns-updoor-1224：關進盒子的 agent 碰不碰得到起它的 kernel，現在只看 ns 清單，沒有另外的規矩；清單寫上那個 agent 的收件口，它就能寄信上去。 |
 | [hardrules-1224](hardrules-1224/README.md) | hardrules-1224：正規調查「還有沒有這種寫死的規矩」：有，74 條：15 條該拿掉、24 條改成能換的預設、20 條留著、2 條要他裁、13 條跟成本上限有關先放著；程式還沒動。 |
 | [hr5-self-fork-1224](hr5-self-fork-1224/README.md) | hr5-self-fork-1224：agent 工作到一半可以自己複製自己了（`aos-fork … --finished`），孩子的對話停在最後一輪做完的地方；帶著 kernel 的 agent 也能把孩子放在自己底下。 |
-| [policy-eio-1224](policy-eio-1224/README.md) | policy-eio-1224：Claude Code 拒絕工作，是因為 Windows 桌面 12:05 整批掛掉，WSL 從那時起讀不到 C 槽，到 12:27 Windows 重開機才好；aos 沒壞，機器設定不建議動，aos 可以加一行看得懂的提示（等他說）。 |
+| [policy-eio-1224](policy-eio-1224/README.md) | policy-eio-1224：今天 WSL 掛三次是兩種故障：12:05 是 Windows 桌面掛掉、讀不到 C 槽；13:43 和 14:05 是 WSL 自己的 Linux 硬碟檔案系統出錯，當時我們的測試正在大量建檔。硬碟還帶著錯誤記錄在用，建議先停測試、備份、修復。 |
 | [hr-srv-names-1224](hr-srv-names-1224/README.md) | hr-srv-names-1224：服務叫什麼名字都收；子樹可以有自己的同名服務，底下的人先找到最近的那個；現在樹上的三個服務與寫著它們的 llm 行都不變。 |
 | [fixes-1224b](fixes-1224b/README.md) | fixes-1224b：四個小毛病修好：從外面複製關進盒子的 agent 不再跟著連結讀到盒子外；暫存樹不再帶到 Claude 的變數；`eca watch` 能用了；放在自己底下的孩子跟著本尊有 log。 |
 | [hr6-blueprint-ns-1224](hr6-blueprint-ns-1224/README.md) | hr6-blueprint-ns-1224：藍圖寫得出「關進盒子」和「留 log」的 proc 了，建、重跑、拿掉都認得；停著的可以選擇叫起來或跳過，`llm-setup` 可以故意起第二隻、也可以換來源；`args` 還沒做，等第 4 條線。 |
