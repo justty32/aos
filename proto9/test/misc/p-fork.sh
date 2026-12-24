@@ -248,6 +248,17 @@ PY
 t model-sees-copied-history-and-notice 0 '' '' probe_request
 t shown-system-stays-plain 0 'Fork fixture system.' '' timeout 5 aos req "$P/started" agent system
 
+# a parent started at every boot (--boot always): a child nobody asked to start is not; one asked to start is as its parent
+boot_of() { k ls -j | python3 -I -c 'import json, sys
+print(next(d.get("boot", "wake") for d in map(json.loads, sys.stdin) if d["id"] == sys.argv[1]))' "$1"; }
+setup parent-always k set parent --boot always
+t always-apply 0 quiet '' fork parent quiet --apply
+t always-child-not-at-boot 0 wake '' boot_of quiet
+t always-parent-stays 0 always '' boot_of parent
+t always-apply-start 0 loud '' fork parent loud --apply --start
+t always-started-child-too 0 always '' boot_of loud
+setup parent-wake-again k set parent --boot wake
+
 setup stopped-busy k exec --stopped --like parent --name busy
 mkdir -p "$P/busy/agent" >"$W/setup" 2>&1 || bad_setup busy-folder
 python3 -I - "$A/agent/save.json" "$P/busy/agent/save.json" >"$W/setup" 2>&1 <<'PY' || bad_setup busy-fixture
