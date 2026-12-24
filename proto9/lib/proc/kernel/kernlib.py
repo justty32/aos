@@ -2,7 +2,7 @@
 # Shared by `kernel` and agent.py (an agent that carries the kernel domain, the branch as-kernel). A proc's instance
 # P = K/kernel/procs/<proc id>; its stdout and stderr go to P/<--log name> (opened by the kernel, never through a link:
 # kernfd.py) or /dev/null; env AOS_PROC_SELF=P, AOS_KERNEL=K; shut in when its lists say so (kernns.py). kill: SIGTERM,
-# 5 s (20 s for a proc that is a kernel too), then SIGKILL to the group and everything below the proc's process.
+# its --stop-wait (5 s; 20 s for a proc that is a kernel too), then SIGKILL to the group and everything below the proc's process.
 # When a proc ends, its entries go (kernclean.py) before it is marked stopped or sleeping. The calls are the mixin
 # kerncalls.KernelCalls, the registry kernreg.py, a proc of an earlier run and the lock K/kernel/pid kernold.py.
 # The kernel's own log lines go to its stderr.
@@ -15,13 +15,11 @@ import kernns      # a proc shut in: X/kernel/ns.json and exec --ns (aos-spec/pr
 from kernclean import cleanup_entries     # "Cleanup when a proc ends"
 import kernfd      # nothing inside a proc's root is followed
 import kernuser    # K/kernel/user.json: the user node
-from kerncalls import USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
+from kerncalls import KERNEL_WAIT, KILL_WAIT, USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 from kernexec import NOT_RUN, exec_of
 from kernwake import WakeMixin     # waking its procs when it starts again
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # "exec", "AOS_KERNEL" in aos-spec/proc/kernel
-KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: kill waits 5 s after SIGTERM before SIGKILL
-KERNEL_WAIT = 20       # "kill lets it stop itself first" in aos-spec/proc/kernel/impl: a proc that is a kernel too (PROC/kernel/ is there) first puts its own to sleep, 5 s each
 BOX_WAIT = 3           # a shut-in proc taken back that ended: what was in its box is killed with it; wait at most 3 s for the last of it to be gone
 STATE_WAIT = 60        # a proc taken back while it was starting: how long its state file is waited for
 TAIL = 20              # "target exits right after start" in aos-spec/proc/kernel: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
@@ -65,6 +63,12 @@ def is_kernel(proc):
         return bool(proc) and _st.S_ISDIR(os.lstat(os.path.join(proc, 'kernel')).st_mode)
     except OSError:
         return False
+
+
+def stop_wait(e):
+    """How many seconds the proc of entry e gets to stop by itself: its --stop-wait, else KERNEL_WAIT when it is a kernel too, else KILL_WAIT."""
+    w = e.get('stop_wait')
+    return w if w is not None else KERNEL_WAIT if is_kernel(e.get('root')) else KILL_WAIT
 
 
 def ended(rc):
@@ -191,7 +195,7 @@ class Kernel(KernelCalls, WakeMixin):
         return n
 
     def launch(self, pid_, allowed=None, expected=None):
-        """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): no argv; env
+        """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): argv its "args"; env
         AOS_PROC_SELF=PROC, AOS_KERNEL=K; cwd = --cwd or PROC; stdout+stderr appended to PROC/<its --log name>
         ("exec --log" in aos-spec/proc/kernel/log), or to /dev/null when it has none.
         The reply is out within 1 s: wait at most 0.8 s for PROC/.sock. allowed: the statuses a start may begin from, checked
@@ -254,7 +258,7 @@ class Kernel(KernelCalls, WakeMixin):
                     env = ns[1] if ns else make_env(os.environ)
                     env.pop('AOS_MT_BUSY', None)
                     try:
-                        p = subprocess.Popen(ns[0] if ns else [m[0]], stdin=subprocess.DEVNULL, stdout=lf,
+                        p = subprocess.Popen(ns[0] if ns else [m[0], *(e.get('args') or ())], stdin=subprocess.DEVNULL, stdout=lf,
                                              stderr=subprocess.STDOUT, cwd=e['cwd'] or proc, env=env,
                                              start_new_session=True, pass_fds=fds)
                     except OSError as x:
@@ -352,7 +356,7 @@ class Kernel(KernelCalls, WakeMixin):
                         live = ', '.join(f'pid {pid} ({env})' for pid, env in found)
                         self.log(f'{pid_} ended, but these are still alive on its root: {live}: it is not started again while they live')
                     elif e.get('ns') and not self.closed:      # ns-run ends a shut-in proc because its kernel is gone, not by itself
-                        ending, again = 'sleeping', True
+                        ending, again = 'sleeping', e.get('boot') != 'stay'
                 self.mark_ended(e, p, ending or 'stopped')
                 if clean and e['by'] == 'self':
                     e['clean'] = True
@@ -367,9 +371,9 @@ class Kernel(KernelCalls, WakeMixin):
 
     def terminate(self, e):
         """SIGTERM to its process group ("kill lets it stop itself first" in aos-spec/proc/kernel) (it stops by itself and answers its calls in flight), at most
-        KILL_WAIT s, then SIGKILL to the group and everything below the proc's process; then wait for watch() to take
+        stop_wait(e) s, then SIGKILL to the group and everything below the proc's process; then wait for watch() to take
         away what it left ("Cleanup when a proc ends"). A proc that is a kernel
-        too (a kernel, an agent that took on kernel: PROC/kernel/ is a folder) gets KERNEL_WAIT s, so it can put the procs
+        too (a kernel, an agent that took on kernel: PROC/kernel/ is a folder) gets KERNEL_WAIT s by default, so it can put the procs
         under it to sleep first (5 s each) instead of being cut off with them left running (aos-spec/proc/kernel/impl)."""
         p, done = e.get('popen'), e.get('done')
         if p is None:
@@ -384,7 +388,7 @@ class Kernel(KernelCalls, WakeMixin):
                 except OSError:
                     pass
             try:
-                p.wait(KERNEL_WAIT if is_kernel(e.get('root')) else KILL_WAIT)
+                p.wait(stop_wait(e))
             except subprocess.TimeoutExpired:
                 if not adopted or p.poll() is None:
                     # A grandchild in its own session is found while its parent lives, not once handed over to init.
@@ -396,7 +400,7 @@ class Kernel(KernelCalls, WakeMixin):
     def wait_ended(self, e):
         """A kill is ending this proc already: wait (bounded, as kill is) until it is gone and cleaned up."""
         if e.get('done') is not None:
-            e['done'].wait(KERNEL_WAIT + KILL_WAIT + 5)
+            e['done'].wait(max(KERNEL_WAIT + KILL_WAIT, stop_wait(e)) + 5)
 
     def stop_added(self, e):
         """An added proc is not ours (no PID): ask it to ctl stop. -> (0 or 1, English)."""

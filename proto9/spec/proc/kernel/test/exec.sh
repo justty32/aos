@@ -43,7 +43,9 @@ ad=$(printf '%s\n' "$OUT" | tail -n 1); before=$(snap)
 for m in "" .. help "a:b" "$ad" a_b-c.d "$nm"; do none --name "$m"; done
 want "$(status "$nm")" stopped "the stopped proc whose name was asked again"
 
-# --env: names of letters, digits and _ not starting with a digit; values with a newline or starting with ~; the names the kernel or the caller sets
-for a in =x "A=a
-b" "A=~" AOS_MT_BUSY=1 AOS_OBJ=x AOS_OP=x; do none --env "$a"; done
+# --env: names of letters, digits and _ not starting with a digit; the names the kernel or the caller sets
+for a in =x AOS_MT_BUSY=1 AOS_OBJ=x AOS_OP=x; do none --env "$a"; done
+# a value starting with ~ is taken as it is, with a warning line before the id
+kc exec --env "A=~" "$T/c1"; [ $RC -eq 0 ] || fail "exec --env A=~: exit $RC, $OUT"
+case $OUT in "warning: "*) ;; *) fail "exec --env A=~: no warning line: $OUT" ;; esac
 exit 0

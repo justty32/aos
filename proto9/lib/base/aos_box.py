@@ -15,6 +15,7 @@ MOUNTINFO = '/proc/self/mountinfo'
 HOPS = 40
 REALS = 8      # "real" in aos-spec/base follows @real at most this often
 LIMITS = ('mem', 'cpu')      # the keys of a list that only limits: no box
+KEPT = 'kept'      # ns/kept: the mark a kernel leaves in the instance of a proc shut in that it moved out of kernel/procs/ ("kernel rm --keep")
 RECORD_MAX = 1 << 20      # bytes of ns/list.json read; a longer one counts as shut in
 
 
@@ -49,6 +50,20 @@ def record_shuts(inst):
         return True
 
 
+def is_instance(p):
+    """Is the real path p the instance of a proc: where a kernel has them, or one kept elsewhere (KEPT)? A folder that only looks so is no harm: its record decides."""
+    return bool(INSTANCE.fullmatch(p)) or os.path.lexists(os.path.join(p, 'ns', KEPT))
+
+
+def kept(p):
+    """Does the real path p lie in the instance of a proc shut in that was kept elsewhere (KEPT)? Links in there are the agent's."""
+    while p != '/':
+        if os.path.lexists(os.path.join(p, 'ns', KEPT)) and record_shuts(p):
+            return True
+        p = os.path.dirname(p) or '/'
+    return False
+
+
 def _mounts():
     """The caller's mount points; none where there is no mountinfo (not Linux)."""
     try:
@@ -65,7 +80,7 @@ def _boxes(p):
     left out: the caller is inside it, where running its programs changes nothing."""
     mounts = None
     while True:
-        if INSTANCE.fullmatch(p) and record_shuts(p):
+        if is_instance(p) and record_shuts(p):
             mounts = _mounts() if mounts is None else mounts
             if os.path.join(p, 'ns') not in mounts:
                 yield p

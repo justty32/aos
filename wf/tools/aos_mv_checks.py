@@ -170,7 +170,8 @@ def new_env(e, old, new, overrides):
 
 
 def facts(e, env):
-    return {'target': e['target'], 'cwd': e.get('cwd'), 'env': env, 'log': e.get('log'), 'nsopt': e.get('nsopt') or []}
+    return {'target': e['target'], 'args': e.get('args') or [], 'cwd': e.get('cwd'), 'env': env, 'log': e.get('log'),
+            'nsopt': e.get('nsopt') or [], 'boot': e.get('boot') or 'wake', 'stop_wait': e.get('stop_wait')}
 
 
 def stage_of(c):
@@ -251,12 +252,14 @@ def check_queues(c, e, bad):
 
 def check_places(c, e, env, bad):
     """Nothing the start needs may stay behind under the old path."""
-    for label, v in [('target', e['target']), ('cwd', e.get('cwd'))] + [('--ns file', f) for f in e.get('nsopt') or []]:
+    for label, v in [('target', e['target']), ('cwd', e.get('cwd'))] + [('--ns file', f) for f in e.get('nsopt') or []] + \
+            [('argument', x) for x in e.get('args') or []]:
         if inside(v, c.old):
             bad.append((f'the {label} of {c.a} is under OLD ({v})', 'give the proc one outside first'))
     for p, child in entries_under(c.old):
         named = [k for k in ('target', 'cwd') if inside(child.get(k), c.old)]
         named += ['--ns file' for f in child.get('nsopt') or [] if inside(f, c.old)]
+        named += ['argument' for x in child.get('args') or [] if inside(x, c.old)]
         named += [f'env {n}' for n, v in (child.get('env') or {}).items() if inside(v, c.old)]
         if named:
             bad.append((f'{p} names OLD in its {", ".join(named)}', 'it would wake with the old path; change it first'))

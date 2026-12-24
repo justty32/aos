@@ -25,7 +25,7 @@ The kernel guesses nothing: it does not look for a node or check that the path e
 
 ## What a proc gets
 
-- `AOS_USER_KERNEL`: the first of the proc's `procs` entry's `node`, its `--env`, the file's `node`, and what the kernel itself inherited. The entry comes first because `--env` cannot be changed after `exec`: a proc is pointed elsewhere by editing the file, then `kill` and `start`.
+- `AOS_USER_KERNEL`: the first of the proc's `procs` entry's `node`, its `--env`, the file's `node`, and what the kernel itself inherited. The entry comes first, so whoever keeps the file decides for every proc: point one elsewhere by editing the file, then `kill` and `start`.
 - `AOS_USER_ANSWERS`: the entry's `answers`, else the file's, else not set. An inherited value is removed, and `--env` may not give it. It is what the node reads ("Who answers" in aos-spec/agent/attention/main-user-who).
 - Both are given over a namespace list's `env` filter, as `AOS_KERNEL` is.
 - Without the file, a proc's env is as if there were no such feature, except that `AOS_USER_ANSWERS` is never passed on.

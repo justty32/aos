@@ -1,6 +1,6 @@
-# kernexec.py: the kernel's `exec` call -- its flags checked where they come in (--cwd, --name, --env, --log, --ns), then the start.
-# aos-spec/proc/kernel main ("exec") and the branch exec.md (--cwd, --name, --env); --ns: the branch kernel.md of
-# aos-spec/proc/ns. A refused call starts nothing and leaves nothing (no proc id, nothing in ls, no instance).
+# kernexec.py: the kernel's `exec` call -- its flags checked where they come in, then the start; the flags `set` has too are checked here for both.
+# aos-spec/proc/kernel main ("exec") and the branch exec.md; --log: log.md; --ns: the branch kernel.md of aos-spec/proc/ns.
+# A refused call starts nothing and leaves nothing (no proc id, nothing in ls, no instance).
 import json, os, re, shutil
 
 import aos_lib as L
@@ -11,6 +11,8 @@ import kernreg
 NAME_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')      # "exec --name": no "/", never "." or ".."
 WIN_RESERVED = re.compile(r'(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?', re.I)      # device names, any case, any extension
 NOT_RUN = 'cannot start {t}: it cannot be run (not an executable, no exec metatable)'
+STOP_WAIT_MAX = 86400      # seconds --stop-wait takes at most: a day
+SETTINGS = ('env', 'nsopt', 'log', 'args', 'boot', 'stop_wait')      # what a proc keeps besides its target and cwd; only there when given
 
 
 def exec_of(target):
@@ -33,57 +35,101 @@ def name_why(name):
     return ''
 
 
+def split(p, rest):
+    """rest cut at the first "--": (the words before it, the target and its arguments after it, None without "--")."""
+    if '--' not in rest:
+        return rest, None
+    i = rest.index('--')
+    if not rest[i + 1:]:
+        p.error('no target after "--"')
+    return rest[:i], rest[i + 1:]
+
+
+def setting_flags(p):
+    """The flags exec and set share, added to the parser p."""
+    for f in ('--cwd', '--log', '--boot', '--stop-wait'):
+        p.add_argument(f)
+    p.add_argument('--env', action='append')
+    p.add_argument('--ns', action='append')
+
+
+def settings(a, words, what, none):
+    """The flags of setting_flags in a, and words (the target and its arguments, or None), checked. -> (a dict of the ones
+    given: target, args, cwd, env, log, nsopt, boot, stop_wait; '') or (None, (exit code, why)). what, none: the call, and
+    what a refusal did, for the text."""
+    d = {}
+    if a.log is not None:      # one file name in its instance's top level, kept with the proc
+        why = L.log_name_why(a.log)
+        if why:
+            return None, (2, f'{what} {why}; {none}')
+        d['log'] = a.log
+    if words is not None:
+        bad = L.path_check(what, words[0], 'this kernel only takes (absolute) unix paths')
+        if bad:
+            return None, bad
+        d['target'], d['args'] = os.path.normpath(words[0]), list(words[1:])
+    if a.cwd is not None:
+        bad = L.path_check(f'{what} --cwd', a.cwd, 'a cwd is a unix folder')
+        if bad:
+            return None, bad
+        d['cwd'] = os.path.normpath(a.cwd)
+        if not os.path.isdir(d['cwd']):
+            return None, (1, f'{what} --cwd: {d["cwd"]} is not a folder')
+    if a.boot is not None:
+        if a.boot not in kernreg.BOOTS:
+            return None, (2, f'{what} --boot {a.boot}: it takes {", ".join(kernreg.BOOTS)}; {none}')
+        d['boot'] = a.boot
+    if a.stop_wait is not None:
+        if not (a.stop_wait.isascii() and a.stop_wait.isdigit() and len(a.stop_wait) <= 9 and int(a.stop_wait) <= STOP_WAIT_MAX):
+            return None, (2, f'{what} --stop-wait {a.stop_wait}: it takes whole seconds, 0 to {STOP_WAIT_MAX}; {none}')
+        d['stop_wait'] = int(a.stop_wait)
+    if a.env is not None:
+        d['env'], why = kernenv.parse(a.env, what, none)
+        if d['env'] is None:
+            return None, (1, why)
+    if a.ns is not None:
+        for f in a.ns:
+            why = kernns.ns_file_why(f, what, none)
+            if why:
+                return None, (1, why)
+        d['nsopt'] = list(dict.fromkeys(os.path.normpath(f) for f in a.ns))      # "Count the same file only once"
+    return d, ''
+
+
 def parse(rest):
     """exec's words -> (a dict of what the proc keeps, '') or (None, (exit code, why)). UsageError for a flag that is not
     one of exec's."""
     p = L.AP('kernel exec')
-    for f in ('--cwd', '--name', '--log'):
-        p.add_argument(f)
-    p.add_argument('--env', action='append')
-    p.add_argument('--ns', action='append')
+    setting_flags(p)
+    p.add_argument('--name')
     p.add_argument('--stopped', action='store_true')
     p.add_argument('--like')
     p.add_argument('--staging', action='store_true')
     p.add_argument('target', nargs='?')
-    a = p.parse_args(rest)
+    head, words = split(p, rest)
+    a = p.parse_args(head)
+    if words is not None and a.target is not None:
+        p.error('the target goes after "--", before its arguments')
+    if words is None and a.target is not None:
+        words = [a.target]
     if not a.stopped and (a.like is not None or a.staging):
         p.error('--like and --staging require --stopped')
-    if a.like is not None and a.target is not None:
+    if a.like is not None and words is not None:
         p.error('--like does not take a target')
-    if a.like is None and a.target is None:
+    if a.like is None and words is None:
         p.error('the following arguments are required: target')
-    if a.log is not None:      # one file name in its instance's top level, kept with the proc
-        why = L.log_name_why(a.log)
-        if why:
-            return None, (2, f'kernel exec {why}; nothing was started')
-    if a.target is not None:
-        bad = L.path_check('kernel exec', a.target, 'this kernel only takes (absolute) unix paths')
-        if bad:
-            return None, bad
-    cwd = None
-    if a.cwd is not None:
-        bad = L.path_check('kernel exec --cwd', a.cwd, 'a cwd is a unix folder')
-        if bad:
-            return None, bad
-        cwd = os.path.normpath(a.cwd)
-        if not os.path.isdir(cwd):
-            return None, (1, f'kernel exec --cwd: {cwd} is not a folder')
+    given, bad = settings(a, words, 'kernel exec', 'nothing was started')
+    if given is None:
+        return None, bad
     if a.name is not None and name_why(a.name):
         return None, (1, f'kernel exec --name: {json.dumps(a.name)} is not a name this kernel takes: {name_why(a.name)}; '
                          'nothing was started')
-    env, why = kernenv.parse(a.env)
-    if env is None:
-        return None, (1, why)
-    for f in a.ns or ():
-        why = kernns.ns_file_why(f)
-        if why:
-            return None, (1, why)
-    nsopt = list(dict.fromkeys(os.path.normpath(f) for f in a.ns or ()))      # "The same file given twice counts once"
-    d = {'target': os.path.normpath(a.target) if a.target is not None else None, 'name': a.name,
-         'stopped': a.stopped, 'like': a.like, 'staging': a.staging}
-    d.update({'env': env} if env else {}, **({'log': a.log} if a.log is not None else {}), **({'nsopt': nsopt} if nsopt else {}))
-    if a.like is None or cwd is not None:
-        d['cwd'] = cwd
+    d = {'target': None, 'name': a.name, 'stopped': a.stopped, 'like': a.like, 'staging': a.staging}
+    if a.like is None:
+        d['cwd'] = None
+        if not given['args']:      # none: as if not given
+            given.pop('args')
+    d.update(given)
     return d, ''
 
 
@@ -108,6 +154,7 @@ def c_exec(k, rest, out):
     d, bad = parse(rest)
     if d is None:
         return k.fail(out, bad[1], bad[0])
+    warn = kernenv.tilde_warning(d.get('env'))
     target = d.pop('target')
     stopped, like, staging = d.pop('stopped'), d.pop('like'), d.pop('staging')
     if like is None:
@@ -121,7 +168,7 @@ def c_exec(k, rest, out):
                 return k.fail(out, f'kernel exec --like: {json.dumps(like)} is not an exec proc; nothing was created')
             target = parent['target']
             d.setdefault('cwd', parent['cwd'])
-            for key in ('env', 'nsopt', 'log'):
+            for key in SETTINGS:
                 if key not in d and parent.get(key) is not None:
                     value = parent[key]
                     d[key] = value.copy() if isinstance(value, (dict, list)) else value
@@ -151,7 +198,7 @@ def c_exec(k, rest, out):
     if taken:
         return k.fail(out, taken)
     if stopped:
-        out.write(pid_ + '\n')
+        out.write(warn + pid_ + '\n')
         return 0
     try:
         rc, msg = k.launch(pid_)
@@ -165,5 +212,5 @@ def c_exec(k, rest, out):
         k.save()
         return k.fail(out, msg)
     k.release(e)
-    out.write(pid_ + '\n')
+    out.write(warn + pid_ + '\n')
     return 0

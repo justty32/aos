@@ -398,7 +398,7 @@ class Scan:
         for pid, e in d.items():
             if not isinstance(e, dict):
                 continue
-            for k in ('target', 'cwd', 'nsopt'):
+            for k in ('target', 'args', 'cwd', 'nsopt'):
                 for key, s in strings(e.get(k), f'{pid}.{k}'):
                     self.stored(holder, rel, key, s, f'exec the proc again with a new {k}')
             env = e.get('env')

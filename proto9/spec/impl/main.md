@@ -78,7 +78,7 @@ Explain failures in English, in the place the implemented spec states: proc call
 Name what failed, the value causing it, and what to do instead. Example:
 
 ```
-kernel exec --env: the value of X starts with "~", which the kernel does not expand; give the absolute path, e.g. $HOME/...; nothing was started
+kernel set: w is running: stop it first ("kernel kill w" or "kernel sleep w"); nothing was changed
 ```
 
 ### All output is in English

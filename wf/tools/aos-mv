@@ -150,7 +150,11 @@ class Move:
             words += ['--env', f'{n}={v}']
         for f in e.get('nsopt') or []:
             words += ['--ns', f]
-        rc, text = ch.req(self.kn, *words, e['target'])
+        if e.get('boot') is not None:
+            words += ['--boot', e['boot']]
+        if e.get('stop_wait') is not None:
+            words += ['--stop-wait', str(e['stop_wait'])]
+        rc, text = ch.req(self.kn, *words, *(['--', e['target'], *e['args']] if e.get('args') else [e['target']]))
         if rc:
             self.fail(f'no staging entry ({ch.last_line(text)}); OLD is where it was; {self.start_a()}', f'then: {self.rerun()}')
         self.step(3, f'staging entry {self.staging} in {self.kn}')
@@ -310,7 +314,12 @@ class Move:
                 words += ['--env', f'"{n}=${{MV_{n}:?set it to the value of {n} the proc has}}"']
             for f in e.get('nsopt') or []:
                 words += ['--ns', v(f)]
-            out.append(aos('"$KN"', *words, v(e['target'])))
+            if e.get('boot') is not None:
+                words += ['--boot', e['boot']]
+            if e.get('stop_wait') is not None:
+                words += ['--stop-wait', str(e['stop_wait'])]
+            last = [v(e['target'])] if not e.get('args') else ['--', v(e['target'])] + [shlex.quote(x) for x in e['args']]
+            out.append(aos('"$KN"', *words, *last))
         out += ['python3 -c \'import os,sys; os.rename(*sys.argv[1:])\' "$OLD" "$T"   # never cp or mv',
                 'if [ -e "$OLD" ] || [ -L "$OLD" ] || [ "$(stat -c %i "$T")" != "$I" ]; then',
                 '  echo "OLD is there again or T is another folder: nothing removed" >&2; exit 1', 'fi',
