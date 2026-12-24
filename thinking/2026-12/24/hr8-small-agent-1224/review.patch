@@ -1,0 +1,201 @@
+冷審後的修補（hr8-small-agent-1224）：寫好、只讀過、一次都沒跑過，所以沒進程式；套法與每處修什麼見同夾 README。
+
+diff --git a/proto9/lib/agent/agentsrc.py b/proto9/lib/agent/agentsrc.py
+index ca8f9263d..46f2b1141 100644
+--- a/proto9/lib/agent/agentsrc.py
++++ b/proto9/lib/agent/agentsrc.py
+@@ -119,7 +119,7 @@ def load_source(S, doms):
+                     if n + '.json' in settings:
+                         try:
+                             d['hooks'][ev][n].update(hook_settings(hp + '.json'))
+-                        except (OSError, ValueError) as e:
++                        except (OSError, ValueError, OverflowError, RecursionError) as e:
+                             log(f'source hook settings skipped: {hp}.json: {L.one_line(str(e), 200)}; the hook {n} keeps the defaults')
+     return d
+ 
+@@ -141,7 +141,7 @@ def hook_settings(path):
+         t = v['timeout']
+         if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 < t < float('inf'):
+             raise ValueError('"timeout" is not a number of seconds more than 0')
+-        out['timeout'] = t
++        out['timeout'] = float(t)      # a whole number too big for that: OverflowError, not used
+     if 'argv' in v:
+         a = v['argv']
+         if not isinstance(a, list) or not all(isinstance(w, str) and '\0' not in w and not any('\ud800' <= c <= '\udfff' for c in w)
+diff --git a/proto9/lib/agent/mail/maildoor.py b/proto9/lib/agent/mail/maildoor.py
+index e24f1f9b9..62ebb4065 100644
+--- a/proto9/lib/agent/mail/maildoor.py
++++ b/proto9/lib/agent/mail/maildoor.py
+@@ -62,6 +62,9 @@ class DoorMixin:
+         letters, most, why = M.limits_of(self.proc)
+         if why:
+             self.door_note(('limits', why), why)
++        if more > most:
++            return (f'the letter is {more} bytes as kept and this mailbox takes at most {most} bytes of unread letters, set in the '
++                    f"receiver's agent/mail/{M.LIMITS_FILE}: it does not fit however many are read")
+         if n >= letters or b + more > most:
+             return (f'the mailbox is full ({n} unread letters, {b} bytes; it keeps at most {letters} unread letters or {most} '
+                     f"bytes of them, set in the receiver's agent/mail/{M.LIMITS_FILE}): it takes letters again once some are read")
+diff --git a/proto9/lib/agent/timer/timersrc.py b/proto9/lib/agent/timer/timersrc.py
+index a09cbb97f..0b6b5a4e3 100644
+--- a/proto9/lib/agent/timer/timersrc.py
++++ b/proto9/lib/agent/timer/timersrc.py
+@@ -64,7 +64,7 @@ def apply_source(T, S):
+     """Apply S's timers.json to T's list ("by name"); -> the warnings (one line each). S empty: nothing is done."""
+     if not S:
+         return []
+-    path = os.path.join(S, REL)
++    path, there = os.path.join(S, REL), True
+     folder = os.path.dirname(path)
+     try:
+         with open(path, encoding='utf-8') as fh:
+@@ -72,12 +72,13 @@ def apply_source(T, S):
+         if not isinstance(data, dict):
+             raise ValueError('not a JSON object')
+     except FileNotFoundError:
+-        data = {}
++        data, there = {}, False
+     except (OSError, ValueError) as x:
+         return [f'{path}: not read, the timers are left as they are: {x}']
+     warns, done = [], set()
+     with T.cv:
+-        T.removed &= set(data)      # a name the file no longer has is forgotten ("Timers from the source")
++        if there:      # a name the file no longer has is forgotten ("Timers from the source"); a source away for one start forgets nothing
++            T.removed &= set(data)
+     for name, e in data.items():
+         if name in T.removed:       # taken out with rm in this instance: not added, whatever the definition is now
+             continue
+diff --git a/proto9/lib/proc/kernel/kernwake.py b/proto9/lib/proc/kernel/kernwake.py
+index 69e71bc6b..0619ea916 100644
+--- a/proto9/lib/proc/kernel/kernwake.py
++++ b/proto9/lib/proc/kernel/kernwake.py
+@@ -67,7 +67,12 @@ class WakeMixin:
+                     i = next((i for i, x in self.procs.items() if x is e), None)
+                     if e['status'] != 'sleeping' or e.get('since') != since:
+                         i = None
+-                if i is None or not self.wake_one(i):
++                try:
++                    again = i is not None and self.wake_one(i)
++                except OSError as x:      # e.g. the registry cannot be written: the others are still tried
++                    again = None
++                    self.log(f'{i}: waking it again failed: {x}')
++                if not again:
+                     left.remove((e, since))
+         for e, _ in left:
+             with self.lock:
+diff --git a/proto9/lib/proc/watch/aos-watch b/proto9/lib/proc/watch/aos-watch
+index cec7938c1..3488264a3 100755
+--- a/proto9/lib/proc/watch/aos-watch
++++ b/proto9/lib/proc/watch/aos-watch
+@@ -81,6 +81,8 @@ def verdict(row, restart, gave_up, at, timing, unresponsive):
+         return ('down' if down else 'left'), detail
+     if unresponsive:
+         return 'unresponsive', '-'
++    if row.get('status') == 'added':      # taken in, not started here: only whether it answers is watched
++        return 'ok', '-'
+     lines = [row.get('agent', ''), *row.get('notes', ())]
+     for line in lines:
+         until = watchact.utc_epoch(watchact.deadline_stamp(line))
+diff --git a/proto9/lib/proc/watch/watchact.py b/proto9/lib/proc/watch/watchact.py
+index 217cdd3fd..92efca69a 100644
+--- a/proto9/lib/proc/watch/watchact.py
++++ b/proto9/lib/proc/watch/watchact.py
+@@ -278,7 +278,11 @@ class WatchPass:
+         """The policy's "run", once, without a shell; -> how it ended and its last line. Its output goes to a file, not a pipe: a
+         daemon it leaves behind would hold a pipe open."""
+         env = {**os.environ, 'AOS_WATCH_KERNEL': self.kernel, 'AOS_WATCH_PROC': proc_id, 'AOS_WATCH_WHAT': what}
+-        with tempfile.TemporaryFile() as out:
++        try:
++            out = tempfile.TemporaryFile()
++        except OSError as e:      # no room for its output: this one is not run, the other procs are still watched
++            return f'run: not run: {" ".join(str(e).split())}'
++        with out:
+             try:
+                 p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env,
+                                      start_new_session=True)
+@@ -333,7 +337,8 @@ class WatchPass:
+         if inc is not None and 'ended' in inc:      # its recovery was never told, and now something is wrong again
+             del entry['incident']
+             inc = None
+-        quiet = verdict == 'not_woken' and own['start_unwoken']      # as a crash: a letter only when the starts are spent
++        # as a crash: a letter only when the starts are spent; one without "since" is never started, so it is told at once
++        quiet = verdict == 'not_woken' and own['start_unwoken'] and bool(row.get('since'))
+         told_of = verdict in TELL_ONLY and not quiet or never and verdict == 'down'
+         if told_of and (inc is None or inc['what'] != verdict):
+             inc = entry['incident'] = {'what': verdict, 'at': self.at, 'told': False}
+diff --git a/proto9/spec/agent/mail/main/detail.md b/proto9/spec/agent/mail/main/detail.md
+index c31309c2d..8485b2210 100644
+--- a/proto9/spec/agent/mail/main/detail.md
++++ b/proto9/spec/agent/mail/main/detail.md
+@@ -20,6 +20,8 @@ A mailbox takes no new letter while it holds 2000 unread ones, or would hold ove
+ 
+ `X/agent/mail/limits.json` `{"letters": N, "bytes": N}` sets both numbers for the mailbox and for each spool: whole numbers, 0 or more; a missing key keeps its default. It is read at each use. It may lie in a shut-in agent's folder, so it is read with no link followed below X, only as a plain file of at most 4096 bytes. A wrong file is not used: the defaults are, and X writes one line in its log. The limit of one letter (1 MiB) does not change.
+ 
++Letters taken in from a spool are counted after each one, so they may go over the bytes by one letter. A sender shut in that sees only R's `door`, not `R/agent/mail`, uses the default numbers for the spool. In a box `agent/mail` is read-only: X's file is written from outside.
++
+ ## send
+ 
+ The `-j` JSON:
+diff --git a/proto9/spec/agent/timer/main.md b/proto9/spec/agent/timer/main.md
+index 8f86493de..990f40186 100644
+--- a/proto9/spec/agent/timer/main.md
++++ b/proto9/spec/agent/timer/main.md
+@@ -35,7 +35,7 @@ The agent's source folder S (see the branch source of aos-spec/agent) may list t
+ - A timer of that name added with `add` is replaced by the file's; other timers added with `add` are kept.
+ - A timer from the file that the file no longer names is removed.
+ - `rm` of a timer from the file is kept with the list: no later start adds it again, even with a changed definition. `rm` says so and how to get it back.
+-- `add --name` of it (any definition) forgets the `rm`; that timer counts as added with `add` (the file's replaces it at the next start, its `rm` is not kept). A name the file drops is forgotten too. `add` without `--name` skips kept names.
++- `add --name` of it (any definition) forgets the `rm`; that timer counts as added with `add` (the file's replaces it at the next start, its `rm` is not kept). A name a file that is there drops is forgotten too. `add` without `--name` skips kept names.
+ - No file means no timers from the source. The format, and what to do when it is wrong, are in details.
+ 
+ ### timer when agent stops and starts
+diff --git a/proto9/test/misc/p-hook-settings.sh b/proto9/test/misc/p-hook-settings.sh
+index f316ea68b..3e9d43e82 100755
+--- a/proto9/test/misc/p-hook-settings.sh
++++ b/proto9/test/misc/p-hook-settings.sh
+@@ -9,6 +9,10 @@ cp -a "$H/src/fsm-text" "$S"
+ N=$S/agent/hooks/cancelled/notify; mkdir -p "$N"
+ printf '#!/bin/sh\nfor a; do printf "[%%s]" "$a"; done >>"%s/argv"; echo >>"%s/argv"\n' "$W" "$W" >"$N/rec"; chmod +x "$N/rec"
+ cp "$N/rec" "$N/odd"; cp "$N/rec" "$N/plain"
++mkdir -p "$S/agent/hooks/tool/notify"      # two files no time limit can be read from: warned about, and the agent still starts
++for h in big deep; do cp "$N/rec" "$S/agent/hooks/tool/notify/$h"; done
++python3 -c 'print("{\"timeout\": 1" + "0" * 400 + "}")' >"$S/agent/hooks/tool/notify/big.json"
++python3 -c 'print("[" * 200000)' >"$S/agent/hooks/tool/notify/deep.json"
+ echo '{"timeout": 7, "argv": ["one two", "$$X"]}' >"$N/rec.json"
+ echo '{"timeout": 0, "argv": ["a"]}' >"$N/odd.json"
+ aos-boot "$R" >"$W/boot" 2>&1 || { echo "FAIL boot"; sed 's/^/  | /' "$W/boot"; finish; exit 1; }
+@@ -22,6 +26,7 @@ t argv-listed 0 1 '' eval 'A hook cancelled ls | grep -c -F "\"one two\" \$\$X"'
+ t of-one-event 0 3 '' eval 'A hook cancelled ls -l | grep -c "	notify	"'
+ t one-shot 0 $'odd|60\nplain|60\nrec|7' '' rows aos exec "$S" agent hook ls -l
+ t warned 0 1 '' eval 'A status | grep -c "odd.json.*timeout.*keeps the defaults"'
++t unreadable-warned 0 2 '' eval 'A status | grep -c -E "(big|deep).json.*keeps the defaults"'
+ A ctl pause >/dev/null
+ m=$(A say x); A ctl cancel "$m" >/dev/null
+ for i in $(seq 50); do [ "$(cat "$W/argv" 2>/dev/null | wc -l)" = 3 ] && break; sleep 0.1; done
+diff --git a/proto9/test/misc/p-mail-limits.sh b/proto9/test/misc/p-mail-limits.sh
+index a067fa046..277678b9e 100755
+--- a/proto9/test/misc/p-mail-limits.sh
++++ b/proto9/test/misc/p-mail-limits.sh
+@@ -28,7 +28,7 @@ chk box-second '^0 ' "$(put 2)"
+ chk box-full '^1 .*at most 2 unread letters.*agent/mail/limits.json' "$(put 3)"
+ read_all
+ echo '{"bytes": 10}' >"$L"
+-chk box-bytes '^1 .*or 10 bytes' "$(put 4)"
++chk box-bytes '^1 .*at most 10 bytes.*does not fit' "$(put 4)"
+ echo '{"letters": "many"}' >"$L"
+ chk wrong-takes-default '^0 ' "$(put 5)"
+ read_all
+diff --git a/proto9/test/misc/p-timer-rm-source.sh b/proto9/test/misc/p-timer-rm-source.sh
+index 59eeca003..add2fd5a2 100755
+--- a/proto9/test/misc/p-timer-rm-source.sh
++++ b/proto9/test/misc/p-timer-rm-source.sh
+@@ -29,6 +29,9 @@ t auto-name 0 'list k t1' '' eval 'start "add --every 1h -- /bin/true" | grep li
+ t add-ends 0 'list k m t1' '' eval 'start "add --name m --every 3h -- /bin/true" | grep list'
+ t back-is-the-file 0 1 '' eval 'start "ls" | grep -c "^m	.*every 2h"'
+ start "rm m" >/dev/null
++rm "$F"; start >/dev/null      # the source away for one start: the rm is still known
++file '{"m": {"every": "2h", "run": "/bin/true"}, "k": {"every": "1h", "run": "/bin/true"}}'
++t kept-while-away 0 'list k t1' '' start
+ file '{"k": {"every": "1h", "run": "/bin/true"}}'
+ t dropped 0 'list k t1' '' start
+ file '{"m": {"every": "1h", "run": "/bin/true"}, "k": {"every": "1h", "run": "/bin/true"}}'
