@@ -62,7 +62,7 @@ Every waiting caller is judged again, in line order, whenever that may change: a
 
 ## Measuring
 
-eca-run puts each CLI in a systemd scope of its own, under `aos-eca.slice` (see the branch [run.md](run.md)), and sends its cgroup folder in the scope line.
+eca-run puts each CLI in a systemd scope of its own, under `aos-eca.slice`, and sends its cgroup folder in the scope line. A CLI with no scope (see the branch [run.md](run.md)) is not measured.
 
 - K reads `memory.current`, `memory.peak`, and `usage_usec` of `cpu.stat` there: when the scope line comes, then every 10 seconds on one clock for all slots, and once more when the slot ends, only if the scope is still there; it seldom is, since a scope ends with its CLI. So the last seconds of a CLI are not counted, and a CLI shorter than 10 seconds shows little more than its first reading.
 - An orphan's `cgroup.procs` is looked at every second; when it is empty, the slot is returned.

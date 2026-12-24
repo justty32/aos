@@ -58,7 +58,8 @@ systemd-run --user --scope --quiet --collect [--expand-environment=no] --slice=a
 - On systemd 254 and later, eca-run adds `--expand-environment=no`, so a `$` in the CLI's arguments reaches the CLI unchanged; older systemd-run has no such option and never expands in a scope.
 - A small sh between systemd-run and the CLI tells eca-run that the CLI is in the scope, and gives the CLI back the real stderr: systemd-run's own words go nowhere.
 - Without `XDG_RUNTIME_DIR` in the env, eca-run gives systemd-run `/run/user/<uid>`; the CLI does not get it.
-- No scope when there is no `systemd-run`, when systemd-run fails or says nothing within 10 seconds, or for a Windows program (its file starts with `MZ`). The CLI then starts without one, and the slot is not measured.
+- No scope when there is no `systemd-run`, when systemd-run fails or says nothing within 10 seconds, for a Windows program (its file starts with `MZ`), or when eca-run already sits under a `mem` or `cpu` cap of its own list: a cgroup cap that a scope under `aos-eca.slice` would leave, or a cgroup it cannot look at. The CLI then starts without one, and the slot is not measured.
+- Under such a cap a screen's tmux server cannot ask systemd for a scope either, so its pane stays under the cap. The CLI gets `DBUS_SESSION_BUS_ADDRESS` as it was.
 
 ## X/eca/slot
 

@@ -4,8 +4,10 @@
 # or writes them). systemd-run's own words go nowhere: a small sh between it and the CLI says "in the scope" on fd 3
 # and gives the CLI back the real stderr (fd 4); no word on fd 3 = no scope (no user manager here): the CLI is started
 # without one and the slot is not measured. A Windows program (its file starts with "MZ") runs outside Linux: no scope.
+# Under a memory or cpu cap (aos_cgcap) there is no scope either: it would take the CLI out from under the cap.
 import os, select, shutil, signal
 
+from aos_cgcap import capped
 from aos_sdrun import no_expand
 from ecakbase import CANNOT_RUN, NOT_FOUND
 from ecakmeasure import CGROUP
@@ -43,7 +45,7 @@ def start(path, argv, unit):
     """Start the CLI (argv[0] its name) as a child -> (pid, its scope's cgroup folder or None). OSError when it cannot
     be started at all."""
     sd = shutil.which('systemd-run')
-    if sd is None or windows(path):
+    if sd is None or windows(path) or capped():      # capped: it stays where the cap is; no scope line, not measured
         return spawn(path, argv, os.environ), None
     env, keep = dict(os.environ), 'keep'
     if not env.get('XDG_RUNTIME_DIR'):      # systemd-run --user finds the user's bus there (as nsbwrap.runtime_env)

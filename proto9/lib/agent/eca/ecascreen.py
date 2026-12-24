@@ -71,11 +71,11 @@ def _cli_env():
     return ecalib.cli_env()
 
 
-def tmux(root, *argv):
+def tmux(root, *argv, more_env=None):
     """tmux on the screen's own server (tmux_argv: tmux -L <screen name>, never the user's default server); the
-    server it starts keeps no Claude Code session's names in its env (ecalib.FOREIGN_ENV)."""
+    server it starts keeps no Claude Code session's names in its env (ecalib.FOREIGN_ENV). more_env: on top of it."""
     try:
-        p = subprocess.run(tmux_argv(root) + list(argv), env=_cli_env(), stdin=subprocess.DEVNULL,
+        p = subprocess.run(tmux_argv(root) + list(argv), env=dict(_cli_env(), **(more_env or {})), stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
     except (OSError, subprocess.TimeoutExpired) as e:
         return 127, str(e)
@@ -106,9 +106,26 @@ def missing():
     return ''
 
 
+BUS = 'DBUS_SESSION_BUS_ADDRESS'
+NO_BUS = 'unix:path=/dev/null/no-bus'      # nothing can be there: connecting fails at once
+
+
 def start(root, name, cwd, env, cmd):
-    """Start session name on the screen's own server, with cmd (one shell string) in its pane and the env pairs set on it; return (rc, tmux's output)."""
-    return tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for k, v in env for a in ('-e', f'{k}={v}')], cmd)
+    """Start session name on the screen's own server, with cmd (one shell string, its first word a program) in its pane and the env pairs set on it; return (rc, tmux's output).
+    Under a memory or cpu cap (aos_cgcap): a tmux built with systemd asks it for a scope of its own for every pane,
+    outside the cap. The server started here gets a bus address that leads nowhere, so it cannot ask; the panes get the
+    original value back (or none), the first one and those opened later."""
+    import aos_cgcap  # here, not at the top: ecalib (eca-llm, the hook) imports this module
+    under_cap, bus = aos_cgcap.capped() is not None, _cli_env().get(BUS)
+    if under_cap and bus is not None:
+        env = list(env) + [(BUS, bus)]
+    elif under_cap:
+        cmd = f'env -u {BUS} {cmd}'
+    rc, out = tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for k, v in env for a in ('-e', f'{k}={v}')], cmd,
+                   more_env={BUS: NO_BUS} if under_cap else None)
+    if under_cap and rc == 0:      # the server's own env stays as it is; this is what later panes get
+        tmux(root, 'set-environment', '-g', *(['-u', BUS] if bus is None else [BUS, bus]))
+    return rc, out
 
 
 def set_keys(root):
