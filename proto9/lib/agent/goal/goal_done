@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 aos = aos_path.prog('aos')
 r = subprocess.run([aos, 'req', me, 'agent', 'goal', 'done'], stdin=subprocess.DEVNULL,
-                   capture_output=True, timeout=30)
+                   capture_output=True, timeout=295)      # covers the longest check (-t 280) under a tool's 300 s
 out = r.stdout.decode()
 bad = r.returncode != 0      # aos req exits with the N of the reply's trailer, over .sock too
 print('goal_done failed: ' + out.strip() if bad else 'goal marked done')

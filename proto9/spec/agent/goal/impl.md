@@ -13,4 +13,4 @@ Nothing in this file is required by the spec: another implementation may put the
 
 ## The check
 
-A check may run 20 seconds; then it is killed and has not passed. At most 500 characters of what it printed are given back.
+At most 500 characters of what it printed are given back.

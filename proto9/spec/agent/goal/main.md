@@ -32,15 +32,16 @@ goal follows "Carry on from the instance" in aos-spec/agent: after a stop and a 
 
 ### goal
 
-`X agent goal`: print the current goal (state, content, consecutive reminders, total reminders, and its check if it has one). If none is set, print nothing.
+`X agent goal`: print the current goal (state, content, consecutive reminders, total reminders, and, if it has one, its check, with the check's time limit when `-t` gave one). If none is set, print nothing.
 
 ### goal set
 
-`goal set [-n|--nudges N] [-m|--max M] [--check LINE]`: set a new goal. Read its content from stdin or after argv. Split content from flags as in agent's say, treating the content as that rule's message. Start the reminder count at 0.
+`goal set [-n|--nudges N] [-m|--max M] [--check LINE [-t|--timeout SEC]]`: set a new goal. Read its content from stdin or after argv. Split content from flags as in agent's say, treating the content as that rule's message. Start the reminder count at 0.
 
 - N: pause after this many consecutive reminders without progress. Default 3.
 - M: pause after this many reminders in total since set. If not set, there is no limit.
 - LINE: a program that says whether the goal is reached, one line of text `<target> [argv...]` per "Programs to run later" in aos-spec/base/req (for example `--check "/abs/check a.txt"`). See "goal done and goal clear". Not set by default.
+- SEC: seconds the check may run; then it is killed and has not passed. Default 20; above 0, at most 280, because `goal_done` is a tool that may run 300 s and waits for the check. A larger value, or `-t` without `--check`, is refused and no goal is set.
 
 Also register one notify hook and one tool:
 
@@ -49,7 +50,7 @@ Also register one notify hook and one tool:
 
 ### goal done and goal clear
 
-- `goal done [--force]`: mark the goal done; stop reminders. If the goal has a check, run it first (exec, in the agent's cwd, with a tool's env, the current goal as JSON on stdin). Exit code 0 passes. Otherwise change nothing: return a non-zero exit code and say in English why, with what the check printed, so the model that called `goal_done` reads what is missing. `--force` marks it done without the check. For the time limit, see [impl.md](impl.md).
+- `goal done [--force]`: mark the goal done; stop reminders. If the goal has a check, run it first (exec, in the agent's cwd, with a tool's env, the current goal as JSON on stdin). Exit code 0 passes. Otherwise change nothing: return a non-zero exit code and say in English why, with what the check printed, so the model that called `goal_done` reads what is missing. `--force` marks it done without the check. The check's time limit is that of `goal set`, also for `goal done` by a person; it is kept over a restart.
 - `goal clear`: delete the goal and remove its hook and tool. The implementation handles a hook or tool already removed by someone else.
 
 ### goal_done before any work
