@@ -209,9 +209,11 @@ def limits_of(X):
 
 
 def from_of(letter):
-    """The sender a letter names, for counting its share: its "from" as a path; '' when that is no absolute path."""
+    """The sender a letter names, for counting its share: its "from" ('' when that is no text), a path written one way."""
     f = letter.get('from')
-    return os.path.normpath('/' + f.lstrip('/')) if isinstance(f, str) and f.startswith('/') else ''
+    if not isinstance(f, str):
+        return ''
+    return os.path.normpath('/' + f.lstrip('/')) if f.startswith('/') else f
 
 
 def sender_of(raw):
@@ -231,10 +233,18 @@ def _spool_use(dfd, who):
             fd = os.open(e, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC, dir_fd=dfd)
         except OSError:
             continue
-        with os.fdopen(fd, 'rb') as fh:
-            st = os.fstat(fh.fileno())
-            if stat.S_ISREG(st.st_mode) and st.st_size <= MAIL_MAX and sender_of(fh.read(MAIL_MAX)) == who:
-                use = [use[0] + 1, use[1] + st.st_size]
+        try:      # a folder too may lie there: not for a file object
+            st = os.fstat(fd)
+            if stat.S_ISREG(st.st_mode) and st.st_size <= MAIL_MAX:
+                raw = b''
+                while len(raw) < st.st_size and (more := os.read(fd, st.st_size - len(raw))):
+                    raw += more
+                if sender_of(raw) == who:
+                    use = [use[0] + 1, use[1] + st.st_size]
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
     return use
 
 

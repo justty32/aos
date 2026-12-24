@@ -29,7 +29,8 @@ agent 的信：信箱、收件口（mail door）、交信程式與新信通知�
 |---|---|---|
 | 一封信 | 1 MiB（送來的與照信箱存的樣子重寫的都算） | `mailspool.MAIL_MAX` |
 | 一個 spool | 2000 個項目或 32 MiB，滿了回 1；收件人的 `agent/mail/limits.json`（`{"letters": N, "bytes": N}`）可改 | `mailspool.SPOOL_LETTERS`、`SPOOL_BYTES`、`box_limits` |
+| 一個寄件人 | 上面兩個數字各四分之一（至少 1 封、1 MiB），spool 與信箱都算；`sender_letters`、`sender_bytes` 可改。寄件人在盒子裡就看是誰的盒子（`maildoor.mail_who`、`aos_boxof`），不然看 `from` | `mailspool.SHARE`、`maildoor.mail_hold` |
 | 信箱（沒讀的） | 2000 封或 32 MiB（同一個 `limits.json` 可改），滿了不收、spool 裡的等著 | 同上 |
 | 交信 | 連上 5 秒，之後 20 秒內交完、回完，超過回 124 | `mailput.CONNECT_WAIT`、`REPLY_WAIT` |
 | 收件人的回覆 | 最多讀 64 KiB；給人看的切成一行 200 字 | `mailspool.REPLY_MAX`、`SAID_MAX` |
-| 收件口的 `.sock` | 同時 32 條、10 秒內送完、第一行 4 KiB、之後最多 2 MiB | `maildoor.DOOR_*` |
+| 收件口的 `.sock` | 同時 32 條、10 秒內送完、5 秒沒動靜就斷（`idle_seconds` 可改，最多 10）、滿了頂掉連了 1 秒以上還沒送完的最舊那條、第一行 4 KiB、之後最多 2 MiB | `maildoor.DOOR_*`、`mailspool.IDLE_WAIT` |

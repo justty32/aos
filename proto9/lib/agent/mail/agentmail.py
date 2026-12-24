@@ -19,7 +19,7 @@ class MailMixin:
     stopped are taken in when it starts and on every mail command ("Taking in letters at start" in aos-spec/agent/mail)."""
 
     def mail_new(self):
-        return {'next': 1, 'box': []}      # box: [{"n", "dir": "in"|"out", "seen": bool, "letter"}]
+        return {'next': 1, 'box': []}      # box: [{"n", "dir": "in"|"out", "seen": bool, "letter"}], and "by" (maildoor.mail_who)
 
     def mail_alloc(self):
         """(with self.cv held) "Numbers" in aos-spec/agent/mail: the next number, never used again."""
@@ -74,14 +74,15 @@ class MailMixin:
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
             self.mail_event(self.mail_take_spool())
             size = len(letter_bytes(letter)[0])      # ours: the size it is kept at (checked: at most 1 MiB)
+            who, by = self.mail_who(letter)
             with self.cv:
-                why = self.mail_full_why(size)
+                why = self.mail_full_why(size, who=who)
                 if not why:
-                    row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
+                    row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter, **by}
                     self.mail['box'].append(row)
                     self.__dict__.setdefault('mail_sizes', {})[row['n']] = size
             if why:      # one line in X/log (at most once a minute), the sender is told
-                self.door_note(('full',), 'refused a letter: the mailbox is full (it takes letters again once some are read)')
+                self.door_note(('full',), 'refused a letter: the mailbox is full, or its sender\'s share of it (it takes letters again once some are read)')
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
             self.save()
             self.mail_event([row])

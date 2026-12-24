@@ -42,7 +42,7 @@ class DoorMixin:
 
     def mail_init(self):
         """Agent.__init__ (PLUG 'at' init): "The mailbox is carried on" in aos-spec/agent/mail."""
-        self.mail = self.mail_new()
+        self.mail, self.mail_taking = self.mail_new(), threading.Lock()
 
     def mail_box_use(self):
         """(with self.cv held) [the unread letters received, the bytes of their JSON, {sender: [its letters, their bytes]}] (a size
@@ -123,7 +123,12 @@ class DoorMixin:
     def mail_take_spool(self):
         """"Taking in letters at start" in aos-spec/agent/mail: take in what was put in the spool while it was stopped (in the order it came), read as input
         nobody vouches for (mailspool.spool_take). One it cannot read is deleted: no number, no event, nobody told; one
-        English line in X/log, the reason only ("Unreadable letters are deleted" in aos-spec/agent/mail). -> the rows taken in."""
+        English line in X/log, the reason only ("Unreadable letters are deleted" in aos-spec/agent/mail). One call at a time:
+        each counts what the box holds. -> the rows taken in."""
+        with self.mail_taking:
+            return self.mail_take_now()
+
+    def mail_take_now(self):
         rows = []
         with self.cv:
             use = self.mail_box_use()

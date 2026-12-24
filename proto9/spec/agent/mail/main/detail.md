@@ -19,9 +19,25 @@ Do not recheck stored letters for control characters when taking them into the m
 
 A mailbox takes no new letter while it holds 2000 unread ones, or would hold over 32 MiB of unread letters (their JSON); letters put meanwhile are refused by a running agent and wait in the spool of a stopped one. A sender puts nothing into a spool already holding 2000 entries, or over 32 MiB with this letter.
 
-`X/agent/mail/limits.json` `{"letters": N, "bytes": N}` sets both numbers for the mailbox and for each spool: whole numbers, 0 or more; a missing key keeps its default. It is read at each use. It may lie in a shut-in agent's folder, so it is read with no link followed below X, only as a plain file of at most 4096 bytes. A wrong file is not used: the defaults are, and X writes one line in its log. The limit of one letter (1 MiB) does not change.
+One sender gets only a share of both numbers, so it cannot fill the box for the others: a quarter of the letters (at least 1) and a quarter of the bytes (at least 1 MiB, so that one whole letter fits). A letter over its sender's share is refused by a running agent; a sender puts none over its share into a spool, and one found there stays until some of that sender's letters are read.
 
-Letters taken in from a spool are counted after each one, so they may go over the bytes by one letter. A sender shut in that sees only R's `door`, not `R/agent/mail`, uses the default numbers for the spool. In a box `agent/mail` is read-only: X's file is written from outside.
+Whose share a letter counts in: for a caller of a running agent that is shut in (aos-spec/proc/ns) and whose box the agent can see, the instance that box belongs to, whatever `"from"` says; otherwise `"from"`, which nobody checks. So the share holds back a sender that says who it is, not a program that writes other names or writes files into the spool folder itself.
+
+`X/agent/mail/limits.json` sets the numbers for the mailbox and for each spool; a missing key keeps its default:
+
+| Key | Default | What |
+|---|---|---|
+| `letters` | 2000 | unread letters in the mailbox, entries in a spool; a whole number, 0 or more |
+| `bytes` | 33554432 | their bytes; a whole number, 0 or more |
+| `sender_letters` | a quarter of `letters`, at least 1 | those of one sender; a whole number, 0 or more |
+| `sender_bytes` | a quarter of `bytes`, at least 1048576 | the bytes of one sender; a whole number, 0 or more |
+| `idle_seconds` | 5 | how long a caller of `door/.sock` may send nothing before its whole request is there; over 0, at most 10 |
+
+It is read at each use. It may lie in a shut-in agent's folder, so it is read with no link followed below X, only as a plain file of at most 4096 bytes. A wrong file is not used: the defaults are, and X writes one line in its log. The limit of one letter (1 MiB) does not change.
+
+Letters taken in from a spool are counted after each one, so they may go over the bytes by one letter. A sender shut in that sees only R's `door`, not `R/agent/mail`, uses the default numbers for the spool, those of one sender too. In a box `agent/mail` is read-only: X's file is written from outside.
+
+`door/.sock` answers 32 calls at once and gives each 10 s for its whole request. A caller that sends nothing for `idle_seconds` is cut off. When all 32 places are taken, a new call gets the place of the oldest one that is still sending after 1 s; when there is none, the new one is closed unread and its sender is told that R is busy.
 
 ## send
 
