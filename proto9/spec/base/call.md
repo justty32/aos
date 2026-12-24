@@ -48,7 +48,7 @@ Some words require work on the caller's side, for example attaching the caller's
 - The attached program performs the necessary caller-side work. It forwards words needing no such work unchanged as requests to X, so `aos exec X <domain> <words>` gives the same result as `aos req X <domain> <words>`. `help` is the exception: the program should answer it itself (see "help of an attached program" in [call-help.md](call-help.md)).
 - Refuse requests carrying caller-side words: return exit code 2 and explain in English on stdout that they are run, not requested: `aos call X <domain> …`.
 - While X runs, both its attached program and its request entry exist. `aos call X <domain> …` runs the attached program: it passes every other word on as a request, so both ways give the same result.
-- An instance shut in a namespace (it, or an instance above it, has the record `ns/list.json`; see aos-spec/proc/ns) decides nothing about which program runs on the side of a caller outside it. That caller runs only the programs its own install has for that folder, and refuses anything else (see "aos exec" in the branch cmd).
+- An instance shut in a namespace (it, or an instance above it, has a record `ns/list.json` that is not a list that only limits use, or cannot be read; see aos-spec/proc/ns) decides nothing about which program runs on the side of a caller outside it. That caller runs only the programs its own install has for that folder, and refuses anything else (see "aos exec" in the branch cmd).
 
 ## Shared action words
 

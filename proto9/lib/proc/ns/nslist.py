@@ -3,17 +3,17 @@
 # main-detail). Only what the list says; what this machine can do and how it is done is nsbwrap.py. A failure raises
 # NsError with English that names the list file and the key (never a value of env: "The explanation gives only keys and
 # paths").
-import json, os, pwd, re
+import json, os, pwd, re, stat
 
 KEYS = ('fs', 'net', 'ps', 'mem', 'cpu', 'env')
 FS_KEYS = ('rest', 'ro', 'rw', 'hide')
 RESTS = ('hidden', 'ro', 'open')            # strictest first ("Merging": hidden is strictest, open is loosest)
 PLACES = ('sys', 'home')                    # names of places ("Names of places" in the details)
 SYS_DIRS = ('/usr', '/etc', '/bin', '/sbin', '/lib', '/lib64')
-OWN_DIRS = ('/dev', '/proc', '/sys')        # rest "hidden": given by the cage itself, cannot be listed
 ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 MEM_TEXT = re.compile(r'([0-9]+(?:\.[0-9]+)?)([KMG])')
 UNITS = {'K': 1 << 10, 'M': 1 << 20, 'G': 1 << 30}
+DEVICE_RO = 'a read-only mount does not stop writing to a device; list it in "rw"'
 
 
 class NsError(Exception):
@@ -32,6 +32,8 @@ def place_paths(p):
         return [d for d in SYS_DIRS if os.path.lexists(d)]
     if p == 'home':
         return [home_dir()]
+    if p.startswith('home/'):
+        return [os.path.normpath(os.path.join(home_dir(), p[len('home/'):]))]
     return [p]
 
 
@@ -58,8 +60,8 @@ def _path_why(p):
         return 'not a path (a string)'
     if p in PLACES:
         return ''
-    if not p.startswith('/'):
-        return 'not an absolute path, nor sys or home (~ and $NAME are not expanded)'
+    if not p.startswith('/') and not p.startswith('home/'):
+        return 'not an absolute path, nor sys, home or home/<rest> (~ and $NAME are not expanded)'
     if '..' in p.split('/'):
         return 'has ".." in it'
     if '\0' in p:
@@ -145,12 +147,28 @@ def read(lp):
     return check(lp, d)
 
 
+def _expanded(paths):
+    """Paths as written -> [(path, its real path)] of every path they stand for."""
+    return [(q, os.path.realpath(q)) for p in paths for q in place_paths(p)]
+
+
+def _beaten(q, rq, own, others):
+    """True when the entry q (real rq) of a list file loses to a hide: own, the [(path, real)] hidden by the same file (only
+    that very path: something named deeper is given back), others, by the other files (that path or anything below)."""
+    return any(q == h or rq == rh for h, rh in own) or any(under(q, h) or under(rq, rh) for h, rh in others)
+
+
 def merge(lists):
     """lists: [(list file, list)] -> (the merged list, origin): "Merging" -- ro, rw, hide and env add up, rest takes the
-    strictest, net and ps count if one writes them, mem and cpu the smaller. origin: key ('fs.rw', path) or a top key ->
-    the first list file that wrote it (for the English when it cannot be done)."""
-    m, origin = {}, {}
-    for lp, d in lists:
+    strictest, net and ps count if one writes them, mem and cpu the smaller. A ro or rw entry beaten by a hide (_beaten)
+    is left out unless another file gives the same one unbeaten, so the merged list reads by the rule of one file: the
+    deepest wins, hide wins a tie. origin: ('fs.rw', path) or a top key -> the first list file that wrote it (for the
+    English when it cannot be done); 'judged' -> {path of ro or rw: the real path it was judged by}; 'beaten' ->
+    [(kind, path, real path)] of the entries a hide beat."""
+    m, origin = {}, {'judged': {}, 'beaten': []}
+    hides = [_expanded(d.get('fs', {}).get('hide', [])) for _, d in lists]
+    for i, (lp, d) in enumerate(lists):
+        others = [h for j, hs in enumerate(hides) if j != i for h in hs]
         for k, v in d.items():
             origin.setdefault(k, lp)
             if k == 'fs':
@@ -161,6 +179,8 @@ def merge(lists):
                     if fk == 'rest':
                         fs['rest'] = min(fs.get('rest', 'open'), fv, key=RESTS.index)
                         continue
+                    if fk != 'hide':
+                        fv = [p for p in fv if _given(p, fk, hides[i], others, origin)]
                     for p in fv:
                         origin.setdefault(('fs.' + fk, p), lp)
                     fs[fk] = list(dict.fromkeys(fs.get(fk, []) + fv))
@@ -172,20 +192,80 @@ def merge(lists):
                 m['cpu'] = min(m.get('cpu', v), v)
             else:
                 m[k] = v
+    if m and set(m) <= {'mem', 'cpu'} and any(d == {} for _, d in lists):      # "{}" shuts in: limits beside it keep that
+        m['fs'] = {'rest': 'open'}
     return m, origin
 
 
-def own_dirs_why(m, origin):
-    """rest hidden: /dev, /proc, /sys are the cage's own and cannot be listed ("What fs always gives"). -> why, or ''."""
-    if m.get('fs', {}).get('rest') != 'hidden':
+def _given(p, kind, own, others, origin):
+    """Whether the entry p (as written in ro or rw) of one file is left in: some path it stands for is not beaten."""
+    qs = _expanded([p])
+    left = False
+    for q, rq in qs:
+        origin['judged'][q] = rq
+        if _beaten(q, rq, own, others):
+            origin['beaten'].append((kind, q, rq))
+        else:
+            left = True
+    return left or not qs
+
+
+def is_device(p):
+    try:
+        m = os.stat(p).st_mode
+    except OSError:
+        return False
+    return stat.S_ISCHR(m) or stat.S_ISBLK(m)
+
+
+def _own_why(kind, q, r):
+    """rest hidden: why the listed path q (real r) cannot be given because of /dev, /proc, /sys ("What fs always gives"), or
+    ''. Judged by the path as written and by where it leads."""
+    for d in ('/proc', '/sys'):
+        if under(q, d) or under(r, d):
+            return f'with "rest" "hidden" the cage gives its own {d}; it cannot be listed'
+    if not (under(q, '/dev') or under(r, '/dev')):
         return ''
+    cannot = 'with "rest" "hidden" the cage gives its own /dev; '
+    if _terminal(q, r):
+        return cannot + 'it has terminals of its own, so /dev/pts and /dev/ptmx cannot be listed'
+    if '/dev' in (q, r):
+        return cannot + '/dev itself cannot be listed; name the devices in it one by one'
+    if os.path.isdir(r):
+        return cannot + 'a folder under /dev cannot be listed; name the devices in it one by one'
+    if not (under(r, '/dev') and is_device(r)):
+        return cannot + 'not a device: of /dev only a device, named by itself, can be listed'
+    return DEVICE_RO if kind == 'ro' else ''
+
+
+def _terminal(q, r):
+    return any(under(x, '/dev/pts') or x == '/dev/ptmx' for x in (q, r))
+
+
+def own_dirs_why(m, origin):
+    """What cannot be listed because the cage gives its own: rest hidden or ro, /tmp itself, /dev/pts and /dev/ptmx; rest
+    hidden, /dev, /proc and /sys except a single device in rw. And for every rest a device named in ro, which a read-only mount
+    would not protect. -> why, or ''."""
+    fs = m.get('fs')
+    if fs is None:
+        return ''
+    rest = fs.get('rest', 'hidden')
+    tmp = os.path.realpath('/tmp')
     for k in ('ro', 'rw'):
-        for p in m['fs'].get(k, []):
-            for q in place_paths(p):
-                own = [d for d in OWN_DIRS if under(q, d)]
-                if own:
-                    return (f'{origin.get(("fs." + k, p), "?")}: "fs"."{k}": {q}: with "rest" "hidden" the cage gives '
-                            f'its own {own[0]}; it cannot be listed')
+        for p in fs.get(k, []):
+            for q, r in _expanded([p]):
+                why = ''
+                if rest != 'open' and (q == '/tmp' or r == tmp):
+                    why = (f'with "rest" "{rest}" /tmp inside is the proc\'s own temp folder, empty at each start, so the outside /tmp '
+                           'cannot be listed; list a path below it')
+                elif rest == 'hidden':
+                    why = _own_why(k, q, r)
+                elif rest == 'ro' and _terminal(q, r):
+                    why = 'with "rest" "ro" the cage gives its own /dev; it has terminals of its own, so /dev/pts and /dev/ptmx cannot be listed'
+                if not why and k == 'ro' and under(r, '/dev') and is_device(r):
+                    why = DEVICE_RO
+                if why:
+                    return f'{origin.get(("fs." + k, p), "?")}: "fs"."{k}": {q}: {why}'
     return ''
 
 

@@ -1,4 +1,4 @@
-# kernnsplace: the places of one start and the fds opened for them, and why a proc that may have widened its own namespace is not started.
+# kernnsplace: the places of one start and the fds opened for them, what is seen under them, and why a proc that may have widened its namespace is not started.
 import os
 
 import kernfd
@@ -67,6 +67,74 @@ def _writable_inside(places, d, rest):
         if kind != 'link' and under(d, dst) and (best is None or key >= best[0]):
             best = (key, kind)
     return rest == 'open' if best is None else best[1] == 'rw'
+
+
+class Sight:
+    """What of the outside is seen inside by itself. private: rest "hidden" or "ro", the proc has a temp folder of its own
+    at /tmp, so what is outside below /tmp is not there unless a place under /tmp gives it."""
+
+    def __init__(self, rest, private):
+        self.rest, self.private = rest, private
+        self.tmp = os.path.realpath('/tmp')
+
+    def is_tmp(self, p):
+        return self.private and p in ('/tmp', self.tmp)
+
+    def in_tmp(self, p):
+        return self.private and (under(p, '/tmp') or under(p, self.tmp))
+
+    def gone(self, p):
+        """p (written or real) is not there unless a place gives it."""
+        return self.rest == 'hidden' or self.in_tmp(p) or self.in_tmp(os.path.realpath(p))
+
+    def gone_link(self, lp):
+        """The same for a link itself (its folders already real), not followed."""
+        return self.rest == 'hidden' or self.in_tmp(lp)
+
+    def above(self, s, p):
+        """A place given at s shows p (not: s is above /tmp and p below it, where the private temp folder lies between)."""
+        return under(p, s) and (not self.in_tmp(p) or self.in_tmp(s))
+
+
+def under_cover(x, covers, listed):
+    """True when the deepest of the covers and the listed real paths that holds x is a cover."""
+    def deep(ds):
+        return max((d.count('/') if d != '/' else 0 for d in ds if under(x, d)), default=-1)
+    return deep(covers) > deep(listed)
+
+
+def inside_name(q, see, covers, shown, made, hops=40):
+    """The name inside at which something for the written path q is placed: q walked part by part, a link followed only when it
+    is there inside (in made, or given by the deepest of the covers and the real places shown that holds it, or held by none and
+    not see.gone_link). From the first link that is not, the rest is taken as written. A place is never put on a link that is
+    there: bwrap would follow it outside its new root and fail."""
+    done, parts = '/', q.split('/')[1:]
+    while parts:
+        part = parts.pop(0)
+        if part in ('', '.'):
+            continue
+        if part == '..':
+            done = os.path.dirname(done)
+            continue
+        p = os.path.join(done, part)
+        if not os.path.islink(p):
+            done = p
+            continue
+        there = p in made or (not under_cover(p, covers, shown) and (any(see.above(s, p) for s in shown) or not see.gone_link(p)))
+        if not there or not hops:
+            return os.path.normpath(os.path.join(p, *parts))
+        hops -= 1
+        to = os.readlink(p)
+        parts = to.split('/') + parts
+        done = '/' if to.startswith('/') else done
+    return done
+
+
+def other_names(rq, covers, twice):
+    """The further names a place given back at rq needs: a listed or cwd link (written, real) in twice whose real folder has
+    the hidden folder above rq inside it."""
+    return [os.path.join(q2, os.path.relpath(rq, r2)) for q2, r2 in twice
+            if rq != r2 and under(rq, r2) and any(under(c, r2) and under(rq, c) for c in covers)]
 
 
 def real_name(p):

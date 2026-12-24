@@ -9,7 +9,7 @@ from aos_sdrun import no_expand
 
 PROBE_WAIT = 10          # seconds a probe of bwrap or systemd-run may take
 CPU_PERIOD_PCT = 100     # systemd CPUQuota: 100% is one CPU
-_probed = {}             # probe key -> '' (works here) or why not; a kernel asks each once
+_probed = set()          # probe keys that work here; a kernel asks each once. A failure is not kept: the next start asks again
 
 
 def run_probe(argv, env=None):
@@ -52,42 +52,63 @@ def scope_prefix(m):
 def _cgroup_why(m):
     """'' when a systemd user scope with m's limits can be made here and really has the controllers, else why."""
     key = ('scope', 'mem' in m, 'cpu' in m)
-    if key not in _probed:
-        if not shutil.which('systemd-run'):
-            _probed[key] = 'there is no systemd-run on the PATH (a systemd user session hands out the cgroup)'
-        else:
-            files = [f for k, f in (('mem', 'memory.max'), ('cpu', 'cpu.max')) if k in m]
-            code = ('import os,sys;c=open("/proc/self/cgroup").read().split("::",1)[1].strip();'
-                    f'sys.exit(0 if all(os.path.exists("/sys/fs/cgroup"+c+"/"+f) for f in {files!r}) else 3)')
-            why = run_probe(scope_prefix(m) + [sys.executable, '-c', code], runtime_env())
-            _probed[key] = (f'a systemd user scope cannot be made with these limits ({why})' if why and 'exited 3' not in why
-                            else 'the cgroup given to this account does not have the memory or cpu controller' if why else '')
-    return _probed[key]
+    if key in _probed:
+        return ''
+    if not shutil.which('systemd-run'):
+        return 'there is no systemd-run on the PATH (a systemd user session hands out the cgroup)'
+    files = [f for k, f in (('mem', 'memory.max'), ('cpu', 'cpu.max')) if k in m]
+    code = ('import os,sys;c=open("/proc/self/cgroup").read().split("::",1)[1].strip();'
+            f'sys.exit(0 if all(os.path.exists("/sys/fs/cgroup"+c+"/"+f) for f in {files!r}) else 3)')
+    why = run_probe(scope_prefix(m) + [sys.executable, '-c', code], runtime_env())
+    if not why:
+        _probed.add(key)
+        return ''
+    return (f'a systemd user scope cannot be made with these limits ({why})' if 'exited 3' not in why
+            else 'the cgroup given to this account does not have the memory or cpu controller')
 
 
 def _bwrap_why(net, ps):
     key = ('bwrap', net, ps)
-    if key not in _probed:
-        bw = bwrap_path()
-        if not bw:
-            _probed[key] = 'there is no bwrap (bubblewrap) on the PATH'
-        else:
-            a = [bw, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc']
-            a += ['--unshare-net'] if net else []
-            a += ['--unshare-pid'] if ps else []
-            why = run_probe(a + [sys.executable, '-c', ''])
-            _probed[key] = f'bwrap cannot make the namespaces here ({why}; unprivileged user namespaces off?)' if why else ''
-    return _probed[key]
+    if key in _probed:
+        return ''
+    bw = bwrap_path()
+    if not bw:
+        return 'there is no bwrap (bubblewrap) on the PATH'
+    a = [bw, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc']
+    a += ['--unshare-net'] if net else []
+    a += ['--unshare-pid'] if ps else []
+    why = run_probe(a + [sys.executable, '-c', ''])
+    if not why:
+        _probed.add(key)
+        return ''
+    return f'bwrap cannot make the namespaces here ({why}; unprivileged user namespaces off?)'
 
 
-def what_cannot(m, origin):
-    """'' when this machine can do every component written in the merged list m, else the English: which key, of which
-    list, and why. A component not written is not checked ("Not started when it cannot be done", details)."""
+def limits_cannot(m, origin):
+    """The "mem" and "cpu" part of what_cannot(): all there is to ask about a list of limits only (no bwrap is asked)."""
     for k in ('mem', 'cpu'):
         if k in m:
             why = _cgroup_why(m)
             if why:
                 return f'{origin.get(k, "?")}: "{k}": this machine cannot do it: {why}'
+    return ''
+
+
+def limits_command(m, program, env):
+    """-> (the argv that runs program in the cgroup of m's mem and cpu and nothing else, the env to start it with)."""
+    a = [program]
+    if not env.get('XDG_RUNTIME_DIR'):      # systemd-run needs it; the program does not get it
+        a = ['/bin/sh', '-c', 'unset XDG_RUNTIME_DIR; exec "$0"', program]
+        env = dict(env, XDG_RUNTIME_DIR=runtime_env()['XDG_RUNTIME_DIR'])
+    return scope_prefix(m) + a, env
+
+
+def what_cannot(m, origin):
+    """'' when this machine can do every component written in the merged list m, else the English: which key, of which
+    list, and why. A component not written is not checked ("Not started when it cannot be done", details)."""
+    why = limits_cannot(m, origin)
+    if why:
+        return why
     why = _bwrap_why('net' in m, own_pids(m))
     if why:
         k = next((k for k in ('fs', 'net', 'ps') if k in m), '')
@@ -120,13 +141,14 @@ def depth(p):
     return 0 if p == '/' else p.count('/')
 
 
-def command(m, places, cwd, program, tmp_fd, env):
+def command(m, places, cwd, program, env):
     """-> (the argv that runs program shut in by the merged list m, the fds it opened for it, the env to start it with);
-    env: the target's env; the caller passes and closes the fds of places and tmp_fd, and the ones returned here.
-    places: [(where inside, kind, src)] -- kind 'ro' or 'rw' (src: an O_PATH fd, bound at that place, or a path), or
-    'link' (src: its content), or 'cover' (src None: the place is not seen; what is placed deeper is still there). tmp_fd: the proc's own temp folder,
-    bound at /tmp (None: rest "open", no temp folder of its own). Places go deepest last, so what is deeper wins; covers
-    are made read only after everything inside them is placed."""
+    env: the target's env; the caller passes and closes the fds of places and the ones returned here.
+    places: [(where inside, kind, src)] -- kind 'ro' or 'rw' (src: an O_PATH fd, bound at that place, or a path), 'tmp'
+    (the proc's own temp folder, bound like 'rw'), 'dev' (src: the path of a device, bound so it can be opened), 'link'
+    (src: its content) or 'cover' (src None: the place is not seen; what is placed deeper is still there). Places go deepest
+    last, so what is deeper wins (of two at one path the later); covers are made read only after everything inside them is
+    placed."""
     rest = m.get('fs', {}).get('rest', 'open')
     ps = own_pids(m)
     a = [bwrap_path(), '--die-with-parent']
@@ -156,17 +178,19 @@ def command(m, places, cwd, program, tmp_fd, env):
             covers.append(dst)
         elif kind == 'link':      # src: what the link says
             a += ['--symlink', src, dst]
+        elif kind == 'dev':      # --bind mounts "nodev": the device could not be opened
+            a += ['--dev-bind', src, dst]
         elif isinstance(src, int):      # bwrap closes an fd it bound: a copy of its own for each place
             fd = os.dup(src) if src in used else src
             if src in used:
                 extra.append(fd)
             used.add(src)
-            a += ['--bind-fd' if kind == 'rw' else '--ro-bind-fd', str(fd), dst]
+            a += ['--ro-bind-fd' if kind == 'ro' else '--bind-fd', str(fd), dst]
         else:
-            a += ['--bind' if kind == 'rw' else '--ro-bind', src or dst, dst]
-    if tmp_fd is not None:      # placed at P/ns/tmp too: a copy of its own here
-        extra.append(os.dup(tmp_fd))
-        a += ['--bind-fd', str(extra[-1]), '/tmp']
+            a += ['--ro-bind' if kind == 'ro' else '--bind', src or dst, dst]
+        if dst == '/' and kind != 'cover' and rest == 'hidden':      # "/" listed brought the machine's: the box's own go over it
+            a += ['--dev', '/dev', '--proc', '/proc']
+            a += ['--perms', '0000', '--tmpfs', '/sys', '--remount-ro', '/sys'] if os.path.isdir('/sys') else []
     for dst in covers:
         a += ['--remount-ro', dst]
     if rest == 'hidden':

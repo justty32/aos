@@ -10,7 +10,7 @@ are stopped and killed. When the command has ended but something it left in the 
 open, that is ended too after GRACE seconds (the result says so). The tool exits 0 when the command exited 0, else 1:
 the command's own code is in the last line (a tool exit 124 or 130 would read as "the agent stopped the tool").
 
-An agent that is itself shut in (its instance holds ns/list.json: "A proc shut in" in aos-spec/proc/ns) gets the command run one box
+An agent that is itself shut in (its record ns/list.json names more than mem and cpu: "A proc shut in" in aos-spec/proc/ns) gets the command run one box
 further in (lib/proc/ns/nsinner.py): only the cwd writable, a fresh /tmp (HOME and TMPDIR), $AOS_HOME and sys read only,
 no network, nothing else -- not the agent's instance, not a socket. When that box cannot be made, nothing is run.
 Giving an agent that is not shut in this tool gives it everything this account can do (see tool/docs/03-add-to-agent.md)."""
@@ -117,9 +117,17 @@ def end_all(pid):
 
 
 def shut_in():
-    """True when the agent running this tool is itself shut in: its instance holds ns/list.json."""
+    """True when the agent running this tool is itself shut in: its record ns/list.json says so (aos_box.record_shuts;
+    a list of mem and cpu only shuts nothing in)."""
     me = os.environ.get("AOS_AGENT_SELF", "")
-    return me.startswith("/") and os.path.isfile(os.path.join(me, "ns", "list.json"))
+    if not me.startswith("/") or not os.path.lexists(os.path.join(me, "ns", "list.json")):
+        return False
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "base"))
+    try:
+        import aos_box
+    except ImportError as e:
+        toolio.die("BoxFailed", "this agent has a namespace record, but the module that reads it is missing (%s); nothing was run" % e)
+    return aos_box.record_shuts(me)
 
 
 def nsinner():

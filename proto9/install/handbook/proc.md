@@ -29,7 +29,7 @@ Spec: `spec/impl/std/limit/main.md#/Blocked by a limit`
 
 ## ns
 
-What a proc may see and use: paths, network, processes, memory, CPU and env names, from a list given at start. The list it got is recorded in `X/ns/list.json`.
+What a proc may see and use: paths, network, processes, memory, CPU and env names, from a list given at start. The list it got is recorded in `X/ns/list.json`. A list with only `mem` and `cpu` limits use and shuts nothing in.
 Spec: `spec/proc/ns/main.md#/The list`
 Spec, how a kernel gives it: `spec/proc/ns/kernel.md#/exec --ns`
 

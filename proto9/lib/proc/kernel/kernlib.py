@@ -284,6 +284,9 @@ class Kernel(KernelCalls):
             finally:
                 for fd in fds:
                     os.close(fd)
+            why = '' if ns and ns[4] else kernns.record_unboxed(self.K, proc, ns[5] if ns else None)      # it runs: only now
+            if why:
+                self.log(f'{pid_}: {why}; the old record stays')
             e['popen'], e['status'], e['done'], e['root'] = p, 'running', threading.Event(), proc
             e['pid'] = p.pid
             e['pid_start'] = (L.proc_id(p.pid) or (None, None))[1]
@@ -293,10 +296,10 @@ class Kernel(KernelCalls):
             e.pop('ns', None)
             for key in ('ended', 'exit', 'ran', 'by', 'why', 'left', 'clean'):
                 e.pop(key, None)
-            if ns:      # "ns in ls -j": the list files used, the shared one first
+            if ns and ns[4]:      # "ns in ls -j": the list files used, the shared one first; only of one shut in
                 e['ns'] = ns[3]
         self.save()
-        self.log(f'{pid_} started: {e["target"]} (pid {p.pid}' + (f'; shut in by {", ".join(ns[3])})' if ns else ')'))
+        self.log(f'{pid_} started: {e["target"]} (pid {p.pid}' + (f'; {"shut in" if ns[4] else "limited"} by {", ".join(ns[3])})' if ns else ')'))
         threading.Thread(target=self.watch, args=(pid_, e, p, e['done']), daemon=True).start()
         end = time.time() + 0.8
         while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(proc, '.sock')):

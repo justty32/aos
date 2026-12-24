@@ -1,4 +1,4 @@
-# box-live.sh: part 2 of harness ns-box, sourced by box.sh: eca open -a and eca open on real ecas, one shut in and one not (a stub claude, never a real CLI).
+# box-live.sh: part 2 of harness ns-box, sourced by box.sh: eca open -a and eca open on real ecas, shut in, not, and with a memory cap only (a stub claude, never a real CLI).
 # ---- part 2: real ecas, one shut in (rest hidden) and one not ----
 command -v bwrap >/dev/null || { echo "NOTE part 2 skipped: no bwrap (no PASS counted)"; finish; exit; }
 cat > "$W/stub/claude" <<'PY'
@@ -41,7 +41,7 @@ onterm() {   # a new server each time; a new-session can reach the one still goi
 pane() { tm capture-pane -p -J -S - -t t 2>&1; }
 ended() { local i; for i in $(seq 150); do pane | grep -q 'ended rc=' && return; sleep 0.2; done; }
 
-# what a terminal gets from a shut-in agent (rest hidden, rest open, only mem): its screen, relayed
+# what a terminal gets from a shut-in agent (rest hidden, rest open, mem with ps): its screen, relayed
 relayed_on_terminal() {   # relayed_on_terminal NAME
   local d=$R/kernel/procs/$1
   onterm "$d"
@@ -51,20 +51,28 @@ relayed_on_terminal() {   # relayed_on_terminal NAME
   pane | grep -q '^ended rc=0$'; ok "$1-tty-detach-0" $? "$(pane)"
 }
 relayed_on_terminal boxed
-echo '{"fs":{"rest":"open"}}' > "$W/open.json"; echo '{"mem":"768M"}' > "$W/mem.json"
+echo '{"fs":{"rest":"open"}}' > "$W/open.json"; echo '{"mem":"768M","ps":"own"}' > "$W/memps.json"; echo '{"mem":"768M"}' > "$W/mem.json"
 start shared --ns "$W/open.json" && relayed_on_terminal shared
-if got=$(aos req "$R" kernel exec --name memonly --log log --cwd "$W/work" --ns "$W/mem.json" "$H/src/eca-claude" 2>&1); then
-  for _ in $(seq 100); do aos req "$R/kernel/procs/memonly" agent status >/dev/null 2>&1 && break; sleep 0.1; done
-  relayed_on_terminal memonly
-else echo "NOTE mem case skipped: $got (no PASS counted)"; fi
+# with a limit beside a box key, or a limit alone (which needs a systemd user session)
+limited() {   # limited NAME LIST: an eca started with LIST, waited for
+  local got
+  got=$(aos req "$R" kernel exec --name "$1" --log log --cwd "$W/work" --ns "$W/$2" "$H/src/eca-claude" 2>&1) || { echo "NOTE $1 case skipped: $got (no PASS counted)"; return 1; }
+  for _ in $(seq 100); do aos req "$R/kernel/procs/$1" agent status >/dev/null 2>&1 && return 0; sleep 0.1; done
+}
+limited memps memps.json && relayed_on_terminal memps
 
-S=aos-eca-$(python3 -c 'import hashlib,sys; print(hashlib.sha1(sys.argv[1].encode()).hexdigest()[:10])' "$N")
-onterm "$N"
-for _ in $(seq 150); do [ -n "$(tmux -L "$S" list-clients 2>/dev/null)" ] && break; pane | grep -q 'ended rc=' && break; sleep 0.2; done
-got=$(tmux -L "$S" list-clients 2>&1); [ -n "$(tmux -L "$S" list-clients 2>/dev/null)" ]; ok plain-tty-attached $? "$got
+direct_on_terminal() {   # direct_on_terminal NAME: not shut in, so this terminal is a client of its tmux server itself
+  local d=$R/kernel/procs/$1 S
+  S=aos-eca-$(python3 -c 'import hashlib,sys; print(hashlib.sha1(sys.argv[1].encode()).hexdigest()[:10])' "$d")
+  onterm "$d"
+  for _ in $(seq 150); do [ -n "$(tmux -L "$S" list-clients 2>/dev/null)" ] && break; pane | grep -q 'ended rc=' && break; sleep 0.2; done
+  got=$(tmux -L "$S" list-clients 2>&1); [ -n "$(tmux -L "$S" list-clients 2>/dev/null)" ]; ok "$1-tty-attached" $? "$got
 $(pane)"
-sleep 0.5; tm send-keys -t t C-]; sleep 0.2; tm send-keys -t t d; ended
-pane | grep -q '^ended rc=0$'; ok plain-tty-detach-0 $? "$(pane)"
+  sleep 0.5; tm send-keys -t t C-]; sleep 0.2; tm send-keys -t t d; ended
+  pane | grep -q '^ended rc=0$'; ok "$1-tty-detach-0" $? "$(pane)"
+}
+direct_on_terminal plain
+limited memonly mem.json && direct_on_terminal memonly
 tm kill-server 2>/dev/null
 for x in boxed plain; do d=$R/kernel/procs/$x
   got=$(aos req "$d" eca open 2>&1); printf '%s\n' "$got" | grep -qxF "attach: aos call $d eca open -a"; ok "$x-open-says-attach" $? "$got"

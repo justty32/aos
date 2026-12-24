@@ -4,7 +4,7 @@ import subprocess
 
 SINCE = 254          # man systemd-run: --expand-environment= "Added in version 254"; before it a scope never expands
 WAIT = 10            # seconds "systemd-run --version" may take
-_asked = {}          # systemd-run path -> its words; a process asks each once
+_asked = {}          # systemd-run path -> its words; a process asks each once it has had an answer
 
 
 def no_expand(sd):
@@ -16,5 +16,7 @@ def no_expand(sd):
             m = re.match(rb'systemd (\d+)\b', r.stdout) if r.returncode == 0 else None
         except (OSError, subprocess.TimeoutExpired):
             m = None
-        _asked[sd] = ['--expand-environment=no'] if m and int(m.group(1)) >= SINCE else []
+        if not m:      # no answer: not remembered, asked again at the next start
+            return []
+        _asked[sd] = ['--expand-environment=no'] if int(m.group(1)) >= SINCE else []
     return _asked[sd]

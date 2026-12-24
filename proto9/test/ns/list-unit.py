@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""list-unit: checks without a box for ns/list.sh: merge does not depend on the file order, and a failed probe is asked again."""
+import itertools, os, random, sys
+
+sys.path.insert(0, os.path.join(sys.argv[1], 'lib', 'base'))
+import aos_path      # noqa: E402,F401  (puts the home's module folders on sys.path)
+import aos_sdrun      # noqa: E402
+import nsbwrap      # noqa: E402
+import nslist      # noqa: E402
+
+W = sys.argv[2]
+
+
+def say(name, good, why=''):
+    print(('PASS ' if good else 'FAIL ') + name + ('' if good or not why else f'  [{str(why)[:300]}]'))
+
+
+def meaning(m):
+    """A merged list without the order of its arrays."""
+    return {k: meaning(v) if isinstance(v, dict) else sorted(v) if isinstance(v, list) else v for k, v in m.items()}
+
+
+def merge_order():
+    paths = ['/a', '/a/b', '/a/b/c', '/a/b/c/d', '/a/e', '/f', '/f/g']
+    rnd = random.Random(1224)
+    bad = None
+    for _ in range(600):
+        lists = []
+        for i in range(rnd.randint(2, 4)):
+            if rnd.random() < 0.15:
+                lists.append((f'{i}', rnd.choice([{}, {'mem': '1G'}, {'cpu': 2}])))
+                continue
+            fs = {k: rnd.sample(paths, rnd.randint(0, 2)) for k in ('ro', 'rw', 'hide')}
+            if rnd.random() < 0.5:
+                fs['rest'] = rnd.choice(nslist.RESTS)
+            lists.append((f'{i}', {'fs': fs}))
+        got = [meaning(nslist.merge([(lp, d) for lp, d in p])[0]) for p in itertools.permutations(lists)]
+        if any(g != got[0] for g in got):
+            bad = lists
+            break
+    say('unit-merge-independent-of-file-order', bad is None, bad)
+    m = nslist.merge([('1', {}), ('2', {'mem': '1G'})])[0]
+    say('unit-merge-empty-list-beside-limits-stays-shut-in', m.get('fs') == {'rest': 'open'}, m)
+    m = nslist.merge([('1', {'mem': '1G'})])[0]
+    say('unit-merge-limits-alone-get-no-fs', 'fs' not in m, m)
+
+
+def fake(name, body):
+    """A program of that name, first on PATH: it fails until W/<name>.works is there."""
+    d = os.path.join(W, 'fakebin')
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, name), 'w') as f:
+        f.write(f'#!/bin/sh\necho x >> "{W}/{name}.calls"\n[ -e "{W}/{name}.works" ] || exit 1\n{body}\n')
+    os.chmod(os.path.join(d, name), 0o755)
+    os.environ['PATH'] = d + ':' + os.environ['PATH']
+
+
+def calls(name):
+    try:
+        with open(f'{W}/{name}.calls') as f:
+            return len(f.readlines())
+    except OSError:
+        return 0
+
+
+def probes():
+    fake('systemd-run', 'echo "systemd 255"')
+    fake('bwrap', 'exit 0')
+    sd = os.path.join(W, 'fakebin', 'systemd-run')
+    for label, ask, prog in (('cgroup', lambda: nsbwrap._cgroup_why({'mem': '1G'}), 'systemd-run'),
+                             ('bwrap', lambda: nsbwrap._bwrap_why(False, False), 'bwrap'),
+                             ('systemd-version', lambda: '' if aos_sdrun.no_expand(sd) else 'no answer', 'systemd-run')):
+        for f in (f'{W}/{prog}.works', f'{W}/{prog}.calls'):
+            if os.path.exists(f):
+                os.unlink(f)
+        if label == 'systemd-version':
+            aos_sdrun._asked.clear()
+        else:      # no_expand has its own memory; the scope probe calls it too
+            aos_sdrun._asked.clear()
+        first = ask()
+        open(f'{W}/{prog}.works', 'w').close()
+        second = ask()
+        say(f'unit-{label}-failure-asked-again', bool(first) and not second, (first, second))
+        n = calls(prog)
+        third = ask()
+        say(f'unit-{label}-success-asked-once', not third and calls(prog) == n, (third, n, calls(prog)))
+
+
+merge_order()
+probes()

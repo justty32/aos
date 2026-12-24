@@ -33,6 +33,12 @@ Spec: `spec/proc/kernel/main.md#/AOS_KERNEL`
   `aos req K kernel exec --name worker --log log.txt --env NAME=VALUE S`
 - Shut it in, with a list of what it may see:
   `aos req K kernel exec --ns /abs/list.json S`
+- Only cap its memory and CPU, shutting nothing in, with this list:
+  `{"mem": "2G", "cpu": 2}`
+- Hide a folder and give back one child (`home/x` is `x` in the home folder):
+  `{"fs": {"rest": "open", "hide": ["home"], "rw": ["home/work"]}}`
+- Give a device, named one by one, in `rw`:
+  `{"fs": {"rw": ["/dev/kvm"]}}`
 - Start an agent under you and give it work, step by step:
   the page `doc/handbook/kernel-agent.md`
 
@@ -41,6 +47,7 @@ Spec: `spec/proc/kernel/main.md#/exec`
 Spec, its flags: `spec/proc/kernel/exec.md`
 Spec: `spec/proc/kernel/log.md#/exec --log`
 Spec: `spec/proc/ns/kernel.md#/exec --ns`
+Spec, the list: `spec/proc/ns/main.md#/The list`
 
 ## kill
 

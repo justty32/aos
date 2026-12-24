@@ -24,7 +24,7 @@ got=$(aos req "$N" eca quota -t 0 2>&1); [ $? = 2 ]; ok quota-bad-t $? "$got"
 # ---- fake agents from an older aos, and one whose reply is not whole ----
 F=$W/k/kernel/procs
 mkdir -p "$F/old/ns" "$F/cut/ns" "$F/open" "$F/oldmem/ns"; echo '{"fs":{}}' > "$F/old/ns/list.json"; echo '{"fs":{}}' > "$F/cut/ns/list.json"
-echo '{"mem":"2G"}' > "$F/oldmem/ns/list.json"
+echo '{"mem":"2G","ps":"own"}' > "$F/oldmem/ns/list.json"
 for x in old cut open oldmem; do
   mkdir -p "$F/$x/eca"
   python3 -c 'import sys; h, x = sys.argv[1:]; sys.path.insert(0, h + "/lib/base"); import aos_mt

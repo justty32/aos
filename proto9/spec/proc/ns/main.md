@@ -12,14 +12,16 @@ proc, what starts it, target, `ctl stop`, `state`, how absolute paths are recogn
 
 A proc's namespace defines what it can see and use: paths, write access, network access, other processes, memory and CPU, and environment variables.
 
-A proc not shut in has the same namespace as what starts it.
+A proc not shut in has the same namespace as what starts it, apart from usage limits set on it.
 
 ### Shutting in
 
-What starts the target can shut it in using a list. The target and everything it runs inside get only what the list gives.
+What starts the target can give it a list. A list shuts the proc in: the target and everything it runs inside get only what the list gives.
 
-- Set this at start; it stays unchanged while running. To change it, edit the list and restart.
-- After a stop, shut it in again using the current list.
+A list whose merged keys are only `mem` and/or `cpu` limits use and shuts nothing in. Except for that cap, the proc is like one not shut in: env, paths, network, programs run from outside, mail, `ls -j`. Its record is still written. Every other list shuts in, `{}` too, also when merged with such a list.
+
+- Apply the list at start; it stays unchanged while running. To change it, edit the list and restart.
+- After a stop, apply the current list again.
 - A proc shut in cannot change its own namespace.
 - The spec of what starts it states whether to shut it in and where the list comes from.
 - Non-procs can also be shut in: whoever runs a program (exec) can use the same kind of list.
@@ -56,8 +58,9 @@ Example: see only `/data/ref` (read only) and `/data/out` (writable), with no ne
 | `"hide"` | A list of paths | Hidden |
 
 - A path covers all its contents. A separately listed child follows its own entry: `/data/out` may be `rw` under `ro` `/data`.
-- `hide` overrides other entries, including children. With `"hide": ["home"]`, `"rw": ["/home/u/work"]` does not expose `/home/u/work`. The same applies if both list the same path. To give access to a folder, do not hide its parent.
-- Use an absolute path or place name: `sys` (system programs and libraries), `home` (home folder).
+- Within one list file the deepest entry wins, and `hide` wins a tie: `{"hide": ["home"], "rw": ["home/work"]}` gives that one folder of the hidden home folder.
+- A `hide` in one file beats the `ro` and `rw` entries at or under it in every other file. A hide that must hold against what others add goes in a file of its own.
+- Use an absolute path or place name: `sys` (system programs and libraries), `home` (home folder), `home/<rest>` (a path in the home folder).
 - Hidden paths cannot be opened or listed. Their names may still appear as empty or inaccessible entries.
 - Writes to unwritable paths fail immediately. Do not stage them or ask a person.
 
@@ -66,7 +69,7 @@ Example: see only `/data/ref` (read only) and `/data/out` (writable), with no ne
 With `"fs"` present, give these without listing them:
 
 - Its own endpoint X: writable.
-- Its cwd: writable.
+- Its cwd: writable, unless a list names exactly it in `ro` and none in `rw`.
 - Its own temp folder: empty at each start.
 - Runtime requirements, read only: the target, its source folder, `$AOS_HOME`, and `sys`.
 
@@ -102,7 +105,7 @@ Past `mem`, the system refuses more memory or kills it. At the `cpu` limit, it s
 - Do not pass unlisted variables to the target.
 - Still pass extra variables supplied specifically for this proc, without listing them.
 - `[]`: pass none.
-- Without `env` in any list, pass only the default names in main-detail ("env: environment variables"), never the whole env.
+- For a proc shut in, without `env` in any list, pass only the default names in main-detail ("env: environment variables"), never the whole env.
 
 ## Rules
 
@@ -112,7 +115,7 @@ Merge lists by combining access and taking stricter limits:
 
 | Key | How it is merged |
 |---|---|
-| `ro`, `rw`, `hide` of `fs` | Combine each list |
+| `ro`, `rw`, `hide` of `fs` | Combine each list, without the `ro` and `rw` entries another file's `hide` beats |
 | `rest` of `fs` | Take the stricter value: `hidden` is strictest, `open` loosest |
 | `net`, `ps` | Apply if present in any list |
 | `mem`, `cpu` | Take the smaller value |
@@ -151,9 +154,10 @@ Shut in or not, follow aos-spec/proc:
 
 ### The record is at X/ns/list.json
 
-Before each start, what starts it writes the actual merged list to `X/ns/list.json`. Inside, this file is read only.
+At each start with a list, what starts it writes the actual merged list to `X/ns/list.json`. A proc shut in can only read it.
 
-- A caller outside also looks at it to know that X, or an instance above it, is shut in (see "Words that need the caller's side" in aos-spec/base).
-- For a start without shutting in, first remove the old `X/ns/list.json`.
+- A caller outside also looks at it to know that X, or an instance above it, is shut in: the record is there and is not a list that only limits use. A record that cannot be read counts as shut in (see "Words that need the caller's side" in aos-spec/base).
+- A start that shuts nothing in replaces the old record, or without a list removes it, only once the target runs: a refused start leaves the proc counted as shut in.
+- From then on, what it wrote while shut in runs from outside like any proc's programs.
 - This is a record; actual restrictions are those applied by what starts it.
 - Keep all ns files under `X/ns/`. ns accepts no requests.

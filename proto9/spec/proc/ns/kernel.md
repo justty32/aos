@@ -14,15 +14,15 @@ kernel, `exec`, `start`, `wake`, `add`, `ls -j`, proc id, instance, `AOS_KERNEL`
 - Combine it with `--cwd`, `--name`, `--env`, and `--log` in any order.
 - `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. Which files are given cannot change after start.
 - The kernel records the paths and rereads the files before each start. Changes to a list file take effect at the next start.
-- A list file under a path this proc is given writable, or under its cwd, is refused at `exec` and at each start: the proc could rewrite its own list. Keep list files elsewhere.
+- A list file under a path this proc is given writable (a writable cwd too) is refused at `exec` and at each start: the proc could rewrite its own list.
 
-Without `--ns` or a shared list, the proc is not shut in.
+Without `--ns` or a shared list, the proc is not shut in. Lists that only limit use shut nothing in: none of the refusals here on paths apply.
 
 ## The shared list
 
-If `X/kernel/ns.json` exists, shut in every proc this kernel starts. It is a list in the format of "The list" in main.
+If `X/kernel/ns.json` exists, give it to every proc this kernel starts. It is a list in the format of "The list" in main.
 
-- Apply it to every proc. Merge `--ns` with it per "Merging" in main: `--ns` cannot loosen its limits (`hide`, `rest`, `net`, `ps`, `mem`, `cpu`). It can only add paths and `env` names for that proc.
+- Merge `--ns` with it per "Merging" in main: `--ns` cannot loosen its limits (`hide`, `rest`, `net`, `ps`, `mem`, `cpu`). It can only add paths and `env` names for that proc.
 - Read it before each proc start. Adding, changing, or removing it takes effect at the next proc start, without changing running procs.
 - Do not shut in added procs: this kernel did not start them.
 
@@ -33,7 +33,7 @@ For an agent carrying the kernel domain, the same list is at its own `X/kernel/n
 Nothing about X is special: the list alone decides whether a proc shut in reaches the kernel that starts it.
 
 - With `rest` `"hidden"`, X is hidden except P and what the list names. A cwd or source folder that is in X or holds X gives that too ("What fs always gives" in main).
-- With `rest` `"ro"` or `"open"`, or no `fs`, X is seen as the rest is, its socks included. To block it, list X in `hide`; P stays visible. As main-detail says, only `"hidden"` holds a hostile proc.
+- With `rest` `"ro"` or `"open"`, or no `fs`, X is seen as the rest is, its socks included. To block it, list X in `hide`; P stays visible. As main-detail-fs says, only `"hidden"` holds a hostile proc.
 - It gets X as `AOS_KERNEL` either way.
 
 What giving these means (a folder gives all in it):
@@ -76,7 +76,7 @@ For each proc it shuts in, the kernel installs these programs itself before ever
 - Count the same file only once.
 - If a list cannot be applied, follow "Not started when it cannot be done" in main. As in "target exits right after start" in aos-spec/proc/kernel, the proc does not count as started: give no proc id, omit it from `ls`, and keep no instance.
 - The cwd in "What fs always gives" in main is the `--cwd` path, or P if omitted.
-- A list's `env` controls the kernel's own env; with no `env` in any list, only the default names of main-detail pass. Still give this proc the extra variables: `AOS_PROC_SELF`, `AOS_KERNEL`, and those from `--env`.
+- A list's `env` controls the kernel's own env; shut in with no `env` in any list, only the default names of main-detail pass. Still give this proc the extra variables: `AOS_PROC_SELF`, `AOS_KERNEL`, and those from `--env`.
 - The kernel does not read lists in the target's source folder. The `exec` caller and kernel decide whether to shut it in, not the target.
 - `rename` does not change recorded `--ns` paths. If one points inside the old instance, the caller is responsible.
 - With registry list saving off, the kernel forgets this proc after restart, so there is no `--ns` to keep.
@@ -95,8 +95,8 @@ For each proc it shuts in, the kernel installs these programs itself before ever
 - Connecting to a sock needs no write access: `ro` does not block requests.
 - A door listed `rw` lets the proc put its own sock there and take others' letters.
 - Refuse a path inside a proc instance under this kernel if it passes through a link: the proc itself can change its instance's contents.
-- Refuse the same for a listed path or the cwd that passes through a link lying under any path this proc may write (its `rw` paths, its cwd, its instance). Other links keep being followed ("For a link, give access to its target" in main-detail).
-- Inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away, nor, unless `rest` is `"open"`, a folder above P.
+- Refuse the same for a listed path or the cwd that passes through a link lying under any path this proc may write (its `rw` paths, its cwd, its instance). Other links keep being followed ("For a link, give access to its target" in main-detail-fs).
+- Inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away, nor, unless `rest` is `"open"`, a folder above P (in its own `/tmp`: only its view changes).
 
 ### Programs those outside run from P
 

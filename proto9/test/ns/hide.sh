@@ -89,13 +89,17 @@ O=$W/out/h4; mkdir -p "$O"
 started=$(run h4 "{\"fs\":{$FS,\"rw\":[\"$O\"],\"hide\":[\"$W/real4/sec\"]}}" "$(see lp "$W/lk4/plain" l "$W/lk4/sec/secret" r "$W/real4/sec/secret" c sec/secret)" "$W/lk4")
 look h4 linked-cwd-hidden-under-both-names lp=seen l=no r=no c=no
 
-# 5. a listed link to a file under a hidden folder
-mkdir -p "$W/sec5"; echo MARKER > "$W/sec5/f"; ln -s "$W/sec5/f" "$W/lk5"
-O=$W/out/h5; mkdir -p "$O"
-body="$(see l "$W/lk5" r "$W/sec5/f")
+# 5. a listed link to a file under a hidden folder: the hide of another list file (here the shared one) holds; in the same file the link is a child given back
+mkdir -p "$W/sec5"; echo MARKER > "$W/sec5/f"; echo OTHER > "$W/sec5/g"; ln -s "$W/sec5/f" "$W/lk5"
+for n in h5 h5s; do
+  O=$W/out/$n; mkdir -p "$O"; hide=",\"hide\":[\"$W/sec5\"]"; want=yes
+  if [ $n = h5 ]; then echo "{\"fs\":{\"rest\":\"hidden\"$hide}}" > "$R/kernel/ns.json"; hide=; want=no; fi
+  body="$(see g "$W/sec5/g")
 grep -qs MARKER '$W/lk5' '$W/sec5/f' && echo read=yes >> '$O/r' || echo read=no >> '$O/r'"
-started=$(run h5 "{\"fs\":{\"rest\":\"hidden\",\"ro\":[\"sys\",\"$W/lk5\"],\"rw\":[\"$O\"],\"hide\":[\"$W/sec5\"]}}" "$body")
-look h5 link-into-hidden-folder-not-given read=no r=no
+  started=$(run $n "{\"fs\":{\"rest\":\"hidden\",\"ro\":[\"sys\",\"$W/lk5\"],\"rw\":[\"$O\"]$hide}}" "$body")
+  look $n link-into-hidden-folder-$([ $n = h5 ] && echo other-file-not-given || echo same-file-given-back) read=$want g=no
+  echo '{}' > "$R/kernel/ns.json"
+done
 
 # 6. the kernel's folder given writable: no folder on the way to the instance can be renamed (one that moves is moved back)
 O=$W/out/h6; mkdir -p "$O"

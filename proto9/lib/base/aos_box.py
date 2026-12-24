@@ -1,6 +1,7 @@
 # aos_box.py: which paths lie in an instance shut in a namespace, and what may be run or connected to there from outside.
 # Everything under such an instance is written by the agent in it, so nothing there is read to decide what runs out here; only the
 # record ns/list.json, which the kernel writes and which is read only inside, is read ("The record is at X/ns/list.json" in aos-spec/proc/ns).
+# A record that limits only mem and cpu shuts nothing in: the instance holding it is like any other.
 import errno
 import os
 import re
@@ -13,10 +14,39 @@ PROGRAMS = {'eca': 'eca-attach', 'agent/mail': 'mail-exec'}     # a folder of an
 MOUNTINFO = '/proc/self/mountinfo'
 HOPS = 40
 REALS = 8      # "real" in aos-spec/base follows @real at most this often
+LIMITS = ('mem', 'cpu')      # the keys of a list that only limits: no box
+RECORD_MAX = 1 << 20      # bytes of ns/list.json read; a longer one counts as shut in
 
 
 def under(p, b):
     return p == b or p.startswith(b.rstrip('/') + '/')
+
+
+def limits_only(m):
+    """Does the list m only limit mem and cpu (so it shuts nothing in)? An empty one does not."""
+    return isinstance(m, dict) and bool(m) and all(k in LIMITS for k in m)
+
+
+def record_shuts(inst):
+    """Does the record inst/ns/list.json say the instance inst is shut in? False: none is there, or it is a list of limits only.
+    True also for one that cannot be read as that: a link, not a plain file, too big, not JSON, not an object."""
+    path = os.path.join(inst, 'ns', 'list.json')
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if not stat.S_ISREG(st.st_mode) or st.st_size > RECORD_MAX:
+        return True
+    import json      # only when a record is there: this module is loaded on every exec
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+        with os.fdopen(fd, 'rb') as fh:
+            if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
+                return True
+            data = fh.read(RECORD_MAX + 1)
+        return len(data) > RECORD_MAX or not limits_only(json.loads(data))
+    except (OSError, ValueError, RecursionError):
+        return True
 
 
 def _mounts():
@@ -35,15 +65,10 @@ def _boxes(p):
     left out: the caller is inside it, where running its programs changes nothing."""
     mounts = None
     while True:
-        if INSTANCE.fullmatch(p):
-            try:
-                there = stat.S_ISREG(os.lstat(os.path.join(p, 'ns', 'list.json')).st_mode)
-            except OSError:
-                there = False
-            if there:
-                mounts = _mounts() if mounts is None else mounts
-                if os.path.join(p, 'ns') not in mounts:
-                    yield p
+        if INSTANCE.fullmatch(p) and record_shuts(p):
+            mounts = _mounts() if mounts is None else mounts
+            if os.path.join(p, 'ns') not in mounts:
+                yield p
         up = os.path.dirname(p)
         if up == p:
             return

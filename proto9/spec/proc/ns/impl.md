@@ -8,11 +8,13 @@ Nothing here is required by the spec. Another implementation may use different m
 
 ## fs: which paths can be seen
 
-- On Linux: user and mount namespaces, for example bwrap. This requires unprivileged user namespaces. A hidden path under a visible path appears as an empty folder or file that cannot be opened or listed; other hidden paths do not exist. Each writable folder on the way to a hidden path is bound onto itself, so it is a mount point inside and cannot be renamed or removed.
+- On Linux: user and mount namespaces, for example bwrap. This requires unprivileged user namespaces. A hidden path under a visible path appears as an empty folder or file that cannot be opened or listed; other hidden paths do not exist. Each writable folder on the way to a hidden path is bound onto itself, so it is a mount point inside and cannot be renamed or removed. A device is bound with `--dev-bind`: an ordinary bind is `nodev`, and the device could not be opened.
 - On Windows: permissions, for example AppContainer. Access to hidden paths is denied.
 - On other unix systems (for example macOS): the system sandbox blocks reads and writes. Access to hidden paths is denied.
 
 On Linux, a tool that runs code a model writes (the shell tool, in an agent that is itself shut in) does it in a box one level further in, made by `lib/proc/ns/nsinner.py` as an extra bwrap inside the first: the current folder writable, a fresh empty folder as `/tmp`, `$AOS_HOME` and the system folders read only, nothing else (not the agent's own instance or source folder, no socket), no network, its own pid, ipc, uts and cgroup namespaces, no further user namespaces, `/proc` only if a fresh one can be mounted there (never the outer one), and before it runs `oom_score_adj` 1000, at most 256 processes and files of at most 1 GiB. When this box cannot be made, the tool runs nothing and says why.
+
+What a probe for bwrap or `systemd-run` finds is remembered only when it succeeds; a failure is tried again at the next start.
 
 ## net: network
 
@@ -27,6 +29,8 @@ With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own)
 ## mem and cpu: usage limits
 
 On Linux: cgroup v2 with a cgroup delegated to this account (for example a systemd user session). Without one, these limits are unavailable. Past `mem` the system kills the biggest process of the unit; the unit's others go on (the scope is made with `OOMPolicy=continue`: by default systemd stops the whole unit). On systemd 254 and later the scope's command is passed with `--expand-environment=no`, so a `$` in a path is not expanded. On Windows: a job object.
+
+On Linux, a start whose list only limits use makes no bwrap and needs none: only the scope, with the proc's own process in it.
 
 ## Only narrower
 
