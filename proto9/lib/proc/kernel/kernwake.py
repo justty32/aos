@@ -1,0 +1,76 @@
+# kernwake.py: waking the procs a kernel put to sleep when it starts again, and trying again for a while those whose ns lists cannot be applied yet.
+# "When the kernel stops and starts again" in aos-spec/proc/kernel. In a tree each kernel wakes its own procs, side by side: a list may name
+# a path that another kernel's proc only makes some moments later (the sock of a service, a link to it).
+import threading
+import time
+
+import aos_lib as L
+
+WAKE_WAITS = (0.5, 1, 2, 4, 8, 15)     # seconds between two tries, the last one repeated
+WAKE_FOR = 600                         # seconds after the first try that trying ends: then it stays sleeping until "wake", "start" or the next start
+
+
+class WakeMixin:
+    """Waking: a mixin of kernlib.Kernel. A proc's entry e has "late" (why its lists could not be applied, set by launch) only while such a wake stands failed."""
+
+    wakes = 0      # how often wake_all ran: a wait begun before the last one (its kernel was taken off and back on) ends
+
+    def wake_all(self, stop=None):
+        """The procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
+        it was running when it was cut off that load() did not take back ("When the kernel stops and starts again" in aos-spec/proc/kernel).
+        Each is tried once before this returns. stop: an Event set when a stop is asked; the rest are then left sleeping."""
+        with self.lock:
+            self.wakes += 1
+            ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
+        late = []
+        for i in ids:
+            if self.closed or (stop is not None and stop.is_set()):      # "Once it starts stopping, it accepts no new calls" in aos-spec/proc/main: the rest stay sleeping
+                return
+            late.append(self.wake_one(i))
+        self.wake_later([e for e in late if e], stop)
+
+    def wake_one(self, i):
+        """Start the proc i if it is still sleeping, and say in the log how that went. -> its entry when its lists could not be applied, else None."""
+        e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel rename may have come first)
+        if not e:
+            return None
+        was = e.get('late')
+        try:
+            rc, msg = self.launch(i, ('sleeping',))
+        finally:
+            self.release(e)
+        late = e.get('late') if rc else None
+        if rc == 0:
+            self.log(f'{i} woken')
+        elif not late or late != was:      # the same reason again is not said again
+            self.log(f'{i} did not wake: {L.one_line(msg)}' + (f' It is tried again for {WAKE_FOR} s.' if late and not was else ''))
+        return e if late else None
+
+    def wake_later(self, late, stop=None):
+        """Try the entries late again, in a thread of its own, until each is woken or someone else changed it, or WAKE_FOR is over."""
+        if late:
+            with self.lock:
+                left = [(e, e.get('since')) for e in late]
+            threading.Thread(target=self._wake_later, args=(left, self.wakes, stop), daemon=True).start()
+
+    def _wake_later(self, left, turn, stop):
+        def over():
+            return self.closed or self.wakes != turn or (stop is not None and stop.is_set())
+        end, n = time.monotonic() + WAKE_FOR, 0
+        while left and time.monotonic() < end:
+            time.sleep(WAKE_WAITS[min(n, len(WAKE_WAITS) - 1)])
+            n += 1
+            for e, since in list(left):
+                if over():
+                    return
+                with self.lock:      # by the entry, not the id: a rename may have come; since: it ran in between (then put to sleep by someone)
+                    i = next((i for i, x in self.procs.items() if x is e), None)
+                    if e['status'] != 'sleeping' or e.get('since') != since:
+                        i = None
+                if i is None or not self.wake_one(i):
+                    left.remove((e, since))
+        for e, _ in left:
+            with self.lock:
+                i = next((i for i, x in self.procs.items() if x is e), None)
+            if i is not None and not over():
+                self.log(f'{i} did not wake in {WAKE_FOR} s: it stays sleeping ("kernel wake {i}" tries again)')

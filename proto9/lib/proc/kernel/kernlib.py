@@ -17,6 +17,7 @@ import kernfd      # nothing inside a proc's root is followed
 import kernsrv     # a proc with a role: its link in <top>/kernel/srv
 from kerncalls import USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 from kernexec import NOT_RUN, exec_of
+from kernwake import WakeMixin     # waking its procs when it starts again
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # "exec", "AOS_KERNEL" in aos-spec/proc/kernel
 KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: kill waits 5 s after SIGTERM before SIGKILL
@@ -96,7 +97,7 @@ def tail_lines(fd, start, n=TAIL):
     return ''.join(x + '\n' for x in lines[-n:])
 
 
-class Kernel(KernelCalls):
+class Kernel(KernelCalls, WakeMixin):
     """One kernel rooted at K: everything of its own is under K/kernel/ ("Wrap the endpoint's top level" in
     aos-spec/base/req/top). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen",
     "env" (--env, "exec --env" in aos-spec/proc/kernel/exec), "busy" (calls on it in flight, "rename" in
@@ -149,28 +150,6 @@ class Kernel(KernelCalls):
         sp = os.path.join(self.dir, '.sock')
         self.servers.append(L.serve(sp, self.cmd, 'kernel'))
         kernsrv.started(self)      # also when an agent's kernel is taken off and back on
-
-    def wake_all(self, stop=None):
-        """The procs put to sleep when the kernel last stopped wake up when it starts again; so do the ones
-        it was running when it was cut off that load() did not take back ("When the kernel stops and starts again" in aos-spec/proc/kernel).
-        stop: an Event set when a stop is asked; the rest are then left sleeping."""
-        with self.lock:
-            ids = [i for i, e in self.procs.items() if e['status'] == 'sleeping']
-        for i in ids:
-            if self.closed or (stop is not None and stop.is_set()):      # "Once it starts stopping, it accepts no new calls" in aos-spec/proc/main: the rest stay sleeping
-                break
-            self.wake_one(i)
-
-    def wake_one(self, i):
-        """Start the proc i if it is still sleeping, and say in the log how that went."""
-        e = self.hold(i, 'sleeping')      # still there under this id, still sleeping (a kernel rename may have come first)
-        if not e:
-            return
-        try:
-            rc, msg = self.launch(i, ('sleeping',))
-        finally:
-            self.release(e)
-        self.log(f'{i} woken' if rc == 0 else f'{i} did not wake: {L.one_line(msg)}')
 
     def shutdown(self, extra_servers=()):
         """Stop taking calls (let the replies being sent end, at most 1 s), then put every proc we run to sleep (SIGTERM,
@@ -227,6 +206,7 @@ class Kernel(KernelCalls):
                 return 1, f'{pid_}: since differs (expected {expected}, found {e.get("since")}); nothing changed.'
             if self.closed:
                 return 1, f'{pid_} not started: this kernel is stopping (stopped, or taken off with ext rm kernel)'
+            e.pop('late', None)
             proc = os.path.join(self.pdir, pid_)
             m, why = exec_of(e['target'])
             if not m:
@@ -253,6 +233,7 @@ class Kernel(KernelCalls):
             try:      # "Shutting in again on a start after a stop": the lists as they are now, or not started
                 ns = kernns.plan(self, pid_, e, e['cwd'] or proc, m, make_env)
             except kernns.NsError as x:
+                e['late'] = str(x)      # kernwake tries again
                 return 1, f'{pid_} not started: it cannot be shut in as its lists say: {x}.'
             fds = ns[2] if ns else ()
             # "exec --log": the --log name as given, read against its root as it is now (a rename moves it along)
@@ -294,7 +275,7 @@ class Kernel(KernelCalls):
             kernreg.stamp(e)
             e.pop('ending', None)
             e.pop('ns', None)
-            for key in ('ended', 'exit', 'ran', 'by', 'why', 'left', 'clean'):
+            for key in ('ended', 'exit', 'ran', 'by', 'why', 'left', 'clean', 'late'):
                 e.pop(key, None)
             if ns and ns[4]:      # "ns in ls -j": the list files used, the shared one first; only of one shut in
                 e['ns'] = ns[3]
@@ -382,7 +363,8 @@ class Kernel(KernelCalls):
         self.save()
         done.set()
         if again:
-            self.wake_one(pid_)
+            late = self.wake_one(pid_)
+            self.wake_later([late] if late else [])
 
     def terminate(self, e):
         """SIGTERM to its process group ("kill lets it stop itself first" in aos-spec/proc/kernel) (it stops by itself and answers its calls in flight), at most

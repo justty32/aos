@@ -20,6 +20,15 @@ When the kernel restarts, it takes back a proc still recorded as `running` if it
 
 When a proc taken back ends on its own, the kernel cleans up as usual and records `stopped` with `by` set to `self`. It leaves out `exit` because it cannot read the exit code of a process it did not start. It tells an orderly stop by the proc's own `state` file: present when taken back, and gone or saying `stopping` once it ended; then it records `clean` (see [ls.md](ls.md)). It does not record it for a proc shut in. If other processes are still alive on the instance after it ends, the kernel lists them in its log, and `start` and `wake` fail while they live. Procs under that instance do not count when it is itself a kernel: `start` works, and it takes them back (see "A kernel under a kernel").
 
+When the lists of a proc shut in cannot be applied, the kernel tries again:
+
+- Kernels of one tree wake their procs side by side. A list may name a path that exists only once another kernel's proc runs, such as the sock of a service.
+- The first try is made with the other procs, in their order. The later ones hold up nothing: not the other procs, not `started` of an agent that carries the kernel.
+- The lists are read again at each try. How often and how long is up to the implementation; it tries for at least 5 minutes.
+- It stops for a proc that is no longer `sleeping`, or that ran in between, and for all when the kernel stops.
+- One line in the kernel's log tells of the first failure, of another reason, and of the end.
+- Only this failure is tried again. After any other, and after the last try, the proc stays as it was left until `wake`, `start`, or the kernel's next start.
+
 An implementation may end a proc shut in when its kernel is gone (ours does). When the restarted kernel still finds such a proc alive, it is about to end: once it has, the kernel starts it again as usual instead of recording `stopped`.
 
 A proc still recorded as `running` whose old process is gone starts as usual with the `sleeping` ones. Before starting a proc, first make sure the old process is gone. If the kernel finds an old process alive but cannot take it back (for example, it knows it only by `P/.sock`), these rules apply:

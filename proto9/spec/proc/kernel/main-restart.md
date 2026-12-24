@@ -83,6 +83,7 @@ If either condition fails, change nothing and return exit code 1 under "Success 
 
 - When the kernel stops, it kills all procs still running and records `sleeping`.
 - When the kernel starts again, it automatically wakes those recorded as `sleeping`.
+- A proc shut in whose lists cannot be applied at that moment ("Shutting in again on a start after a stop" in the kernel branch of aos-spec/proc/ns) stays `sleeping`, and the kernel tries it again for a while. See details.
 
 When the kernel dies before cleaning up (for example when killed by `kill -9`), it does not separately clean up what its procs left behind; see "The kernel dies before cleaning up".
 
