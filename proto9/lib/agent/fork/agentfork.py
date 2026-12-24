@@ -132,7 +132,18 @@ def _registers(parent):
     return out
 
 
-def prepare(parent, row, final, cwd=None, recap=None):
+def _finished(groups, history, proc_id):
+    """history without what the saved groups list as added ("Finished rounds only" in aos-spec/agent/fork)."""
+    size = len(history)
+    if not isinstance(groups, list) or not all(
+            isinstance(g, dict) and isinstance(g.get('added'), list) and all(type(i) is int and 0 <= i < size for i in g['added'])
+            for g in groups):
+        raise ValueError(f'{proc_id}: groups does not say which history entries are open')
+    left = {i for g in groups for i in g['added']}
+    return [entry for i, entry in enumerate(history) if i not in left]
+
+
+def prepare(parent, row, final, cwd=None, recap=None, finished=False):
     """Read one listed parent's save and prepare child files and preview lines; raise ValueError or OSError on refusal."""
     from agent import Agent
     from agentgoal import GOAL_DESC
@@ -151,14 +162,20 @@ def prepare(parent, row, final, cwd=None, recap=None):
     if eca and recap is None:
         raise ValueError('eca agents need --recap FILE: a CLI conversation cannot be copied')
     doc = _object(os.path.join(parent, SAVE))
-    if any(doc.get(k, []) != [] for k in ('groups', 'inbox')):
-        raise ValueError(f'{proc_id} has open rounds or queued messages: wait, or sleep it, then fork')
+    if not finished and any(doc.get(k, []) != [] for k in ('groups', 'inbox')):
+        raise ValueError(f'{proc_id} has open rounds or queued messages: wait, or give --finished to leave them out')
     child = {k: doc[k] for k in Agent.SAVED if k in doc and k not in OMIT and k not in RESET}
     if cwd is not None:
         child.pop('cwd_set', None)
     history = child.get('history', [])
     if not isinstance(history, list) or not all(isinstance(entry, dict) for entry in history):
         raise ValueError(f'{proc_id}: history is not an array of entries')
+    left_out = None
+    if finished:      # before the recap and the media: neither sees an open round
+        total, inbox = len(history), doc.get('inbox')
+        history = _finished(doc.get('groups', []), history, proc_id)
+        queued = len(inbox) if isinstance(inbox, list) else 0
+        left_out = f'left out: history entries of open rounds: {total - len(history)}, queued messages: {queued}'
     if isinstance(child.get('descs'), dict):      # goal set put the parent's goal there; the goal is not copied
         child['descs'] = {k: v for k, v in child['descs'].items() if k != 'goal_done' or not str(v).startswith(GOAL_DESC)}
     now = time.time()
@@ -193,6 +210,8 @@ def prepare(parent, row, final, cwd=None, recap=None):
         'ext differing from original: ' + (', '.join(exts) or 'none'),
         'paths into parent: ' + (', '.join(paths) or 'none'),
     ]
+    if left_out:
+        preview.append(left_out)
     if eca:
         preview.append('eca: claude memory copied, session not copied')
     return child, media, timers, eca_recap, registers, preview

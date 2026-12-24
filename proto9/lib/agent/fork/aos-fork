@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # aos-fork: previews or creates a stopped FSM agent from its parent's saved state.
-# Usage: aos-fork K ID NEW [--cwd DIR] [--recap FILE] [--apply] [--start]
+# Usage: aos-fork K ID NEW [--finished] [--cwd DIR] [--recap FILE] [--apply] [--start]
 import os
 import sys
 
@@ -21,7 +21,7 @@ from kernexec import name_why
 OK, FAILED, BAD_ARGS = 0, 1, 2
 WAIT = 10  # seconds per kernel request
 MAX_NAME = 56
-USAGE = 'aos-fork K ID NEW [--cwd DIR] [--recap FILE] [--apply] [--start]'
+USAGE = 'aos-fork K ID NEW [--finished] [--cwd DIR] [--recap FILE] [--apply] [--start]'
 
 
 def args(argv):
@@ -30,6 +30,7 @@ def args(argv):
     p.add_argument('kernel', metavar='K')
     p.add_argument('parent', metavar='ID')
     p.add_argument('new', metavar='NEW')
+    p.add_argument('--finished', action='store_true')
     p.add_argument('--cwd', metavar='DIR')
     p.add_argument('--recap', metavar='FILE')
     p.add_argument('--apply', action='store_true')
@@ -49,11 +50,22 @@ def args(argv):
     return a
 
 
-def request(kernel, *words):
-    rc, text = aos_req.capture(kernel, ['kernel', *words], timeout=WAIT)
+def request(endpoint, *words):
+    rc, text = aos_req.capture(endpoint, list(words), timeout=WAIT)
     if rc:
-        raise ValueError(text.strip() or f'kernel {words[0]} exited {rc}')
-    return text.strip()
+        raise ValueError(text.strip() or f'{" ".join(words[:2])} exited {rc}')
+    return text.rstrip('\n')
+
+
+def own_row(kernel, endpoint, cwd_given):
+    """ID ".": the parent is the agent at K, asked for what a listing row would say ("Into the agent's own kernel" in aos-spec/agent/fork)."""
+    source, cwd = request(kernel, 'src'), request(kernel, 'cwd')
+    root, real = os.path.realpath(endpoint), os.path.realpath(cwd)
+    if real == root:
+        cwd = None
+    elif os.path.commonpath((root, real)) == root and cwd_given is None:
+        raise ValueError(f"the cwd {cwd} is inside the parent's instance {endpoint}: give --cwd DIR")
+    return {'id': os.path.basename(endpoint), 'kind': 'exec', 'target': source, 'cwd': cwd}
 
 
 def main(argv):
@@ -67,37 +79,47 @@ def main(argv):
         return BAD_ARGS
     stage = None
     try:
-        rows, err = procview.ls(a.kernel)
+        rows, err = procview.ls(a.kernel)      # for ".": refuses an agent without the kernel domain, in the preview too
         if err is not None:
             raise ValueError(err)
-        row = next((row for row in rows if row['id'] == a.parent), None)
-        if row is None:
+        own = a.parent == '.'
+        row = None if own else next((row for row in rows if row['id'] == a.parent), None)
+        if row is None and not own:
             raise ValueError(f'no proc {a.parent!r}')
         endpoint = os.path.abspath(a.kernel)
         if os.path.basename(endpoint) == '.sock':
             endpoint = os.path.dirname(endpoint)
         elif not os.path.isdir(endpoint) and endpoint.endswith('.sock'):
             endpoint = endpoint[:-len('.sock')]
-        parent = row.get('path') or os.path.join(endpoint, 'kernel', 'procs', a.parent)
-        procs = os.path.dirname(parent)
+        if own:
+            row = own_row(a.kernel, endpoint, a.cwd)
+            parent, procs = endpoint, os.path.join(endpoint, 'kernel', 'procs')
+        else:
+            parent = row.get('path') or os.path.join(endpoint, 'kernel', 'procs', a.parent)
+            procs = os.path.dirname(parent)
         final = os.path.join(procs, a.new)
-        child, media, timers, eca_recap, registers, preview = agentfork.prepare(parent, row, final, a.cwd, a.recap)
+        child, media, timers, eca_recap, registers, preview = agentfork.prepare(parent, row, final, a.cwd, a.recap, a.finished)
         if not a.apply:
             print('\n'.join(preview))
             return OK
         name = a.new + '.forking'
-        words = ['exec', '--stopped', '--like', a.parent, '--staging', '--name', name]
-        if a.cwd is not None:
-            words += ['--cwd', a.cwd]
+        cwd = a.cwd
+        if own and cwd is None:
+            cwd = row['cwd']
+        words = ['kernel', 'exec', '--stopped', *([] if own else ['--like', a.parent]), '--staging', '--name', name]
+        if cwd is not None:
+            words += ['--cwd', cwd]
+        if own:
+            words.append(row['target'])
         created = request(a.kernel, *words)
         if created != name:
             raise ValueError(f'kernel exec did not confirm the staging id {name}')
         stage = name
         agentfork.write_child(os.path.join(procs, stage), child, media, timers, parent, eca_recap, registers)
-        request(a.kernel, 'rename', stage, a.new)
+        request(a.kernel, 'kernel', 'rename', stage, a.new)
         stage = None
         if a.start:
-            request(a.kernel, 'start', a.new)
+            request(a.kernel, 'kernel', 'start', a.new)
         print(a.new)
         return OK
     except (OSError, ValueError, OverflowError, RecursionError, aos_path.HomeUnset) as e:

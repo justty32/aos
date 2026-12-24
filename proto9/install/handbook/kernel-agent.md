@@ -21,6 +21,20 @@ aos req "$K" kernel ls -l                       # all of them, with their state
 aos req "$K" kernel kill "$id"                  # stop; kernel start "$id" starts it again
 ```
 
+# fork yourself
+
+`aos-fork` makes a new agent from your saved state: your history, tools and settings, not your mail, goal or open messages. In your own tool call your round is open, so give `--finished`: the copy's history ends at your last finished round. Without `--apply` it only prints what it would do.
+
+```
+K=${AOS_AGENT_SELF%/kernel/procs/*}             # next to you
+"$AOS_HOME/bin/aos-fork" "$K" "${AOS_AGENT_SELF##*/}" NEW --finished --apply --start
+"$AOS_HOME/bin/aos-fork" "$AOS_AGENT_SELF" . NEW --finished --apply --start      # under you, if you carry kernel
+```
+
+Mind: the copy does not know what you want of it; tell it with `say`, as in step 5.
+Mind: an eca also needs `--recap FILE`: write there what the copy must know, since the CLI's conversation is not copied. `spec/agent/fork.md#/--recap`
+Spec: `spec/agent/fork.md#/Finished rounds only`
+
 # mail from a shut-in agent
 
 An agent you shut in (`kernel exec --ns`, `"rest": "hidden"`) reaches of you only what its list names. To let it mail you, name your mail door; K is your root, written out:

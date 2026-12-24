@@ -270,7 +270,7 @@ refuses() {
   fi
 }
 before=$(proc_snapshot 2>"$W/setup") || bad_setup list-before-busy
-expected_busy='busy has open rounds or queued messages: wait, or sleep it, then fork'
+expected_busy='busy has open rounds or queued messages: wait, or give --finished to leave them out'
 t busy-refused 0 '' '' refuses "$expected_busy" fork busy rejected --apply
 t busy-created-nothing 0 '' '' same_procs
 
