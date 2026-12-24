@@ -27,6 +27,7 @@
 | [proc/kernel/](proc/kernel/README.md) | kernel、`aos-boot`、`aos-shutdown` |
 | `proc/top/`、`procview.py` | `aos-top`：一張表看 kernel 底下誰在跑、在等什麼、花了多少（含看門狗記的）；`procview` 是它跟 `aos-watch` 共用的讀法 |
 | `proc/watch/` | `aos-watch`：看門狗，跑一次就結束，照政策檔重起當掉或沒回應的 proc、寄信（也可以只寄信）（`watchact.py` 探與動作、`watchstate.py` 政策檔與狀態檔）；每支可另設叫不醒要不要起、通知急迫度、出事時跑的程式 |
+| [proc/ping/](proc/ping/README.md) | `aos-ping`：把清單上的 proc 各問一次，不回的寄信、回了再寄一封；不起也不殺 |
 | [proc/ns/](proc/ns/README.md) | 關起來跑（`--ns`） |
 | [llm/](llm/README.md) | 出廠的 llm |
 | [llm/kernel/](llm/kernel/README.md) | llm kernel（自己一隻 proc，或帶在 agent 身上） |

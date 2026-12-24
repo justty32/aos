@@ -1,0 +1,236 @@
+#!/usr/bin/env python3
+# aos-ping: asks every listed proc once whether it answers, mails an agent about one that does not and again when it does, and never starts or kills.
+# Usage: aos-ping ROOT LIST [--from AGENT]     (ROOT: the root of the top kernel; --from defaults to $AOS_AGENT_SELF, which a timer of an agent sets)
+#   LIST: {"tell": "/abs/agent", "procs": ["user", "llms/api-proxy", {"repo/x": "/abs/other/agent"}], "fails": 3, "wait": 5}
+# State is kept in LIST.state.json. One pass, then it ends. A proc stopped on purpose (kill, sleep, shutdown, never run) is not counted.
+# Exit: 0 the pass did its work (also when some do not answer), 1 a letter could not be sent or the state not written, 2 bad arguments or list.
+# Not in any spec: a tool of this install, like install.
+import json
+import math
+import os
+import sys
+import tempfile
+import threading
+
+sys.dont_write_bytecode = True
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aos_path  # noqa: E402,F401
+from aos_args import AP, UsageError
+import aos_req
+
+OK, FAILED, BAD_ARGS = 0, 1, 2
+TIMED_OUT = 124
+USAGE = 'aos-ping ROOT LIST [--from AGENT]'
+FAILS, WAIT = 3, 5
+MAIL_WAIT = 30.0      # seconds for "mail send", which itself gives up after 25
+WHY_CHARS = 400       # most of a one-line reason kept
+ON_PURPOSE = ('kill', 'sleep', 'shutdown')
+
+
+def capture(endpoint, words, timeout, data=b''):
+    """One request -> (exit code or None, text); a failure to send it is an answer too, not an exception."""
+    try:
+        return aos_req.capture(endpoint, words, data=data, timeout=timeout)
+    except TimeoutError as e:
+        return TIMED_OUT, str(e)
+    except (OSError, ValueError) as e:
+        return None, str(e)
+
+
+def one_line(code, text):
+    """What a request said, on one line and cut."""
+    return (' '.join(text.split()) or f'exit {code}')[:WHY_CHARS]
+
+
+def name_ok(name):
+    """A proc id, or ids joined by "/" for procs of kernels under kernels."""
+    return isinstance(name, str) and name.isprintable() and all(part not in ('', '.', '..') for part in name.split('/'))
+
+
+def agent_ok(root):
+    """An agent's root as a letter's end is given: an absolute path."""
+    return isinstance(root, str) and root.startswith('/') and root.isprintable()
+
+
+def load_list(path):
+    """-> ([(name, whom to tell)], fails, wait); UsageError when the list is not as the head of this file says."""
+    with open(path, encoding='utf-8') as fh:
+        d = json.load(fh)
+    if not isinstance(d, dict) or set(d) - {'tell', 'procs', 'fails', 'wait'} or not isinstance(d.get('procs'), list):
+        raise UsageError(f'{path}: not an object with "tell", "procs" (an array) and at most "fails" and "wait"')
+    tell, fails, wait = d.get('tell'), d.get('fails', FAILS), d.get('wait', WAIT)
+    if 'tell' in d and not agent_ok(tell):
+        raise UsageError(f'{path}: "tell" is not the absolute root of an agent')
+    if type(fails) is not int or fails < 1:
+        raise UsageError(f'{path}: "fails" is not a whole number 1 or more')
+    if type(wait) not in (int, float) or not math.isfinite(wait) or wait <= 0:
+        raise UsageError(f'{path}: "wait" is not a number of seconds above 0')
+    procs = {}
+    for item in d['procs']:
+        if isinstance(item, dict) and len(item) == 1:
+            (name, whom), = item.items()
+        else:
+            name, whom = item, tell
+        if not name_ok(name) or name in procs:
+            raise UsageError(f'{path}: "procs": {json.dumps(item)} is not a proc name (ids joined by "/"), or is listed twice')
+        if not agent_ok(whom):
+            raise UsageError(f'{path}: "procs": nobody to tell about {name} (give "tell", or {{name: absolute root of an agent}})')
+        procs[name] = whom
+    return list(procs.items()), fails, wait
+
+
+def read_state(path):
+    """-> the state; {} when there is no file; None (said on stderr) when it cannot be used, so that it gets written anew."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            d = json.load(fh)
+        if isinstance(d, dict) and all(isinstance(e, dict) and type(e.get('fails')) is int for e in d.values()):
+            return d
+        why = 'not a state of aos-ping'
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as e:
+        why = str(e)
+    print(f'error: aos-ping: {path}: {" ".join(why.split())}; starting from an empty state', file=sys.stderr)
+    return None
+
+
+def write_state(path, state):
+    """Replace the state file with a whole new one."""
+    fd, tmp = tempfile.mkstemp(prefix='.ping-', dir=os.path.dirname(os.path.abspath(path)))
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+            fh.write(json.dumps(state, ensure_ascii=False) + '\n')
+        os.replace(tmp, path)
+    finally:
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+
+
+def kernel_says(parent, pid, wait):
+    """What the proc's own kernel knows of it -> (whether it was stopped on purpose, that in words)."""
+    code, out = capture(parent, ['kernel', 'ls', '-j'], max(wait, WAIT))      # a short "wait" is for the proc asked, not for this
+    if code != OK:
+        return False, f'its kernel {parent} does not answer: {one_line(code, out)}'
+    for line in out.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get('id') == pid:
+            status, by = row.get('status'), row.get('by')
+            # "unwoken": its kernel tried to wake it and could not, which nobody asked for
+            on_purpose = status != 'running' and 'unwoken' not in row and (by in ON_PURPOSE or status == 'stopped' and by is None)
+            facts = ', '.join(f'{k} {row[k]}' for k in ('status', 'by', 'exit', 'gave_up', 'unwoken') if k in row)
+            return on_purpose, f'its kernel says: {" ".join(facts.split())}'
+    return False, f'its kernel {parent} has no proc {pid}'
+
+
+def ask(root, name, wait, found):
+    """Ask one proc for its state; found[name] = what the pass needs to know about it."""
+    path = root
+    for pid in name.split('/'):
+        parent, path = path, os.path.join(path, 'kernel', 'procs', pid)
+    code, out = capture(path, ['state'], wait)
+    f = found[name] = {'ok': code == OK, 'path': path, 'parent': parent, 'id': pid, 'said': one_line(code, out)}
+    if not f['ok']:
+        f['on_purpose'], f['kernel'] = kernel_says(parent, pid, wait)
+
+
+def send(sender, to, title, body):
+    """A letter through the sender's own mailbox -> whether it went out (why not, on stderr)."""
+    code, out = capture(sender, ['agent', 'mail', 'send', '--to', to, title], MAIL_WAIT, body.encode('utf-8', 'replace'))
+    if code != OK:
+        print(f'error: aos-ping: "{title}" to {to}: the letter was not sent: {one_line(code, out)}', file=sys.stderr)
+    return code == OK
+
+
+def down_body(f, fails):
+    """The text of the letter about a proc that does not answer."""
+    return (f'Asked: {f["path"]}\nNo answer {fails} time(s) in a row. The last ask said: {f["said"]}\n{f["kernel"]}\n'
+            f'To look: aos req {f["parent"]} kernel ls -l\nTo start it when it is stopped: aos req {f["parent"]} kernel start {f["id"]}\n')
+
+
+def run_pass(root, list_path, sender):
+    """Ask all at once, count, send what is due, keep the state."""
+    procs, limit, wait = load_list(list_path)
+    state_path = list_path + '.state.json'
+    written = read_state(state_path)
+    old, state, found = written or {}, {}, {}
+    threads = [threading.Thread(target=ask, args=(root, name, wait, found)) for name, _ in procs]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    said, due, rc = {}, [], OK
+    for name, whom in procs:
+        f, told = found[name], old.get(name, {}).get('told') is True
+        if f['ok'] or f['on_purpose']:
+            said[name] = 'ok' if f['ok'] else 'stopped on purpose'
+            if told:
+                state[name] = {'fails': 0, 'told': True}
+                if f['ok']:
+                    due.append((name, whom, True))
+            continue
+        fails = old.get(name, {}).get('fails', 0) + 1
+        state[name] = {'fails': fails, 'told': True} if told else {'fails': fails}
+        said[name] = 'told' if told else f'no answer ({fails} of {limit})'
+        if not told and fails >= limit:
+            due.append((name, whom, False))
+
+    def save():
+        nonlocal written, rc
+        if state != written:
+            try:
+                write_state(state_path, state)
+                written = {name: dict(e) for name, e in state.items()}
+            except OSError as e:
+                print(f'error: aos-ping: {state_path} cannot be written: {e.strerror or e}', file=sys.stderr)
+                rc = FAILED
+
+    save()      # the counts are kept even if sending takes longer than whoever runs this waits
+    for name, whom, back in due:
+        title = f'aos-ping: {name} answers again' if back else f'aos-ping: {name} does not answer'
+        body = f'Asked: {found[name]["path"]}\nIt answers again.\n' if back else down_body(found[name], state[name]['fails'])
+        if not send(sender, whom, title, body):
+            rc = FAILED
+            continue
+        if back:
+            del state[name]
+        else:
+            state[name]['told'], said[name] = True, 'told'
+        save()
+    for name, _ in procs:
+        print(f'{name}\t{said[name]}')
+    return rc
+
+
+def main(argv):
+    """Words to a pass; anything wrong with them or the list is one line on stderr, nothing asked."""
+    try:
+        p = AP('aos-ping', usage=USAGE, allow_abbrev=False)
+        p.add_argument('-h', '--help', action='store_true', help='show this help')
+        p.add_argument('--from', dest='sender', metavar='AGENT', help='the agent whose mailbox sends (default: $AOS_AGENT_SELF)')
+        p.add_argument('root', metavar='ROOT', nargs='?', help='the root of the top kernel (absolute)')
+        p.add_argument('list', metavar='LIST', nargs='?', help='JSON file: who to ask, whom to tell')
+        a = p.parse_args(argv)
+        if a.help:
+            p.print_help()
+            return OK
+        sender = a.sender if a.sender is not None else os.environ.get('AOS_AGENT_SELF')
+        if not a.root or not a.list or not a.root.startswith('/'):
+            raise UsageError(f'give the absolute root of the top kernel and a list file: {USAGE}')
+        if not agent_ok(sender):
+            raise UsageError('who sends? give --from <absolute root of an agent>, or run it with AOS_AGENT_SELF set (a timer of an agent does)')
+        return run_pass(os.path.normpath(a.root), a.list, sender)
+    except (UsageError, ValueError, OSError, RecursionError) as e:
+        msg = getattr(e, 'why', '') or str(e)
+        print(f'error: aos-ping: {" ".join(msg.splitlines())}', file=sys.stderr)
+        return BAD_ARGS
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

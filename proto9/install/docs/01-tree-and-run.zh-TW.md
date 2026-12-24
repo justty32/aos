@@ -7,7 +7,7 @@
 ## 裝出什麼
 
 ```
-bin/   aos aos-kernel aos-boot aos-shutdown aos-mount aos-unmount aos-mcp aos-eca-llm aos-eca-usage aos-eca-kernel aos-eca-run aos-llm-kernel aos-webchat aos-webchat-llm aos-layout-check aos-me aos-peer-setup aos-top aos-watch aos-fork
+bin/   aos aos-kernel aos-boot aos-shutdown aos-mount aos-unmount aos-mcp aos-eca-llm aos-eca-usage aos-eca-kernel aos-eca-run aos-llm-kernel aos-webchat aos-webchat-llm aos-layout-check aos-me aos-peer-setup aos-top aos-watch aos-ping aos-fork
 lib/   程式：base/、proc/、llm/、webchat/、agent/（照規範的領域，proto9/lib 原樣）、aos_tool/、p9ft/、peer/（港口的程式與 eca-peer 樣板，見 proto9/tool/peer/README.md）
 src/   eca-claude（Claude Code 的 eca）、fsm-text（沒有殼的 fsm，走 llm kernel）、fsm-image（同 fsm-text，帶擴充 image、模型名 `smart-and-can-see-image`）、fsm-image-gen（同 fsm-image，模型名 `smart-and-can-draw-image`，會畫圖的）、human（你自己當一隻 agent）、kernel、eca-kernel（eca kernel，一台電腦一隻，見 [05](05-eca-kernel.zh-TW.md)）、llm（llm kernel，只有假模型，見 [02](02-model.zh-TW.md)「先接一個模型」）
 tool/  base/（十支基本工具）、demo/
