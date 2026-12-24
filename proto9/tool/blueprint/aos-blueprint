@@ -14,7 +14,7 @@
          answers, its ext calls, then its goal and its letters (proc(goal=, mail=)); one that was there gets neither.
          nothing there is changed or removed, so build can run again. Each line is show's line after: done | there (nothing needed) | differs (reported)
   destroy  take away what the blueprint lists, last first, only a proc that is the blueprint's (same id, kernel exec, target, cwd, env names,
-         log, ns lists) and holds nothing else (its kernel/procs is empty; see --force), then each src() folder if it is what the
+         log, args, ns lists) and holds nothing else (its kernel/procs is empty; see --force), then each src() folder if it is what the
          blueprint writes and no proc was kept;
          anything else is kept and reported (differs); sends no goal or mail, never touches <root>. Each line: done | not there | differs
   read   print a blueprint of the running tree under <root> (stdout)
@@ -23,7 +23,7 @@
   --var       name=value (split at the first =; the value is the next word, even one starting with -): what var('name') gives
               in the blueprint file; repeatable, each name once; a var read and not given, or given and not read, is a problem
   --start     build only: a stopped or sleeping proc that differs in nothing from the blueprint (what destroy compares: target,
-              cwd, env names, log, ns lists) is started (kernel start) and the build goes on; it gets no goal and no letters.
+              cwd, env names, log, args, ns lists) is started (kernel start) and the build goes on; it gets no goal and no letters.
               One with any difference (or added with kernel add) is not started: its differs lines, nothing under it is built
   --skip-stopped  build only: leave a stopped or sleeping proc alone (a 'skipped' line), build nothing under it, go on; exit 0
               when nothing else went wrong. Not with --start

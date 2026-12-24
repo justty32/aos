@@ -87,7 +87,8 @@ def exec_words(k, proc_id, p, root, home, src_dir, show):
         words += ['--log', p.log]
     for one in ns_files(p, home):
         words += ['--ns', one]
-    return words + env_words(p, root, show) + [target_of(p, home, src_dir)]
+    words += env_words(p, root, show) + (['--'] if p.args else [])
+    return words + [target_of(p, home, src_dir), *p.args]
 
 
 def ext_words(x, level, op, name):

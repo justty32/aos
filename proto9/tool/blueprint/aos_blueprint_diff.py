@@ -76,6 +76,8 @@ def _differs(entry, p, home, src_dir, k, x):
         out.append(f"env names are {sorted(entry.get('env', []))}, the blueprint says {names}")
     if entry.get('log') != p.log:
         out.append(f"log is {entry.get('log')}, the blueprint says {p.log}")
+    if entry.get('args', []) != list(p.args):
+        out.append(f"args are {entry.get('args', [])!r}, the blueprint says {list(p.args)!r}")
     return out + _ns_differs(entry, p, home, k, x), other
 
 

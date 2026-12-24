@@ -1,6 +1,6 @@
 """aos_blueprint_read: reads a running tree back into the text of a blueprint that builds the same shape.
 
-What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names, log, ns lists) and the instance's meta.json of each level
+What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names, log, args, ns lists) and the instance's meta.json of each level
 (ext-added, ext-deleted) that the proc rebuilt from its source will have, down to X/eca/claude: a level its parent lists
 now, or claude carried by default when the source's llm line is eca-llm claude (llm_cli; build does not carry the llm
 line) and not taken off. Targets inside the install are written as '$AOS_HOME/...'. It does not write what changed
@@ -94,6 +94,8 @@ def _kwargs(entry, k, x, home):
         out.append(f"env={sorted(entry['env'])!r}")
     if entry.get('log'):
         out.append(f"log={entry['log']!r}")
+    if entry.get('args'):
+        out.append(f"args={entry['args']!r}")
     ns = own_lists(entry.get('ns') or [], k)
     if ns:
         out.append(f'ns={[unexpand(f, home) for f in ns]!r}')

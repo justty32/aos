@@ -7,7 +7,7 @@
 | 函式 | 做什麼 |
 |---|---|
 | `blueprint({id: proc(…)})` | 整棵樹，一個檔叫一次 |
-| `proc(target, cwd=, env=, env_set=, ext_add=, ext_rm=, procs=, mail=, goal=, ns=, log=)` | 一隻：`kernel exec`（`ns`、`log` 見下），再 `ext add`／`ext rm`，再 `goal`、`mail`；`procs` 是它底下的 |
+| `proc(target, cwd=, env=, env_set=, ext_add=, ext_rm=, procs=, mail=, goal=, ns=, log=, args=)` | 一隻：`kernel exec`（`ns`、`log`、`args` 見下），再 `ext add`／`ext rm`，再 `goal`、`mail`；`procs` 是它底下的 |
 | `src(name, base, system=, llm=, tools_add=, tools_rm=, hooks_add=, hooks_rm=, ext_add=, ext_rm=, timers=)` | 自己的原始碼夾：從 `base` 複製到 `<--src>/<name>`，改給的那幾樣；拿掉或換掉一個 hook 時，旁邊給它的 `<name>.json`（時限與參數）一起拿掉 |
 | `ref('work/llm')` | 指樹裡另一隻的根，建的時候換成真路徑；用在 `env_set` 的值與信的 `from` |
 | `var('work')` | `--var work=<值>` 的值（一個 str，照字面）；只在載入藍圖檔時能叫；沒給就是藍圖的錯 |
@@ -24,11 +24,12 @@
 - `mail=[{'from': 路徑或 ref(), 'title': 一行, 'text': 內文, 'topic': 一行}]`：寄給這隻的信，由 `from` 那個 agent 送（`aos req <from> agent mail send --to <這隻>`）。`from`、`title` 必填；`from` 是絕對路徑（例如呼叫的人自己的根）或 `ref()`；`title` 與 `topic` 一行、不含 TAB 與控制字元，`topic` 至多 80 字；`title` 開頭可以是 `-`（走 `--` 之後）。信一到，收信的 agent 被通知而起來；它的回報（`mail send --re N`）回到 `from`。
 - `from` 是路徑時，建之前先問它 `agent status`，答不出就不建；是 `ref()` 時，它得是前面已起的、target 有 `agent/` 的那一隻。
 
-## `proc(ns=, log=)`：關起來、留 log
+## `proc(ns=, log=, args=)`：關起來、留 log、給參數
 
 - `ns=[清單檔, …]`：照寫的順序變成 `kernel exec` 的 `--ns`（清單的格式與合併照 spec 的 `proc/ns`）。每個是絕對路徑或 `$AOS_HOME/` 開頭，絕對的會正規化（`/a//b` 當 `/a/b`）；要給 list（單一字串是錯），同一個檔寫兩次是錯。建之前檢查每個都是一般檔案。預設 `()`：不帶。
 - `log='log.txt'`：`--log`，那隻的 stdout、stderr 寫到它實例最上層的這個檔。只收一個檔名：不含 `/`、換行、NUL，不是空字串、`.`、`..`，不以 `-` 開頭。預設 `None`：不寫。
 - 寫錯在叫 `proc` 那一行就錯（退 2）。送出的順序：`--cwd`、`--log`、各個 `--ns`、各個 `--env`、target。
+- `args=['a', '-b']`：target 的參數，有給時最後是 `-- target 參數…`。要 list 或 tuple，每個是不含 NUL 的字串。預設 `()`：不帶。
 
 ```python
 # /data/box.json：{"fs":{"rest":"hidden","ro":["sys","<AOS_HOME 的路徑>"]}}
@@ -37,7 +38,7 @@ blueprint({'w': proc('$AOS_HOME/src/human', ns=['/data/box.json'], log='log.txt'
 
 限度：
 
-- target 的 `args` 給不了（`kernel exec` 目前不收）。
+- `args` 寫在藍圖裡、`ls -j` 也列得出，不放金鑰。
 - kernel 的共用清單 `K/kernel/ns.json` 藍圖不描述：比對時不算不一樣，`read` 只用一行註解提到。
 - 清單檔要放在那隻寫不到的地方（它的 `rw` 路徑、cwd 都不行），否則 kernel 拒絕起它；藍圖的檢查不看這個。
 

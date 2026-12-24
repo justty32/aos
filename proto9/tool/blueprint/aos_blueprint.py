@@ -86,6 +86,7 @@ class Proc:
     goal: object = None            # str: 'agent goal set' on this proc right after it is started; None: no goal
     ns: tuple = ()                 # list files for 'kernel exec --ns', in this order: absolute or '$AOS_HOME/...'
     log: object = None             # str: the file name for 'kernel exec --log', at the top level of the instance; None: no log
+    args: tuple = ()               # str: the words 'kernel exec' gets after the target, for its program
 
 
 @dataclass(frozen=True)
@@ -282,11 +283,18 @@ def _log_name(call, log):
     return log
 
 
-def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, procs=None, mail=(), goal=None, ns=(), log=None):
+def _args(call, args):
+    if not isinstance(args, (list, tuple)) or not all(isinstance(a, str) and '\0' not in a for a in args):
+        _fail(call, f'args must be a list of strings without NUL, got {args!r}')
+    return tuple(args)
+
+
+def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, procs=None, mail=(), goal=None, ns=(), log=None, args=()):
     """-> Proc started with 'kernel exec target' (target: a path, or a Src). Raises BlueprintError.
     mail: letters [{'from': absolute path or ref(), 'title', 'text', 'topic'}] sent to it once it is started;
     goal: the text of 'agent goal set' on it once it is started (the agent must carry goal).
-    ns: list files given to 'kernel exec --ns', in this order (shut in or limited); log: the name given to '--log'."""
+    ns: list files given to 'kernel exec --ns', in this order (shut in or limited); log: the name given to '--log';
+    args: the arguments of the target."""
     call = f'proc({target.name if isinstance(target, Src) else target!r})'
     if not isinstance(target, Src):
         _path(call, 'target', target)
@@ -315,7 +323,7 @@ def proc(target, *, cwd=None, env=(), env_set=None, ext_add=None, ext_rm=None, p
         if 'goal' in rm.get('agent', ()):
             _fail(call, "goal is set but ext_rm takes goal out of 'agent'")
     return Proc(target, cwd, env, env_set, add, rm, _procs(call, procs or {}), _mail(call, mail), goal,
-                _ns(call, ns), _log_name(call, log))
+                _ns(call, ns), _log_name(call, log), _args(call, args))
 
 
 def _procs(call, procs):

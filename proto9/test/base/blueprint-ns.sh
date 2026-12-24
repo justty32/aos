@@ -1,4 +1,4 @@
-# blueprint-ns.sh: part of harness blueprint-tree, sourced by blueprint-tree.sh: blueprints with ns= and log= (shut in, shared list, memory cap, read), build --start / --skip-stopped, destroy --force.
+# blueprint-ns.sh: part of harness blueprint-tree, sourced by blueprint-tree.sh: ns=, log=, args= blueprints (shut in, shared list, memory cap, read), build --start / --skip-stopped, destroy --force.
 # Uses that harness's root ($R), helpers and boss. The shut-in cases need bwrap; the memory cap one also a systemd user session (a NOTE and no PASS counted without).
 for p in kx tgt kept changed; do aos req "$R" kernel rm --kill "$p" >/dev/null 2>&1; done   # leftovers of the part above: only boss stays
 BOXED=$(command -v bwrap)
@@ -106,6 +106,42 @@ else
   chk ns-mem-gone '^yes$' "$(gone "$LF")"
 fi
 fi
+
+# args=: build passes them, a rerun compares them, read writes them back (the program only sleeps, whatever it is given)
+printf '#!/bin/sh\nexec sleep 600\n' > "$W/argp"; chmod +x "$W/argp"
+cat > "$W/args.py" <<'P'
+from aos_blueprint import blueprint, proc, var
+blueprint({'ar': proc(var('prog'), args=['one', 'two words', '--log'])})
+P
+sed "s/args=\[.*\])})/args=['one'])})/" "$W/args.py" > "$W/args1.py"
+sed "s/, args=\[.*\])})/)})/" "$W/args.py" > "$W/args0.py"
+AR=$R/kernel/procs/ar
+HAS="\\['one', 'two words', '--log'\\]"
+ab "$W/args.py" build --var prog="$W/argp"
+chk args-build '^0 1$' "$RC $(lines "$OUT")"
+chk args-build-line "^done aos req $R kernel exec --name ar -- $W/argp one two words --log\$" "$OUT"
+chk args-in-ls "\"args\": \\[\"one\", \"two words\", \"--log\"\\]" "$(ls_of "$R" ar)"
+ab "$W/args.py" build --var prog="$W/argp"
+chk args-again '^0$' "$RC"
+chk args-again-only-there '^$' "$(others "$OUT" there)"
+ab "$W/args1.py" build --var prog="$W/argp"
+chk args-other "^differs $AR: args are $HAS, the blueprint says \\['one'\\]\$" "$OUT"
+ab "$W/args0.py" destroy --var prog="$W/argp"
+chk args-none-destroy-rc '^1$' "$RC"
+chk args-none-destroy-why "^differs $AR: args are $HAS, the blueprint says \\[\\]\$" "$OUT"
+python3 -B "$BP" read "$R" > "$W/argsread.py" 2>"$W/.err" </dev/null
+chk args-read "'ar': proc\\('$W/argp', args=$HAS\\)" "$(cat "$W/argsread.py")"
+ab "$W/argsread.py" build
+chk args-read-build '^0$' "$RC"
+chk args-read-build-only-there '^$' "$(others "$OUT" there)"
+aos req "$R" kernel kill ar >/dev/null 2>&1
+ab "$W/args1.py" build --start --var prog="$W/argp"
+chk args-other-still-stopped '"status": "stopped"' "$(ls_of "$R" ar)"
+ab "$W/args.py" build --start --var prog="$W/argp"
+chk args-start "^done aos req $R kernel start ar\$" "$OUT"
+ab "$W/args.py" destroy --var prog="$W/argp"
+chk args-destroy '^0$' "$RC"
+chk args-destroy-gone '^yes$' "$(gone "$AR")"
 
 # build at a stopped proc: stop (default), --skip-stopped, --start
 cat > "$W/st.py" <<'P'

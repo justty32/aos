@@ -1,7 +1,7 @@
 """aos_blueprint_destroy: takes the procs and source folders a blueprint lists away again, and only those, only when they are the blueprint's and hold nothing else.
 
 Per proc (last listed first, a holder's children before it): the one that is not there is 'not there'; one that is not
-the blueprint's (kernel add, other target, cwd, env names, log, ns lists) or is held by something the blueprint does not
+the blueprint's (kernel add, other target, cwd, env names, log, args, ns lists) or is held by something the blueprint does not
 list is kept and reported ('differs'); the rest is removed with 'kernel rm --kill' (force: a holder goes with all under it). Source folders are removed only
 when no proc was kept and they are what the blueprint writes. Never touches <root> itself, sends no goal or mail.
 Failures: check_destroy() returns why; destroy() raises aos_blueprint_run.Stop when a request fails (what was done stays).

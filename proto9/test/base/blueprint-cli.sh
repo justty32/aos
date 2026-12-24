@@ -126,6 +126,17 @@ badkw log-dash "log must be one file name" "log='-x'"
 badkw log-empty "log must be one file name" "log=''"
 badkw log-newline "log must be one file name" "log='a\\nb'"
 
+# args=: '--' and then the target and its arguments, after every flag; none: as without args
+bp args <<'P'
+from aos_blueprint import blueprint, proc
+blueprint({'a': proc('$AOS_HOME/src/human', log='log.txt', args=['x', '-y', '--']), 'b': proc('$AOS_HOME/src/human', args=[])})
+P
+t show-args 0 "aos req $R kernel exec --name a --log log.txt -- $H/src/human x -y --
+aos req $R kernel exec --name b $H/src/human" "" ab show "$W/args.py" "$R"
+badkw args-string "args must be a list of strings" "args='x'"
+badkw args-number "args must be a list of strings" "args=['x', 1]"
+badkw args-nul "args must be a list of strings without NUL" "args=['a\\0b']"
+
 # the flags of build and destroy
 chk start-on-destroy 2 "--start is for build, not destroy" ab destroy "$W/goal.py" "$R" --var t=x --start
 chk skip-on-show 2 "--skip-stopped is for build, not show" ab show "$W/goal.py" "$R" --var t=x --skip-stopped
