@@ -16,6 +16,7 @@
 
 ### 活樹與換版
 - 活樹裝的是 `6368acd42`；之後 main 上八十幾個 commit 都沒裝、沒在這台跑過。**週一早上換版**，前提是 Duet 的全套測試綠（最後請它測的 head 是 `6501ec4d1`，之後只多了文件）。
+- **Duet 16:43 回了 `6501ec4d1` 的總結**（信在 alt 的信箱，topic suite）：全套 8313 過、14 不過；12 個是 Duet 那台的老問題、1 個重跑就過、1 個是測試沒跟上（`spec/agent/test/llm.sh` 的 am-llm：`tools get` 多印了 argv，`tools ls -j` 沒有）。各線要它跑的都綠。它交了兩個補丁（離開鍵拒收 C-g、am-llm 測試對齊），放在 aos-hub 的 `duet/reports/2026-12-24/patches-on-6501ec4d1/`，**還沒收進 main**；週一先定 argv 該不該進 `tools get`，再照正規實作線收。六個沒測試的角落它還在補。
 - 換版要做的事寫在各線的 README「For the window at the swap」：先寫 `kernel/links.json` 與每個港口的 `expose` 清單（港口現在只公布登記過的位址）、裝、`aos-link`、butler 與 eca `src merge`、看門狗改成 `--end-behavior` 加 `aos-ping` 再拆舊的六條 cron。細節在 `thinking/2026-12/24/watch-simple-build-1224/`、`hr10-llm-peer-1224/`、`hr4-proc-set-1224/`。
 
 ### 今天他定的
