@@ -33,9 +33,12 @@ The commands below are only useful while the agent runs. Waking a stopped agent 
 
 ### ctl cancel <id>
 
-`ctl cancel <id>`: drop only that stopped message and remove it from history; leave other stopped messages unchanged.
+`ctl cancel <id>`: drop only that message, if it is waiting. Two kinds wait:
 
-If that message is not stopped (it is in the running round, still queued, already answered, or the id does not exist), return a non-zero exit code and explain in English on stdout. To drop the running round, use `ctl cancel` with no id.
+- A stopped one: remove it from history; leave other stopped messages unchanged.
+- One not yet taken in (queued, or said while the agent is paused, compacting, or held for a person at an eca's screen): it never enters history; the others keep their order.
+
+Otherwise (it is in the running round, was handed to an eca's CLI turn (see "Joining a running turn" in aos-spec/agent/eca), is already answered or dropped, or the id does not exist), return a non-zero exit code and explain in English on stdout. To drop the running round, use `ctl cancel` with no id.
 
 ### Cancelled messages
 

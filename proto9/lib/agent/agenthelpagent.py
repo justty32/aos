@@ -28,7 +28,7 @@ AGENT_WORDS = {
                  ('ext ls | add <name> | rm <name>', 'what the agent level carries')],
     ('agent', 'ctl'): [('pause [-t S]', 'stop at the next point between two steps; -t S waits at most S seconds'),
                        ('resume', 'go on after pause'),
-                       ('cancel [<id>]', 'drop the round running and the stopped ones, or one message of them'),
+                       ('cancel [<id>]', 'drop the round running and the stopped ones; with an id, one message that waits (not yet taken in, or stopped)'),
                        ('retry [<id>]', 'run the stopped or parked rounds again')],
     ('agent', 'history'): [('ls [range] [-a|-n N] [-l] [-j] [--tools skip|brief|full]', 'print entries with their numbers', [RANGE_LINE]),
                            ('append [--role R] [--id ID] [--image <abs>]...', 'add one entry at the end, the text read from stdin ' + TERMINAL),

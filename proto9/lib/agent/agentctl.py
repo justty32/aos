@@ -71,7 +71,8 @@ class CtlMixin:
         """X agent ctl pause|resume|cancel|retry ("agent ctl" in aos-spec/agent; no stop: that is the proc's X ctl stop).
         pause -t S: wait at most S s for it to stop; then exit 3 (the request stays, it stops later). cancel [<id>] ("ctl
         cancel" in aos-spec/agent, "Parked rounds count as stopped" in aos-spec/agent/park): no id = the round running and
-        every stopped round (along-with-the-next, parked, put back by retry); an id = just that sentence of a stopped round.
+        every stopped round (along-with-the-next, parked, put back by retry); an id = just that sentence, of a stopped round or
+        still waiting in the inbox (one handed to an eca's CLI turn cannot be taken back).
         Fires cancelled {"ids"} for what it dropped (a running round's ids go out when the round has ended). retry [<id>]
         ("ctl retry" in aos-spec/agent): put the stopped rounds (or the one with that id) back, in the order they stopped; they run after the round running now, before the messages not taken in.
         While a plug holds the loop (self.held), the rounds that gave way (retryq, kind "yielded") and, with no id, the messages it keeps waiting
@@ -113,9 +114,15 @@ class CtlMixin:
                 elif self.round is not None and mid in self.round['ids']:
                     return 1, (f'{mid} is in the round running now, not waiting: "agent ctl cancel" (no id) drops that whole '
                                'round')
+                elif mid in self.interject_offered:
+                    return 1, (f'{mid} was already handed to the CLI turn running now and cannot be taken back; try again when '
+                               'that turn has ended: if the CLI did not take it in, it can be cancelled then')
+                elif any(m['id'] == mid for m in self.inbox):      # it never reaches the history; the others keep their order
+                    self.inbox[:] = [m for m in self.inbox if m['id'] != mid]
+                    self.answers[mid] = (1, 'cancelled')
+                    dropped = [mid]
                 else:
-                    return 1, (f'{mid} is not waiting in a stopped round (only those can be dropped one by one; '
-                               'answered, dropped or still in the inbox)')
+                    return 1, f'{mid} is not waiting (already answered or dropped)'
             elif what == 'cancel':
                 gs = self.stopped_groups()
                 if self.round is None and not gs:

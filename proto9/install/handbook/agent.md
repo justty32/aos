@@ -73,6 +73,8 @@ Spec: `spec/agent/tokens.md#/tokens`
   `aos req X agent ctl resume`
 - Drop the round running and the stopped ones:
   `aos req X agent ctl cancel`
+- Take back one message that still waits (`m3`, the id `say` printed; also a stopped one):
+  `aos req X agent ctl cancel m3`
 - Run the rounds whose model call failed again:
   `aos req X agent ctl retry`
 
@@ -151,7 +153,7 @@ Spec, a hook you can register: `spec/agent/compact/impl.md#/compact_auto`
 
 ## goal
 
-- Give X a goal it is reminded of until done (`--check <line>`: done once that exits 0):
+- Give X a goal it is reminded of until done (`--check <line>`: done once that exits 0; `-t SEC` gives it more than 20 s):
   `aos req X agent goal set 'make the build pass'`
 - See the goal and its reminders:
   `aos req X agent goal`
