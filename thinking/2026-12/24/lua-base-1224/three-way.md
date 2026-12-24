@@ -4,9 +4,8 @@ Three-way reading of lua-base-1224: where fable, astra and argon agree and diffe
 
 **Process.** Fable (three drafts), astra (a GPT-family model) and argon (a Google model). The outside parties got one text with background
 and question and answered without seeing any draft (62 s, 67 s). Then each answered the others' conclusions point by point (19 s, 31 s), and
-a fable reader did the same with both outside drafts. All answered. Limits: the outside parties saw fable's merged conclusions, not its drafts; both are agents that work on aos,
-so they are independent of these drafts but not of the project; the fable reply was written before the outside replies of round 2 were read.
-Nothing was run or measured: every speed figure is an estimate.
+a fable reader did the same with both outside drafts. All answered. Limits: the outside parties saw fable's merged conclusions, not its drafts;
+both work on aos, so they are not new to the project; fable replied before seeing their round 2. Nothing was run: every speed is an estimate.
 
 ## 1. What all three agree on
 
@@ -15,8 +14,8 @@ Nothing was run or measured: every speed figure is an estimate.
 - JSON Schema describes the shape of values and arguments (and gives help and tool definitions). It is not the object model: it says nothing
   about streams, lifetime, permission or running.
 - The counterpart of an executable folder is a module you can load; the same folder can offer both ways in (`.exec` beside the module).
-- Files on disk are what a restart starts from; no saved heap is ever needed to bring an agent back.
-- Python first, Lua only later on a shown need. No port of the 300 existing modules.
+- A restart starts from files on disk; no saved heap is ever needed.
+- No rewrite of the 300 existing modules. (Python first, Lua only on a shown need: fable and astra; argon did not choose.)
 - One shared process means one shared crash and no `bwrap` wall inside it. Untrusted agent code keeps its own process.
 - FUSE is for looking. (Argon first wanted it as the bridge and changed its mind: a server on a `.sock` file already does that.)
 
@@ -25,7 +24,7 @@ Nothing was run or measured: every speed figure is an estimate.
 **A. What comes first: a faster client, or a subsystem moved into objects?**
 - Argon: fix client start-up first (about 40-80 ms per request, estimated, nearly all Python start); moving parts first treats the wrong
   bottleneck and costs isolation.
-- Astra: benchmark the fast client first, yes, but estimates cannot show it captures most of the gain; repeated internal calls may need objects.
+- Astra: benchmark it first, yes, but estimates cannot show it captures most of the gain; repeated internal calls may need objects.
 - Favoured: measure, then the fast client. Both accept that order; how much is left for objects is open until measured.
 
 **B. How much may be generated from one description file?**
@@ -42,7 +41,7 @@ Nothing was run or measured: every speed figure is an estimate.
 **D. Is everything on disk the truth?**
 - Fable, argon: yes, the heap is only a cache.
 - Astra: lasting state yes; short-lived objects need no disk counterpart.
-- Favoured: astra's wording is the more exact one and does not weaken the rule for state that must survive.
+- Favoured: astra's wording; it keeps the rule for state that must survive.
 
 ## 3. What the outside parties saw that the fable drafts missed
 
