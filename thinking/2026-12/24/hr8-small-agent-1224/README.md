@@ -41,8 +41,8 @@ hr8-small-agent-1224：關進盒子的 eca 開機後會自己醒了；看門狗�
 
 12-24 14:04 WSL 掛掉，之後他裁「丙 測試交給 Duet」，這台不再跑測試。下面都是掛掉前、在還沒併進 main 的複本上跑的；**現在的 main 一次都沒跑過，整套也沒跑過，真 CLI 沒試過**。
 
-- 新測試全過：p-wake-late 17、p-log-limits 9、p-src-merge 12、p-watch-policy 33、p-attention-hooks 9、p-goal-check-time 7、p-mail-limits 12、p-hook-settings 10、p-timer-rm-source 9；每支在舊程式上都有不過的。p-ctl-take-back、p-later-escape 做的人回報過了，我手上沒留數字。
-- 旁邊的：kernel-race、p-orphan、ns-proc、p-top、p-watch 五支、updatable-follow、mail、mail-pointer、p-attention、p-me、p-goal、p-weak-model、p-timer、hook-robust、hookiso、blueprint-link、blueprint-cli。
+- 新測試全過：p-wake-late 17、p-log-limits 9、p-src-merge 12、p-watch-policy 33、p-attention-hooks 9、p-goal-check-time 7、p-mail-limits 12、p-hook-settings 10、p-timer-rm-source 9、p-ctl-take-back 15、p-later-escape 5；每支在舊程式上都有不過的。
+- 旁邊的：kernel-race、p-orphan、ns-proc、p-top、p-watch 五支、updatable-follow、mail、mail-pointer、p-attention、p-me、p-goal、p-weak-model、p-timer、hook-robust、hookiso、blueprint-link、blueprint-cli、blueprint-tree、agent-cli。
 - 沒跑完：ns/list、ns/updoor。沒跑過：`test/fit/tree-agent-timer.sh` 改的兩行（原本要求「刪了會回來」）、p-user-door。
 
 Duet 要跑：整套，特別看 audit-misc（上面的 p-* 都在裡面）、kernel-race、ns-list、ns-updoor、ns-proc、mail、mail-pointer、updatable-follow、hook-robust、agent-cli、agent-save、blueprint-*、fit。
