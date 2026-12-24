@@ -46,12 +46,14 @@ for round in 1 2; do
   out=$(aos-boot "$R" 2>&1) || die "boot-$round" "$out"
   upto 20 is "$PAR" open running || die "open-$round" "$(aos req "$PAR" kernel ls -l)"
   ok "asleep-while-no-service-$round" sleeping "$(row "$PAR" box status)"
+  ok "says-why-$round" 1 "$(row "$PAR" box unwoken | grep -c "$SVC does not exist")"
   if [ $round = 2 ]; then      # what is changed by hand meanwhile is left to the hand
     aos req "$PAR" kernel kill killed; aos req "$PAR" kernel rename gone moved; aos req "$PAR" kernel rm --kill slept
   fi
   rm -f "$W/hold"
   upto 30 is "$PAR" box running
   ok "woken-by-itself-$round" running "$(row "$PAR" box status)"
+  ok "no-reason-left-$round" - "$(row "$PAR" box unwoken)"
   upto 20 status "$BOX"; ok "box-answers-$round" 0 $?
   upto 30 is "$PAR" $([ $round = 1 ] && echo gone || echo moved) running; ok "other-woken-$round" 0 $?
 done

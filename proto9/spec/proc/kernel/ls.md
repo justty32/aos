@@ -44,6 +44,7 @@ Keys of `-j`:
 | `"ran"` | `since` of the run that ended | Stopped or sleeping exec procs, when recorded |
 | `"by"` | Why the run ended | Stopped or sleeping exec procs, when recorded |
 | `"clean"` | `true` | Stopped exec procs, only when a run taken back ended by an orderly stop |
+| `"unwoken"` | Why its ns lists could not be applied, in English | Sleeping exec procs whose last start by this kernel failed for that |
 | `"staging"` | `true` | Only for a staging proc (see "exec --staging" in [exec.md](exec.md)) |
 
 `since` is UTC in the form `YYYY-MM-DDTHH:MM:SS.mmmZ`. Record it on exec, start, wake, and when the run ends. Each new value for a proc id is later than its last one: if the clock would give the same or an earlier time, use the last value plus 1 ms. So a value never repeats.
@@ -53,6 +54,8 @@ Keys of `-j`:
 `exit` is the integer exit code or, if a signal ended the run, its name, such as `SIGTERM` or `SIGKILL`. Omit it for a run taken back after a restart (see "When the kernel stops and starts again" in [main-detail-restart.md](main-detail-restart.md)): the kernel cannot read that run's exit code.
 
 `clean` is `true` when the exit of a run taken back is unknown and it ended by an orderly stop; it is present only then, and never for a proc shut in.
+
+`unwoken` is not kept: a kernel that starts again has it only from its own tries.
 
 `ran` is the `since` of the run that ended, not the time it ended.
 

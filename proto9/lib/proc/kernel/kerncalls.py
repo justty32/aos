@@ -68,6 +68,8 @@ def ls_json(i, e):
             for x in ('exit', 'ran', 'by', 'clean'):
                 if e.get(x) is not None:
                     d[x] = e[x]
+            if e['status'] == 'sleeping' and e.get('late'):
+                d['unwoken'] = e['late']
     return json.dumps(d, ensure_ascii=False)
 
 
