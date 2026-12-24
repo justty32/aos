@@ -110,7 +110,7 @@ def main(argv):
         sf.remove()
         say(h.fail[1])
         return h.fail[0]
-    sf.write('held', h.number, h.since)
+    sf.write('held', h.number, h.since, h.key)
     try:
         pid, scope = S.start(path, cmd, f'aos-eca-{h.number}-{os.getpid()}')
     except OSError as e:

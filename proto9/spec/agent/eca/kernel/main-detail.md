@@ -38,8 +38,9 @@ slot 12 3f9a0c1d2e4b5a69
 
 ## adopt
 
-- Reasons for 1: the number is not in the line (it ended, or was never given); it is waiting, an orphan, or being returned; the key is not that slot's; K is stopping.
-- The call is wrong (2): not exactly two words, or `<number>` not a whole number from 1 up.
+- Reasons for 1: the number is not in the line (it ended, or was never given); it is waiting, an orphan, or being returned; the key is not that slot's; K is stopping; with another `--how`, a limit that would make a `take` of that how wait or refuse it, or a broken table.
+- `--how` the same as the slot's: as without it, the limits are not asked.
+- The call is wrong (2): not exactly two words, `<number>` not a whole number from 1 up, `--how` other than `turn` or `screen`, an unknown flag.
 
 ## stdout on non-zero
 

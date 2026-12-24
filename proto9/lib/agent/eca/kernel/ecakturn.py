@@ -68,6 +68,21 @@ class TurnMixin:
                 held.append(e)
         self.cv.notify_all()
 
+    def how_why(self, e, how):
+        """(under self.cv) The held slot e judged as a caller of that how, itself not counted among those held (adopt
+        --how). -> '' (it passes), or why not in the limit's words, as take says them."""
+        rows = self.limits.snapshot()
+        if isinstance(rows, Broken):
+            return f'limit table broken, nothing passes until it is fixed: {rows}'
+        v = judge(rows, dict(e, how=how), [x for x in self.held() if x is not e])
+        for k, line in v.warns.items():
+            if k not in e['warned']:
+                e['warned'].add(k)
+                self.log(line)
+        if v.action == 'wait':
+            return f'no slot now (--how {how}): {v.wait_text}'
+        return v.line      # '' when it passes
+
     def find(self, n, what):
         """(under self.cv) -> (the entry numbered n, '') while it is in the queue and not ending, else (None, why not)."""
         e = next((x for x in self.q if x['n'] == n), None)

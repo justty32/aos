@@ -13,8 +13,11 @@ HELP = [
          ('--nowait', 'when it would have to wait, answer 1 at once instead'),
          ('--again', 'its CLI runs already (the eca kernel started again): always given, even over a limit'),
          ('--how turn|screen', 'a turn off screen (the default) or a screen'), FROM_ROW, HOLD]),
-    ('adopt <number> <key>', 'hold a slot another connection took; that connection then ends (0) without returning it', [
-        NUMBER, ('<key>', 'the key take answered with that number'), HOLD]),
+    ('adopt <number> <key> [--how turn|screen]',
+     'hold a slot another connection took; that connection then ends (0) without returning it', [
+         NUMBER, ('<key>', 'the key take answered with that number'),
+         ('--how turn|screen', 'the slot becomes one of that how, judged on the limits as such; over one: 1, nothing changed'),
+         HOLD]),
     ('queue', 'list the slots held and the callers waiting: number, state (held, orphan, waiting), seconds, cli, how, '
               'from, memory bytes, cpu seconds; the first line the totals'),
     ('status', 'the eca kernel\'s own status: idle, busy, stopping'),
@@ -31,6 +34,6 @@ HELP = [
 LIMIT_HELP = [HELP_ROWS[0], (HELP_ROWS[1][0] + ' [--from <name>]', HELP_ROWS[1][1], [FROM_ROW]), HELP_ROW]
 # the levels help walks down from "eca-kernel"
 LEVELS = {('eca-kernel',): HELP, ('eca-kernel', 'limit'): LIMIT_HELP}
-USAGE = ('usage: eca-kernel take <cli> [--nowait] [--again] [--how turn|screen] [--from <name>] | adopt <number> <key> | '
+USAGE = ('usage: eca-kernel take <cli> [--nowait] [--again] [--how turn|screen] [--from <name>] | adopt <number> <key> [--how turn|screen] | '
          'queue | status | limit ls | limit set <number> <max> [--from <name>] | move_to <number> [<position>] '
          '[--from <name>] | drop <number> [<reason>...] [--from <name>] | readings <format> | help')

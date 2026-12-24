@@ -2,7 +2,7 @@
 # "take", "adopt", "How long a slot is held", "orphan" and "When the eca kernel stops" in aos-spec/agent/eca/kernel: take answers "slot <number> <key>" when the slot is
 # given and stays open; the slot is returned when the holding connection is gone (proclib.hung_up), not by a word;
 # its scope still holding processes makes it an orphan, counted until empty. adopt moves the slot to another
-# connection (the one before then ends, exit 0). At ctl stop the waiting and new ones answer stopping (1) and the
+# connection (the one before then ends, exit 0), and may change its how if the table lets it. At ctl stop the waiting and new ones answer stopping (1) and the
 # held connections are closed by K (1); the CLIs are never touched. A mixin of ecakpart.EcaPart.
 import os, select, threading
 
@@ -13,6 +13,7 @@ from ecakmeasure import populated
 from ecakturn import entry
 
 TAKE_FLAGS = {'--nowait': False, '--again': False, '--how': True, '--from': True}
+ADOPT_FLAGS = {'--how': True}
 
 
 class TakeMixin:
@@ -70,11 +71,12 @@ class TakeMixin:
         return None
 
     def adopt(self, argv, stdin, out):
-        words, _ = parse(argv, 'adopt', {})
-        if len(words) != 2:
-            raise UsageError('usage: eca-kernel adopt <number> <key> (nothing done)')
-        n, me = number(words[0], 'adopt'), object()
-        with self.cv:
+        words, o = parse(argv, 'adopt', ADOPT_FLAGS)
+        how = o.get('--how')
+        if len(words) != 2 or (how is not None and how not in HOWS):
+            raise UsageError('usage: eca-kernel adopt <number> <key> [--how turn|screen] (nothing done)')
+        n, me, was = number(words[0], 'adopt'), object(), None
+        with self.cv:      # one hold: judged, its how changed and adopted before anyone else is judged
             e, why = self.find(n, 'adopt')
             if e is not None and (e['state'] != 'held' or e['owner'] is None):
                 e, why = None, f'adopt: {n} is {e["state"] if e["state"] != "held" else "being returned"}, not held; nothing done'
@@ -82,12 +84,22 @@ class TakeMixin:
                 e, why = None, f'adopt: that is not the key of slot {n}; nothing done'
             if e is not None and self.stopping:
                 e, why = None, 'stopping'
+            if e is not None and how not in (None, e['how']):      # "adopt" in aos-spec/agent/eca/kernel
+                no = self.how_why(e, how)
+                if no:      # the holder and its how stay as they were
+                    self.log(f'refused adopt {n} (from {e["frm"]}, cli {e["cli"]}, {e["how"]} -> {how}): {no}')
+                    e, why = None, f'adopt: {no}; nothing changed'
+                else:
+                    was, e['how'] = e['how'], how
             if e is not None:
                 e['owner'] = me
                 self.cv.notify_all()      # the connection that held it ends (hold)
+                if was:
+                    self.dispatch()      # a caller waiting on a limit for the old how may go now
         if e is None:
             return say(out, NOT_NOW, self.fail_text(why))
-        self.log(f'adopt: slot {n} ({e["cli"]}, {e["how"]}, from {e["frm"]}) is held by another connection now')
+        hows = f'{was} -> {e["how"]}' if was else e['how']
+        self.log(f'adopt: slot {n} ({e["cli"]}, {hows}, from {e["frm"]}) is held by another connection now')
         out.write(f'slot {n} {e["key"]}\n')
         return self.hold(e, me, stdin, out)
 

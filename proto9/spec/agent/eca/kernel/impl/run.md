@@ -62,12 +62,13 @@ systemd-run --user --scope --quiet --collect [--expand-environment=no] --slice=a
 
 ## X/eca/slot
 
-While X is a folder, eca-run writes `X/eca/slot`, one JSON line, through a temp file and a rename. It removes the file when it ends, only while the file is still its own.
+While X is a folder, eca-run writes `X/eca/slot`, one JSON line of mode 0600, through a temp file that has that mode from the start, and a rename. It removes the file when it ends, only while the file is still its own.
 
 | Key | What it is |
 |---|---|
 | `"state"` | `waiting` or `held` |
 | `"number"` | The slot's number; null while waiting |
+| `"key"` | The slot's key, for `adopt`; null while waiting, the new one after `take --again`; eca-run prints it nowhere |
 | `"since"` | Unix seconds when this state began; a new number after `take --again` keeps it |
 | `"cli"`, `"how"`, `"kernel"` | As given, and K |
 | `"pid"`, `"start"` | eca-run's pid and start time, so that a file left by a dead eca-run is told apart |
@@ -90,5 +91,5 @@ aos-eca-run --adopt 12 3f9a0c1d2e4b5a69 --how screen claude -- claude …
 For example:
 
 ```
-{"state": "held", "number": 12, "since": 1766136600.123, "cli": "claude", "how": "turn", "kernel": "/home/u/aos/run/root/kernel/procs/eca-kernel", "pid": 4242, "start": "48211934"}
+{"state": "held", "number": 12, "key": "3f9a0c1d2e4b5a69", "since": 1766136600.123, "cli": "claude", "how": "turn", "kernel": "/home/u/aos/run/root/kernel/procs/eca-kernel", "pid": 4242, "start": "48211934"}
 ```

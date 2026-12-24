@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 SCRATCH = os.path.expanduser('~/aos/scratch') + '/'
 # name, script (under decl/, or relative to this folder when it has a '/')
 HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-sock', 'ns/sock.sh'), ('ns-box', 'ns/box.sh'), ('ns-tty', 'ns/tty.sh'), ('ns-nest-ro', 'ns/nest-ro.sh'),
-             ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('eca-stat', 'eca/stat.sh'),
+             ('eca-peek-llm', 'eca/peek-llm.sh'), ('eca-kernel-line', 'eca/kernel-line.sh'), ('eca-adopt-how', 'eca/adopt-how.sh'), ('eca-stat', 'eca/stat.sh'),
              ('llm-edge', 'llm/edge.sh'), ('llm-from', 'llm/from.sh'),
              ('llm-stat', 'llm/stat.sh'), ('llm-limit-calls', 'llm/limit-calls.sh'),
              ('llm-help', 'llm/help.sh'), ('base-fixes', 'base/fixes.sh'), ('fit', 'fit/fit.sh'), ('fit-test', 'fit/fit-test.sh'), ('mail', 'mail/mail.sh'),

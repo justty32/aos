@@ -31,7 +31,7 @@ The eca kernel to ask is named in the eca's llm line, as a normal agent's llm li
 - Whatever starts a CLI for an eca whose llm line names K asks K for a slot first and holds it while the CLI runs. For an eca, that is every CLI its CLI adapter starts and the one in its screen.
 - A line that names none: the CLI starts as it would without K, nothing is asked or counted.
 - K counts only those who ask. A CLI started any other way, such as a person's own Claude Code, is not counted.
-- K only answers. Whether a caller obeys a refusal is the caller's business; K never kills.
+- K only answers. Whether a caller obeys a refusal is the caller's business.
 
 ### eca-kernel status
 
@@ -66,7 +66,7 @@ Ask for one slot for a CLI of kind `<cli>`, one lowercase word such as `claude`,
 
 A slot is held from before its CLI starts until the CLI's process ends, working or idle. Only that start and that end count.
 
-- A turn holds one slot. A turn that takes messages in midway (see "Joining a running turn" in aos-spec/agent/eca) is still one process and one slot; K is told nothing about it.
+- A turn holds one slot. Taking messages in midway (see "Joining a running turn" in aos-spec/agent/eca), it is still one process and one slot; K is not told.
 - A screen holds one slot while its CLI runs, whether anyone is attached or not, until that CLI ends: the screen is closed, its agent stops, or a person quits it.
 - However the holder ends (cancelled, timed out, killed), its connection is gone, so the slot is returned. K keeps no list of pids and no lease.
 
@@ -77,13 +77,14 @@ When the holding connection is gone but K still sees the CLI's processes where t
 ### adopt
 
 ```
-eca-kernel adopt <number> <key>
+eca-kernel adopt <number> <key> [--how turn|screen]
 ```
 
 Move a held slot to this connection: `<number>` and `<key>` are those of its slot line. The connection that held it ends with 0 and does not return it. From then on this connection holds the slot as `take` does: it answers `slot <number> <key>`, and may write a scope line.
 
-- Only a held slot (not waiting, not an orphan) with its own key can be adopted; else return 1, and nothing changes.
-- One use is a screen: the agent takes the slot before opening it, and the screen's CLI starter adopts it, so the slot follows that CLI.
+- Only a held slot with its own key can be adopted; else return 1, and nothing changes.
+- `--how` other than the slot's: K judges it as one of that how, itself not counted. Passing changes its how; else 1 with the limit's words, nothing changed.
+- Uses: a screen's CLI starter adopts the slot taken for it; a screen takes over, with `--how screen`, the slot of the call it stops.
 
 ### When no slot is free
 
@@ -91,7 +92,6 @@ Callers wait in line. Among callers that the same limit holds back, the first to
 
 - How many slots there are, and what else makes a caller wait or refuses it (memory, cpu), is up to the implementation. K judges only at the door.
 - A waiting turn uses its own time limit meanwhile (the CLI adapter's, in aos-spec/agent/eca).
-- A caller that must not wait gives `--nowait` and gets 1 at once, for example a screen opened without waiting.
 
 ### What the eca kernel leaves alone
 

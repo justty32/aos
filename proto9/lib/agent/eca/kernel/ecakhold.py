@@ -73,4 +73,4 @@ class Hold:
                 c = None
                 continue
             self.number, self.key = got[1], got[2]
-            self.slotfile.write('held', self.number, self.since)
+            self.slotfile.write('held', self.number, self.since, self.key)

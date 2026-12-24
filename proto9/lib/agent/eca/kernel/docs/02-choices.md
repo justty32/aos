@@ -13,14 +13,14 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 
 ## `X/eca/slot`
 
-`AOS_AGENT_SELF` 是個夾時 eca-run 寫（經暫存檔 `.slot.<pid>.tmp` 再改名），結束時刪（只刪 pid 與 start 是自己的）。一行 JSON：
+`AOS_AGENT_SELF` 是個夾時 eca-run 寫（暫存檔 `.slot.<pid>.tmp` 一開就是 0600，再改名；裡面有 key），結束時刪（只刪 pid 與 start 是自己的）。一行 JSON：
 
 ```
-{"state": "waiting"|"held", "number": <號碼或 null>, "since": <這個狀態開始的 unix 秒>, "cli": "claude", "how": "turn"|"screen",
+{"state": "waiting"|"held", "number": <號碼或 null>, "key": <key 或 null>, "since": <這個狀態開始的 unix 秒>, "cli": "claude", "how": "turn"|"screen",
  "kernel": "<K>", "pid": <eca-run 的 pid>, "start": "<eca-run 的開始時間，aos_kill.proc_id 那個字串>"}
 ```
 
-等的時候 `number` 是 null（K 給了才說號碼）。K 重起後 `take --again` 換了號碼：`number` 改新的，`since` 不變。
+等的時候 `number`、`key` 是 null（K 給了才說號碼）。K 重起後 `take --again` 換了號碼：`number`、`key` 改新的，`since` 不變。
 
 ## 照慣例定的
 
@@ -31,7 +31,7 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 - 量：`scope` 那行到時讀一次、之後每 10 秒、還的時候 scope 還在就再讀一次（scope 多半跟著 CLI 結束，很少還在）：所以 CLI 最後那幾秒不算進去，比 10 秒短的 CLI 只比它第一次讀到的多一點。orphan 每秒看一次空了沒。
 - `take --again` 的名額：cpu 從它第一次讀到的算起（scope 的 cpu 是整個 CLI 一生的），所以同一支 CLI 的幾行 `cpu_sec` 加起來不超過它真用的，K 不在時用的哪行都不算；`mem_peak` 照 scope 說的（一生的最高值減不掉）。`queue` 每列的 cpu 秒數同樣算法。
 - K 停：排隊的與新來的回 1 `stopping`；佔著的連線由 K 關掉（1），每個名額記一行；orphan 在收尾記。重起號碼從 1。
-- `adopt` 成功：原本那條連線由 K 結束、退 0（交棒成功的訊號）；只收 `held`。eca-run 的 `adopt` 被拒一律 125。
+- `adopt` 成功：原本那條連線由 K 結束、退 0（交棒成功的訊號）；只收 `held`。`--how` 換了的那次判，`warn` 也記。eca-run 的 `adopt` 被拒一律 125。
 - eca-run：先在 PATH 找指令，找不到 127、不能跑 126，都不向 K 拿；拿名額時連不上每 1 秒重試，連續 30 秒才放棄；CLI 跑著時 K 斷了每 3 秒 `take --again`；K 結束連線且退 0（被 adopt 走）就不再拿。`AOS_AGENT_SELF` 含空白或超過 256 字（K 拒絕的長度）時不帶 `--from`（K 那邊顯示 `-`），免得每一輪都被拒成 125；agent 端 `slot_take` 同一條（`ecakbase.from_ok`）。
 - 訊號：SIGTERM、SIGHUP 一定轉給 CLI；SIGINT、SIGQUIT 只轉別的行程送的（`si_code` 不是 SI_KERNEL）：終端機的 Ctrl-C 已經送到同一組的 CLI，再轉一次 Claude Code 會當成按兩次而退出。CLI 被訊號 N 結束，eca-run 退 128+N。
 - scope：`systemd-run --user --scope --quiet --collect --slice=aos-eca.slice --unit=aos-eca-<號碼>-<pid>`（systemd 254 起加 `--expand-environment=no`，CLI 參數裡的 `$` 原樣傳），中間夾一小段 sh：在 fd 3 說「進去了」、把真的 stderr（fd 4）還給 CLI；systemd-run 自己的字丟掉。沒說「進去了」＝沒 scope，直接起、不量。環境沒有 `XDG_RUNTIME_DIR` 時只給 systemd-run，CLI 拿不到（同 `nsbwrap`）。
