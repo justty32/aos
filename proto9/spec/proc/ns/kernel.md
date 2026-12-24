@@ -12,7 +12,7 @@ kernel, `exec`, `start`, `wake`, `add`, `ls -j`, proc id, instance, `AOS_KERNEL`
 
 - Several may be given: `--ns /a.json --ns /b.json`; merge them per "Merging" in main.
 - A path in the target's arguments is not given: the list must name it.
-- `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. `setenv` can change them (aos-spec/proc/kernel).
+- `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. `set` can change them (aos-spec/proc/kernel).
 - The kernel records the paths and rereads the files before each start. Changes to a list file take effect at the next start.
 - A list file under a path this proc is given writable (a writable cwd too) is refused at `exec` and at each start: the proc could rewrite its own list.
 
@@ -50,7 +50,7 @@ To let it start things itself without X, give it the kernel domain: what it star
 
 ## A working folder is no way round the list
 
-The cwd never gives what makes X an instance, unless a list names it or a folder above it, or X is seen as the rest is. The same goes for each kernel above X, since it too can start procs that are not shut in.
+A cwd that is X or holds X does not give what makes X an instance, unless a list names it or a folder above it, or X is seen as the rest is. The same goes for each kernel above X, since it too can start procs that are not shut in.
 
 What makes X an instance: its socks, metatable files, `meta.json`, `state` and logs, its domain folders (`kernel/`, `agent/`, `ext/`, ...), and `ns/`.
 
@@ -58,10 +58,11 @@ What makes X an instance: its socks, metatable files, `meta.json`, `state` and l
 |---|---|
 | X | The other files and folders in X, writable except what somebody working in X obeys (read only: see kernel-detail). Nothing new can be made right in X |
 | A folder that holds X | That folder, writable; X in it as above; a second mount of X in it is an empty folder |
-| In a folder of X that is not part of what makes it an instance | That folder, writable (or read only, as for X) |
-| In what makes X an instance, outside P | Not started, unless a list gives it; then as the list gives it |
+| In a folder of X that is not part of what makes it an instance | That folder, writable |
+| In what makes X an instance (`X/agent`, `X/kernel`, ...), outside P | That folder, as asked: writable, or read only when a list gives it so |
 | P or in P | As always, writable |
 
+- A cwd in what makes X an instance is the choice of who sets it: the proc can use the socks in it, read and change X's files there, and with `X/kernel` ask X's kernel to start procs that are not shut in.
 - What the list names of X is there as well, as listed.
 - `hide` of exactly the cwd wins over the cwd: the proc starts in an empty folder.
 - When a list gives X read only through a folder above it, a cwd of X makes only the other files and folders writable.
@@ -77,7 +78,7 @@ For each proc it shuts in, the kernel installs these programs itself before ever
 `start`, `wake`, and waking when the kernel restarts all reread the lists (shared and `--ns`), shut the proc in again, and rewrite the record.
 
 - If the lists cannot be applied ("Not started when it cannot be done" in main), do not start the proc. `start` and `wake` return a non-zero exit code with an English explanation on stdout; keep its state unchanged.
-- If this happens while waking on restart, record the proc as `sleeping`, write one English line in the kernel's log, and wake the others as usual. The kernel tries again for a while (aos-spec/proc/kernel): a path missing from `ro`, `rw` or `hide` may appear.
+- If this happens while waking on restart, record the proc as `sleeping`, write one English line in the kernel's log, and wake the others as usual. The kernel tries again for a while (aos-spec/proc/kernel): a path missing from `ro` or `rw` may appear.
 - `kill`, `sleep`, and stopping the kernel follow aos-spec/proc/kernel: kill the proc and its entire process tree inside.
 
 ## ns in ls -j

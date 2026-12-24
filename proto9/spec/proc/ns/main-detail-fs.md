@@ -12,7 +12,7 @@ Path format:
 
 - Recognize absolute paths per "How absolute paths are recognized" in aos-spec/proc. `home/<rest>` is `<rest>` in the home folder. No `..`; do not expand `~` or `$NAME`.
 - A path may be a folder or a single file.
-- A path in `ro`, `rw` or `hide` must exist. What is not there cannot be covered, and would be seen once somebody outside makes it.
+- A path in `ro` or `rw` must exist. One in `hide` that does not exist at start hides nothing: a folder made there later is not hidden until the next start.
 - `hide` covers what is at the path at start. If somebody outside renames or removes that and puts something new there, the proc sees the new one until its next start: no mount can prevent it. Hide the folder above it instead, or keep it outside what is given.
 - A path in both `ro` and `rw` is writable. If the same file also has it in `hide`, it is hidden, also when listed through a link.
 - Within one file, `hide` `a`, `ro` `a/b`, `hide` `a/b/c`, and `rw` `a/b/c/d` all hold. Deeper means under it by written path or by real path.

@@ -47,8 +47,8 @@ An agent you shut in (`kernel exec --ns`, `"rest": "hidden"`) reaches of you onl
 
 `hide` keeps letters of others that wait there from it. It then sends as any agent does, with `mail_send` or `agent mail send --to K`.
 
-Mind: give it a `--cwd` that is not K, in K or above K. Your own `$PWD` may be your root. With `"rest": "hidden"` a cwd that is or holds K gives the files and folders that lie there, but nothing of the kernel itself (socks, `kernel/`, `agent/`, ...) and no new files right in K; a cwd in `K/agent` or `K/kernel` is refused unless the list names it.
-Mind: every path in the list must exist when it starts, `hide` too.
+Mind: give it a `--cwd` that is not K, in K or above K. Your own `$PWD` may be your root. With `"rest": "hidden"` a cwd that is or holds K gives the files and folders that lie there, but nothing of the kernel itself (socks, `kernel/`, `agent/`, ...) and no new files right in K; a cwd in `K/agent` or `K/kernel` gives that folder, socks included.
+Mind: `ro` and `rw` paths must exist when it starts; a `hide` of what is not there yet hides nothing.
 Mind: tell it K; its own `$AOS_KERNEL` is itself when it carries kernel. Naming `K/.sock`, `K/kernel/.sock` or a folder above them lets it ask you to start things that are not shut in: you, the parent, decide; leave them out unless you mean that.
 Spec: `spec/proc/ns/kernel.md#/The kernel is a path like any other`, `spec/proc/ns/kernel.md#/A working folder is no way round the list`
 

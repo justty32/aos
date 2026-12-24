@@ -39,9 +39,10 @@ X is the kernel's endpoint, and P is the instance of a proc under it (`X/kernel/
 - Judged at start, by real paths. A top-level entry of X counts as part of what makes it an instance when it is a name the request format, base, proc or a shipped domain uses, a log (`log.*`, `*.log`), listed in `X/meta.json`, a sock or FIFO, or a folder with one directly in it. A log under any other name is not known as one.
 - Read only among the other entries: `.claude`, `.codex`, `.mcp.json`, `.git`, `.githooks`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, and a folder with a `.exec` directly in it.
 - Each entry is a mount point inside: a file right in X can be written, but not removed or replaced by renaming another over it.
-- The same folder by another mount of its file system (WSL shows `/` again at `/mnt/wslg/distro`) counts as X: as the cwd it is refused, in the cwd it is covered. Not looked for: a mount of only a part of X, and other mounts of what `hide` names; list those in `hide` too.
+- The same folder by another mount of its file system (WSL shows `/` again at `/mnt/wslg/distro`) counts as X: as the cwd it is given as X is, in the cwd it is covered. Not looked for: a mount of only a part of X, and other mounts of what `hide` names; list those in `hide` too.
 - Another file or folder of X is given as it was at start: one made, or put in place of an old one, in X later is not seen until the next start. A link is there as the same link; what it leads to is not given by it.
-- With more than 500 of them, the proc is not started: name X in a list, or use another cwd.
+- At most 500 of them are given, folders first; to give more, name them or X in a list.
+- When `X/kernel` is a link out of X, the folder it leads to is covered in a cwd that holds it.
 - Another instance that lies in the cwd and is not X or a kernel above it is given like any folder.
 
 ## Programs those outside run from P

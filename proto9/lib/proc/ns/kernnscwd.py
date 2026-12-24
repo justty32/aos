@@ -1,14 +1,14 @@
 # kernnscwd: what a proc shut in gets of its working folder, so that a cwd is no way round the list to the kernel that starts it.
 # "A working folder is no way round the list" in aos-spec/proc/ns/kernel. X is the endpoint of the kernel that starts the proc; a
 # kernel above X can start procs too, so each is judged the same. What makes a folder an instance (its socks, kernel/, agent/, ...)
-# is given by the list only: a cwd that is in it is refused unless listed; of a cwd that is X or holds X, the rest is given.
+# is given by the list only: of a cwd that is X or holds X, the rest is given. A cwd in that part itself was asked for: it is given.
 import json
 import os
 import re
 import stat
 
 import kernnsplace
-from nslist import NsError, under
+from nslist import under
 
 # The top level of an instance as aos-layout-check has it ("Wrap the endpoint's top level" in aos-spec/base/req/top) ...
 OWN = ('.sock', '.in', '.out', '.exec', '.aosm', '.decl', '.stat', '.ls', '.read', '.write', '.create', '.remove', '.wstat',
@@ -116,55 +116,35 @@ def _by_list(p, see, hides, listed):
 
 def judge(see, K, rP, rcwd, ro, hides, listed):
     """rcwd: the real cwd, not hidden itself; K: the real endpoint of the kernel; rP: the real instance of the proc; ro: a list
-    names just the cwd in "ro"; hides: the real hidden paths; listed: [(kind, written, real, fd)]. -> Given. NsError when the cwd is
-    in what makes a kernel's folder an instance and no list gives it."""
+    names just the cwd in "ro"; hides: the real hidden paths; listed: [(kind, written, real, fd)]. -> Given. Nothing is refused: a
+    cwd in what makes a kernel's folder an instance was asked for, and is given; only a kernel that is the cwd or lies in it is masked."""
     if see.is_tmp(rcwd) or under(rcwd, rP):
         return Given(ro)
     chain = kernels(K)
+    said = hides + [rq for _, _, rq, _ in listed]      # a path of these at the cwd or deeper says what is given of what it holds
+    masked = lambda p: under(p, rcwd) and see.above(rcwd, p) and not any(under(q, rcwd) and under(p, q) for q in said)
+    covers, tops = [], [i for i in chain if masked(i)]      # innermost first
     dom = os.path.dirname(os.path.dirname(rP))      # the kernel folder by where it really is: X/kernel may be a link out of X
-    if not under(dom, chain[0]) and (under(rcwd, dom) or under(dom, rcwd)) and not _by_list(dom, see, hides, listed):
-        raise NsError(f'the cwd {rcwd} is in or holds {dom}, the kernel folder of {chain[0]}, and no list gives it: list it in '
-                      '"fs"."ro" or "fs"."rw", or start it with another --cwd')
-    covers = []
+    if not under(dom, chain[0]) and dom != rcwd and masked(dom) and not _by_list(dom, see, hides, listed):
+        covers.append(dom)
     for i in chain:
         for a in other_names(i):
-            if under(rcwd, a):
-                n = os.path.relpath(rcwd, a).split('/')[0]
-                if (n == '.' or is_own(i, n, carried(i))) and not _by_list(rcwd, see, hides, listed):
-                    raise NsError(f'the cwd {rcwd} is the kernel at {i}, or a part of it, by another mount, and no list gives it: list it '
-                                  'in "fs"."ro" or "fs"."rw", or start it with another --cwd')
-            elif under(a, rcwd) and see.above(rcwd, a) and not _by_list(a, see, hides, listed) and \
-                    not any(under(q, rcwd) and under(a, q) for q in hides + [rq for _, _, rq, _ in listed]):
+            if a == rcwd and masked(a):
+                tops.append(a)
+            elif masked(a) and not _by_list(a, see, hides, listed):
                 covers.append(a)
-    got = _judge(see, chain, rcwd, ro, hides, listed)
-    got.covers = [a for a in covers if not any(a != b and under(a, b) for b in covers)]
+    near = next((i for i in chain if under(rcwd, i)), None)
+    if rcwd not in chain and near and is_own(near, os.path.relpath(rcwd, near).split('/')[0], carried(near)):
+        ro = ro or _by_list(rcwd, see, hides, listed) == 'ro'      # a list gives that part, to read only
+    got = Given(ro)
+    if tops:
+        top = tops[-1]      # the outermost: it holds the others
+        how = _by_list(top, see, hides, listed)
+        if how not in ('rw', 'rest'):
+            base = 'ro' if how else 'frame'
+            got = Given(ro, top, base, _entries(top, ro, base))
+    got.covers = [a for a in covers if not (got.top and under(a, got.top)) and not any(a != b and under(a, b) for b in covers)]
     return got
-
-
-def _judge(see, chain, rcwd, ro, hides, listed):
-    """judge for the names the kernels of chain are known by."""
-    if rcwd not in chain:
-        I = next((i for i in chain if under(rcwd, i)), None)
-        if I is not None:      # below a kernel's folder: in a part that makes it one, or in a folder that only lies there
-            n = os.path.relpath(rcwd, I).split('/')[0]
-            if not is_own(I, n, carried(I)):
-                return Given(ro or (read_only(I, n) and _by_list(rcwd, see, hides, listed) not in ('rw', 'rest')))
-            how = _by_list(rcwd, see, hides, listed)
-            if not how:
-                raise NsError(f'the cwd {rcwd} is in {os.path.join(I, n)}, part of the kernel at {I}, and no list gives it: list it in '
-                              '"fs"."ro" or "fs"."rw", or start it with another --cwd')
-            return Given(ro or how == 'ro')
-    tops = [i for i in chain if under(i, rcwd) and see.above(rcwd, i)]
-    if not tops:
-        return Given(ro)
-    top = tops[-1]      # the outermost: it holds the others
-    if any(under(rq, rcwd) and under(top, rq) for _, _, rq, _ in listed) or any(under(h, rcwd) and under(top, h) for h in hides):
-        return Given(ro)      # an entry at the cwd or deeper says what is given of it
-    how = _by_list(top, see, hides, listed)
-    if how in ('rw', 'rest'):
-        return Given(ro)
-    base = 'ro' if how else 'frame'
-    return Given(ro, top, base, _entries(top, ro, base))
 
 
 def _entries(top, ro, base):
@@ -185,7 +165,5 @@ def _entries(top, ro, base):
                 out.append((p, 'link', os.readlink(p)))
         except OSError:      # it went away meanwhile
             continue
-    if len(out) > ENTRIES_MAX:
-        raise NsError(f'the cwd: {top} is the folder of a kernel with {len(out)} other files and folders in it, more than the '
-                      f'{ENTRIES_MAX} that can be given one by one: list it in "fs"."rw", or start it with another --cwd')
-    return out
+    out.sort(key=lambda e: e[1] != 'link' and not os.path.isdir(e[0]))      # past the limit the files left over are not given
+    return out[:ENTRIES_MAX]

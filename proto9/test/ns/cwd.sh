@@ -54,7 +54,9 @@ rm -f "$W/lists"; mv "$W.cl" "$W/lists"
 alias=$(python3 -I -c 'import sys; sys.path[:0] = sys.argv[2:]; import kernnscwd; print((kernnscwd.other_names(sys.argv[1]) or [""])[0])' "$X" "$H/lib/proc/ns" "$H/lib/base" "$H/lib/proc/kernel" 2>&1)
 if [ -z "$alias" ]; then echo "NOTE no second mount of $X here: the checks of a cwd by another mount are skipped"
 else
-  cwdref cwdalias cwdnone "$alias" 'by another mount'
+  if look cwdalias cwdnone "{\"paths\": [\"$alias/.sock\",\"$alias/kernel/.sock\",\"$alias/notes/f\"]}" "$alias"; then
+    f cwdalias-no-sock "p:$alias/.sock" "$NOT"; f cwdalias-no-kernel "p:$alias/kernel/.sock" "$NOT"; f cwdalias-folder-there "p:$alias/notes/f" '^file:.*mine'; fi
+  gone cwdalias
   top=/$(printf '%s' "$alias" | cut -d/ -f2)
   if [[ $W/ = "$top"/* ]]; then echo "NOTE the second mount and the work folder are both in $top: the check of a cwd above it is skipped"
   elif look cwdaliasup cwdnone "{\"paths\": [\"$alias/.sock\",\"$alias/kernel/.sock\"]}" "$top"; then
@@ -62,12 +64,19 @@ else
   gone cwdaliasup
 fi
 
-# ---- the cwd is in what makes a kernel's folder an instance: refused, saying what to list; listed, it is given as listed; one folder beside it is given
-cwdref cwdagent cwdnone "$X/agent" 'no list gives it'
-cwdref cwdkernel cwdnone "$X/kernel" 'no list gives it'
-cwdref cwdsib cwdnone "$X/kernel/procs/sib" 'no list gives it'
-cwdref cwdabove cwdnone "$R/kernel/procs" 'no list gives it'
-cwdref cwdplain cwdnone "$R/kernel" 'no list gives it' "$R"
+# ---- the cwd is in what makes a kernel's folder an instance: it was asked for, so it starts and has that folder; listed "ro", to read only
+asked() {   # asked NAME CWD THERE NOT-THERE [KERNEL]: starts without a word more than its id; THERE is given, the cwd is writable, NOT-THERE is not there
+  if look "$1" cwdnone "{\"paths\": [\"$3\",\"$4\"], \"wpaths\": [\"$2\"]}" "$2" "$5"; then
+    f "$1-given" "p:$3" '^(sock|file:|dir:)'; f "$1-writable" "w:$2" '^ok$'; f "$1-no-more" "p:$4" "$NOT"
+    case $out in *"the cwd"*|*[Ww]arn*) no "$1-says-nothing" "$out";; *) ok "$1-says-nothing";; esac
+  fi
+  gone "$1" "$5"
+}
+asked cwdagent "$X/agent" "$X/agent/.sock" "$X/.sock"
+asked cwdkernel "$X/kernel" "$X/kernel/.sock" "$X/agent/.sock"
+asked cwdsib "$X/kernel/procs/sib" "$X/kernel/procs/sib/svc.sock" "$X/.sock"
+asked cwdabove "$R/kernel/procs" "$X/notes/f" "$X/.sock"
+asked cwdplain "$R/kernel" "$R/kernel/.sock" "$R/.sock" "$R"
 mk cwdro hidden "[\"$X/agent\"]"
 if look cwdro cwdro '{"paths": ["agent/.sock",".sock"], "wpaths": ["agent"]}' "$X/agent"; then f cwdro-given p:agent/.sock '^sock$'; f cwdro-read-only w:agent "$RO"; f cwdro-no-more p:.sock "$NOT"; fi
 gone cwdro
@@ -75,6 +84,8 @@ mk cwdup hidden "[\"$R\"]"
 if look cwdup cwdup '{"paths": [".sock"], "wpaths": ["","agent","notes"]}' "$X"; then
   f cwdup-listed-above-given p:.sock '^sock$'; f cwdup-listed-above-ro w: "$RO"; f cwdup-agent-ro w:agent "$RO"; f cwdup-folder-writable w:notes '^ok$'; fi
 gone cwdup
+if look cwdupin cwdup "{\"wpaths\": [\"$R/kernel/procs\"]}" "$R/kernel/procs"; then f cwdupin-listed-above-ro "w:$R/kernel/procs" "$RO"; fi
+gone cwdupin
 mk cwdrw hidden "" "{\"rw\": [\"$X\"]}"
 if look cwdrw cwdrw '{"paths": [".sock"], "wpaths": [""]}' "$X"; then f cwdrw-listed-sock p:.sock '^sock$'; f cwdrw-listed-writable w: '^ok$'; fi
 gone cwdrw
@@ -82,7 +93,7 @@ mk cwddoor hidden "[\"$D\"]" "{\"hide\": [\"$D/spool\"]}"
 if look cwddoor cwddoor '{"paths": ["agent/mail/door/.sock",".sock","agent/.sock","notes/f"]}' "$X"; then
   f cwddoor-door p:agent/mail/door/.sock '^sock$'; f cwddoor-no-sock p:.sock "$NOT"; f cwddoor-no-agent-sock p:agent/.sock "$NOT"; f cwddoor-folder p:notes/f '^file:.*mine'; fi
 gone cwddoor
-if look cwdset cwdnone '{"paths": [".sock"], "wpaths": [".claude"]}' "$X/.claude"; then f cwdset-read-only w:.claude "$RO"; f cwdset-no-sock p:.sock "$NOT"; fi
+if look cwdset cwdnone '{"paths": [".sock"], "wpaths": [".claude"]}' "$X/.claude"; then f cwdset-writable w:.claude '^ok$'; f cwdset-no-sock p:.sock "$NOT"; fi
 gone cwdset
 if look cwdnotes cwdnone '{"paths": [".sock","notes/f"], "wpaths": ["notes"]}' "$X/notes"; then
   f cwdnotes-no-sock p:.sock "$NOT"; f cwdnotes-there p:notes/f '^file:.*mine'; f cwdnotes-writable w:notes '^ok$'
@@ -102,15 +113,17 @@ for t in hidden ro open; do
   gone "hc-$t"
 done
 
-# ---- "hide" of what is not there: refused like "ro" and "rw", at exec and at a later start
-mk miss open "" "{\"hide\": [\"$W/later\"]}"
-cwdref hidemissing miss "$W/cwd" 'does not exist'
-mkdir -p "$W/later"; run hidelater miss "$W/sib" "$W/cwd"
-if [ "$rc" = 0 ]; then ok hide-there-starts; else no hide-there-starts "$out"; fi
-gone hidelater; rmdir "$W/later"
-out=$(aos req "$X" kernel start hidelater 2>&1); rc=$?
-if [ "$rc" != 0 ] && [[ $out == *'"fs"."hide"'*'does not exist'* ]]; then ok hide-gone-start-refused; else no hide-gone-start-refused "rc=$rc $out"; fi
-gone hidelater
+# ---- "hide" of what is not there: it starts and hides nothing; there at a later start, it is hidden; gone again, it starts
+mk miss open "" "{\"hide\": [\"$W/later\"]}"; rm -rf -- "$W/later"
+if look hidemissing miss "{\"paths\": [\"$W/cwd\",\"$W/later/f\"]}" "$W/cwd"; then f hidemissing-rest-seen "p:$W/cwd" '^dir:'; fi
+case $out in *later*|*[Ww]arn*) no hidemissing-says-nothing "$out";; *) ok hidemissing-says-nothing;; esac
+gone hidemissing; mkdir -p "$W/later"; echo secret > "$W/later/f"; P=$X/kernel/procs/hidemissing; rm -f "$P/got.txt"
+out=$(aos req "$X" kernel start hidemissing 2>&1); rc=$?
+if [ "$rc" = 0 ] && upto 40 test -e "$P/got.txt"; then f hide-made-hidden-at-next-start "p:$W/later/f" "$NOT"; else no hide-made-hidden-at-next-start "rc=$rc $out"; fi
+gone hidemissing; rm -rf -- "$W/later" "$P/got.txt"
+out=$(aos req "$X" kernel start hidemissing 2>&1); rc=$?
+if [ "$rc" = 0 ] && upto 40 test -e "$P/got.txt"; then ok hide-gone-starts; else no hide-gone-starts "rc=$rc $out"; fi
+gone hidemissing
 
 # ---- "ipc": a System V shared memory segment made outside: not there with rest hidden or "ipc": "own", there with rest open or "ipc": "shared"
 mkdir -p "$W/ipc"

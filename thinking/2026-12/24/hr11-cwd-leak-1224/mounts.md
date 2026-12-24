@@ -56,7 +56,9 @@ bwrap --die-with-parent [--unshare-net] --unshare-pid --unshare-ipc --dev /dev -
 | `/w/x/notes` | 沒 | 有 | `--bind-fd /w/x/notes`、`--ro-bind-fd DOOR`、`[P]` | 同上，多 `DOOR` |
 | `/w/x/notes` | 有 | 沒 | 跟沒 `hide` 一樣：X 本來就不在，不用蓋；比 `hide` 深的工作夾照給 | 同「沒、沒」 |
 | `/w/x/notes` | 有 | 有 | `--bind-fd /w/x/notes`、`--ro-bind-fd DOOR`、`[P]`（X 不在任何給的東西底下，不用蓋） | 同「沒、有」 |
-| `/w/x/agent`（或 `kernel`、`ext`…） | 有或沒 | 沒，或只寫了更裡面的 `DOOR` | 不起：`the cwd ... is in /w/x/agent, part of the kernel at /w/x, and no list gives it: list it in "fs"."ro" or "fs"."rw", or start it with another --cwd` | |
+| `/w/x/agent`（`ext`…） | 有或沒 | 沒 | `--bind-fd /w/x/agent`、`[P]` | 照要的給：`agent/` 全部、可寫，連得到 `agent/.sock`；X 其他的不在 |
+| `/w/x/agent` | 有或沒 | 有 | `--bind-fd /w/x/agent`、`--ro-bind-fd DOOR`、`[P]` | 同上，`DOOR` 唯讀 |
+| `/w/x/kernel` | 有或沒 | 沒 | `--bind-fd /w/x/kernel`、`--bind-fd /w/x/kernel/procs`（釘住）、`[P]` | `kernel/` 全部、可寫，連得到 `kernel/.sock`（能叫 kernel 起不關的 proc），別的 proc 的夾也在；X 其他的不在 |
 | `/w/x/agent` | 沒 | `ro` 寫了 `/w/x/agent` 或它上層 | `--ro-bind-fd /w/x/agent`（清單的）、同一條再一次（工作夾，唯讀）、`[P]` | 照清單，唯讀 |
 | `DOOR` | 沒 | 有 | `--ro-bind-fd DOOR` 兩次、`[P]` | 只有 `DOOR` 和 P |
 | `/w` | 沒 | 沒 | `--bind-fd /w`、框、照給、`[P]`、`--remount-ro /w/x` | `/w` 其他的都在、可寫；X 跟第一列一樣 |
@@ -74,12 +76,17 @@ bwrap --die-with-parent [--unshare-net] --unshare-pid --unshare-ipc --dev /dev -
 | 清單 `ro: [/w]`，工作夾 `/w/x` | `--ro-bind-fd /w`、`--ro-bind /w/x /w/x`、`--bind-try` `notes`、`plan.txt`：X 照清單是唯讀，只有不是 X 本身的東西可寫 |
 | 清單 `ro: [/w/x]`，工作夾 `/w` | `--bind-fd /w`、`--ro-bind-fd /w/x`：照清單 |
 | X 上面還有 kernel R，工作夾是 R 或 R 的上層 | 框放在 R（最外面那個），X 在 `R/kernel` 裡，跟著不見 |
-| 工作夾在 `R/kernel/…`（別的 proc 的夾） | 不起，同上面那句 |
+| 工作夾在 `R/kernel/…`，裡面沒有 X（別的 proc 的夾） | 照要的給：`--bind-fd` 那個夾、`[P]` |
+| 工作夾是 `R/kernel` 或 `R/kernel/procs`，X 在裡面 | `--bind-fd` 那個夾，X 那裡照樣放框和照給的：X 本身的不在，R 的 `kernel/` 其他的都在；清單從上層給 `ro` 時整個唯讀 |
 | 工作夾是 P 或在 P 裡 | 不變 |
 | 工作夾到 X 中間隔著夾（`/w/m/x`） | 多一個 `--bind-fd /w/m`（釘住，改不了名），在框之前 |
 | 經連結寫的工作夾 `/l -> /w/x` | 上面整組在 `/l` 底下再放一次（框也是），`--chdir /l` |
 | `rest` 是 `ro`、`open`，沒有 `hide` 到 X | 不變：X 跟其他地方一樣看得到 |
 | `rest` 是 `ro`、`open`，`hide` 點名 X，工作夾 `/w/x` | `--perms 0111 --tmpfs /w/x`、`[P]`；`open` 時前面多一個 `--bind-fd /w`（釘住） |
 | X 在另一個掛載點也看得到（WSL 的 `/mnt/wslg/distro/w/x`），工作夾是 `/` 或 `/mnt` | 那個名字上放一個 `--perms 0000 --tmpfs`（工作夾是 `/` 時，真的 X 照樣框） |
-| 工作夾就是那個名字的 X 或 X 的一部分 | 不起 |
+| 工作夾就是那個名字的 X | 跟第一列一樣，整組放在那個名字底下（框、照給），P 還是在真的那條路 |
+| 工作夾是那個名字的 X 的一部分 | 照要的給 |
+| `X/kernel` 是連到 X 外面的連結，工作夾包著它連到的夾 | 那個夾上放一個 `--perms 0111 --tmpfs`，P 照樣在裡面 |
+| X 裡一般的東西超過 500 個 | 起；放前 500 個，資料夾先 |
+| 清單的 `hide` 點名的路徑不在 | 起；那一條什麼都不放 |
 | `rest` 是 `ro`、`open`，`hide` 點名 `/w`，工作夾 `/w/x` | `/w` 的蓋子、框、照給、`[P]` |

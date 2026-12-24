@@ -14,7 +14,7 @@ kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、�
 - `nsbwrap.py`：合好的清單在 Linux 上怎麼做：fs、net、ps、ipc 用 bwrap，mem、cpu 用 systemd 的使用者 scope（cgroup v2）；起之前先說這台做不到什麼（做得到才記住，做不到下次再試）。只有 mem、cpu 的清單只開 scope，不用 bwrap（`limits_command`）。
 - `kernns.py`：kernel 怎麼關它起的 proc：讀哪幾份清單（共用的 `X/kernel/ns.json` 在前，再來是 `exec --ns` 的檔，每次起之前重讀）、一定給的、紀錄寫在 `P/ns/list.json`。kernel 的 `kernexec`、`kernlib` 用它。
 - `kernnsplace.py`：一次起動的各個「放哪裡」與為它們開的 fd（`Plan`）、不另外給就看不到的有哪些（`Sight`，含自己的 `/tmp`），以及它可能自己改寬了命名空間時為什麼不起（`widen_why`）。
-- `kernnscwd.py`：工作夾是起它的 kernel、在裡面、或包著它時給什麼（`judge`）：認得哪些是 kernel 本身的（清單沒點名就不給），其餘一個個放進唯讀的框；上面每一層 kernel 同一條。
+- `kernnscwd.py`：工作夾是起它的 kernel、或包著它時給什麼（`judge`）：認得哪些是 kernel 本身的（清單沒點名就不給），其餘一個個放進唯讀的框；上面每一層 kernel 同一條。工作夾就在 kernel 本身裡面的，照要的給。什麼都不擋起動。
 - `kernnsneed.py`：關起來的 proc 要跑起來需要什麼，唯讀給（`needed`）。程式路上的連結（含資料夾的連結）照 execve 那樣一個個走（`link_chain`），連結本身由 kernel 在裡面照原樣做成連結（`nsbwrap` 的 `link`），不是綁上去。
 - `kernnsrec.py`：紀錄 `P/ns/list.json` 與暫存夾 `P/ns/tmp`，寫入與清空都不跟著連結走（`write_record`、`drop_record`、`fresh_tmp`）。
 - `kernmailguard.py`：關起來的 proc 的本體裡，寄信的人會跑或會寫的那幾處（`agent/mail/.exec` 等），kernel 每次起之前在外面重做一份，`kernns` 再把那幾個夾綁回原處、`agent/mail` 唯讀。不管是不是 agent 都做。

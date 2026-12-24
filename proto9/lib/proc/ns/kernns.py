@@ -137,10 +137,7 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
     see = kernnsplace.Sight(rest, private)
     pfd = pl.walk(os.path.dirname(P), [os.path.basename(P)], 'the instance of the proc')
     rP = kernfd.real(pfd)
-    hidden = [q for h in (fs or {}).get('hide', []) for q in nslist.place_paths(h)]
-    gone = next((q for q in hidden if not os.path.exists(q)), None)
-    if gone:      # there when the list was read (nslist.check): a cover has to go on something
-        raise NsError(f'"fs"."hide": {gone} went away while starting; start it again')
+    hidden = [q for h in (fs or {}).get('hide', []) for q in nslist.place_paths(h) if os.path.exists(q)]      # what is not there: nothing to hide
     hidden_real = [os.path.realpath(h) for h in hidden]
     listed = []      # (kind, the path as written, its real path, fd)
     for kind in ('ro', 'rw'):

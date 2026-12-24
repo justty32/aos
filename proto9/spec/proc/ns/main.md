@@ -71,7 +71,7 @@ Example: see only `/data/ref` (read only) and `/data/out` (writable), with no ne
 With `"fs"` present, give these without listing them:
 
 - Its own endpoint X: writable.
-- Its cwd: writable, unless a list names exactly it in `ro` and none in `rw`. Never the kernel that starts it ("A working folder is no way round the list" in kernel).
+- Its cwd: writable, unless a list names exactly it in `ro` and none in `rw`. If it is or holds the kernel that starts it, without that ("A working folder is no way round the list" in kernel).
 - Its own temp folder: empty at each start.
 - Runtime requirements, read only: the target, its source folder, `$AOS_HOME`, and `sys`.
 
@@ -111,7 +111,7 @@ Past `mem`, the system refuses more memory or kills it. At the `cpu` limit, it s
 - Do not pass unlisted variables to the target.
 - Still pass extra variables supplied for just this proc.
 - `[]`: pass none.
-- For a proc shut in, without `env` in any list, pass only the default names in main-detail (same heading), never the whole env.
+- For a proc shut in, without `env` in any list, pass only the default names in main-detail (same heading), not the whole env.
 
 ### shell: the shell tool
 
@@ -150,10 +150,10 @@ To set path and network boundaries that no inside list can loosen, shut in what 
 Do not start the proc if any part of the list cannot be applied:
 
 - The list is unreadable, invalid, or has unknown keys or values.
-- A path in `ro`, `rw` or `hide` is absent.
+- A path in `ro` or `rw` is absent.
 - This machine cannot support a listed component.
 
-Return a non-zero exit code. Explain in English on stdout which key in which list failed and why. Never silently leave out any part of the list.
+Return a non-zero exit code; say in English on stdout which key of which list failed and why. Never leave part of it out silently.
 
 ### A proc shut in is still a proc
 

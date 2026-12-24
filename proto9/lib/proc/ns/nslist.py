@@ -72,7 +72,7 @@ def _path_why(p):
 
 def check(lp, d):
     """d: what the list file lp holds (parsed JSON). -> d as a list: NsError when a key or value is not one the spec takes,
-    or a path in fs does not exist. Paths are kept as written, normalized ("/a//b/" -> "/a/b")."""
+    or a path in ro or rw does not exist. Paths are kept as written, normalized ("/a//b/" -> "/a/b")."""
     if not isinstance(d, dict):
         raise NsError(f'{lp}: a list is a JSON object')
     out = {}
@@ -151,9 +151,9 @@ def _check_fs(lp, v):
             if why:
                 raise NsError(f'{where}: {json.dumps(p) if isinstance(p, str) else "an item"}: {why}')
             p = p if p in PLACES else os.path.normpath(p)
-            for q in place_paths(p):      # hide too: nothing can be put over what is not there, and it would be seen once made
+            for q in place_paths(p) if k != 'hide' else []:      # a hide of what is not there hides nothing
                 if not os.path.exists(q):
-                    raise NsError(f'{where}: {q} does not exist (a path in ro, rw or hide must exist)')
+                    raise NsError(f'{where}: {q} does not exist (a path in ro or rw must exist)')
             ps.append(p)
         out[k] = list(dict.fromkeys(ps))
     return out
