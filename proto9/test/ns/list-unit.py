@@ -20,6 +20,31 @@ def meaning(m):
     return {k: meaning(v) if isinstance(v, dict) else sorted(v) if isinstance(v, list) else v for k, v in m.items()}
 
 
+def shell_key():
+    """"shell": what check takes and refuses, and how two lists merge (it is kept in the record)."""
+    def why(v):
+        try:
+            nslist.check('/l', {'shell': v})
+        except nslist.NsError as e:
+            return str(e)
+        return ''
+    try:
+        got = nslist.check('/l', {'shell': {'net': 'on', 'sock': ['/no/such//x.sock', 'home/a']}})
+    except nslist.NsError as e:
+        got = str(e)
+    say('shell-key-taken', got == {'shell': {'net': 'on', 'sock': ['/no/such/x.sock', 'home/a']}}, got)
+    bad = {'"shell" is a JSON object': [], '"shell"."net": one of': {'net': 'yes'}, 'is not a key of shell': {'socks': []},
+           '"shell"."sock": a JSON array': {'sock': '/x'}, 'not an absolute path': {'sock': ['x']}, 'has ".." in it': {'sock': ['/a/../b']}}
+    wrong = [(w, why(v)) for w, v in bad.items() if w not in why(v)]
+    say('shell-key-refused', not wrong, wrong)
+    a, b = {'shell': {'net': 'on', 'sock': ['/a']}}, {'shell': {'sock': ['/b', '/a']}}
+    for name, lists, want in (('adds-up', [a, b], {'net': 'on', 'sock': ['/a', '/b']}),
+                              ('off-wins', [a, {'shell': {'net': 'off'}}], {'net': 'off', 'sock': ['/a']}),
+                              ('no-more-than-its-agent', [a, {'net': 'off'}], {'net': 'off', 'sock': ['/a']})):
+        got = [nslist.merge([(str(i), d) for i, d in enumerate(ls)])[0].get('shell') for ls in (lists, lists[::-1])]
+        say('shell-merge-' + name, all(g and meaning(g) == meaning(want) for g in got), got)
+
+
 def merge_order():
     paths = ['/a', '/a/b', '/a/b/c', '/a/b/c/d', '/a/e', '/f', '/f/g']
     rnd = random.Random(1224)
@@ -87,4 +112,5 @@ def probes():
 
 
 merge_order()
+shell_key()
 probes()

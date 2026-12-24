@@ -37,6 +37,7 @@ The list is a JSON object. Each key controls one component. Absent keys leave th
 | `"ps"` | Visibility of other processes |
 | `"mem"`, `"cpu"` | Maximum memory and CPU usage |
 | `"env"` | Environment variables passed down |
+| `"shell"` | What a command of the agent's shell tool gets besides files |
 
 Example: see only `/data/ref` (read only) and `/data/out` (writable), with no network and at most 2 GiB of memory.
 
@@ -107,6 +108,10 @@ Past `mem`, the system refuses more memory or kills it. At the `cpu` limit, it s
 - `[]`: pass none.
 - For a proc shut in, without `env` in any list, pass only the default names in main-detail ("env: environment variables"), never the whole env.
 
+### shell: the shell tool
+
+`{"net": "on", "sock": ["/x/.sock"]}`: a command run by the shell tool of an agent shut in gets the files its list names, but the network and socks only when named here. Default: neither. See details.
+
 ## Rules
 
 ### Merging
@@ -120,6 +125,7 @@ Merge lists by combining access and taking stricter limits:
 | `net`, `ps` | Apply if present in any list |
 | `mem`, `cpu` | Take the smaller value |
 | `env` | Combine names |
+| `shell` | Combine `sock`; `net` is `"off"` if any list says so, or has top-level `net` |
 
 If only one list has `fs` or `env`, use it. Interpret the merged list per "fs: which paths can be seen".
 

@@ -48,6 +48,29 @@ X is a proc's endpoint.
 - Control only variables passed at start, not those the target sets later.
 - Every system supports this. Windows names are case-insensitive.
 
+## shell: the shell tool
+
+A model writes the command, so it gets less than the agent it runs in. It gets, at the same paths:
+
+- The cwd, and the paths the merged list names in `ro` and `rw`, as the agent sees them. What `rest` leaves visible but no entry names is not given: with `rest` `"ro"` or `"open"`, list what commands need.
+- `$AOS_HOME` and `sys`, read only; a fresh empty temp folder.
+
+Not given, also inside a folder it gets:
+
+- Its own instance: never.
+- A kernel's folder (a `kernel` folder holding `procs`, so every proc instance under it): only if an entry of the list or of `sock` names it, or a path in it (then that path).
+- Socks and request pipes (`.in`, `.out`): only if `sock` names them, or a folder above them.
+- `/`, `/dev`, `/proc`, `/sys`, and the temp path itself, listed or not.
+
+The keys:
+
+- `sock`: absolute paths, `home`, `home/<rest>`; they need not exist at start. A sock is given by itself. A folder is given only where the list gives it; all in it is then given as the agent sees it, except the agent's own instance. The agent must see it too: naming a path here does not add it to `fs`. A sock lets the command do all that its owner takes requests for.
+- `net` `"on"`: the agent's own network. If any list has `"net": "off"`, the record says `"off"`.
+
+A folder too big to look through is left out, unless `sock` names it; the cwd is given all the same, without that promise for what is deep in it. The tool says in its output which named path the command does not get, and why.
+
+`shell` does not limit the agent or its other tools. A list with only this key shuts in.
+
 ## Merging
 
 Order does not affect the result. Example:

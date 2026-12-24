@@ -5,8 +5,9 @@
 # paths").
 import json, os, pwd, re, stat
 
-KEYS = ('fs', 'net', 'ps', 'mem', 'cpu', 'env')
+KEYS = ('fs', 'net', 'ps', 'mem', 'cpu', 'env', 'shell')
 FS_KEYS = ('rest', 'ro', 'rw', 'hide')
+SHELL_KEYS = ('net', 'sock')            # what the command of the shell tool gets besides files (nsinner.py)
 RESTS = ('hidden', 'ro', 'open')            # strictest first ("Merging": hidden is strictest, open is loosest)
 PLACES = ('sys', 'home')                    # names of places ("Names of places" in the details)
 SYS_DIRS = ('/usr', '/etc', '/bin', '/sbin', '/lib', '/lib64')
@@ -97,8 +98,33 @@ def check(lp, d):
                     raise NsError(f'{where}: an item is not a name (English letters, digits and "_", not starting with a '
                                   'digit)')
             v = list(dict.fromkeys(v))
+        elif k == 'shell':
+            v = _check_shell(lp, v)
         if k != 'fs':
             out[k] = v
+    return out
+
+
+def _check_shell(lp, v):
+    if not isinstance(v, dict):
+        raise NsError(f'{lp}: "shell" is a JSON object (keys: {", ".join(SHELL_KEYS)})')
+    out = {}
+    for k, x in v.items():
+        where = f'{lp}: "shell"."{k}"'
+        if k not in SHELL_KEYS:
+            raise NsError(f'{where} is not a key of shell (the keys: {", ".join(SHELL_KEYS)})')
+        if k == 'net':
+            if x not in ('on', 'off'):
+                raise NsError(f'{where}: one of "on", "off"')
+            out[k] = x
+            continue
+        if not isinstance(x, list):
+            raise NsError(f'{where}: a JSON array of paths')
+        for p in x:      # it need not exist: a sock is there only while its owner runs
+            why = _path_why(p)
+            if why:
+                raise NsError(f'{where}: {json.dumps(p) if isinstance(p, str) else "an item"}: {why}')
+        out[k] = list(dict.fromkeys(p if p in PLACES else os.path.normpath(p) for p in x))
     return out
 
 
@@ -160,9 +186,9 @@ def _beaten(q, rq, own, others):
 
 def merge(lists):
     """lists: [(list file, list)] -> (the merged list, origin): "Merging" -- ro, rw, hide and env add up, rest takes the
-    strictest, net and ps count if one writes them, mem and cpu the smaller. A ro or rw entry beaten by a hide (_beaten)
-    is left out unless another file gives the same one unbeaten, so the merged list reads by the rule of one file: the
-    deepest wins, hide wins a tie. origin: ('fs.rw', path) or a top key -> the first list file that wrote it (for the
+    strictest, net and ps count if one writes them, mem and cpu the smaller, shell adds up its socks and its net
+    is "off" when one says so. A ro or rw entry beaten by a hide (_beaten) is left out unless another
+    file gives the same one unbeaten, so the merged list reads by the rule of one file: the deepest wins, hide wins a tie. origin: ('fs.rw', path) or a top key -> the first list file that wrote it (for the
     English when it cannot be done); 'judged' -> {path of ro or rw: the real path it was judged by}; 'beaten' ->
     [(kind, path, real path)] of the entries a hide beat."""
     m, origin = {}, {'judged': {}, 'beaten': []}
@@ -186,12 +212,20 @@ def merge(lists):
                     fs[fk] = list(dict.fromkeys(fs.get(fk, []) + fv))
             elif k == 'env':
                 m['env'] = list(dict.fromkeys(m.get('env', []) + v))
+            elif k == 'shell':
+                s = m.setdefault('shell', {})
+                if 'net' in v:
+                    s['net'] = 'off' if 'off' in (v['net'], s.get('net')) else 'on'
+                if 'sock' in v:
+                    s['sock'] = list(dict.fromkeys(s.get('sock', []) + v['sock']))
             elif k == 'mem':
                 m['mem'] = min(m.get('mem', v), v, key=mem_bytes)
             elif k == 'cpu':
                 m['cpu'] = min(m.get('cpu', v), v)
             else:
                 m[k] = v
+    if m.get('net') == 'off' and m.get('shell', {}).get('net') == 'on':      # the shell gets no more than its agent
+        m['shell']['net'] = 'off'
     if m and set(m) <= {'mem', 'cpu'} and any(d == {} for _, d in lists):      # "{}" shuts in: limits beside it keep that
         m['fs'] = {'rest': 'open'}
     return m, origin
