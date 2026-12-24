@@ -11,6 +11,7 @@ This file lists the contents of the eca spec folder.
 | Branch | [screen-relay.md](screen-relay.md) | How `open -a` puts a terminal on the screen: the request `eca tty`, its records, the leave keys, what the caller does |
 | Branch | [as-eca.md](as-eca.md) | as-eca: which agent is an eca, where its things are, when it is stopped, extensions at the eca level |
 | Branch | [background.md](background.md) | Background work after the answer: the CLI stays, the next round goes into it, its own turns, what ends it, what refuses meanwhile |
+| Branch | [yield.md](yield.md) | Giving way to a person: `open -a` stops the running round and keeps it, the hold while the person has the screen, what runs first after |
 | Branch | [timeout.md](timeout.md) | The llm time limit: the CLI adapter has a longer default of its own |
 | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
 | Branch | [restart.md](restart.md) | A new conversation every round |

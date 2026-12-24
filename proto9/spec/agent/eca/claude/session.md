@@ -28,6 +28,8 @@ If the recorded conversation is gone when opening the screen, open a new convers
 
 If a person clears the screen's conversation and starts over, or switches to another conversation, calls through the llm continue the conversation last used in the screen. The agent's history does not change with it (see "Three things left alone" in aos-spec/agent/eca).
 
+A copy of the conversation that the CLI moves to the background as the screen is left ("move to background") is not such a switch: it goes on under an id of its own, and the agent continues the conversation the screen had.
+
 ## What stays with the conversation on the CLI's side
 
 The CLI keeps its own goal, scheduled tasks, and background work with the conversation; aos does not know about them. Continuing the conversation may restore some of them. See the branch [keep.md](keep.md).

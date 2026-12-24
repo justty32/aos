@@ -53,4 +53,4 @@ Ending a CLI that stays ends everything running in it. The conversation is kept.
 
 ## Refused while it stays
 
-`X eca open`, `X agent clear`, and `X agent compact` refuse: a non-zero exit code, with one English sentence on stdout saying since when a CLI stays, what runs in it, and to run `X eca close` first. Nothing changes; for compact this is not "compact fails" (see aos-spec/agent/compact). `X eca open --wait` waits for it too, within the same deadline.
+`X eca open`, `X agent clear`, and `X agent compact` refuse: a non-zero exit code, with one English sentence on stdout saying since when a CLI stays, what runs in it, and to run `X eca close` first. Nothing changes; for compact this is not "compact fails" (see aos-spec/agent/compact). `X eca open --wait` waits for it too, within the same deadline. A person's `open -a` that gives way ends it instead (see [yield.md](yield.md)).

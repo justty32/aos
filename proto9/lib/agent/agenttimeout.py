@@ -1,14 +1,17 @@
-# agenttimeout.py: the llm time limit of an agent: the limit, "X agent llm timeout", and the reminder before a cut-off round.
+# agenttimeout.py: the llm time limit of an agent: the limit, "X agent llm timeout", and the reminder before a cut-off (or given-way) round.
 # A mixin of agent.Agent; "The llm time limit" in aos-spec/agent (timeout.md), and eca's own default in
 # aos-spec/agent/eca/timeout. The round that calls the llm and kills it at the limit is in agentround.py.
 from agentbase import ECA_LLM_TIMEOUT, LLM_TIMEOUT
 
 # "Reminder when sent again": put in front of the words of a round cut off by the time limit when they go again
 CUT_NOTE = '(the last try at this was cut off after {:g} s; check what is already done before doing it again)'
+# the same for a round stopped because a person opened the screen ({:g}: the seconds its model call had run)
+YIELD_NOTE = ('(a person opened your screen {:.0f} s into this and it was stopped; a tool shown as killed or interrupted may have run; '
+              'what was asked may have been finished in the screen since: look at the conversation and the files, do not repeat what is done, then answer)')
 
 
 class TimeoutMixin:
-    """The limit of one model call, set, printed, and the reminder put before a round it cut off."""
+    """The limit of one model call, set, printed, and the reminder put before a round it cut off (or one that gave way)."""
 
     def llm_default(self):
         """The default limit: a declared eca's 10800 ("The CLI adapter's limit" in aos-spec/agent/eca/timeout; whether it
@@ -61,12 +64,20 @@ class TimeoutMixin:
     def cut_note(self, r, req):
         """(with self.cv held) "Reminder when sent again" in aos-spec/agent/timeout: the words of a round cut off by the time limit go to the model again with
         CUT_NOTE as a line in front of the round's first sentence (the cut one's go first), both in "round" and in its
-        entry of the history sent -- only in what is sent, not in the history kept (it is not something anyone said)."""
+        entry of the history sent -- only in what is sent, not in the history kept (it is not something anyone said).
+        A round that gave way while its call ran (r['yielded']) gets YIELD_NOTE instead, but not before a "/" command."""
         first = next((i for i in r['ids'] if i in r['entries']), None)
         if first is None:
             return
-        note = CUT_NOTE.format(r['cut']) + '\n'
-        e = r['entries'][first]
+        e, y = r['entries'][first], r.get('yielded')
+        if y and y.get('ran') is not None:
+            if str(e.get('text', '')).lstrip().startswith('/'):      # a note in front and it would no longer be a command
+                return
+            note = YIELD_NOTE.format(y['ran']) + '\n'
+        elif r.get('cut'):
+            note = CUT_NOTE.format(r['cut']) + '\n'
+        else:
+            return
         for k, h in enumerate(self.history):
             if h is e:
                 req['history'][k]['text'] = note + str(req['history'][k].get('text', ''))

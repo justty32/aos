@@ -16,7 +16,8 @@
 # "hook"; "error": true at StopFailure} is emitted on the agent (aos req X agent emit eca_stop; it is not waited for by
 # the agent, and a failure is ignored). PreCompact puts the mark X/eca/a2a/compacting, taken off by PostCompact,
 # SessionStart, UserPromptSubmit, Stop, StopFailure and Interrupt (ecaa2a.working: eca-llm does not count that time
-# against its wait for a receipt). Prints nothing (UserPromptSubmit's stdout would go into the conversation,
+# against its wait for a receipt). A copy of
+# the conversation moved to the background is not the screen's: nothing is done for it (moved_away). Prints nothing (UserPromptSubmit's stdout would go into the conversation,
 # PreCompact's into the compaction's instructions) and always exits 0 (a hook must never break the CLI).
 import json
 import os
@@ -66,6 +67,20 @@ def ancestors():
     return seen
 
 
+def moved_away():
+    """Is the CLI that runs this hook a copy moved to the background ("/exit", "move to background": Claude Code goes on there under
+    a new session id, below its own `claude daemon run`, with the screen's --settings and so with this hook)? Seen with 2.1.357."""
+    for pid in ancestors() or ():
+        try:
+            with open(f'/proc/{pid}/cmdline', 'rb') as fh:
+                args = fh.read().split(b'\0')[1:4]
+        except OSError:
+            continue
+        if args[:2] == [b'daemon', b'run'] or args[:1] in ([b'bg-pty-host'], [b'bg-spare'], [b'--bg-pty-host'], [b'--bg-spare']):
+            return True
+    return False
+
+
 def own_socket(path):
     """The inbox socket in our env, if it is the CLI's that runs this hook. Claude Code names its inbox <its pid>.sock
     (seen with 2.1.346: /run/user/<uid>/cc-socks/<pid>.sock): such a name whose pid is not above this hook is another
@@ -84,7 +99,7 @@ def main(argv):
     if not argv or not argv[0].startswith('/') or (len(argv) != 1 and not only):
         return
     p = json.loads(sys.stdin.read() or '{}')
-    if not isinstance(p, dict):
+    if not isinstance(p, dict) or moved_away():      # not the screen's conversation: X goes on with its own, and nothing waits for that copy
         return
     ev = p.get('hook_event_name')
     row, ended = {'at': round(time.time(), 3)}, False

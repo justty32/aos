@@ -7,6 +7,7 @@ import re
 
 import agentround
 import aos_lib as L
+from agent_state import yield_note
 from agentbase import log, no_lone_surrogate, write_file
 
 
@@ -50,14 +51,20 @@ class SaveMixin:
         return {'ids': list(g['ids']), 'added': [at[id(e)] for e in g['added'] if id(e) in at],
                 'entries': {i: at[id(e)] for i, e in g['entries'].items() if id(e) in at},
                 'reason': g.get('reason', ''), 'seq': g.get('seq', 0), 'where': where,
+                **({'yielded': yield_note(g)} if yield_note(g) else {}),     # it gave way to a person at the screen
+                **({'escaped': True} if g.get('escaped') else {}),     # its hold has no quiet release
                 **({'cut': g['cut']} if g.get('cut') else {})}      # it was cut off by the time limit (aos-spec/agent/timeout)
 
     def group_in(self, d):
         h = self.history
         ok = lambda i: isinstance(i, int) and 0 <= i < len(h)
+        y = d.get('yielded')
+        y = y if isinstance(y, dict) and all(isinstance(y.get(k), (int, float)) for k in ('at', 'ran')) else None
         return {'ids': list(d.get('ids') or []), 'added': [h[i] for i in d.get('added') or [] if ok(i)],
                 'entries': {k: h[i] for k, i in (d.get('entries') or {}).items() if ok(i)},
                 'reason': d.get('reason', ''), 'seq': d.get('seq', 0),
+                **({'yielded': y} if y else {}),
+                **({'escaped': True} if d.get('escaped') is True else {}),
                 **({'cut': d['cut']} if isinstance(d.get('cut'), (int, float)) and d['cut'] > 0 else {})}
 
     def save(self):
@@ -75,7 +82,8 @@ class SaveMixin:
                  [self.group_out(g, g.get('kind', 'stalled')) for g in self.retryq]
             if self.round is not None:      # the round running now too (kill -9 gives finish() no chance)
                 r = self.round
-                gs.append({**self.group_out(r, 'running'), 'kind': 'parked' if r.get('kind') == 'parked' else 'stalled'})
+                kind = 'yielded' if r.get('yield') or r.get('kind') == 'yielded' else 'parked' if r.get('kind') == 'parked' else 'stalled'
+                gs.append({**self.group_out(r, 'running'), 'kind': kind})
             d.update(groups=gs, inbox=[dict(m) for m in self.inbox], known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()}, heard=sorted(self.heard))
             d = kept_paths(d, L.home_fold)      # the paths kept as $AOS_HOME/<rest> when under it; memory keeps the real ones
             d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # a lone surrogate as U+FFFD, so it is written
@@ -104,12 +112,17 @@ class SaveMixin:
             self.answers = {k: tuple(v) for k, v in (d.get('answers') or {}).items()}
             # A save from before heard marks counts every reply as heard.
             self.heard = set(d['heard']) if 'heard' in d else set(self.answers)
+            back = []      # the rounds that gave way ("yielded"): into retryq again, in their order; the one running then goes first
             for gd in d.get('groups') or []:
                 g = self.group_in(gd)
                 if not g['ids']:
                     continue
                 self.seq = max(self.seq, g['seq'])
-                if gd.get('where') == 'running':
+                running = gd.get('where') == 'running'
+                if gd.get('where') == 'yielded' or running and gd.get('kind') == 'yielded':
+                    g['kind'], g['reason'] = 'yielded', agentround.CUT_OFF if running else g['reason'] or agentround.GAVE_WAY
+                    back.insert(0 if running else len(back), g)
+                elif running:
                     # "Cut off" in aos-spec/agent: the round running when it was cut off (kill -9): as if it had stopped normally
                     # at its last save -- it waits for the next message (a parked one run again is parked again)
                     g['reason'] = agentround.CUT_OFF
@@ -120,6 +133,9 @@ class SaveMixin:
                     self.parked.append(g)
                 else:
                     self.merge_stalled(g)
+            if back:      # the loop waits until the plug has looked at the screen (it sets held to None or keeps holding)
+                self.retryq[:0] = back
+                self.held = {'start': True}
             # "Cut off" in aos-spec/agent/main/restart: the messages taken but not yet in a round when it was cut off go as a normal
             # stop sends them (agentround: one round that did not go through, along with the next message)
             ib = [m for m in d.get('inbox') or [] if isinstance(m, dict) and isinstance(m.get('id'), str) and isinstance(m.get('text'), str)]
@@ -128,5 +144,8 @@ class SaveMixin:
                 for m in ib:
                     self.take(g, m)
                     g['ids'].append(m['id'])
-                self.merge_stalled(g)
+                if back:      # behind a round that gave way: they run by themselves after it (as at the end of agentround.loop)
+                    self.retryq.append(dict(g, kind='yielded'))
+                else:
+                    self.merge_stalled(g)
         return True

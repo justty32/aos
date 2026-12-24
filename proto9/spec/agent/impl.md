@@ -32,6 +32,7 @@ After the first line come, in this order:
 
   `gives up at` in the first three is `<t0>` plus the budget fixed when compact was accepted (see "Time limit before the model call" in aos-spec/agent/compact; 300 s as printed here, or the llm limit when that is shorter); in the model phase it is `<t>` plus the llm limit. The file is written on change, so it shows times, not a count of seconds.
 - `background: … since <UTC>: …`, on an eca, while only background work is left of the round (see "The status line" in the implementation file of aos-spec/agent/eca).
+- `yielded: …`, on an eca, while the agent starts no round because a person has the screen (see "The lines shown" in the implementation file of aos-spec/agent/eca).
 - `waiting: <ids> (…)`, for a stopped round whose messages go to the model with the next message.
 - `parked: <ids> (…)`, one line per parked round.
 - `warning: …` lines.

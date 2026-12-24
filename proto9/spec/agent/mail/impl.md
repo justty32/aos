@@ -16,7 +16,7 @@ The file is `$AOS_HOME/lib/agent/mail/mail_notify`. The shipped sources hold `S/
 
 - On `new_mail` each letter goes through the rules; the first rule that matches wins, else `"default"`. `drop`: never told; the letter stays in the mailbox. `now`: told at once, in the words of `mail_notify`. `hold`: told at once when the agent is free, else kept for the summary.
 - The summary: when the agent turns idle (`status`) or the CLI in its eca screen ends a turn (`eca_stop`), and the agent is free, the letters not told yet are told in one line, `[mail] N unread: ...`.
-- Free: line 1 of `X/agent/status` is `idle`, and no turn of the CLI in an eca screen is running.
+- Free: line 1 of `X/agent/status` is `idle`, no line starts with `yielded:` (a person has the screen), and no turn of the CLI in an eca screen is running.
 - `"hold_when_context_over": N`: while the agent's context is over N tokens, held letters stay held until the next summary.
 - The rules are in `$AOS_MAIL_GATE_RULES`, else `<source>/agent/mail-gate.json`. No rules file, or one that cannot be read: every letter is `hold`.
 

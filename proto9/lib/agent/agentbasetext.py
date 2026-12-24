@@ -1,4 +1,4 @@
-# agentbasetext.py: the English stdout of an ask that timed out, stalled, was parked, or met a stop, and a stopped round's reason cut for a status line.
+# agentbasetext.py: the English stdout of an ask that timed out, stalled, was parked, gave way, or met a stop, and a stopped round's reason cut for a status line.
 
 REASON_MAX = 800      # characters of a round's reason kept in its status line (short_reason)
 REASON_TAIL = 300     # of them, from its end: what to do about it is said last
@@ -14,7 +14,7 @@ def short_reason(text):
 
 def ask_timeout_text(t, mid, where, root):
     """"ask waits too long" in aos-spec/agent: the English stdout of an ask that timed out. where: 'gate' | 'queue' | 'next' (withdrawn: exit 124)
-    or 'round' | 'stalled:<reason>' (taken in: exit 3, the last line is the id)."""
+    or 'round' | 'yielded' | 'stalled:<reason>' (taken in: exit 3, the last line is the id)."""
     head = f'ask timed out after {t:g}s. '
     if where == 'gate':
         return (head + 'The message had not been taken in yet (it was still waiting on the before_received hooks, so it never got '
@@ -25,6 +25,10 @@ def ask_timeout_text(t, mid, where, root):
                 f'({where[len("stalled:"):] or "the model call failed or was blocked"}). It stays in the history and goes to '
                 f'the model again with the next message said to the agent, and gets that answer. Use "aos req {root} agent listen '
                 f'{mid}" to get it later, or "aos req {root} agent ctl cancel" before then to drop it.\n{mid}')
+    if where == 'yielded':
+        return (head + f'The message (id {mid}) was taken in, but its round was stopped because a person opened the screen. It is not '
+                f'lost: it runs again by itself once the screen is left. Use "aos req {root} agent listen {mid}" to get the answer later, '
+                f'or "aos req {root} agent ctl cancel {mid}" to drop it.\n{mid}')
     if where in ('queue', 'next'):
         at = ('it was still waiting in the queue (--queue) for the current round to finish' if where == 'queue'
               else 'it was waiting for the agent\'s next call to the model')
@@ -71,6 +75,15 @@ def ask_parked_text(reason, mid, root):
             f'round is parked: the message stays in the history, and it will not go along with the next message (that one '
             f'starts a round of its own). "aos req {root} agent ctl retry {mid}" runs the parked round again; "aos req {root} agent listen '
             f'{mid}" gets its answer then.\n{mid}')
+
+
+def ask_yielded_text(reason, mid, root):
+    """An ask (no -k) whose round gave way to a person who opened the screen ends at once with exit 3: the reason, then what became of the message;
+    the last line is its id."""
+    reason = reason.rstrip('\n')
+    return (f'{reason}\nThe round with this message (id {mid}) was stopped because a person opened the screen. The message is not lost: '
+            f'the round runs again by itself once the screen is left, do not send it again. "aos req {root} agent listen {mid}" gets '
+            f'its answer then.\n{mid}')
 
 
 def stopped_text(mid, root):

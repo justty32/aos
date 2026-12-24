@@ -47,6 +47,7 @@ For a cancelled message, `listen` returns exit code 1, and stdout is `cancelled 
 
 - With an id, rerun only the round containing that message. Without one, rerun all rounds in the order they stopped.
 - If another round is running, queue the rerun after it and before messages not yet taken in. The rerun round takes no new messages; new messages wait for the next round.
+- A round that gave way to a person at an eca's screen (see "Giving way to a person" in aos-spec/agent/eca) is a stopped round here: `retry` asks for it, and it starts once no turn runs in the screen. `ctl cancel` drops it like any other.
 - Exit code 0 means the rerun is queued; do not wait for it to finish. Get the answer with `listen <id>` as before.
 - If there is no stopped round, or the id is not in one (no such id, still queued, running, already answered), return a non-zero exit code and explain in English on stdout.
 

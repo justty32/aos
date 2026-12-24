@@ -73,8 +73,10 @@ class CtlMixin:
         cancel" in aos-spec/agent, "Parked rounds count as stopped" in aos-spec/agent/park): no id = the round running and
         every stopped round (along-with-the-next, parked, put back by retry); an id = just that sentence of a stopped round.
         Fires cancelled {"ids"} for what it dropped (a running round's ids go out when the round has ended). retry [<id>]
-        ("ctl retry" in aos-spec/agent): put the stopped rounds (or the one with that id) back, in the order they stopped; they run after the round running now, before the messages not taken in."""
-        dropped = None
+        ("ctl retry" in aos-spec/agent): put the stopped rounds (or the one with that id) back, in the order they stopped; they run after the round running now, before the messages not taken in.
+        While a plug holds the loop (self.held), the rounds that gave way (retryq, kind "yielded") and, with no id, the messages it keeps waiting
+        count too: the plugs at hold_go are asked to end the hold (they may say why not: 1 when nothing else was put back)."""
+        dropped, go = None, False
         with self.cv:
             if what == 'pause':
                 self.paused = True
@@ -82,15 +84,18 @@ class CtlMixin:
                 self.paused = False
             elif what == 'retry':
                 gs = [g for g in ([self.stalled] if self.stalled else []) + list(self.parked)]
+                held = [g for g in self.retryq if g.get('kind') == 'yielded'] if self.held else []
                 if mid is not None:
                     gs = [g for g in gs if mid in g['ids']]
-                    if not gs:
+                    held = [g for g in held if mid in g['ids']]
+                    if not gs and not held:
                         why = ('no such id' if mid not in self.known else 'already answered or dropped'
                                if mid in self.answers else 'it is queued, running, or put back by retry already')
                         return 1, (f'nothing to retry: {mid} is not in a stopped round ({why}); only rounds that stopped '
                                    '(the model call failed or was blocked) or were parked can be retried')
-                elif not gs:
+                elif not gs and not held and not (self.held and self.inbox):
                     return 1, 'nothing to retry: no round has stopped or been parked'
+                go = bool(held) or mid is None and bool(self.held and self.inbox)
                 for g in sorted(gs, key=lambda g: g.get('seq', 0)):
                     g['kind'] = 'stalled' if g is self.stalled else 'parked'
                     if g is self.stalled:
@@ -119,6 +124,10 @@ class CtlMixin:
                     self.round['cancel'].set()
                 dropped = [i for g in gs for i in self.drop_group(g)]
             self.cv.notify_all()
+        if go:      # outside cv: the plug takes the locks it needs
+            why = next((w for w in agent_plug.call(self, self.PLUGS, 'hold_go') if w), None)
+            if why and not gs:
+                return 1, why
         self.update_state()
         if dropped:
             self.fire('cancelled', {'ids': dropped})

@@ -19,6 +19,8 @@ When a round whose messages were put into the screen is cancelled (`X agent ctl 
 
 If a person stops, in the screen, the turn that took a waiting round's messages in (for example with Escape) before the round was answered, the round ends at once and is dropped exactly as `ctl cancel` drops the round in progress: everything it wrote to history goes, its messages included, as if it never happened; its messages are cancelled (see "Cancelled messages"), `cancelled` is sent, and nothing of it is sent again. Stopped rounds waiting for the next one are left as they are. The agent sends no stop key for it. One English line in X's log says the round was dropped because its turn was stopped in the screen.
 
+A round that gave way to the person and was put in again is the exception: it is not dropped but held again (see "Giving way to a person" in aos-spec/agent/eca).
+
 A stopped turn counts as the round's only when it is the turn that took the round's messages in (the CLI's id of that turn). A person's turn stopped while the round's messages wait queued behind it is not, even when theirs start right before; the round goes on and is answered. If the round's messages were already answered and a later turn (a person's) is stopped, the round keeps its answer.
 
 If a round put several messages in and only the turn of the first is stopped, the others, still queued in the CLI, start a new turn there and the CLI may still answer them.

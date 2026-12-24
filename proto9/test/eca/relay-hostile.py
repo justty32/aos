@@ -46,7 +46,7 @@ def serve(P, screen):
         try:
             if w == [b'eca', b'tty']:
                 c.sendall(b'x 0\n')
-            elif w == [b'eca', b'open']:
+            elif w[:2] == [b'eca', b'open']:
                 c.sendall(o(b'aos-eca-0000000000\n') + b'x 0\n')
             else:
                 c.sendall(o(b'relay\n'))

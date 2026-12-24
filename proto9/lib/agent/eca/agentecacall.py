@@ -18,6 +18,8 @@ class CallMixin:
     # eca-llm looks at the screen when it starts, so a call started after the screen opened goes into the screen
     # (eca-a2a) or is blocked ("Blocked while the screen is open"), never a second CLI. A call that started while the screen was open (into the
     # screen) and is still waiting when the screen went ("close") counts too: refused the same (ours, rare).
+    round_waits = False      # (self.cv) a round's llm_begin waits for the screen to be opened (agentyield: its round has stopped there)
+
     def llm_begin(self, what, until=None):
         """Before the llm is run (what: 'round' | 'compact'): wait while eca open is opening the screen (seconds at most),
         then mark the call in flight. Every agent does this; only an eca's open looks at it. -> True.
@@ -28,13 +30,18 @@ class CallMixin:
             while getattr(self, 'screen_opening', False) and not self.stopping:
                 if until is not None and until - time.monotonic() <= 0:
                     return False
+                self.round_waits = self.round_waits or what == 'round'
                 self.cv.wait(0.5 if until is None else max(min(0.5, until - time.monotonic()), 0.01))
+            if what == 'round':
+                self.round_waits = False
             if until is not None and (self.stopping or time.monotonic() >= until):
                 return False
             calls = getattr(self, 'llm_calls', None)
             if calls is None:
                 calls = self.llm_calls = []
-            calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident()})     # a list in case two ever overlap (compact waits for the stop, so they should not)
+            # a list in case two ever overlap (compact waits for the stop, so they should not); 'cli': which CLI the llm line names now
+            line = getattr(self, 'eca_cli', lambda: None)()      # (compact-hold's stand-in for an agent has none)
+            calls.append({'what': what, 'since': time.time(), 'tid': threading.get_ident(), 'cli': line and line[0]})
             self.llm_call = calls[0]
             had, self.kept_bg = getattr(self, 'kept_bg', None), None      # a CLI on record is this call's now
         if had:
@@ -60,6 +67,18 @@ class CallMixin:
             self.screen_opening = False
             self.cv.notify_all()
 
+    def call_words(self, c):
+        """(what, since when) of the call c in flight, for a refusal."""
+        since = time.strftime('%H:%M:%S', time.localtime(c['since']))
+        return ('round' if c['what'] == 'round' else 'compact (its summary)'), since
+
+    def busy_refusal(self, c):
+        """The refusal of an open that does not wait, while the call c runs."""
+        what, since = self.call_words(c)
+        return (f'eca open: a {what} is running without the screen (since {since}); open it when the {what.split()[0]} is done, or: '
+                f'eca open --wait [S] (waits for it, at most S s, {OPEN_WAIT} by default). Nothing opened: the screen and that model '
+                f'call would work on the same conversation at once')
+
     def screen_claim(self, wait, end=None):
         """(not with self.cv held) None = the screen may open now (no model call is in flight; none starts until it is
         open: screen_opening), else why not (English). wait: None = refuse at once; S = wait at most S s (cv.wait gives
@@ -75,13 +94,9 @@ class CallMixin:
                 if self.stopping:
                     return 'eca open: the agent is stopping; nothing opened'
                 if c is not None:
-                    what = 'round' if c['what'] == 'round' else 'compact (its summary)'
-                    since = time.strftime('%H:%M:%S', time.localtime(c['since']))
+                    what, since = self.call_words(c)
                     if end is None:
-                        return (f'eca open: a {what} is running without the screen (since {since}); open it when the '
-                                f'{what.split()[0]} is done, or: eca open --wait [S] (waits for it, at most S s, '
-                                f'{OPEN_WAIT} by default). Nothing opened: the screen and that model call would work on '
-                                f'the same conversation at once')
+                        return self.busy_refusal(c)
                     if time.time() >= end:
                         return (f'eca open --wait: waited {wait:g} s and the {what} is still running without the screen '
                                 f'(since {since}; its model call may take up to {self.llm_limit():g} s); nothing opened. '

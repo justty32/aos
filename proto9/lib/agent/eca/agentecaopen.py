@@ -2,7 +2,7 @@
 # "open" in aos-spec/agent/eca/main-screen: the CLI in a tmux session of its own server (ecascreen.py), on the same
 # conversation as the llm path ("Same conversation" in aos-spec/agent/eca, X/eca/session.json); with eca-a2a its
 # settings let eca-llm put a round's words into it. Every refusal comes before anything is changed. eca open itself
-# (already open, the wait for a model call) is agenteca.eca_open.
+# (already open, the wait for a model call) is agenteca.eca_open, or agentyield.eca_open_yield.
 import os
 import shlex
 
@@ -48,22 +48,34 @@ class OpenMixin:
             return None, (1, f'eca open: {kind} is not on PATH')
         return (kind, cli[1], a2a, cl), None
 
+    def open_check(self, kind, flags, cl):
+        """The refusals of screen_make, looked at without writing anything (a yielding open stops nothing before them) ->
+        the sentence, or None."""
+        own = kind == 'claude' and G.own_settings(flags)
+        if own and G.mode(self.proc) == 'block':      # theirs only: the guard cannot go in ("When the guard cannot be attached")
+            return f"eca open: {G.unattached(self.proc, 'eca open')}; nothing opened"
+        if cl and not own:      # hooks.json unreadable: Blocked now, before anything is written
+            try:
+                C.source_hooks(C.source_of(self.proc))
+            except C.Blocked as e:
+                return f'eca open: {e}; nothing opened'
+        if not E.read_session(self.proc, kind) and E.fork_recap(self.proc):      # a screen has no prompt of ours to put it before: it would never be given
+            return ('eca open: this agent was forked and its recap has not been given to its CLI yet; that happens with its '
+                    f'first round: aos req {self.root()} agent ask "...", then open; nothing opened')
+        return None
+
     def screen_make(self, kind, flags, a2a, cl, name, attach, out):
         """"open" in aos-spec/agent/eca: start the CLI in a new screen (the conversation kept in X/eca/session.json).
         Every refusal comes before anything is changed (the conversation, its marks, the settings files)."""
         with self.cv:
             system = effective_system(self)
+        why = self.open_check(kind, flags, cl)
+        if why:
+            return reply(out, 1, why)
         try:
-            if kind == 'claude' and G.own_settings(flags):      # theirs only: the guard cannot go in ("When the guard cannot be attached")
-                why = G.unattached(self.proc, 'eca open')
-                if why:
-                    return reply(out, 1, f'eca open: {why}; nothing opened')
-            elif cl:      # hooks.json unreadable: Blocked now, before anything is written
-                C.source_hooks(C.source_of(self.proc))
+            if kind == 'claude' and G.own_settings(flags):
+                G.unattached(self.proc, 'eca open')      # mode log: its one warning line
             sid = E.read_session(self.proc, kind)
-            if not sid and E.fork_recap(self.proc):      # a screen has no prompt of ours to put it before: it would never be given
-                return reply(out, 1, 'eca open: this agent was forked and its recap has not been given to its CLI yet; that happens with its '
-                                     f'first round: aos req {self.root()} agent ask "...", then open; nothing opened')
             if cl:
                 sid, more = CL.screen_session(self.proc, sid, system)
                 flags = flags + more

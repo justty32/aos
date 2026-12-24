@@ -30,6 +30,7 @@ class ScreenMixin:
         if rc != 0:
             return reply(out, 1, f'eca close: {msg}')
         log(f'eca: screen closed: {self.screen_name()}')
+        self.yield_close()      # a hold ends with it (agentyield)
         self.retry_screen_blocked('closed by eca close')
         return 0
 
@@ -50,6 +51,10 @@ class ScreenMixin:
             return
 
         def shut():
+            end = time.monotonic() + 1.5
+            with self.cv:      # an open under way (agentyield, agenteca) looks at stopping itself; its screen, if it got that far, is closed here
+                while getattr(self, 'screen_opening', False) and time.monotonic() < end:
+                    self.cv.wait(0.1)
             if not getattr(self, 'llm_call', None):      # a call in flight is cancelled by the stop; llm_after sees to its CLI
                 self.kept_end('the agent is stopping', 1.5)
             if not self.screen_up():
@@ -67,10 +72,13 @@ class ScreenMixin:
 
     def screen_after_start(self):
         """Started again: no screen is opened (eca open does). A round its screen stopped runs again now ("When eca is
-        stopped" in aos-spec/agent/eca/as-eca), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it)."""
+        stopped" in aos-spec/agent/eca/as-eca), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it).
+        Rounds that gave way (agentyield) hold the loop until here."""
+        if self.proc:
+            self.kept_start()      # first: a CLI left by an earlier run is ended before a kept round may start
+        self.yield_start()
         if not self.proc:
             return
-        self.kept_start()
         with self.cv:
             ids = self.screen_blocked()
             reason = self.stalled.get('reason') if ids else ''
@@ -103,7 +111,7 @@ class ScreenMixin:
         """After a round's model call (agentround; "A cancelled round stops its turn" and "A person stops the turn" in
         aos-spec/agent/eca/eca-a2a/interrupt). True when a person stopped, in the screen, the turn that took this
         round's words in (eca-llm's mark X/eca/a2a/stopped names its ids; since: when the call started): the caller
-        drops the round as ctl cancel does, and no Escape goes out. Else, when the call was cancelled or timed out, one
+        drops the round as ctl cancel does (a yielded round is held again instead: False), and no Escape goes out. Else, when the call was cancelled or timed out, one
         Escape to the turn still running on its words, and a line in the agent's log (ecaa2aesc.interrupt); not when
         stopping (the screen closes with the agent): only the waiting mark eca-llm left is taken away. Any agent calls
         it; only a declared eca with a root does anything."""
@@ -111,6 +119,9 @@ class ScreenMixin:
             return False
         import ecaa2aesc
         if ecaa2aesc.stopped(self.proc, r['ids'], since) and not self.stopping:      # stopping: kept, as at a ctl cancel
+            if r.get('kind') == 'yielded' and not r['cancel'].is_set():      # "The yielded round goes first" in aos-spec/agent/eca/yield
+                self.yield_escaped(r)
+                return False
             log(f'eca: round {" ".join(r["ids"])} dropped, as by agent ctl cancel: a person stopped its turn in the screen '
                 '(Escape)')
             return True

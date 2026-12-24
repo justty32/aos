@@ -7,10 +7,12 @@ import copy, json, threading, time
 import aos_lib as L
 import agent_plug
 from agentbase import LLM_PARKED, TOOL_TIMEOUT, effective_system, log, short_reason
-from agent_state import RoundProcs
+from agent_state import RoundProcs, yield_note
 
 # "Cut off" in aos-spec/agent: the reason of a round that was running when the agent was cut off (kill -9) and restored as stopped
 CUT_OFF = 'the agent was cut off'
+# the reason of a round that gave way (kept in the yielded group, said to an ask without -k)
+GAVE_WAY = 'a person opened the screen'
 
 
 class RoundMixin:
@@ -22,7 +24,8 @@ class RoundMixin:
             with self.cv:
                 # "compact pauses first" in aos-spec/agent/compact: compact holds the agent like ctl pause (self.compacting). This check and the claim
                 # of the round (self.round = r, below) are one cv hold, and compact reads "round is None" under cv too: a round is never claimed after compact took the hold
-                while not self.stopping and (self.paused or self.compacting or (not self.inbox and not self.retryq)):
+                # self.held: a plug holds the loop (a person has an eca's screen): neither a kept round nor a message starts
+                while not self.stopping and (self.paused or self.compacting or self.held or (not self.inbox and not self.retryq)):
                     self.cv.wait()
                 if self.stopping:
                     break
@@ -30,7 +33,7 @@ class RoundMixin:
                     g = self.retryq.pop(0)
                     r = {'ids': list(g['ids']), 'cancel': threading.Event(), 'tools_used': 0, 'added': list(g['added']),
                          'entries': dict(g['entries']), 'retry': True, 'kind': g.get('kind', 'stalled'),
-                         'cut': g.get('cut')}
+                         'cut': g.get('cut'), 'yielded': g.get('yielded')}
                 else:
                     m = self.inbox.pop(0)
                     r = {'ids': [m['id']], 'cancel': threading.Event(), 'tools_used': 0, 'added': [], 'entries': {}}
@@ -39,6 +42,7 @@ class RoundMixin:
                         r['added'] = list(self.stalled['added'])
                         r['entries'].update(self.stalled['entries'])
                         r['cut'] = self.stalled.get('cut')     # it was cut off by the time limit
+                        r['yielded'] = self.stalled.get('yielded')     # it gave way to a person at the screen
                         self.stalled = None
                     self.take(r, m)
                 self.round = r
@@ -59,16 +63,24 @@ class RoundMixin:
                     self.take(g, m)
                     g['ids'].append(m['id'])
                 self.inbox.clear()
-                self.merge_stalled(g)
-            for g in self.retryq:
+                if self.held:      # they waited only for a person to leave the screen: they too run by themselves after a start, behind the round that gave way
+                    self.retryq.append(dict(g, kind='yielded'))
+                else:
+                    self.merge_stalled(g)
+            for g in [g for g in self.retryq if g.get('kind') != 'yielded']:     # the yielded ones stay: saved as such, run first after a start
                 self.keep_group(g, g.get('kind', 'stalled'))
-            self.retryq.clear()
+            self.retryq[:] = [g for g in self.retryq if g.get('kind') == 'yielded']
             self.down = True
             self.cv.notify_all()
 
     def keep_group(self, g, kind):
-        """(with self.cv held) a stopped round goes back where it waits: parked (aos-spec/agent/park) or along with the next one."""
-        if kind == 'parked':
+        """(with self.cv held) a stopped round goes back where it waits: parked (aos-spec/agent/park), yielded (gave way: the front of
+        retryq, so it runs first and alone) or along with the next one."""
+        if kind == 'yielded':
+            self.seq += 1
+            g['seq'], g['kind'] = self.seq, 'yielded'
+            self.retryq.insert(0, g)
+        elif kind == 'parked':
             self.seq += 1
             g['seq'] = self.seq
             self.parked.append(g)
@@ -147,12 +159,17 @@ class RoundMixin:
                 req = {'system': effective_system(self), 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
                 if self.proc:
                     req['agent'] = self.proc      # "Calling the llm" in aos-spec/agent/main/llm: who calls (as "agent" in the event JSON)
-                if r.get('cut'):
+                if r.get('cut') or r.get('yielded'):
                     self.cut_note(r, req)
             ns = {}
             limit = self.llm_limit()
             self.set_phase('llm', limit)
             agent_plug.call(self, self.PLUGS, 'llm_begin', 'round')      # "No open while running outside the screen" in aos-spec/agent/eca: eca open is refused (or waits) during an off-screen call
+            with self.cv:      # llm_begin may have waited (the screen was opening): a round told to give way meanwhile sends no call
+                gone = r.get('yield')
+            if gone:
+                agent_plug.call(self, self.PLUGS, 'llm_end')
+                return self.finish(r, 1, GAVE_WAY, gave_way=True)
             t0 = time.time()
             try:
                 rc, out = L.run_capture(llm[0], llm[1:], json.dumps(req, ensure_ascii=False).encode(), timeout=limit,
@@ -166,6 +183,10 @@ class RoundMixin:
                 r['cancel'].set()
             if r['cancel'].is_set() or self.stopping:
                 return self.finish(r, 1, self.halted())
+            with self.cv:
+                gone = r.get('yield')
+            if gone and rc != 0:      # the call was stopped to give way: not a failure (no llm_failed); an answer that came anyway counts
+                return self.finish(r, 1, GAVE_WAY, gave_way=True)
             if self.timed_out(rc, sec, limit, ns):
                 # "When the limit is hit" in aos-spec/agent/timeout: killed at the limit (with all it started): said in X/log, llm_failed says "timeout", the
                 # round stops as a failed llm call does and its words go again with the reminder (CUT_NOTE)
@@ -188,6 +209,11 @@ class RoundMixin:
                     reply, out = None, f'llm reply is not {{"text", "calls"}} JSON: {out.strip()[:200]}'
             if reply is None:
                 reason = ns.get('why') or out.strip() or f'exit {rc}'
+                with self.cv:
+                    gone = r.get('yield')
+                # an unreadable reply of a round told to give way; or a plug says the screen kept it out (llm_blocked): it waits, not failed
+                if gone or any(agent_plug.call(self, self.PLUGS, 'llm_blocked', r, reason)):
+                    return self.finish(r, 1, GAVE_WAY if gone else reason, gave_way=True)
                 # "llm_failed" in aos-spec/agent/hook: "exit" = the llm's exit code (0 when its reply was not readable; 125 no trailer);
                 # null when it could not be called at all (no path, not executable, nobody on its socket); "The llm event" in aos-spec/agent/tokens: "sec"
                 # too, but not with a null exit (it never went out)
@@ -232,12 +258,13 @@ class RoundMixin:
                                          'name': name, 'ok': ok, 'text': text})
                 self.save()
 
-    def finish(self, r, rc, text, stall=False, park=False, cut=None):
+    def finish(self, r, rc, text, stall=False, park=False, cut=None, gave_way=False):
         """stall ("Failed llm call" in aos-spec/agent: the llm call failed, or before_llm blocked it): the round stops and goes back to idle; its
         sentences stay in the history unanswered and go with the next one (listen keeps waiting). park (the llm
         exited 3): the same, but the round waits on its own until ctl retry. The agent stopping ("Messages unanswered at stop"): the round is
         kept as one that did not go through (it goes with the next message after a restart). cut ("When the limit is hit" in aos-spec/agent/timeout): the
-        llm was killed at that many seconds; a round kept keeps the mark (also one carried from before) until answered."""
+        llm was killed at that many seconds; a round kept keeps the mark (also one carried from before) until answered. gave_way: it
+        stopped for a person at the screen: kept at the front of retryq (kind "yielded"), runs again by itself; an ask without -k ends (3)."""
         cancelled = None
         media = []
         if rc == 0:      # "Images printed after the answer" in aos-spec/agent/image: a line a picture after the answer (what listen gives too), "media" in done
@@ -247,9 +274,13 @@ class RoundMixin:
             g = {'ids': list(r['ids']), 'added': list(r['added']), 'entries': dict(r['entries'])}
             if cut or r.get('cut'):
                 g['cut'] = cut or r['cut']
+            if yield_note(r):
+                g['yielded'] = yield_note(r)
+            if gave_way and r.get('escaped') or rc and self.stopping and r.get('escaped'):     # held with no quiet release, also after a start
+                g['escaped'] = True
             if rc and self.stopping and not self.oneshot:
                 g['reason'] = 'the agent stopped'
-                self.keep_group(g, 'parked' if r.get('kind') == 'parked' else 'stalled')
+                self.keep_group(g, 'yielded' if r.get('yield') or r.get('kind') == 'yielded' else 'parked' if r.get('kind') == 'parked' else 'stalled')
             elif rc and r['cancel'].is_set():   # ctl cancel: all this round put in the history goes, the sentences too
                 ids = {id(e) for e in r['added']}
                 self.history[:] = [e for e in self.history if id(e) not in ids]
@@ -257,9 +288,14 @@ class RoundMixin:
                 for i in r['ids']:
                     self.answers[i] = (1, 'cancelled')
                     self.stall_notes.pop(i, None)
-            elif (stall or park) and self.oneshot:     # a one-shot has no next round: it fails (1), the reason on one line
+            elif (stall or park or gave_way) and self.oneshot:     # a one-shot has no next round: it fails (1), the reason on one line
                 for i in r['ids']:
-                    self.answers[i] = (1, L.one_line(text if stall else 'llm parked the round: ' + text))
+                    self.answers[i] = (1, L.one_line('llm parked the round: ' + text if park else text))
+            elif gave_way:      # no "cancelled", no round_end: it was neither dropped nor failed
+                g['reason'] = short_reason(text)
+                self.keep_group(g, 'yielded')
+                for i in r['ids']:      # an ask (no -k) ends at once (taken); ask -k and listen wait on
+                    self.stall_notes[i] = 'yielded: ' + text
             elif park:
                 g['reason'] = text
                 self.keep_group(g, 'parked')

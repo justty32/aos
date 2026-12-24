@@ -1,5 +1,5 @@
 # mailgatefree.py: whether the agent of mail_gate is free to be told now, and how big its context is; asking it with aos req.
-# "Free" = line 1 of <agent>/agent/status is idle and no turn of the CLI in its eca screen is running (the mark
+# "Free" = line 1 of <agent>/agent/status is idle, no "yielded:" line in it and no turn of the CLI in its eca screen is running (the mark
 # <agent>/eca/busy, the screen still open, no Esc after it in the conversation). The context: an eca on claude: the last
 # assistant message of Claude Code's conversation file, its usage input + cache read + cache write; else "agent tokens
 # -j": last.ctx, or (not an eca) last.in. Not known = not over. req and say are the calls to the agent, shared by mail_gate.
@@ -32,10 +32,12 @@ def say(agent, frm, text):
 
 
 def idle(agent):
-    """Line 1 of <agent>/agent/status; one that cannot be read counts as idle (better told than held for nothing)."""
+    """Line 1 of <agent>/agent/status, and no "yielded:" line (it holds its rounds: a person has the screen); one that cannot be
+    read counts as idle (better told than held for nothing)."""
     try:
         with open(os.path.join(agent, 'agent', 'status')) as fh:
-            return fh.readline().strip() in ('idle', '')
+            lines = fh.read().split('\n')
+            return lines[0].strip() in ('idle', '') and not any(x.startswith('yielded:') for x in lines[1:])
     except OSError:
         return True
 

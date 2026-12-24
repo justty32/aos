@@ -94,7 +94,10 @@ def attach(X, wait):
             relay = False
         elif rc != 0:
             return refused(X, rc, text)
-    rc, text = L.req_capture(X, ['eca', 'open'] + wait, maxout=ecatty.NOTE_MAX)
+    # without --wait a running round gives way (the request's own word, "Which open gives way" in aos-spec/agent/eca/impl/yield)
+    rc, text = L.req_capture(X, ['eca', 'open'] + (wait or ['--yield']), maxout=ecatty.NOTE_MAX)
+    if not wait and rc == 2 and 'usage: eca ' in text:      # an agent from before: it answers with its usage line
+        rc, text = L.req_capture(X, ['eca', 'open'], maxout=ecatty.NOTE_MAX)
     if rc != 0:
         return refused(X, rc, text)
     say(text)

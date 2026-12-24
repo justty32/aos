@@ -14,6 +14,7 @@ eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex�
 
 - `ecallmkeep.py`：keeper，畫面外一輪 Claude Code 的行程持有者（`eca-llm` 自己起，不是指令）。
 - `agentkept.py`：答完之後還留著的 CLI（紀錄在 `X/eca/interject/cli`），agent 怎麼看、寫進 status、收掉。
+- `agentyield.py`：人在終端機開畫面時，跑到一半的那一輪讓位（停手、留著、agent 先不開新的一輪），離開畫面後接著做。
 - `ecaopts.py`：`eca-llm` 的旗標與 agent 的 llm 那行怎麼拆（`ecalib` 照舊轉出）。
 - `ecascreen.py`：畫面上的所有動作（tmux）都在這一檔，別處不直接叫 tmux（`ecalib` 照舊轉出）。
 - `agentecatty.py`：請求 `eca tty`（agent 那邊）：自己開一個 pty 上的 tmux client，只有位元組經過請求。

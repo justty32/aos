@@ -150,6 +150,46 @@ def escape(root):
     return p.returncode
 
 
+def gone(root):
+    """True only when tmux itself says there is no screen session; a tmux that cannot be run (127) is not an answer."""
+    return tmux(root, 'has-session', '-t', '=' + screen_name(root))[0] not in (0, 127)
+
+
+def _session(root, what):
+    """A time of the screen's session (tmux format name what) in seconds since the epoch, or None."""
+    rc, out = _quiet(root, 'list-sessions', '-F', f'#{{session_name}} #{{{what}}}')
+    for row in out.split('\n') if rc == 0 else []:
+        w = row.split()
+        if len(w) == 2 and w[0] == screen_name(root) and w[1].isdigit():
+            return int(w[1])
+    return None
+
+
+def activity(root):
+    """When a person last typed in, attached to or left the screen (send-keys do not move it), or None."""
+    return _session(root, 'session_activity')
+
+
+def created(root):
+    """When the screen was opened, or None."""
+    return _session(root, 'session_created')
+
+
+def panes(root):
+    """[(pid, start time)] of the processes in the screen's panes; [] when there are none or tmux cannot say."""
+    import aos_lib as L  # here, not at the top: ecalib (eca-llm, the hook) imports this module
+    rc, out = _quiet(root, 'list-panes', '-a', '-F', '#{pane_pid}')
+    return [x for x in (L.proc_id(int(w)) for w in out.split() if w.isdigit()) if x] if rc == 0 else []
+
+
+def note(root, text):
+    """Put text on the left of the screen's status line ('' : tmux's own again)."""
+    if text:
+        tmux(root, 'set-option', '-g', 'status-left-length', '100', ';', 'set-option', '-g', 'status-left', text.replace('#', '##'))
+    else:
+        tmux(root, 'set-option', '-g', '-u', 'status-left', ';', 'set-option', '-g', '-u', 'status-left-length')
+
+
 def drop_socket(root):
     """After the screen's tmux server was ended: its socket file ($TMUX_TMPDIR or /tmp, tmux-<uid>/<screen name>) when
     tmux left it there -- only a socket, ours, with no server answering on it. Nothing else is touched; an error is

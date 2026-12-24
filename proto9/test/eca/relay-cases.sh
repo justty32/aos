@@ -44,7 +44,7 @@ restart_line old-boxed old
 restart_line old-mem oldmem
 run "aos call $F/open eca open -a"; ended old-open any
 [ "$(cat "$W/log.open")" = "eca tty
-eca open" ]; ok old-open-goes-direct $? "$(cat "$W/log.open"; pane)"
+eca open --yield" ]; ok old-open-goes-direct $? "$(cat "$W/log.open"; pane)"
 got=$(aos-eca-usage "$F/old" 2>&1); rc=$?
 [ $rc = 1 ] && [ "$got" = "error: the agent at $F/old was started by an older aos: start it again once; nothing typed" ]; ok usage-old $? "rc=$rc $got"
 got=$(aos-eca-usage "$F/cut" 2>&1); rc=$?

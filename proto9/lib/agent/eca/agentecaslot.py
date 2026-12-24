@@ -72,6 +72,18 @@ def slot_line(root, K):
     return line if live else 'slot: none\n'
 
 
+def slot_held(root, cli, K):
+    """-> (number, key) of the slot of K that X/eca/slot says a live aos-eca-run holds for this cli, or None."""
+    try:
+        with open(os.path.join(root, 'eca', 'slot')) as fh:
+            d = json.loads(fh.read())
+        if d['state'] == 'held' and d['cli'] == cli and d['kernel'] == K and isinstance(d['key'], str) and proc_alive((int(d['pid']), d['start'])):
+            return int(d['number']), d['key']
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return None
+
+
 class SlotMixin:
     """The screen's slot while eca open opens it (self.screen_slot: (connection, number, key, K) or None)."""
 
@@ -98,6 +110,29 @@ class SlotMixin:
             return f'eca open: no eca slot for the screen ({got[2]}{holders(K, False)}); nothing opened{more}'
         self.screen_slot = (c, got[1], got[2], K)
         return None
+
+    def slot_yield(self, cli, K):
+        """The yielding open's slot, before anything is stopped: a free one, else the one the call's (or the staying CLI's)
+        aos-eca-run holds, passed on as a screen's (adopt --how screen). -> None, or why not: nothing was cut."""
+        why = self.slot_take(cli, None, None, K)
+        if why is None:
+            return None
+        held = slot_held(self.proc, cli, K)
+        if held is None:
+            return why
+        c = Timed(K, time.time() + ADOPT_WAIT, lambda: self.stopping)
+        try:
+            got = c.ask(['adopt', str(held[0]), held[1], '--how', 'screen'])
+        except (Unreachable, Late):
+            c.close()
+            return why
+        if got[0] == 'slot':
+            self.screen_slot = (c, got[1], got[2], K)
+            return None
+        c.close()
+        if self.slot_take(cli, None, None, K) is None:      # it was gone meanwhile: its place is free
+            return None
+        return f'eca open: no eca slot for the screen ({got[2]}{holders(K, False)}); nothing opened'
 
     def slot_argv(self, kind, argv):
         """The pane's command: the CLI's argv behind aos-eca-run --adopt when the screen holds a slot."""

@@ -3,7 +3,7 @@ import math
 import threading, time
 
 import aos_lib as L
-from agentbase import ASK_TIMEOUT, TAKEN, TIMED_OUT, ask_parked_text, ask_stalled_text, ask_timeout_text, stopped_text
+from agentbase import ASK_TIMEOUT, TAKEN, TIMED_OUT, ask_parked_text, ask_stalled_text, ask_timeout_text, ask_yielded_text, stopped_text
 
 
 def ask_offered_text(t, mid, root):
@@ -23,7 +23,8 @@ class AskMixin:
         (exit 124), else exit 3 (taken: do not send it again; the last line is its id); one still in the inbox but handed to an eca's
         CLI turn ("Joining a running turn" in aos-spec/agent/eca) is taken too. "ask on a failed llm call": when the round it is in
         stops (llm failed / before_llm blocked) it ends at once with exit 3 ("llm failed|blocked: ...", the message stays);
-        "ask when parked" in aos-spec/agent/park: so when the round is parked (the llm exited 3); keep (-k, --keep-waiting) waits on for the answer or the -t
+        "ask when parked" in aos-spec/agent/park: so when the round is parked (the llm exited 3); so when the round gave way to a person at the
+        screen; keep (-k, --keep-waiting) waits on for the answer or the -t
         instead. "ask at stop": when the agent is stopped, exit 3 at once (kept; -k too)."""
         if not (0 < timeout < math.inf):      # nan, inf, 0, negative: a usage error before the message is taken in (agentcalls: -t more than 0)
             return 2, 'agent ask: -t must be a number of seconds, more than 0 and not infinite'
@@ -55,6 +56,8 @@ class AskMixin:
                 note = self.stall_notes[mid]
                 if note.startswith('parked: '):
                     return TAKEN, ask_parked_text(note[len('parked: '):], mid, self.root())
+                if note.startswith('yielded: '):
+                    return TAKEN, ask_yielded_text(note[len('yielded: '):], mid, self.root())
                 return TAKEN, ask_stalled_text(note, mid, self.root(), self.media_left(), self.ext_here('eca'))
             for i, m in enumerate(self.inbox):
                 if m['id'] == mid:
@@ -67,7 +70,8 @@ class AskMixin:
                     return TIMED_OUT, msg
             if self.stalled and mid in self.stalled['ids']:
                 return TAKEN, ask_timeout_text(timeout, mid, 'stalled:' + self.stalled['reason'], self.root())
-            return TAKEN, ask_timeout_text(timeout, mid, 'round', self.root())
+            gave = any(g.get('kind') == 'yielded' and mid in g['ids'] for g in self.retryq)      # waiting for the screen to be left
+            return TAKEN, ask_timeout_text(timeout, mid, 'yielded' if gave else 'round', self.root())
 
     def chat(self, stdin, out, keep=False, frm=None):
         """chat ("chat" in aos-spec/agent): read a line, say it, print its answer, the next line... until stdin ends. "chat on a failed llm call": when the round of

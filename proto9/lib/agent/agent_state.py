@@ -26,6 +26,15 @@ class RoundProcs:
         self.agent.children.discard(p)
 
 
+def yield_note(r):
+    """The data of the reminder of a round (or stopped group) that gave way to a person at the screen ("Reminder when sent again" in aos-spec/agent/timeout):
+    {'at', 'ran'} of this time when a model call was stopped (r['yield'] with a ran), else what it carried from before (r['yielded']), else None."""
+    y = r.get('yield')
+    if y and y.get('ran') is not None:
+        return {'at': y['at'], 'ran': y['ran']}
+    return r.get('yielded')
+
+
 class StateMixin:
     """The agent's own fields, status and warnings: a mixin of agent.Agent."""
 
@@ -59,6 +68,8 @@ class StateMixin:
         self.stall_notes = {}     # id -> the reason (as it is) its round last stopped or was parked (an ask without -k ends on it, 3)
         self.parked = []          # "Park when the llm returns 3" in aos-spec/agent/park: the parked rounds (llm exit 3), each {"ids", "added", "reason", "entries", "seq"}
         self.retryq = []          # "ctl retry" in aos-spec/agent: stopped rounds put back by ctl retry, run before new messages
+                                  # (kind "yielded": a round that gave way to a person at the screen waits here too, at the front)
+        self.held = None          # a dict while a plug holds the loop (no round starts; the plug sets it, sets None and notifies)
         self.seq = 0              # the order stopped rounds stopped in (ctl retry with no id runs them in that order)
         self.down = False         # "Callers still waiting at stop" in aos-spec/agent: the loop has ended (stopped): callers still waiting answer now
         self.ext = {}             # tools-call: ext id -> the cancel event of a call from outside still running
@@ -159,6 +170,8 @@ class StateMixin:
         st['reason'] = g.get('reason') or st['reason']
         if g.get('cut'):        # "Reminder when sent again" in aos-spec/agent/timeout: a round cut off by the time limit goes again with the reminder
             st['cut'] = g['cut']
+        if g.get('yielded'):    # likewise the reminder of one that gave way
+            st['yielded'] = g['yielded']
 
     def llm_unwarn(self):
         """agent/source.md: the line is fixed (llm set): the start's warning on the llm line leaves status."""

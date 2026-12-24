@@ -9,3 +9,4 @@
 | [relay-patches-1224](relay-patches-1224/README.md) | relay-patches-1224：Duet 冷審 `eca open -a` 轉接的四份補丁都收進 main 了；按 Ctrl-] 平常不會變慢；打 `/exit` 離開，關進盒子和沒關的 eca 都乾淨。 |
 | [req-tty-filter-1224](req-tty-filter-1224/README.md) | req-tty-filter-1224：關進盒子的 agent 回覆請求，印到終端機時控制字元換成 `?`，不能再動到人的終端機；接管道照舊原樣。經上層 kernel 轉（`kernel procs <id>`，幾層都算）的也擋了。 |
 | [open-yield-1224](open-yield-1224/README.md) | open-yield-1224：正規調查「人一開畫面 agent 就讓位」：做得到，試做過，約 1 秒讓出畫面、沒做完的事不丟；三方一致，沒有設計上的題要他裁，只等他說可以開工。 |
+| [open-yield-build-1224](open-yield-build-1224/README.md) | open-yield-build-1224：人在終端機開畫面（`aos call X eca open -a`）時，忙著的 Claude agent 約 1 秒讓位、那一輪留著、離開畫面後自己接著做；蓋好、真的 haiku 試過，還沒裝進活樹。 |

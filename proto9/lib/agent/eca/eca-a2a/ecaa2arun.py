@@ -11,6 +11,7 @@ import stat
 import time
 
 import ecaa2a as A
+import ecascreen as S
 from aos_file import write_json
 from ecaa2awire import deliver, slashed, wire      # sender, envelope, NOTIFY... are in ecaa2awire; agentinterject imports slashed from here
 
@@ -19,6 +20,7 @@ SCREEN_EVERY_S = 1.0       # how often the wait asks tmux whether the screen is 
 IDLE_S = 1.0               # after a turn ends, seconds without a new one before the CLI counts as idle (a queued word
                            # or a person's question starts the next turn within a moment of the Stop hook)
 STOPPED_RC = 4             # answer(): a person stopped our turn (run() returns 1 and leaves the stopped mark)
+YOUNG_S = 10.0             # a screen younger than this has not yet had time to say its inbox: waited for
 
 
 def joined(turns):
@@ -41,6 +43,19 @@ def inbox_of(evs):
 NO_INBOX = 'blocked: the CLI in the screen has told no inbox yet'     # the start of that reason (eca-llm looks at the screen for it)
 
 
+def young_inbox(root, tail, evs, screen_alive):
+    """No inbox told yet: while the screen is younger than YOUNG_S (a kept round may go in the moment it opened), wait for
+    its SessionStart line -> the socket, or '' when it did not come."""
+    since = S.created(root)
+    while since is not None and time.time() - since < YOUNG_S and screen_alive():
+        time.sleep(POLL_S)
+        evs += tail.read()
+        path = inbox_of(evs)
+        if path:
+            return path
+    return ''
+
+
 def run(root, items, wait, screen_alive, rids=()):
     """Put the sentences items (each {"text", "from"?}) into the screen ("Putting into the screen" in eca-a2a) and wait
     for the answer. -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went,
@@ -50,7 +65,8 @@ def run(root, items, wait, screen_alive, rids=()):
     tail = A.Tail(root)
     mark = os.path.join(A.a2a_dir(root), A.WAITING)
     try:
-        path = inbox_of(tail.read())
+        evs = tail.read()
+        path = inbox_of(evs) or young_inbox(root, tail, evs, screen_alive)
         if not path:
             return 1, (NO_INBOX + ' (no SessionStart seen: the screen was '
                        'opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to '

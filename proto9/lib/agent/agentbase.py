@@ -11,7 +11,7 @@ from agentbaseconst import (ASK_TIMEOUT, BEFORE_EVENTS, COMPACT_ASK, COMPACT_KEE
                             TOOL_FAILED, TOOL_TIMEOUT)     # moved to agentbaseconst; callers still reach them as agentbase.X
 from agentbaseconst import LOG, MAIL_EXEC, TAKEN
 from agentbasecheck import not_absolute, check_event, check_hook_event, check_emit, from_check, parse_range, pull_range, count_error   # noqa: F401  moved to agentbasecheck
-from agentbasetext import ask_timeout_text, ask_stalled_text, image_way_out, ask_parked_text, short_reason, stopped_text   # noqa: F401  moved to agentbasetext
+from agentbasetext import ask_timeout_text, ask_stalled_text, image_way_out, ask_parked_text, short_reason, stopped_text, ask_yielded_text   # noqa: F401  moved to agentbasetext
 
 
 def effective_system(agent):

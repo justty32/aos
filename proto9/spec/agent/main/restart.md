@@ -48,6 +48,8 @@ Messages not yet answered at stop stay in history, as in "Failed llm call", and 
 
 Save stopped rounds in the instance together with the message ids. After starting again, `listen <id>` still works.
 
+A round that gave way to a person at an eca's screen is saved as such and runs again by itself, at once when no screen is open (see "Giving way to a person" in aos-spec/agent/eca).
+
 Also save answers that were ready before the stop but not yet fetched. After starting again, `listen <id>` still gets them.
 
 Save which replies were heard too. If the instance was saved before heard marks existed, count every reply in it as heard.
