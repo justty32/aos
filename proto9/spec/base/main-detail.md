@@ -72,8 +72,9 @@ X/bin/list  X/.aosls  X/.aos/ls  X/.aosread  X/.aos/read  X/.ls  X/.read
 ### AOS_MTPP
 
 - If the whole variable or one of its parts is empty, treat it as not written.
-- A part starting with `/` or containing `..` is refused for now. The operation is not performed; `aos` writes one English line on stderr naming the refused part
+- A part containing `..` is refused for now. The operation is not performed; `aos` writes one English line on stderr naming the refused part
   and exits 2 (a refused call; see "Common exit codes" in aos-spec/base/call and "Its own output and exit code" in the branch cmd).
+- A part starting with `/` is a place of its own, the same programs for every X: the two places below are without `X/`.
 - For each part p, first strip leading `./` until none remains; if p is then empty, treat it as not written. Try two places in order:
   - `X/<p><name>`, joined directly.
   - When p does not end in `/`, also `X/<p>/<name>`.

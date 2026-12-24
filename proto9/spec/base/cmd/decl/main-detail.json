@@ -8,7 +8,7 @@
     "USAGE_AWK": {
       "$ref": "main.json#/envs/USAGE_AWK"
     },
-    "MSG_MTPP": "aos: AOS_MTPP: \"%s\" is refused (a prefix may not start with / or contain ..); nothing done",
+    "MSG_MTPP": "aos: AOS_MTPP: \"%s\" is refused (a prefix may not contain ..); nothing done",
     "MSG_WRITE_FOLDER": "aos: %s is a folder: nothing written",
     "MSG_EXEC_MISSING": "aos: %s: no such file or folder",
     "MSG_EXEC_FOLDER": "aos: %s is a folder with no exec metatable: nothing to run (to look inside: aos ls %s)",
@@ -32,7 +32,7 @@
     ],
     [
       "\"$AOS_OBJ\" -h >/dev/null 2>&1 || exit 1; ",
-      "for m in /x ../x a/../b; do ",
+      "for m in ../x a/../b; do ",
       "o=$(AOS_MTPP=\"$m\" \"$AOS_OBJ\" ls \"$AOS_SPEC\" 2>&1 >/dev/null); r=$?; ",
       "[ $r -eq 2 ] || exit 1; [ \"$o\" = \"$(printf \"$MSG_MTPP\" \"$m\")\" ] || exit 1; ",
       "[ -z \"$(AOS_MTPP=\"$m\" \"$AOS_OBJ\" ls \"$AOS_SPEC\" 2>/dev/null)\" ] || exit 1; done"

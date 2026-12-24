@@ -12,7 +12,7 @@ This file contains the details of the branch "the aos command" of the base spec:
 - A refused part of `AOS_MTPP` (see "File names and lookup" in main) also gives exit code 2 and prints:
 
   ```
-  aos: AOS_MTPP: "<part>" is refused (a prefix may not start with / or contain ..); nothing done
+  aos: AOS_MTPP: "<part>" is refused (a prefix may not contain ..); nothing done
   ```
 
 - For an unexpected error, print `aos: <error name>: <message>` and exit with code 1.

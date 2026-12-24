@@ -141,7 +141,7 @@ def mapped(d, op):
 
 
 class MtppError(Exception):
-    """AOS_MTPP has a refused segment (starts with / or contains ..)."""
+    """AOS_MTPP has a refused segment (contains ..)."""
 
     def __init__(self, segment):
         super().__init__(segment)
@@ -149,15 +149,16 @@ class MtppError(Exception):
 
 
 def mtpp_msg(segment):
-    return 'AOS_MTPP: "%s" is refused (a prefix may not start with / or contain ..)' % segment
+    return 'AOS_MTPP: "%s" is refused (a prefix may not contain ..)' % segment
 
 
 def prefixes(env):
+    """The prefixes of AOS_MTPP in order, "." last. One starting with / is a place of its own: the same programs for every folder."""
     out = []
     for seg in env.get('AOS_MTPP', '').split(':'):
         if not seg:
             continue
-        if seg.startswith('/') or '..' in seg:
+        if '..' in seg:
             raise MtppError(seg)
         while seg.startswith('./'):
             seg = seg[2:]

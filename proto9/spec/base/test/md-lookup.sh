@@ -23,9 +23,11 @@ want "$(AOS_MTPP='./.aos' aos ls "$D" 2>&1)" aosls "leading ./ stripped"
 want "$(AOS_MTPP='' aos ls "$D" 2>&1)" visible "AOS_MTPP empty: not written, the default only (the plain listing)"
 new; mk "$D/.aos/ls" slash; want "$(AOS_MTPP=.aos/ aos ls "$D" 2>&1)" slash "part ending in /"
 new; mk "$D/ls" child; out=$(AOS_MTPP=. aos ls "$D" 2>&1); [ "$out" != child ] || fail "AOS_MTPP=. tried X/./ls (the child object X/ls)"
-# a refused part (starts with / or has ..): nothing performed, one English line that names it, a non-zero code
+# a part starting with / is a place of its own: its programs serve a folder they are not in
+new; mk "$tmp/abs/ls" abs; want "$(AOS_MTPP="$tmp/abs" aos ls "$D" 2>&1)" abs "AOS_MTPP=<absolute folder>"
+# a refused part (has ..): nothing performed, one English line that names it, a non-zero code
 new; mk "$D/.ls" ran
-for p in /x a/../b; do
+for p in ../x a/../b; do
   out=$(AOS_MTPP="$p" aos ls "$D" 2>&1); rc=$?
   [ "$rc" -ne 0 ] && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ] && printf '%s' "$out" | grep -qF -- "$p" && [ "$out" != ran ] \
     || fail "AOS_MTPP=$p: exit $rc, output '$out' (expected refusal, one line naming it)"
