@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sock.sh: harness ns-sock: a namespace list may name a socket inside another proc's instance (and only that, not the instance or a FIFO).
+# sock.sh: harness ns-sock: a namespace list may name a socket inside another proc's instance, or that whole instance; a FIFO in it is refused.
 # Boots a kernel of its own at <work>/r; `srv` answers `pong` on a socket, `cli` is given just that socket and must get the answer.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -41,12 +41,18 @@ cli() {   # cli NAME PATH: exec cli with a list of PATH (plus /usr, for python3)
   lst "$1" "$2" /usr
   out=$(aos req "$R" kernel exec --log "$1.log" --ns "$W/$1.json" "$W/cli" 2>&1); rc=$?
 }
-cli sock-given "$S/svc.sock"
-for i in $(seq 50); do [ "$rc" = 0 ] && [ -e "$R/kernel/procs/cli/got" ] && break; [ "$rc" = 0 ] || break; sleep 0.1; done
-got=$(cat "$R/kernel/procs/cli/got" 2>/dev/null)
-if [ "$rc" = 0 ] && [ "$got" = pong ]; then pass=$((pass+1)); echo "PASS sock-given"
-else fail=$((fail+1)); echo "FAIL sock-given"; printf '  exec rc=%s\n%s\n%s\n  got: %s\n' "$rc" "$out" "$(cat "$R/kernel/procs/cli/sock-given.log" 2>/dev/null)" "$got" | sed 's/^/  | /'; fi
-aos req "$R" kernel kill cli >/dev/null 2>&1
+given() {   # given NAME PATH: exec cli with a list of PATH; it must connect to the socket in S and get the reply
+  rm -f "$R/kernel/procs/cli/got"
+  cli "$1" "$2"
+  local id=$out      # "cli-2"... when the entry of a killed "cli" is still there
+  for i in $(seq 50); do [ "$rc" = 0 ] && [ -e "$R/kernel/procs/$id/got" ] && break; [ "$rc" = 0 ] || break; sleep 0.1; done
+  got=$(cat "$R/kernel/procs/$id/got" 2>/dev/null)
+  if [ "$rc" = 0 ] && [ "$got" = pong ]; then pass=$((pass+1)); echo "PASS $1"
+  else fail=$((fail+1)); echo "FAIL $1"; printf '  exec rc=%s\n%s\n%s\n  got: %s\n' "$rc" "$out" "$(cat "$R/kernel/procs/cli/$1.log" 2>/dev/null)" "$got" | sed 's/^/  | /'; fi
+  aos req "$R" kernel kill "$id" >/dev/null 2>&1
+}
+given sock-given "$S/svc.sock"
+given instance-given "$S"
 
 refused() {   # refused NAME PATH: exec must fail and the kernel's list of procs must not change
   local before; before=$(aos req "$R" kernel ls 2>&1)
@@ -55,7 +61,6 @@ refused() {   # refused NAME PATH: exec must fail and the kernel's list of procs
   else fail=$((fail+1)); echo "FAIL $1"; printf '  exec rc=%s\n%s\n' "$rc" "$out" | sed 's/^/  | /'; fi
   aos req "$R" kernel kill cli >/dev/null 2>&1
 }
-refused instance-refused "$S"
 mkfifo "$S/f"
 refused fifo-refused "$S/f"
 finish

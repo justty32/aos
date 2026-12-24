@@ -1,4 +1,4 @@
-This file covers the "how a kernel shuts in" branch of the namespace spec: `exec --ns`, the shared list, keeping the kernel inaccessible, programs run from outside, restarting, and `ns` in `ls -j`; details are at the end.
+This file covers the "how a kernel shuts in" branch of the namespace spec: `exec --ns`, the shared list, what a list can give of the kernel, programs run from outside, restarting, and `ns` in `ls -j`; details are at the end.
 
 # ns: how a kernel shuts in
 
@@ -28,16 +28,25 @@ If `X/kernel/ns.json` exists, shut in every proc this kernel starts. It is a lis
 
 For an agent carrying the kernel domain, the same list is at its own `X/kernel/ns.json`.
 
-## The kernel itself is never given away
+## The kernel is a path like any other
 
-A proc shut in cannot see its managing kernel. Under X, it sees only its instance P, whatever the list says. The one exception: a path listed explicitly that lies inside another child proc's instance is visible. On Windows, a list without `fs` (only `mem`, `cpu`, `env`) still starts, and the programs inside can see and call the kernel; a list with `fs` keeps it hidden.
+Nothing about X is special: the list alone decides whether a proc shut in reaches the kernel that starts it.
 
-- With `rest` as `"ro"` or `"open"`, or a listed path containing X, paths under X outside P remain hidden.
-- If `ro` or `rw` lists X or something under X outside P, do not start the proc. A folder or file inside another proc's instance may be listed.
-- Without `"fs"` in the lists, paths are as outside, but paths under X outside P remain hidden. "What fs always gives" in main applies only when `"fs"` is present.
-- It still gets X as `AOS_KERNEL`, but cannot connect.
+- With `rest` `"hidden"`, X is hidden except P and what the list names. A cwd or source folder that is in X or holds X gives that too ("What fs always gives" in main).
+- With `rest` `"ro"` or `"open"`, or no `fs`, X is seen as the rest is, its socks included. To block it, list X in `hide`; P stays visible. As main-detail says, only `"hidden"` holds a hostile proc.
+- It gets X as `AOS_KERNEL` either way.
 
-To have the kernel act for it, someone outside sends the request. To let it start things itself, give it the kernel domain: what it starts lives under P, per "Only narrower" in main.
+What giving these means (a folder gives all in it):
+
+| Path | What the proc can then do |
+|---|---|
+| A sock of X (in `X/`, `X/kernel/`, `X/agent/`, `X/ext/`), also in `ro` | Request X: start procs that are not shut in |
+| `X/kernel/registry.json`, `X/agent/`, in `ro` | Read `--env` values, X's conversation and letters |
+| `X/kernel/ns.json`, in `rw` | Change the shared list for the next starts |
+| Anything else of X in `rw` | Change what X and others run outside |
+| `X/agent/mail/door`, in `ro`, X an agent | Only send X letters (aos-spec/agent/mail); also read those waiting in `door/spool`, unless in `hide` |
+
+To let it start things itself without X, give it the kernel domain: what it starts lives under P, per "Only narrower" in main.
 
 ## Programs those outside run from P
 
@@ -81,14 +90,13 @@ For each proc it shuts in, the kernel installs these programs itself before ever
 - A kernel under another kernel can be shut in by the level above and have its own `ns.json`, per "Only narrower" in main.
 - If an agent removes the kernel domain, keep `X/kernel/` and `ns.json`. Apply it again when kernel is added back.
 
-### The kernel itself is never given away
+### The kernel is a path like any other
 
-- Anyone reaching X's sock can request a proc that is not shut in; anyone reaching `X/kernel/ns.json` can change the list. Give access to neither.
-- Giving another proc's sock allows requests to it. The list's author decides whether to give it.
+- Connecting to a sock needs no write access: `ro` does not block requests.
+- A door listed `rw` lets the proc put its own sock there and take others' letters.
 - Refuse a path inside a proc instance under this kernel if it passes through a link: the proc itself can change its instance's contents.
 - Refuse the same for a listed path or the cwd that passes through a link lying under any path this proc may write (its `rw` paths, its cwd, its instance). Other links keep being followed ("For a link, give access to its target" in main-detail).
-- Inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away.
-- Only this kernel is kept inaccessible. Visibility of another kernel's sock follows the list.
+- Inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away, nor, unless `rest` is `"open"`, a folder above P.
 
 ### Programs those outside run from P
 

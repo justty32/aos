@@ -1,7 +1,7 @@
-# kernns.py: how a kernel shuts in the procs it starts (aos-spec/proc/ns, branch kernel.md): which lists, what is always given, what is kept away.
+# kernns.py: how a kernel shuts in the procs it starts (aos-spec/proc/ns, branch kernel.md): which lists, what is always given.
 # Lists: X/kernel/ns.json (shared, first) and the files of `exec --ns`, read again before every start; a list in the target's
-# source folder is not read. Merged (nslist.py), done on Linux (nsbwrap.py). "The kernel itself is never given away": X is
-# covered, only the instance P is placed again inside; a path under X outside P is refused unless inside another proc's instance.
+# source folder is not read. Merged (nslist.py), done on Linux (nsbwrap.py). The endpoint X of the
+# kernel is a path like any other: seen when the lists give it ("The kernel is a path like any other").
 # Paths in an instance are opened without following a link (kernfd.py) and bound by that fd. The record is written last.
 import os
 
@@ -74,8 +74,7 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
     why = nslist.own_dirs_why(m, origin) or nsbwrap.what_cannot(m, origin)
     if why:
         raise NsError(why)
-    K = os.path.realpath(k.K)
-    pl = kernnsplace.Plan(K, os.path.join(K, 'kernel', 'procs'))
+    pl = kernnsplace.Plan(os.path.join(os.path.realpath(k.K), 'kernel', 'procs'))
     try:
         argv, env = _build(pl, m, origin, k, P, cwd, m_target, make_env(target_env(m, os.environ)), files)
         return argv, env, pl.fds, files
@@ -89,12 +88,12 @@ def shared_of(k):
 
 
 def _build(pl, m, origin, k, P, cwd, m_target, env, files):
-    K = pl.K
     fs = m.get('fs')
     rest = fs.get('rest', 'hidden') if fs is not None else 'open'
     pfd = pl.walk(os.path.dirname(P), [os.path.basename(P)], 'the instance of the proc')
     rP = kernfd.real(pfd)
     hidden = [q for h in (fs or {}).get('hide', []) for q in nslist.place_paths(h)]
+    hidden_real = [os.path.realpath(h) for h in hidden]
     listed = []      # (kind, the path as written, its real path, fd)
     for kind in ('ro', 'rw'):
         for p in (fs or {}).get(kind, []):
@@ -104,36 +103,32 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
                     continue
                 fd = pl.open(q, where)
                 rq = kernfd.real(fd)
-                why = kernnsplace.kept_away(rq, K, rP)
-                if why:
-                    raise NsError(f'{where}: {why}')
+                if any(under(rq, h) for h in hidden_real):      # hidden by another name of it
+                    continue
                 if kind == 'rw' and not os.access(rq, os.W_OK):      # "Only narrower": read only here stays so
                     raise NsError(f'{where}: {q} can only be read here; it cannot be given as writable')
                 listed.append((kind, q, rq, fd))
     cwd = os.path.normpath(cwd)
     cfd = pl.open(cwd, f'the cwd {cwd}', True)
-    if kernnsplace.kept_away(kernfd.real(cfd), K, rP):
-        raise NsError(f'the cwd {cwd} is in the endpoint of the kernel that starts it ({K}), outside the proc\'s instance')
+    rcwd = kernfd.real(cfd)
     if rest != 'open' and fs is not None:      # "A proc shut in cannot change its own namespace"
-        wr = [rq for k_, _, rq, _ in listed if k_ == 'rw'] + [kernfd.real(cfd), rP]
+        wr = [rq for k_, _, rq, _ in listed if k_ == 'rw'] + [rcwd, rP]
         why = kernnsplace.widen_why(pl.links, wr, [os.path.realpath(f) for f in files if f != shared_of(k)])
         if why:
             raise NsError(why)
     given_ro, links = kernnsneed.needed(m_target)
-    shown = [rq for _, _, rq, _ in listed] + ([cwd, rP] + given_ro if fs is not None else [])
-    hide_covers = [h for h in hidden if os.path.lexists(h) and (rest != 'hidden' or any(under(h, s) for s in shown))]
-    covers = list(hide_covers)
-    if rest != 'hidden' or any(under(K, s) for s in shown):
-        covers.append(K)
-    for h in covers:
-        pl.put('cover', None, h, os.path.realpath(h))
+    shown = [rq for _, _, rq, _ in listed] + ([cwd, rcwd, rP] + given_ro if fs is not None else [])
+    hide_covers = [h for h in hidden_real if os.path.lexists(h) and (rest != 'hidden' or any(under(h, s) for s in shown))]
+    twice = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else [])      # placed at both names: covered under both
+    for h in hide_covers:
+        pl.put('cover', None, h, *(q + h[len(rq):] for q, rq in twice if q != rq and h != rq and under(h, rq)))
     for kind, q, rq, fd in listed:
         pl.put(kind, fd, rq, q)
-    covered = lambda p: any(under(p, c) for c in covers)
+    covered = lambda p: any(under(x, c) for c in hide_covers for x in (kernnsplace.real_name(p), os.path.realpath(p)))
     seen = lambda p: any(under(p, rq) for _, _, rq, _ in listed)
     if fs is not None:      # "What fs always gives": the cwd writable; what it needs to run, read only
         if rest != 'open' or covered(cwd):
-            pl.put('rw', cfd, kernfd.real(cfd), cwd)
+            pl.put('rw', cfd, rcwd, cwd)
         for p in given_ro:      # not over what the list gives already (it may give it writable)
             if covered(p) or (rest == 'hidden' and not seen(p)):
                 pl.put('ro', None, p)
@@ -150,7 +145,8 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
     if fs is not None and rest != 'open':
         tfd = pl.keep(kernnsrec.fresh_tmp(nfd, os.path.join(P, NS_DIR)))
         pl.put('rw', tfd, *alias(os.path.join(rP, NS_DIR, TMP)))
-    kernnsplace.pin_ways(pl, hide_covers, rest)      # "hide" cannot be moved out from under its name
+    # "hide" cannot be moved out from under its name; nor P (rest "open" holds nothing back, and pins would split its file systems)
+    kernnsplace.pin_ways(pl, hide_covers + ([rP] if rest != 'open' else []), rest)
     kernnsrec.write_record(nfd, P, m)
     argv, extra, env = nsbwrap.command(m, pl.places, cwd, m_target[0], tfd, env)
     pl.fds += extra

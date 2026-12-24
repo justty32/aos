@@ -21,6 +21,19 @@ aos req "$K" kernel ls -l                       # all of them, with their state
 aos req "$K" kernel kill "$id"                  # stop; kernel start "$id" starts it again
 ```
 
+# mail from a shut-in agent
+
+An agent you shut in (`kernel exec --ns`, `"rest": "hidden"`) reaches of you only what its list names. To let it mail you, name your mail door; K is your root, written out:
+
+```
+"ro": ["K/agent/mail/door"], "hide": ["K/agent/mail/door/spool"]
+```
+
+`hide` keeps letters of others that wait there from it. It then sends as any agent does, with `mail_send` or `agent mail send --to K`.
+
+Mind: tell it K; its own `$AOS_KERNEL` is itself when it carries kernel. Do not name `K/.sock`, `K/kernel/.sock` or a folder above them: with these it can ask you to start things that are not shut in.
+Spec: `spec/proc/ns/kernel.md#/The kernel is a path like any other`
+
 # after
 
 - See or change its model:

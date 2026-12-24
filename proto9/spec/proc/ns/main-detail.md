@@ -1,4 +1,4 @@
-This file contains details of namespace rules in main; each section uses the corresponding rule's heading.
+Details of the namespace rules in main; sections use its headings.
 
 # ns: details
 
@@ -26,7 +26,7 @@ Path format:
 - Recognize absolute paths per "How absolute paths are recognized" in aos-spec/proc. No `..`; do not expand `~` or `$NAME`.
 - A path may be a folder or a single file.
 - A path in `ro` or `rw` must exist; one in `hide` need not.
-- A path in both `ro` and `rw` is writable. If also in `hide`, it is hidden.
+- A path in both `ro` and `rw` is writable. If also in `hide`, it is hidden, also when listed through a link.
 - The proc cannot rename or remove a folder on the way to a hidden path, so a hidden path cannot be moved out from under its name.
 - For a link, give access to its target. Both the written path and real path exist inside.
 - Giving `/a/b/c` makes `/a` and `/a/b` visible inside, containing only the path to `c`.

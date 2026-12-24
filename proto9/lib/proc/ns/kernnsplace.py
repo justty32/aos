@@ -1,4 +1,4 @@
-# kernnsplace: the places of one start and the fds opened for them, and what under the kernel's endpoint may be given.
+# kernnsplace: the places of one start and the fds opened for them, and why a proc that may have widened its own namespace is not started.
 import os
 
 import kernfd
@@ -8,8 +8,8 @@ from nslist import NsError, under
 class Plan:
     """The places of one start (see nsbwrap.command) and the fds opened for them (closed by close())."""
 
-    def __init__(self, K, procs):
-        self.K, self.procs = K, procs
+    def __init__(self, procs):      # procs: the real X/kernel/procs, inside which no link is followed
+        self.procs = procs
         self.fds, self.places, self.links = [], [], []      # links: the real place of each link followed while opening
 
     def keep(self, fd):
@@ -47,7 +47,8 @@ class Plan:
 def pin_ways(pl, hide_covers, rest):
     """Make each folder on the way to a covered hidden path a mount point inside (bound onto itself, writable) when the proc
     could otherwise rename or remove it: it could move the cover along with the folder, and the next start would not find
-    the hidden path by its name. Call it after every other place is put."""
+    the hidden path by its name. Also for the instance of the proc (a folder above it renamed, one of its own making put
+    there, would be read and run from outside as an instance not shut in). Call it after every other place is put."""
     for h in hide_covers:
         parts = os.path.realpath(h).split('/')[1:-1]
         for i in range(1, len(parts) + 1):
@@ -55,7 +56,7 @@ def pin_ways(pl, hide_covers, rest):
             if any(d == a for d, _k, _s in pl.places) or not os.path.isdir(a) or os.path.islink(a):
                 continue
             if _writable_inside(pl.places, os.path.dirname(a), rest):
-                pl.put('rw', pl.open(a, 'a folder on the way to a hidden path', True), a)
+                pl.put('rw', pl.open(a, 'a folder on the way to a hidden path or the instance', True), a)
 
 
 def _writable_inside(places, d, rest):
@@ -68,15 +69,9 @@ def _writable_inside(places, d, rest):
     return rest == 'open' if best is None else best[1] == 'rw'
 
 
-def kept_away(rp, K, P):
-    """'' when the real path rp may be given to the proc on instance P, else why: under X outside P only what is inside
-    another proc's instance may be listed ("The kernel itself is never given away")."""
-    if not under(rp, K) or under(rp, P):
-        return ''
-    rel = os.path.relpath(rp, K).split('/')
-    if rel[:2] == ['kernel', 'procs'] and len(rel) >= 4:
-        return ''
-    return f'{rp} is in the endpoint of the kernel that starts it ({K}); only a folder or file inside the instance of a proc may be listed'
+def real_name(p):
+    """p with the links above its last name followed, not that name itself (p may be a link)."""
+    return os.path.join(os.path.realpath(os.path.dirname(p)), os.path.basename(p))
 
 
 def widen_why(links, writable, lists=()):

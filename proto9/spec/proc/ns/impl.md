@@ -41,5 +41,5 @@ Where the shipped Windows implementation (win-proc, win-kernel) differs from mai
 - The temp folder is the one Windows gives, not `X/ns/tmp`.
 - If the current folder is the home folder or above it, the proc is not started, unless `rw` lists it.
 - The user's registry settings can still be read, and the screen can still be captured.
-- If a folder given by `fs` contains the kernel's folder K, the proc is not started (K alone cannot be hidden).
+- If a folder given by `fs` contains the kernel's folder K, the proc is not started (from the time K was kept away whatever the list said; still to be removed there).
 - When the kernel is killed, every proc under it ends; on its next start it starts again those that were running. When a proc ends, the child programs it left end too.

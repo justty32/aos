@@ -91,7 +91,7 @@ def what_cannot(m, origin):
     why = _bwrap_why('net' in m, own_pids(m))
     if why:
         k = next((k for k in ('fs', 'net', 'ps') if k in m), '')
-        return (f'{origin.get(k, "?")}: "{k}": ' if k else 'a proc shut in (its kernel is kept away from it): ') + \
+        return (f'{origin.get(k, "?")}: "{k}": ' if k else 'a proc shut in (its record and mail door are made read only inside): ') + \
             f'this machine cannot do it: {why}'
     return ''
 
