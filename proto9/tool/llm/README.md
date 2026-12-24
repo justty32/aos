@@ -8,7 +8,7 @@
 ## 這個物件
 
 - X 是 `<上層>/kernel/procs/<名字>`（`--under`、`--name`；預設就是 `<根>/kernel/procs/llm-proxy`）。llm-proxy 是物件的預設名，公司那台 12-23 起叫 `api-proxy`。
-- X 是從出廠的 `src/eca-claude` 起的一隻 eca，在它自己的 repo 做事，再帶上 llm（`ext add llm`），清單是 `agent`、`eca`、`llm`。
+- X 是從出廠的 `src/eca-claude`（`--source` 可換成別的有 `agent/` 的夾）起的一隻 eca，在它自己的 repo 做事，再帶上 llm（`ext add llm`），清單是 `agent`、`eca`、`llm`。
 - llm 那一面是一支程式：這台的 fsm 打 `llm call` 都經過它，擋下或轉給 `localhost:4000` 的 litellm（樹外，使用者的）。agent 那一面是模型（「員工」），看線、按按鈕。
 - 兩面共用一個位址、一個 `state`、一份 log（llm 的行以 `llm:` 開頭）、一個信箱。
 
@@ -28,6 +28,7 @@ AOS_HOME=~/aos/home proto9/tool/llm/llm-setup --root ~/aos/run --repo ~/repo/llm
 - 路徑都寫絕對路徑（殼會展開 `~`）。`--root` 給掛載出來的路徑（`~/aos/mnt/…`）也行：先沿 `@real` 換成真的路徑再做；`--window`、`--under` 也一樣換。
 - `--under`（起 X 的那個 kernel，預設 `--root`）只能是 `--root` 或它底下一串 `kernel/procs/<名字>`；`--name` 預設 `llm-proxy`，要合 `[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}`。給了空字串算用法不對。
 - 名單檔放哪是節點自己定的（在它的 repo 裡），這支程式只建連結指過去。
+- 同一份名單故意要第二隻：加 `--second`（各有自己的佇列、帳、上限；細節與 `--source` 見 [docs/01-steps](docs/01-steps.md)）。
 - `--env` 只在第 1 步起 X 時交給 `kernel exec --env`（例如選模型跑在哪個 Claude 帳號）；X 已經在就用不到，會說一句。
 
 ## 不為省錢停它

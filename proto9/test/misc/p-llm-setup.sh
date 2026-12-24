@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-llm-setup.sh checks llm-setup's option rules, reruns and refusals to start a second X (kernel requests faked), without a kernel or network.
+# p-llm-setup.sh checks llm-setup's option rules, reruns, --source and starting a second X or not (kernel requests faked), without a kernel or network.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init llm-setup "$1" "$2"
@@ -36,10 +36,10 @@ os.environ['AOS_HOME'] = home
 calls, kernels, exts = [], {}, {}
 
 
-def proc(at, name, state='running', ext=('agent', 'eca')):
+def proc(at, name, state='running', ext=('agent', 'eca'), source=home + '/src/eca-claude'):
     node = f'{at}/kernel/procs/{name}'
     os.makedirs(node, exist_ok=True)
-    kernels.setdefault(at, {})[name] = (name, state, home + '/src/eca-claude')
+    kernels.setdefault(at, {})[name] = (name, state, source)
     exts[node] = list(ext)
     return node
 
@@ -53,7 +53,7 @@ def fake(_home, words, data=b''):
     if what == ['kernel', 'ls', '-l']:
         return 0, '\n'.join('\t'.join(row) for row in kernels.get(at, {}).values())
     if what[:2] == ['kernel', 'exec']:
-        proc(at, what[what.index('--name') + 1])
+        proc(at, what[what.index('--name') + 1], source=what[-1])
         return 0, ''
     if what == ['ext', 'ls']:
         return 0, '\n'.join(exts[at])
@@ -147,12 +147,67 @@ elif case == 'window':
     assert rc == 0 and not execs(), (rc, out)
     with open(node + '/llm/window.json') as f:
         assert json.load(f) == {'other': 1, 'window': '/w'}
+elif case == 'second':
+    first(llms)
+    other = llms + '/kernel/procs/api-proxy'
+    rc, out = run(plain)
+    assert rc == 2 and not execs() and 'give --second' in out, (rc, out, calls)
+    for again in (False, True):
+        rc, out = run(plain + ['--second'])
+        assert rc == 0 and len(execs()) == (0 if again else 1), (rc, out, calls)
+        said = [line for line in out.splitlines() if '--second:' in line]
+        assert len(said) == 1 and other in said[0] and 'its own queue, ledger and limits' in said[0], out
+        assert ('nothing new was started (--name gives another name)' in said[0]) == again, out
+    assert os.readlink(root + '/kernel/procs/llm-proxy/llm/conf.json') == conf
+    assert os.readlink(other + '/llm/conf.json') == conf
+elif case == 'source':
+    mine, shipped = base + '/mine', home + '/src/mine'
+    for d in (mine + '/agent', shipped + '/agent'):
+        os.makedirs(d)
+    for given, used, name in ((mine, mine, 'a'), ('$AOS_HOME/src/mine', shipped, 'b')):
+        rc, out = run(plain + ['--second', '--name', name, '--source', given])
+        assert rc == 0 and [c[-1] for c in execs()] == [used], (rc, out, calls)
+        assert f'started from {used}, ' in out, out
+    rc, out = run(plain + ['--name', 'a', '--source', mine])
+    assert rc == 0 and not execs() and f'from {mine})' in out and 'not applied' not in out, (rc, out)
+    rc, out = run(plain + ['--name', 'a', '--source', shipped])
+    assert rc == 0 and not execs() and f'from {mine}; not {shipped}, --source is used only when it is started: not applied' in out, (rc, out)
+    rc, out = run(plain + ['--name', 'a'])
+    assert rc == 0 and f'from {mine}; not {home}/src/eca-claude)' in out and 'not applied' not in out, (rc, out)
+elif case == 'second-alone':
+    node = proc(root, 'llm-proxy')
+    rc, out = run(plain + ['--second'])
+    said = [line for line in out.splitlines() if '--second:' in line]
+    assert rc == 0 and not execs() and len(said) == 1, (rc, out, calls)
+    assert f'{node} is there already, so nothing new was started (--name gives another name)' in said[0], out
+elif case == 'source-there':
+    proc(root, 'llm-proxy')
+    gone = base + '/gone'
+    rc, out = run(plain + ['--source', gone])
+    assert rc == 0 and not execs() and f'not {gone}, --source is used only when it is started: not applied' in out, (rc, out, calls)
+elif case == 'source-slashes':
+    os.makedirs(base + '/x/agent')
+    rc, out = run(plain + ['--source', '$AOS_HOME/' + base + '/x'])      # "$AOS_HOME//...": not the absolute path after it
+    assert rc == 2 and 'must be an absolute path' in out and not calls, (rc, out, calls)
+elif case == 'bad-new':
+    os.makedirs(base + '/noagent')
+    with open(base + '/noagent/agent.txt', 'w') as f:
+        f.write('')
+    bad = [(['--source', base + '/noagent'], 'with an agent/ in it'), (['--source', base + '/gone'], 'with an agent/ in it'),
+           (['--source', '$AOS_HOME/src/eca-claude'], 'with an agent/ in it'), (['--source', 'src/eca-claude'], 'must be an absolute path'),
+           (['--source', ''], 'must be an absolute path'), (['--source'], '--source needs a value'),
+           (['--source', '--second'], '--source needs a value'), (['--name', '--second'], '--name needs a value'),
+           (['--second', 'yes'], 'unknown word "yes"')]
+    for more, why in bad:
+        rc, out = run(plain + more)
+        assert rc == 2 and why in out and not calls, (more, rc, out, calls)
+    assert not os.path.lexists(root + '/kernel'), 'something was made'
 else:
     raise AssertionError(f'unknown case: {case}')
 P
 }
 
-for case in first again without linked-folder deep stopped-old bad-list not-agent options window; do
+for case in first again without linked-folder deep stopped-old bad-list not-agent options window second second-alone source source-there source-slashes bad-new; do
   t "$case" 0 '' '' check "$case"
 done
 finish

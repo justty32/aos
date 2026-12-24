@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-# llm-setup: set up the object llm-proxy on this machine in one line: an agent from the shipped eca-claude, its model-list link, carrying llm, its window; then prints what a person still does.
+# llm-setup: set up the object llm-proxy on this machine in one line: an agent (eca-claude by default), its model-list link, carrying llm, its window; then prints what a person still does.
 """usage: llm-setup --root <root> --repo <folder> --conf <list file> [--under <kernel>] [--name <proc>]
-                 [--window <endpoint>] [--env NAME=VALUE]...
+                 [--window <endpoint>] [--env NAME=VALUE]... [--source <folder>] [--second]
   Sets up llm-proxy, one object that is an agent and an llm kernel (aos-spec/llm/kernel/as-llm), under a kernel of the
   tree at <root>: X is <under>/kernel/procs/<name>, by default <root>/kernel/procs/llm-proxy. Every step is skipped when it is done already, so it can be run
   again; an X that is there is never restarted, its conversation and letters are left alone.
-  It never starts a second X: when another proc in the tree (at most 16 deep below <root>) has llm/conf.json linked to
+  Without --second it never starts a second X: when another proc in the tree (at most 16 deep below <root>) has llm/conf.json linked to
   the --conf file, and X is not running and linked to it itself, it refuses (exit 2) and says which --under and --name
-  run on that one again. A running X that is not an agent is refused (exit 1). Nothing is changed by either.
-    1  start X from $AOS_HOME/src/eca-claude, working in --repo, with its log in X/log
+  run on that one again. With --second it does not refuse: it says which proc uses the list too and goes on;
+  each one keeps its own queue, ledger and limits. A running X that is not an agent is refused (exit 1). Nothing is changed by either.
+    1  start X from --source (default $AOS_HOME/src/eca-claude), working in --repo, with its log in X/log
     2  the link X/llm/conf.json -> --conf (the model list stays in the node's own place)
     3  X ext add llm
     4  "window" in X/llm/window.json (only with --window; its other keys are kept)
@@ -23,8 +24,12 @@
   --window  the endpoint the line mails (absolute path; none: X/llm/window.json is left as it is)
   --env     one more environment variable for X, as `kernel exec --env` takes it (say, the CLI's own
             CLAUDE_CONFIG_DIR=<folder>, to choose the account its model runs on); only used when X is started
+  --source  the source folder X is started from, one with an agent/ in it (absolute path, or $AOS_HOME/...; default
+            $AOS_HOME/src/eca-claude); only used, and the folder only checked, when X is started
+  --second  start X although another proc already uses the --conf list (takes no value); an X that is there is not
+            started again: another --name makes another one
   env       AOS_HOME (required): the install X runs from; nothing is written there
-  exit      0 set up | 1 a step failed, said in English; the steps before it stay | 2 bad use (or it would make a second X), nothing done"""
+  exit      0 set up | 1 a step failed, said in English; the steps before it stay | 2 bad use (or a second X without --second), nothing done"""
 import errno
 import json
 import os
@@ -36,7 +41,7 @@ import sys
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 NAME = 'llm-proxy'             # X's proc name when --name is not given
-SOURCE = 'src/eca-claude'      # in the install
+SOURCE = 'src/eca-claude'      # in the install; X's source when --source is not given
 BETWEEN = ('kernel', 'procs')    # the two folders between a kernel and a proc under it
 REAL = '@real'                   # in a mounted tree: the link to the real place (proto9/tool/p9ft)
 HOPS = 8
@@ -45,8 +50,8 @@ REQ_WAIT = 60
 TIMEOUT = 600                    # what each fsm's llm timeout is set to (a call may wait in the line's queue)
 ENV_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*=')
 NAME_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')
-VALUED = ('--root', '--repo', '--conf', '--window', '--under', '--name', '--env')
-OPTIONS = VALUED + ('--help', '-h')      # none of these is taken as the value of another
+VALUED = ('--root', '--repo', '--conf', '--window', '--under', '--name', '--env', '--source')
+OPTIONS = VALUED + ('--second', '--help', '-h')      # none of these is taken as the value of another
 
 
 class Stop(Exception):
@@ -154,16 +159,29 @@ def row_of(home, o):
     return next((tuple((r + ['', ''])[1:3]) for r in rows if r and r[0] == o['name']), None)
 
 
-def check_second(o, row):
-    """Another proc uses this list, and X is not a running proc that uses it too: refuse. Reads links only."""
+def check_second(o, row, say):
+    """Another proc uses this list, and X is not a running proc that uses it too: refuse, or with --second say so.
+    With --second and an X that is there already, one line says nothing new is started. Reads links only.
+    Sharing a list shares no state: queue, ledger and limits.json are under each one's own llm/."""
     x, users = x_of(o), users_of(o)
     others = [u for u in users if u != x]
-    if not others or (row and row[0] == 'running' and x in users):
+    shared = f'{others[0]} uses the list {o["conf"]} too; each one keeps its own queue, ledger and limits' if others else ''
+    if o['second']:
+        if row:
+            say(f'--second: {x} is there already, so nothing new was started (--name gives another name)'
+                + (f'; {shared}' if shared else ''))
+        elif shared:
+            say(f'--second: {shared}')
+        return
+    if not others:
         return
     there = others[0]
+    if row and row[0] == 'running' and x in users:
+        return
     under = os.path.dirname(os.path.dirname(os.path.dirname(there)))
     raise BadUse(f'{there} already uses the list {o["conf"]}, and {x} is not running on it: nothing done, a second one is '
-                 f'not started; to run on that one again give --under {under} --name {os.path.basename(there)}')
+                 f'not started; to run on that one again give --under {under} --name {os.path.basename(there)}; '
+                 f'to start a second one on the same list on purpose, give --second')
 
 
 def check_agent(home, x, row):
@@ -185,15 +203,18 @@ def read_list(o):
 def start_x(home, o, row, say):
     """Step 1: start X under the kernel --under unless a proc named --name is there (then it is left alone)."""
     under, name = o['under'], o['name']
-    src = os.path.join(home, SOURCE)
+    src = o['source'] or os.path.join(home, SOURCE)
     if row:
         state, target = row
         if state != 'running':        # the steps after this one are requests to it: nobody would answer
             raise Stop(f'{name} is there but not running ({state}); start it (kernel start, or wake when sleeping), '
                        f'then run this again: {os.path.join(home, "bin", "aos")} req {under} kernel start {name}')
-        say(f'step 1, {name}: there already (running, from {target}{"" if target == src else "; not " + src})'
+        differs = '' if target == src else f'; not {src}' + (
+            ', --source is used only when it is started: not applied' if o['source'] else '')
+        say(f'step 1, {name}: there already (running, from {target}{differs})'
             + ('; --env is used only when it is started: not applied' if o['env'] else ''))
         return
+    check_source_folder(o)      # again: a folder at X that the kernel does not list passed by main()'s check
     if not os.path.isdir(src):
         raise Stop(f'the install has no {SOURCE}: this program follows the install and may need changing with it')
     more = [w for e in o['env'] for w in ('--env', e)]
@@ -275,10 +296,14 @@ def next_lines(home, x, o, say):
 
 def options(argv):
     """-> the options, or raises ValueError(why)."""
-    o = {'root': '', 'repo': '', 'conf': '', 'window': None, 'under': None, 'name': None, 'env': []}
+    o = {'root': '', 'repo': '', 'conf': '', 'window': None, 'under': None, 'name': None, 'env': [], 'source': None, 'second': False}
     i = 0
     while i < len(argv):
         a = argv[i]
+        if a == '--second':
+            o['second'] = True
+            i += 1
+            continue
         if a not in VALUED:
             raise ValueError(f'unknown word "{a}"')
         if i + 1 >= len(argv) or argv[i + 1] in OPTIONS:
@@ -307,6 +332,25 @@ def options(argv):
     return o
 
 
+def check_source_folder(o):
+    """--source, when X is to be started: a folder with an agent/ in it (X has to be an agent)."""
+    if o['source'] is not None and not os.path.isdir(os.path.join(o['source'], 'agent')):
+        raise BadUse(f'--source {o["source"]} is not a folder with an agent/ in it (X must be an agent)')
+
+
+def check_source(home, o):
+    """--source: expand a leading $AOS_HOME/; the result must be an absolute path as it is written. The folder itself is
+    looked at only when X is to be started (check_source_folder)."""
+    src = o['source']
+    if src is None:
+        return
+    if src.startswith('$AOS_HOME/'):
+        src = home.rstrip('/') + src[len('$AOS_HOME'):]      # not os.path.join: "$AOS_HOME//x" must not become /x
+    if not src.startswith('/') or src != os.path.normpath(src):
+        raise ValueError(f'--source must be an absolute path or $AOS_HOME/..., without "..", "." or a trailing "/": "{o["source"]}"')
+    o['source'] = src
+
+
 def main(argv):
     if argv[:1] in (['help'], ['-h'], ['--help']) or not argv:
         print(__doc__)
@@ -316,6 +360,7 @@ def main(argv):
         o = options(argv)
         if not os.path.isfile(os.path.join(home, 'bin', 'aos')):
             raise ValueError('AOS_HOME must name an aos install (it has no bin/aos)')
+        check_source(home, o)
     except ValueError as e:
         print(f'error: llm-setup: {e} (llm-setup --help)')
         return 2
@@ -329,6 +374,8 @@ def main(argv):
                 o[k] = real_of(o[k])
         o['under'] = o['under'] or o['root']
         check_under(o['root'], o['under'])
+        if not os.path.lexists(x_of(o)):      # X is to be started: before any request, so nothing is done
+            check_source_folder(o)
         rc, out = aos(home, ['req', o['root'], 'state'])
         if rc != 0 or out != 'running':
             raise Stop(f'{o["root"]} does not answer "state" with running ({out or rc}): start it with aos-boot first')
@@ -338,7 +385,7 @@ def main(argv):
                 raise Stop(f'--under {o["under"]} does not answer "state" with running ({out or rc}): start that kernel first')
         x = x_of(o)
         row = row_of(home, o)
-        check_second(o, row)
+        check_second(o, row, say)
         check_agent(home, x, row)
         read_list(o)
         start_x(home, o, row, say)
