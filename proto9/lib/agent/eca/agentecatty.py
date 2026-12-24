@@ -12,7 +12,7 @@ import ecascreen as S
 import ecatty
 from agentbase import reply
 
-USAGE_TTY = 'usage: eca tty [<rows> <cols> <TERM>]'
+USAGE_TTY = 'usage: eca tty [<rows> <cols> <TERM> [<key>]]'
 TYPED_MAX = 1 << 20      # typed bytes waiting for the tmux client: over this the caller is not read
 
 
@@ -130,11 +130,12 @@ class TtyMixin:
     """eca tty: a request that lasts as long as the person looks."""
 
     def eca_tty(self, words, stdin, out):
-        """words: what follows "tty". None: exit 0, nothing done (this agent relays its screen). <rows> <cols> <TERM>: stdout is the line "relay" and then
-        the terminal's bytes; stdin is ecatty records until it ends ("open -a" in aos-spec/agent/eca)."""
+        """words: what follows "tty". None: exit 0, nothing done (this agent relays its screen). <rows> <cols> <TERM> [<key>]: stdout is the line "relay" and then
+        the terminal's bytes; stdin is ecatty records until it ends ("open -a" in aos-spec/agent/eca). key: the screen's prefix (default C-])."""
         if not words:
             return 0
-        if len(words) != 3 or not all(re.fullmatch(r'[1-9][0-9]{0,3}', w) for w in words[:2]) or not re.fullmatch(r'[A-Za-z0-9._+-]{1,64}', words[2]):
+        key = ecatty.leave_key(words[3]) if len(words) == 4 else ecatty.LEAVE_KEY
+        if len(words) not in (3, 4) or not key or not all(re.fullmatch(r'[1-9][0-9]{0,3}', w) for w in words[:2]) or not re.fullmatch(r'[A-Za-z0-9._+-]{1,64}', words[2]):
             return reply(out, 2, USAGE_TTY)
         if not self.screen_up():
             return reply(out, 1, 'eca tty: no screen is open ("eca open" opens one); nothing done')
@@ -153,7 +154,7 @@ class TtyMixin:
         try:
             try:
                 _set_size(master, int(words[0]), int(words[1]))
-                client = S.attach_on(self.root(), slave, words[2])
+                client = S.attach_on(self.root(), slave, words[2], key)
             except OSError as e:
                 return reply(out, 1, f'eca tty: cannot run tmux: {e}')
             finally:

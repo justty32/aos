@@ -21,7 +21,12 @@ Nothing here is required by the spec. The request, the records and what the call
 
 ## The leave keys
 
-- Ctrl-] is also taken as CSI u (`ESC [ 93 ; m u`), modifyOtherKeys (`ESC [ 27 ; m ; 93 ~`) and win32-input, with the ctrl bit; d likewise. A sequence may be split over reads.
+- The person chooses the first key with their own env, `AOS_ECA_LEAVE_KEY=C-x`: x a letter other than `h i j m` (a terminal sends those for Backspace, Tab and Enter), or `]` or `\`; letters in any case. Unset or empty: `C-]`. `eca-attach` alone reads it.
+- Below, Ctrl-] stands for the chosen key; the d stays.
+- Ctrl-] is also taken as CSI u (`ESC [ 93 ; m u`), modifyOtherKeys (`ESC [ 27 ; m ; 93 ~`) and win32-input, with the ctrl bit; d likewise. A sequence may be split over reads. Another key has its own numbers there: the letter in either case, or 92 for `\`.
+- The screen's prefix, send-prefix and status line (`detach: Ctrl-A d`) follow the key of the last attach. Relayed, two persons with different keys each leave with their own, which their own side sees.
+- A direct attach sets the same tmux keys from the caller's side. There the screen's prefix is the only leave key: the last attach's, for everyone.
+- An older agent: its usage for `eca tty` has no `<key>`. A key that is not `C-]` is asked about first, with `eca tty 0 0 x` (changes nothing, answered with the usage); an older one: one line, nothing opened.
 - The same with 8-bit introducers (the screen may switch the terminal to them), as UTF-8 or bare bytes.
 - Key releases, modifier keys alone, and replies, mouse and focus reports do not cancel a pending Ctrl-].
 - An answerback text or a reported title looks like typing, and may come between Ctrl-] and d; that d does not leave. A screen can ask for them all the time.

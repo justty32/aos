@@ -63,14 +63,36 @@ def clean(text):
     return _CTL.sub('', _SEQ.sub('', text))
 
 
-# ---------- the leave keys: Ctrl-] then d ----------
+# ---------- the leave keys: Ctrl-] then d, the first one the person's to choose ----------
+
+LEAVE_ENV = 'AOS_ECA_LEAVE_KEY'      # read on the caller's side only, so the other side cannot keep the person in
+LEAVE_KEY = 'C-]'                    # the first leave key when the person names none
+
+
+def leave_key(text):
+    """'C-x' (x a letter other than h i j m, which a terminal sends for Backspace, Tab and Enter, or ] or \\; letters in any
+    case) -> the same in tmux's spelling, C-a or C-]; anything else: None."""
+    m = re.fullmatch(r'[Cc]-([a-gk-ln-zA-GK-LN-Z\]\\])', text)
+    return 'C-' + m.group(1).lower() if m else None
+
+
+def old_agent(X):
+    """The one sentence for a caller whose first leave key the agent at X does not know."""
+    return f'eca open -a: the agent at {X} was started by an older aos and takes only Ctrl-] (start it again once, or unset {LEAVE_ENV})'
+
+
+def key_name(key):
+    """'C-a' -> 'Ctrl-A', as it is shown."""
+    return 'Ctrl-' + key[2:].upper()
+
 
 GROUND, ESC, CSI, SS3, STRING, MOUSE = range(6)
 _C1 = {0x8f: SS3, 0x90: STRING, 0x98: STRING, 0x9b: CSI, 0x9d: STRING, 0x9e: STRING, 0x9f: STRING}      # one-character forms of ESC x (the others end what is read)
 
 
 class LeaveKeys:
-    """feed(typed bytes) -> (the bytes to pass on, left). Nothing is held back: all is passed on as it comes, except the d that leaves (of a sequence split over
+    """LeaveKeys(key).feed(typed bytes) -> (the bytes to pass on, left). key: the first leave key, as leave_key gives it; Ctrl-] below is that key.
+    Nothing is held back: all is passed on as it comes, except the d that leaves (of a sequence split over
     reads, the part already passed on is gone) and what follows it. The screen may have switched the terminal to another key encoding, so CSI u, modifyOtherKeys
     and win32-input forms count too. A sequence that is not a key press (a reply to a query the screen made, mouse, focus) does not cancel the pending
     Ctrl-]: the screen cannot keep the person in by making the terminal talk. It may also have made the terminal send ESC [ and the like as one 8-bit
@@ -78,7 +100,10 @@ class LeaveKeys:
     cannot be told from typing. Against those there is hold, the time until which _loop writes nothing to the terminal, so that it is asked nothing new.
     It is set only after leaving was spoiled twice: a d with no Ctrl-] pending, at most HOLD s after one (counted once per Ctrl-]; Ctrl-] twice
     is none). With two of them in the last 5*HOLD s, a Ctrl-] sets hold HOLD s ahead, and nothing ends it early. Else no key waits for anything."""
-    def __init__(self):
+    def __init__(self, key=LEAVE_KEY):
+        ch = key[2:]
+        self.ctl = ord(ch) & 0x1f      # the byte the key sends, and the codes of its key press with the ctrl bit
+        self.codes = {ord(ch), ord(ch.upper())}
         self.state, self.pending, self.left, self.params, self.skip = GROUND, False, False, '', 0
         self.hold, self.c1 = 0, False
         self.last, self.spoiled = -math.inf, (-math.inf, -math.inf)      # the last Ctrl-] not yet used up; the last two spoiled leaves
@@ -114,7 +139,7 @@ class LeaveKeys:
             elif c < 0x20:      # a control character ends whatever was being read and is a key: Ctrl-] is seen after any half sequence
                 self.state, self.c1 = GROUND, False
                 if not (st == STRING and c == 7):
-                    key, start = (']' if c == 0x1d else 'other'), i
+                    key, start = ('lead' if c == self.ctl else 'other'), i
             elif st == GROUND:
                 key, start = ('d' if c == 0x64 else 'other'), i
             elif st == ESC and c < 0x30:      # an intermediate byte, the final one follows (a VT52 answers ESC / Z)
@@ -132,7 +157,7 @@ class LeaveKeys:
                     key = self._csi(chr(c)) if c < 0x7f else None
             elif st == SS3:
                 self.state = SS3 if c in b'0123456789;' else GROUND
-            if key == ']':
+            if key == 'lead':
                 kind = 2 if self.c1 else 1      # twice is two of a kind: after one that a title held, the person's own is a first one
                 self.pending = 0 if self.pending == kind else kind
                 now = time.monotonic()
@@ -149,7 +174,7 @@ class LeaveKeys:
         return data, False
 
     def _csi(self, final):
-        """-> ']' (Ctrl-]), 'd', 'other' (another key press) or None (no key press: does not count)."""
+        """-> 'lead' (the first leave key), 'd', 'other' (another key press) or None (no key press: does not count)."""
         p = self.params
         if final == 'M' and not p:      # old mouse report: three raw bytes follow, any of which may be a d
             self.state, self.skip = MOUSE, 3
@@ -164,7 +189,7 @@ class LeaveKeys:
             code, mods = num(2), 5
             if not num(3) or not code:
                 return None
-            return ']' if code == 29 else 'd' if code == 100 else 'other'
+            return 'lead' if code == self.ctl else 'd' if code == 100 else 'other'
         if final == 'u':
             code, mods = num(0), num(1, 0, 1)
             if num(1, 1, 1) == 3 or 57441 <= code <= 57454:      # a release, or a modifier key alone
@@ -173,8 +198,8 @@ class LeaveKeys:
             code, mods = num(2), num(1, 0, 1)
         else:
             return None
-        if code == 93 and (mods - 1) & 4:
-            return ']'
+        if code in self.codes and (mods - 1) & 4:
+            return 'lead'
         return 'd' if code == 100 else 'other'
 
 
@@ -264,9 +289,9 @@ class _Term:
             os.close(self.fd)
 
 
-def _loop(c, u, term, wake):
+def _loop(c, u, term, wake, key):
     """The raw terminal and the socket until the leave keys (-> 0), a signal (-> 128+n) or the end of the reply (-> None)."""
-    keys, send, can_send = LeaveKeys(), bytearray(), True
+    keys, send, can_send = LeaveKeys(key), bytearray(), True
     while True:
         if u.n is not None or u.bad is not None:
             return None
@@ -357,7 +382,7 @@ def _swallow():
             return
 
 
-def _raw(c, u, got):
+def _raw(c, u, got, key):
     """_loop with the terminal raw; whatever happens, the terminal is put back."""
     saved = termios.tcgetattr(0)
     term = _Term()
@@ -373,7 +398,7 @@ def _raw(c, u, got):
         term.q += got
         got.clear()
         u.out = u.err = term.q.extend
-        return _loop(c, u, term, rd)
+        return _loop(c, u, term, rd, key)
     finally:
         try:
             del term.q[:-4096]      # a flood still queued is not waited for
@@ -396,8 +421,9 @@ def _raw(c, u, got):
             term.close()
 
 
-def relay(X):
-    """This terminal on the screen of the agent at X through the request "eca tty"; returns the exit code (0 after leaving by the keys)."""
+def relay(X, key=LEAVE_KEY):
+    """This terminal on the screen of the agent at X through the request "eca tty"; returns the exit code (0 after leaving by the keys).
+    key: the first leave key (leave_key); the agent is told of it when it is not Ctrl-], so that the screen's prefix is the same."""
     t = aos_req.find(X)
     if t is None or t[0] != 'sock':
         print(f'error: {X} takes no requests over a sock now: no screen to show')
@@ -418,17 +444,20 @@ def relay(X):
     try:
         c.setblocking(False)
         try:
-            ok = _wait_answer(c, u, got, err, argv_line(['eca', 'tty', str(rows), str(cols), term]) + size_record(rows, cols))
+            ok = _wait_answer(c, u, got, err, argv_line(['eca', 'tty', str(rows), str(cols), term] + ([key] if key != LEAVE_KEY else [])) + size_record(rows, cols))
         except KeyboardInterrupt:
             return 130
         if not ok:
             text = clean(got[:NOTE_MAX] + err[:NOTE_MAX])
-            print(text, end='' if text.endswith('\n') or not text else '\n')
             n = u.end()[0]
+            if key != LEAVE_KEY and n == 2 and 'usage: eca tty' in text and '<key>' not in text:      # an agent from before the key
+                print(f'{old_agent(X)}; the screen is open, this terminal was not put on it')
+                return 1
+            print(text, end='' if text.endswith('\n') or not text else '\n')
             if n is None:
                 print(clean(f'error: no whole reply from {X}: nothing opened'))
             return NO_TRAILER if n is None else n
-        rc = _raw(c, u, got)
+        rc = _raw(c, u, got, key)
     finally:
         c.close()
     if rc is not None:

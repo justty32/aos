@@ -14,7 +14,7 @@ Below, X is the endpoint of an eca. The program attached at `X/eca` is the calle
 
 ## eca tty with a terminal
 
-`X eca tty <rows> <cols> <TERM>`: rows and cols are integers from 1 to 9999; TERM is 1 to 64 characters out of letters, digits, `.`, `_`, `+`, `-`. The request lasts as long as the relay. A TERM the agent's side does not know is taken as `xterm-256color`.
+`X eca tty <rows> <cols> <TERM> [<key>]`: rows and cols are integers from 1 to 9999; TERM is 1 to 64 characters out of letters, digits, `.`, `_`, `+`, `-`; key is the first leave key (below), Ctrl-] when left out, and the screen takes it as its own prefix. The request lasts as long as the relay. A TERM the agent's side does not know is taken as `xterm-256color`.
 
 It refuses with one line, and attaches nothing:
 
@@ -59,6 +59,8 @@ The other end may be shut in, and the caller does not trust it.
 
 - Until the line `relay`, the terminal stays as it is. Any other reply is printed without control characters (newline and tab stay), and its exit code is returned.
 - The caller sees the leave keys itself: Ctrl-] then d. So the other side cannot keep the person in. Ctrl-] is passed on (Ctrl-] twice sends one to the CLI); the d after it is not.
+- The person may choose another first key, a Ctrl key, in place of Ctrl-]. Only the caller's side reads the choice, so the other side cannot make it. It is sent as `<key>` only when it is not Ctrl-]. A choice the caller cannot take is refused in one line, exit 2, before anything is asked or opened.
+- An agent that does not know `<key>` answers 2 with its usage: the caller says in one line that this agent takes only Ctrl-], and returns 1. The screen is open by then.
 - On leaving, it ends its stdin and returns 0. If the relay ends first, it returns the reply's exit code.
 - It sends the terminal's size at the start and at each change.
 - It puts the terminal back however the relay ends.

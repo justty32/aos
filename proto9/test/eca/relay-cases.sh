@@ -23,14 +23,14 @@ got=$(aos req "$N" eca quota -t 0 2>&1); [ $? = 2 ]; ok quota-bad-t $? "$got"
 
 # ---- fake agents from an older aos, and one whose reply is not whole ----
 F=$W/k/kernel/procs
-mkdir -p "$F/old/ns" "$F/cut/ns" "$F/open" "$F/oldmem/ns"; echo '{"fs":{}}' > "$F/old/ns/list.json"; echo '{"fs":{}}' > "$F/cut/ns/list.json"
+mkdir -p "$F/old/ns" "$F/cut/ns" "$F/open" "$F/oldkey" "$F/oldmem/ns"; echo '{"fs":{}}' > "$F/old/ns/list.json"; echo '{"fs":{}}' > "$F/cut/ns/list.json"
 echo '{"mem":"2G","ps":"own"}' > "$F/oldmem/ns/list.json"
-for x in old cut open oldmem; do
+for x in old cut open oldmem oldkey; do
   mkdir -p "$F/$x/eca"
   python3 -c 'import sys; h, x = sys.argv[1:]; sys.path.insert(0, h + "/lib/base"); import aos_mt
 aos_mt.place_stub(x + "/eca", h + "/lib/agent/eca/eca-attach")' "$H" "$F/$x"
 done
-python3 "$HERE/relay-old.py" "$W" "old=$F/old" "cut=$F/cut" "open=$F/open" "oldmem=$F/oldmem" > "$W/old.log" 2>&1 &
+python3 "$HERE/relay-old.py" "$W" "old=$F/old" "cut=$F/cut" "open=$F/open" "oldmem=$F/oldmem" "oldkey=$F/oldkey" > "$W/old.log" 2>&1 &
 SRV=$!
 waitf "$W/old.ready" || ok old-server 1 "$(cat "$W/old.log")"
 restart_line() {   # restart_line TAG NAME: an older agent shut in: the one line, exit 1, nothing but "eca tty" sent
@@ -45,6 +45,12 @@ restart_line old-mem oldmem
 run "aos call $F/open eca open -a"; ended old-open any
 [ "$(cat "$W/log.open")" = "eca tty
 eca open --yield" ]; ok old-open-goes-direct $? "$(cat "$W/log.open"; pane)"
+run "AOS_ECA_LEAVE_KEY=C-a aos call $F/oldkey eca open -a"; ended old-key nz
+pane | grep -q '^ended rc=1$' && [ "$(pane | grep -c 'was started by an older aos and takes only Ctrl-] (start it again once, or unset AOS_ECA_LEAVE_KEY)')" = 1 ] \
+  && ! pane | grep -q '^usage:'; ok old-key-one-line $? "$(pane)"
+pane | grep -q 'unset AOS_ECA_LEAVE_KEY); nothing opened'; ok old-key-nothing-opened $? "$(pane)"
+[ "$(cat "$W/log.oldkey")" = "eca tty
+eca tty 0 0 x" ]; ok old-key-no-open-sent $? "$(cat "$W/log.oldkey")"
 got=$(aos-eca-usage "$F/old" 2>&1); rc=$?
 [ $rc = 1 ] && [ "$got" = "error: the agent at $F/old was started by an older aos: start it again once; nothing typed" ]; ok usage-old $? "rc=$rc $got"
 got=$(aos-eca-usage "$F/cut" 2>&1); rc=$?

@@ -90,4 +90,26 @@ if [ -n "$BOX" ]; then
   flow long "$L" "aos call $L eca open -a"
 fi
 
+# the person's own first leave key: the screen's prefix is the same, and Ctrl-] is a key like any other
+keyflow() {   # keyflow TAG X
+  local S; S=$(screen_of "$2")
+  run "AOS_ECA_LEAVE_KEY=C-a aos call $2 eca open -a"; waitp 'stub screen'
+  waitp 'detach: Ctrl-A d'; ok "$1-status-says" $? "$(pane)"
+  sleep 0.3; T send-keys -t t 'C-]'; sleep 0.2; T send-keys -t t d; T send-keys -t t -l "$1-zz"; T send-keys -t t Enter
+  waitp "got:d$1-zz"; ok "$1-ctrl-bracket-reaches-the-cli" $? "$(pane)"
+  ! pane | grep -q '^ended rc='; ok "$1-ctrl-bracket-stays" $? "$(pane)"
+  sleep 0.3; T send-keys -t t C-a; sleep 0.2; T send-keys -t t d; ended "$1-leaves" 0
+  run "aos call $2 eca open -a"; waitp 'stub screen'; waitp 'detach: Ctrl-\] d'; ok "$1-default-again" $? "$(pane)"
+  leave; ended "$1-default" 0
+}
+keyflow key-plain "$N"
+if [ -n "$BOX" ]; then keyflow key-boxed "$B"; fi
+aos req "$N" eca close >/dev/null 2>&1
+run "AOS_ECA_LEAVE_KEY=C-h aos call $N eca open -a"; ended bad-key nz
+pane | grep -q '^ended rc=2$' && [ "$(pane | grep -c "^eca open -a: AOS_ECA_LEAVE_KEY='C-h' is not a leave key: .*nothing opened$")" = 1 ]; ok bad-key-line $? "$(pane)"
+screen "$N" closed; ok bad-key-nothing-opened $? "$(aos req "$N" eca peek status 2>&1)"
+got=$(aos req "$N" eca tty 24 80 xterm C-h 2>&1); [ $? = 2 ] && printf '%s' "$got" | grep -qF '[<key>]'; ok tty-bad-key-2 $? "$got"
+got=$(aos req "$N" eca tty 24 80 xterm C-a 2>&1); [ $? = 1 ]; ok tty-key-no-screen-1 $? "$got"
+aos req "$N" eca open >/dev/null 2>&1      # the cases after this use its screen
+
 . "$HERE/relay-cases.sh"

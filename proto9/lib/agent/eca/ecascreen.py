@@ -27,22 +27,26 @@ def attach_cmd(root):
     return f'aos call {shlex.quote(root)} eca open -a'
 
 
-# set on the screen's own server when it opens: prefix Ctrl-] (Ctrl-] Ctrl-] sends one to
-# the CLI), no Ctrl-b, and the detach keys on the status line; attach() below sets them again
-SCREEN_KEYS = ('set-option', '-g', 'prefix', 'C-]', ';', 'set-option', '-g', 'prefix2', 'None', ';', 'unbind-key', 'C-b',
-               ';', 'bind-key', 'C-]', 'send-prefix', ';', 'set-option', '-g', 'status-right', ' detach: Ctrl-] d ')
+def screen_keys(key='C-]'):
+    """The tmux words set on the screen's own server: prefix key (C-] unless the person at the screen chose another, "leave
+    keys" in ecatty; twice sends one to the CLI), no Ctrl-b, and the detach keys on the status line."""
+    return ('set-option', '-g', 'prefix', key, ';', 'set-option', '-g', 'prefix2', 'None', ';', 'unbind-key', 'C-b',
+            ';', 'bind-key', key, 'send-prefix', ';', 'set-option', '-g', 'status-right', f' detach: Ctrl-{key[2:].upper()} d ')
 
 
-def attach(name):
+SCREEN_KEYS = screen_keys()      # set when the screen opens; attach() and attach_on() below set them again
+
+
+def attach(name, key='C-]'):
     """Put the person's terminal on the screen NAME (session NAME on the server tmux -L NAME) and never return: the one
     piece "aos exec X eca open -a" uses ("open -a" in aos-spec/agent/eca). The prefix is set
     again (a screen opened before it was set at open); inside tmux ($TMUX set) it attaches nested, TMUX cleared for this
     one command. The exit code is tmux attach's (0 after a detach); 127 when tmux cannot be run."""
-    subprocess.run(['tmux', '-L', name] + list(SCREEN_KEYS), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    subprocess.run(['tmux', '-L', name] + list(screen_keys(key)), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
     env = dict(os.environ)
     nested = env.pop('TMUX', '') != ''
-    print(f'attaching to {name}{", nested in your tmux" if nested else ""}; detach: Ctrl-] d', flush=True)
+    print(f'attaching to {name}{", nested in your tmux" if nested else ""}; detach: Ctrl-{key[2:].upper()} d', flush=True)
     try:
         os.execvpe('tmux', ['tmux', '-L', name, 'attach', '-t', '=' + name], env)
     except OSError as e:
@@ -50,10 +54,10 @@ def attach(name):
         os._exit(127)
 
 
-def attach_on(root, fd, term):
+def attach_on(root, fd, term, key='C-]'):
     """A tmux client on the screen, its terminal the pty end fd (-> Popen): what the request "eca tty" relays ("open -a" in aos-spec/agent/eca). The keys are set
     again, as attach() does; -u: UTF-8 whatever the agent's locale; a session of its own; TERM is the caller's (xterm-256color if not known here), TMUX is not passed on. No pty.fork: threads."""
-    set_keys(root)
+    set_keys(root, key)
     name = screen_name(root)
     env = _cli_env()
     env.pop('TMUX', None)
@@ -114,23 +118,27 @@ def start(root, name, cwd, env, cmd):
     """Start session name on the screen's own server, with cmd (one shell string, its first word a program) in its pane and the env pairs set on it; return (rc, tmux's output).
     Under a memory or cpu cap (aos_cgcap): a tmux built with systemd asks it for a scope of its own for every pane,
     outside the cap. The server started here gets a bus address that leads nowhere, so it cannot ask; the panes get the
-    original value back (or none), the first one and those opened later."""
+    original value back (or none), the first one and those opened later; a value env itself names stays.
+    tmux takes a last ";" of an argument as a separator of commands; written "\\;" it stays part of the value."""
     import aos_cgcap  # here, not at the top: ecalib (eca-llm, the hook) imports this module
     under_cap, bus = aos_cgcap.capped() is not None, _cli_env().get(BUS)
-    if under_cap and bus is not None:
+    given = any(k == BUS for k, _ in env)
+    if under_cap and bus is not None and not given:
         env = list(env) + [(BUS, bus)]
-    elif under_cap:
+    elif under_cap and not given:
         cmd = f'env -u {BUS} {cmd}'
-    rc, out = tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for k, v in env for a in ('-e', f'{k}={v}')], cmd,
+    words = [f'{k}={v}' for k, v in env]
+    words = [w[:-1] + '\\;' if w.endswith(';') else w for w in words]
+    rc, out = tmux(root, 'new-session', '-d', '-s', name, '-x', '200', '-y', '50', '-c', cwd, *[a for w in words for a in ('-e', w)], cmd,
                    more_env={BUS: NO_BUS} if under_cap else None)
     if under_cap and rc == 0:      # the server's own env stays as it is; this is what later panes get
         tmux(root, 'set-environment', '-g', *(['-u', BUS] if bus is None else [BUS, bus]))
     return rc, out
 
 
-def set_keys(root):
-    """Set the Ctrl-] prefix and the detach hint on the status line; return (rc, output)."""
-    return tmux(root, *SCREEN_KEYS)
+def set_keys(root, key='C-]'):
+    """Set the prefix (screen_keys) and the detach hint on the status line; return (rc, output)."""
+    return tmux(root, *screen_keys(key))
 
 
 def screen_open(root):

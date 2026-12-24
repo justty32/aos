@@ -101,6 +101,37 @@ eq(k.hold, until, 'nothing ends a hold')
 for more in (FAKES, b'\x1d', b'\x1d\x1d'):
     typed((0.1, more), keys=k)
     eq(k.hold >= until, True, ('nothing ends a hold', more))
+# the person's own first key (AOS_ECA_LEAVE_KEY): the byte, CSI u / modifyOtherKeys with the letter in either case or 93 / 92 and ctrl, win32
+from ecatty import LEAVE_KEY, leave_key
+
+for text, want in [('C-a', 'C-a'), ('c-A', 'C-a'), ('C-]', 'C-]'), ('C-\\', 'C-\\'), ('C-d', 'C-d'), ('C-h', None), ('C-i', None), ('C-J', None), ('C-m', None),
+                   ('C-[', None), ('C-1', None), ('C-ab', None), ('a', None), ('^a', None), ('C-a\n', None), ('M-a', None)]:
+    eq(leave_key(text), want, ('leave_key', text))
+eq(LEAVE_KEY, 'C-]', 'default key')
+
+
+def keyed(key, *chunks):
+    k, out = LeaveKeys(key), b''
+    for c in chunks:
+        o, left = k.feed(c)
+        out += o
+        if left:
+            return out, True
+    return out, False
+
+
+for key, chunks, want in [
+    ('C-a', (b'\x01d',), (b'\x01', True)), ('C-a', (b'\x1ddzz',), (b'\x1ddzz', False)), ('C-a', (b'\x01\x01d',), (b'\x01\x01d', False)),
+    ('C-a', (b'\x1b[97;5u', b'd'), (b'\x1b[97;5u', True)), ('C-a', (b'\x1b[65;6u', b'd'), (b'\x1b[65;6u', True)),
+    ('C-a', (b'\x1b[27;5;97~d',), (b'\x1b[27;5;97~', True)), ('C-a', (b'\x1b[65;30;1;1;8;1_d',), (b'\x1b[65;30;1;1;8;1_', True)),
+    ('C-a', (b'\x1b[93;5ud',), (b'\x1b[93;5ud', False)), ('C-a', (b'\x1b[97;1ud',), (b'\x1b[97;1ud', False)),
+    ('C-\\', (b'\x1cd',), (b'\x1c', True)), ('C-\\', (b'\x1b[92;5ud',), (b'\x1b[92;5u', True)), ('C-\\', (b'\x1dd',), (b'\x1dd', False)),
+    ('C-d', (b'\x04\x1b[100;1u',), (b'\x04', True)), ('C-d', (b'\x1b[100;5u', b'd'), (b'\x1b[100;5u', True)),
+    ('C-g', (b'\x1b]0;t\x07d',), (b'\x1b]0;t\x07d', False)), ('C-g', (b'\x07d',), (b'\x07', True)),
+]:
+    eq(keyed(key, *chunks), want, (key, chunks))
+    whole = b''.join(chunks)
+    eq(keyed(key, *[whole[i:i + 1] for i in range(len(whole))])[1], want[1], (key, 'bytewise', chunks))
 eq(clean(b'a\x1b[31mb\x1b]0;t\x07c\x00\r\xc2\x9b\x07\td\n\x1bPxx\x1b\\e'), 'abc\td\ne', 'clean')
 eq(clean('\u4e2d\x1b]unterminated'), '\u4e2dunterminated', 'clean2')
 r, s = Records(), record(b'd', b'hi') + size_record(3, 4)

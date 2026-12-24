@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # eca-attach: X/eca/.exec of an eca agent, run on the caller's side by `aos exec X eca <words>` ("open -a" in aos-spec/agent/eca).
 # open -a [--wait [S]] (or --attach) opens the agent's screen (the request "eca open") and puts this terminal on it: relayed through the request
-# "eca tty" (ecatty.relay; RELAY_ALL says for which agents), else straight to its tmux (ecalib.attach): the agent behind the socket has no terminal, so
+# "eca tty" (ecatty.relay; RELAY_ALL says for which agents), else straight to its tmux (ecalib.attach); AOS_ECA_LEAVE_KEY names the first leave key. The agent behind the socket has no terminal, so
 # attaching is the caller's ("Words that need the caller's side" in aos-spec/base/call); help, help open and open help say so (nothing done). Any other
 # words need nothing here: they go on unchanged as the request "eca <words>" to X,
 # so `aos exec X eca <words>` gives what `aos req X eca <words>` gives ("The bundled program is a wrapper" in aos-spec/base/req).
@@ -54,10 +54,16 @@ def main(argv):
         att = False
     if not att:
         return forward(X, argv)
+    named = os.environ.get(ecatty.LEAVE_ENV)      # read here only: the agent's side cannot choose it
+    key = ecatty.leave_key(named) if named else ecatty.LEAVE_KEY
+    if not key:
+        print(ecatty.clean(f'eca open -a: {ecatty.LEAVE_ENV}={named[:40]!r} is not a leave key: give C-x, x a letter other than h i j m, or ] or \\; '
+                           'nothing opened'))
+        return 2
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print(f'eca open -a attaches this terminal: run it on one (or open the screen with: aos req {X} eca open)')
         return 2
-    return attach(X, [] if wait is None else ['--wait', f'{wait:g}'])
+    return attach(X, [] if wait is None else ['--wait', f'{wait:g}'], key)
 
 
 def relayed(X):
@@ -78,8 +84,8 @@ def refused(X, rc, text):
     return rc
 
 
-def attach(X, wait):
-    """open -a on a terminal: the screen opened (eca open), then this terminal put on it."""
+def attach(X, wait, key):
+    """open -a on a terminal: the screen opened (eca open), then this terminal put on it. key: the first leave key."""
     relay = relayed(X)
     if relay:      # asked first: nothing is opened for a caller that could not be put on it
         rc, text = L.req_capture(X, ['eca', 'tty'], timeout=20, maxout=ecatty.NOTE_MAX)
@@ -94,6 +100,13 @@ def attach(X, wait):
             relay = False
         elif rc != 0:
             return refused(X, rc, text)
+    if relay and key != ecatty.LEAVE_KEY:      # a request that changes nothing: old and new answer with their usage, a new one names <key>
+        rc, text = L.req_capture(X, ['eca', 'tty', '0', '0', 'x'], timeout=20, maxout=ecatty.NOTE_MAX)
+        if rc != 2:
+            return refused(X, rc, text)
+        if '<key>' not in text:
+            print(f'{ecatty.old_agent(X)}; nothing opened')
+            return 1
     # without --wait a running round gives way (the request's own word, "Which open gives way" in aos-spec/agent/eca/impl/yield)
     rc, text = L.req_capture(X, ['eca', 'open'] + (wait or ['--yield']), maxout=ecatty.NOTE_MAX)
     if not wait and rc == 2 and 'usage: eca ' in text:      # an agent from before: it answers with its usage line
@@ -102,14 +115,14 @@ def attach(X, wait):
         return refused(X, rc, text)
     say(text)
     if relay:
-        return ecatty.relay(X)
+        return ecatty.relay(X, key)
     lines = text.splitlines()
     name = lines[-1].strip() if lines else ''
     if not re.fullmatch(r'aos-eca-[0-9a-f]{10}', name):      # it is the agent's word: tmux gets no other
         print(f'error: eca open did not end with a screen name (got {name[:80]!r}); not attaching')
         return 1
     import ecalib
-    ecalib.attach(name)          # does not return
+    ecalib.attach(name, key)          # does not return
     return 0
 
 
