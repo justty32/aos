@@ -9,8 +9,9 @@ from agentsrc import load_source, tool_words
 from extdom import names_of, write_meta
 
 NOBASE = object()      # no base for an item ("With no base" in aos-spec/proc/updatable); an item that is absent is None
-UNREAD = ('usage: src | src diff | src merge   (diff prints what merge would do; merge takes what the source changed and '
-          'keeps what was changed here)')
+UNREAD = ('usage: src | src diff | src merge ["<item>" ...]   (diff prints what merge would do; merge takes what the source changed '
+          'and keeps what was changed here; with items, one quoted argument each, such as "agent tools x", only those, and a '
+          'conflict named so takes the source\'s)')
 
 
 def fold(v):
@@ -108,31 +109,40 @@ class FollowMixin:
         return ''.join(f'{dec} {" ".join(w)}\n' for dec, w, _t, _s in items)
 
     def h_src(self, argv, out):
-        """src | src diff | src merge ("src diff", "src merge" in aos-spec/proc/updatable); anything more is "Unknown calls" (exit 2)."""
+        """src | src diff | src merge [item ...] ("src diff", "src merge" in aos-spec/proc/updatable); anything more is "Unknown
+        calls" (exit 2)."""
         if not argv:
             out.write(self.src + '\n')
             return 0
-        if argv not in (['diff'], ['merge']):
+        if argv != ['diff'] and argv[0] != 'merge':
             raise L.UsageError(f'src {" ".join(argv)}: unknown; nothing done; {UNREAD}')
         d = load_source(self.src, self.DOMS)
         if argv == ['diff']:
             out.write(self.src_lines(self.follow_items(d)))
             return 0
-        return self.src_merge(d, out)
+        return self.src_merge(d, out, argv[1:])
 
-    def src_merge(self, d, out):
+    def src_merge(self, d, out, names):
+        """names: the items to merge, each the words `src diff` prints in one argument; none: all. An item not named keeps its
+        value and its base."""
         with self.follow_lock:
             items = self.follow_items(d)
-            out.write(self.src_lines(items))
+            named = {' '.join(n.split()) for n in names}
+            unknown = sorted(named - {' '.join(w) for _dec, w, _t, _s in items})
+            if unknown:
+                raise L.UsageError(f'src merge: no item "{unknown[0]}" in what "src diff" prints; nothing done; {UNREAD}')
+            chosen = [i for i in items if not named or ' '.join(i[1]) in named]
+            left = [t for _dec, w, t, _s in items if named and ' '.join(w) not in named]
+            out.write(self.src_lines(chosen))
             failed = []
-            for dec, w, t, s in items:
-                if dec != 'take':
+            for dec, w, t, s in chosen:
+                if not (dec == 'take' or dec == 'conflict' and named):      # naming a conflict asks for the source's
                     continue
                 why = self.take_item(t, d)
                 if why:
                     failed.append((w, t, why))
                     out.write(f'failed {" ".join(w)} {why}\n')
-            self.follow_rebase(d, [t for _w, t, _y in failed])
+            self.follow_rebase(d, [t for _w, t, _y in failed] + left)
             self.save()
         return 1 if failed else 0
 
@@ -178,7 +188,8 @@ class FollowMixin:
         return L.one_line(text, 200) if rc else ''
 
     def follow_rebase(self, d, failed):
-        """After the takes: the base of every item is what the source has now (a failed take keeps its old one); each ext level's
+        """After the takes: the base of every item is what the source has now (one in failed, not taken or not named, keeps its
+        old one; with no base at all none is written while such an item is left); each ext level's
         "ext-original" := the source's list, "ext-added" and "ext-deleted" brought into line, written ("The list in the instance")."""
         old = self.original or {}
         new = base_of(d)
@@ -203,11 +214,12 @@ class FollowMixin:
                     if not new['hooks'].get(t[1], True):
                         del new['hooks'][t[1]]
         with self.cv:
-            self.original = new
+            if self.original is not None or all(t[0] == 'ext' for t in failed):
+                self.original = new
         ext = getattr(self, 'extd', None) or self.ext_plug()
         bad = {(t[1], t[2]) for t in failed if t[0] == 'ext'}
         for lv, doc, s, x, b in self.follow_ext(d):
-            if not isinstance(doc, dict):
+            if not isinstance(doc, dict) or b is NOBASE and any(n[0] == lv for n in bad):
                 continue
             was = [] if b is NOBASE else b
             orig = [n for n in s if (lv, n) not in bad or n in was] + [n for n in was if (lv, n) in bad and n not in s]

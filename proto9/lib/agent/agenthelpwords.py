@@ -15,7 +15,8 @@ WORDS = {
          ('kernel', 'the kernel domain: the procs this agent started as a kernel'),
          ('agent', 'the agent domain: talk to it, steer it, its conversation, model, tools, hooks, timer, mail')],
     ('src',): [('diff', 'what src merge would do now, one line each: take, keep or conflict, then the item (changes nothing)'),
-               ('merge', 'take what the source changed since this agent took it, keep what was changed here; the lines diff gave')],
+               ('merge ["<item>" ...]', 'take what the source changed since this agent took it, keep what was changed here; with '
+                'items (one quoted argument each, as diff prints them) only those, and a conflict named so takes the source\'s')],
     ('ctl',): [('stop', 'stop this agent; the calls in hand are still answered')],
     ('cwd',): [('set <absolute folder>', 'the folder the agent and what it runs work in from now on')],
     **AGENT_WORDS}
