@@ -53,6 +53,7 @@ Look at the files:
 - The exec side: `aos exec X [argv…]` has something to run (see "aos exec" in main.md). That is an attached program (X is a folder without its own exec metatable, and the first word names a folder `X/<word>` with one), or X runs itself (X is a folder with an exec metatable, or X is an executable file).
 - The req side: a request entry is found per "Find where requests are accepted".
 - An attached program: use `aos exec X [argv…]`, also when X takes requests: it passes every other word on as a request.
+- X shut in (see "Words that need the caller's side" in call.md), and `X/<first word>`, or X itself, is by its path a folder the caller's install has a program for, but that folder is gone or is something else: exit code 126, nothing sent or run (see "aos call" in Details below). A relative X is also taken from the env's `PWD`: the folder the caller stands in may be the one moved, and only `PWD` still has its old name. The agent inside can move the folder away; its words do not become a request because of that.
 - Only the exec side: use `aos exec X [argv…]`.
 - Only the req side: use `aos req X [argv…]`, including "When aos req fails".
 - X runs itself and also takes requests: choose neither. Exit code 2, nothing sent or run; one line on stderr names the file each side rests on and asks for `aos exec X [argv…]` or `aos req X [argv…]` (see "aos call" in Details below).
@@ -97,6 +98,12 @@ aos: <X> answers both ways (exec: <file>; req: <place>); nothing done, aos call 
 ```
 
 `<file>` is the absolute path `aos exec` would run; `<place>` is the sock, or `.in` and `.out`; `<words…>` are the words after X, shell-quoted.
+
+The folder of an attached program is gone from a shut-in X that takes requests: exit code 126, nothing sent or run.
+
+```
+aos: <X>/<word> is in an instance shut in a namespace and is not the folder the install made there (moved away?): its program cannot be run; nothing sent
+```
 
 Every other failure prints what `aos req` or `aos exec` prints.
 

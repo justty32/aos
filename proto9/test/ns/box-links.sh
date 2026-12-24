@@ -70,6 +70,38 @@ ln -s "$M/view/P/N" "$M/M2/@real"; ln -s "$M/view/P/N/meta.json" "$M/M2/meta.jso
 no stand-in-twice-exec "" aos exec "$M/M2" x
 no stand-in-twice-call "" aos call "$M/M2" x
 
+# 6. the agent moves its own eca folder away, or puts something else in its place: the words do not become a request (its reply would go raw to the terminal)
+gone_eca() {   # gone_eca TAG: by path, from inside the folder, by the folder's own path; which says so
+  local say="V/eca is in an instance shut in a namespace and is not the folder the install made there"
+  rm -f "$M/log.V"
+  f "eca-$1-call" 126 "$say" aos call "$V" eca open -a
+  f "eca-$1-call-cwd" 126 "$say" in_ "$V" aos call eca open -a
+  f "eca-$1-call-dot" 126 "$say" in_ "$V" aos call . eca open -a
+  f "eca-$1-which" 1 "refused ($V/eca is in" aos which call "$V" eca open -a
+  sleep 0.1; [ ! -s "$M/log.V" ]; ok "eca-$1-nothing-sent" $? "V got: $(cat "$M/log.V" 2>/dev/null)"
+}
+mv "$V/eca" "$V/moved"; ln -s "$V/.sock" "$V/eca.sock"; gone_eca gone; rm "$V/eca.sock"
+# the caller's shell stands in the folder when it is moved: the kernel tells the new name, PWD the old one; a stale PWD changes nothing for an absolute X
+ln -s ../.sock "$V/moved/.sock"; mv "$V/moved" "$V/eca"; ln -s "$V/eca" "$M/own"; rm -f "$M/log.V"
+stood() { (cd "$1" && mv "$V/eca" "$V/moved" && shift && "$@"); local rc=$?; mv "$V/moved" "$V/eca"; return $rc; }
+say="V/eca is in an instance shut in a namespace and is not the folder the install made there"
+f eca-moved-under-shell 126 "$say" stood "$V/eca" aos call . open -a
+f eca-moved-under-shell-by-own-link 126 "$say" stood "$M/own" aos call . open -a
+f eca-moved-under-shell-other-word 126 "$say" stood "$V/eca" aos call . hi
+f eca-moved-under-shell-which 1 "refused ($V/eca is in" stood "$V/eca" aos which call . open -a
+mv "$V/eca" "$V/moved"; ln -s moved "$V/eca"
+f eca-link-by-own-link 126 "$say" aos call "$M/own" open -a
+sleep 0.1; [ ! -s "$M/log.V" ]; ok eca-moved-under-shell-nothing-sent $? "V got: $(cat "$M/log.V" 2>/dev/null)"
+f stale-pwd-absolute-x 0 "V got hi" env PWD="$V/eca" aos call "$V" hi
+rm "$V/eca" "$V/moved/.sock" "$M/own"
+ln -s moved "$V/eca"; ln -s ../.sock "$V/moved/.sock"; gone_eca link; rm "$V/eca" "$V/moved/.sock"
+ln -s .sock "$V/eca"; gone_eca sock; rm "$V/eca"
+mv "$V/agent" "$V/a"; ln -s a "$V/agent"; rm -rf "$V/a/mail"; ln -s ../.sock "$V/a/.sock"
+f mail-gone-call 126 "V/agent/mail is in" aos call "$V/agent" mail ls
+f eca-gone-other-word 0 "V got hi" aos call "$V" hi
+rm "$V/agent"; mv "$V/moved" "$V/eca"; clean "$V"
+mv "$Q/eca" "$Q/moved"; f eca-gone-not-shut 0 "Q got eca open -a" aos call "$Q" eca open -a; mv "$Q/moved" "$Q/eca"
+
 # controls: honest ways go on working
 f typed-dotdot-out 0 "Q got hi" in_ "$P" aos req ../Q hi
 ln -s d/t "$P/rel"

@@ -15,7 +15,7 @@
 ## 模組
 
 - `aos_ops.py`：七個操作的 plan（只找，什麼都不跑，`which` 用）與 main（找了再跑）。
-- `aos_call.py`：`aos call`：看 X 一次，只看檔案：exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做。兩邊都在退 2、說兩邊各憑什麼（請改用 `aos exec` 或 `aos req`），什麼都不送不跑；都不在照 `aos exec`（夾退 126）。`choose()` 也給 `aos which call` 用。
+- `aos_call.py`：`aos call`：看 X 一次，只看檔案：exec 那邊（附的程式、X 自己跑得動）與 req 那邊（收請求的地方）只有一邊在才照那邊做。兩邊都在退 2、說兩邊各憑什麼（請改用 `aos exec` 或 `aos req`），什麼都不送不跑；X 關在命名空間裡、附的程式的夾不見了退 126（不改當請求送）；都不在照 `aos exec`（夾退 126）。`choose()` 也給 `aos which call` 用。
 - `aos_which.py`：`aos which`：一個操作會跑哪個 metatable（`-a`、`--any`），與 `aos which call`（`aos call` 會選哪一邊、憑什麼）；什麼都不跑。
 - `aos_helpobj.py`：`aos help X [字…]`：兩邊都問（請求的 `help` 與 exec metatable 帶 `help` 跑），分組印；X 不收請求時沒有請求那組（照 exec 那邊與說明句）。
 - `aos_helpatt.py`：`aos help` 對工具與 X 底下附的程式說的那幾行，只讀不跑。

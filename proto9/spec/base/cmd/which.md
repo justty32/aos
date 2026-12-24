@@ -30,7 +30,7 @@ Explains only, runs nothing: it runs no metatable and sends no request.
 
 `aos which call X [words…]`: says which side `aos call X [words…]` would choose and what that rests on, per "aos call" (by the files). One line.
 
-- Returns 0 if `aos call` would send a request or run something, 1 if it would not: X both runs itself and takes requests, neither side answers, or X is not a folder and has nothing to run.
+- Returns 0 if `aos call` would send a request or run something, 1 if it would not: X both runs itself and takes requests, the folder of an attached program is gone from a shut-in X, neither side answers, or X is not a folder and has nothing to run.
 - An attached program is chosen, also when X takes requests.
 - `-a` does not take `call`: a usage error.
 - X is the first word after `call`; like `aos call`, `aos exec`, and `aos req`, it takes no flags: a word starting with `-`, and `--` too, is X.
@@ -55,6 +55,7 @@ The line printed, `<X>` as typed:
 
 - A side chosen: `call <X>: <exec|req>, by <absolute path>`: what `aos exec` would run, or where requests are accepted; `.in`/`.out` are written `<…>.in and <…>.out`.
 - Refused: `call <X>: refused, both ways (exec: <…>; req: <…>)`. Each side is written as after "by" in the line above.
+- Refused, the folder of an attached program gone from a shut-in X: `call <X>: refused (<the line of aos call>)`.
 - Neither, X a folder: `call <X>: nothing (it takes no requests now, and there is nothing to run)`.
 - X shut in, and only something inside it would run: `call <X>: nothing (<the line of "aos exec">)`.
 - Neither, X not a folder: `call <X>: exec, default (<X>)`.

@@ -129,6 +129,19 @@ def program(d):
     return None
 
 
+def named(p):
+    """Does p, by its name alone, stand where the install has a program for a folder of an instance (PROGRAMS)? Unlike program
+    also when nothing is there, or a link or a file: the agent in the instance can move its folder away. True when that cannot be told."""
+    for key in PROGRAMS:
+        if p.endswith('/' + key):
+            up = p[:-len(key) - 1]
+            try:
+                return bool(INSTANCE.fullmatch(up) or INSTANCE.fullmatch(_where(up)[0]))
+            except OSError:
+                return True
+    return False
+
+
 def check_fd(fd, path):
     """OSError unless what fd holds (opened as path) lies under every box that path goes into, also through a link from
     outside. The opened file decides: a name can be swapped for a link between a look and an open."""

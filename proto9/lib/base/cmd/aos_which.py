@@ -64,6 +64,8 @@ def which_call(args, env, say):
     s = c['side']
     if s == 'both':
         print('call %s: refused, both ways (exec: %s; req: %s)' % (x, c['exec'], c['req']))
+    elif s == 'lost':
+        print('call %s: refused (%s)' % (x, aos_call.lost_line(c['lost'])))
     elif s != 'none':
         print('call %s: %s, by %s' % (x, s, c[s]))
     elif aos_mt.shut_why(x, args[1:], env):

@@ -5,6 +5,7 @@ import os
 import shlex
 
 import aos_aspect
+import aos_box
 import aos_mt
 import aos_ops
 import aos_req
@@ -33,13 +34,35 @@ def sides(x, words, env):
     return (os.path.abspath(e) if e else None), req_side(x)
 
 
+def lost(x, words, env):
+    """X shut in a namespace: the path (X/<first word>, or X itself) that by its name has a program of the install, asked when that program
+    cannot be used, or None. The agent in there can move the folder away: the words must not become a request because of it. A folder the
+    caller stands in has its new name by now: the shell's PWD still has the old one. A link of the caller's own is followed once by hand."""
+    hit = aos_box.place(x)
+    if not hit or hit[2]:      # hit[2]: nothing is connected to for it
+        return None
+    at = [hit[0], os.path.abspath(x)]
+    if env.get('PWD', '').startswith('/'):
+        at.append(os.path.normpath(os.path.join(env['PWD'], x)))      # an absolute x: x once more
+    at += [os.path.normpath(os.path.join(p, '..', os.readlink(p))) for p in at if os.path.islink(p)]
+    if words and '/' not in words[0]:
+        at += [os.path.join(p, words[0]) for p in at]
+    return next((p for p in at if aos_box.named(p)), None)
+
+
+def lost_line(p):
+    return one_line('%s is in an instance shut in a namespace and is not the folder the install made there (moved away?): '
+                    'its program cannot be run; nothing sent' % p)
+
+
 def choose(x, words, env):
-    """Chooses, sends and runs nothing -> {'side': 'exec' | 'req' | 'both' | 'none', 'exec': what the exec side rests
-    on or None, 'req': the same}, from the files (sides()). A program attached under X wins over requests: it passes
+    """Chooses, sends and runs nothing -> {'side': 'exec' | 'req' | 'both' | 'none' | 'lost', 'exec': what the exec side rests
+    on or None, 'req': the same, 'lost': lost() when that is the side}, from the files (sides()). A program attached under X wins over requests: it passes
     every other word on as a request ("Words that need the caller's side" in aos-spec/base/call), so nothing is guessed."""
     e, r = sides(x, words, env)
     side = 'both' if e and r and not exec_side(x, words, env)[1] else 'exec' if e else 'req' if r else 'none'
-    return {'side': side, 'exec': e or None, 'req': r or None}
+    gone = lost(x, words, env) if side == 'req' else None
+    return {'side': 'lost' if gone else side, 'exec': e or None, 'req': r or None, 'lost': gone}
 
 
 def both_line(x, words, e, r):
@@ -51,13 +74,16 @@ def both_line(x, words, e, r):
 
 def main(args, env, say, do_req):
     """aos call X [WORDS...]: chooses once, before anything is sent or run. Only the exec side (or an attached program): aos exec; only the req
-    side: aos req (do_req); both (X's own program): one line, exit 2, nothing sent or run; neither: a folder is 126 (with the aspect
+    side: aos req (do_req); both (X's own program): one line, exit 2, nothing sent or run; the program of a shut-in X lost (lost()): 126; neither: a folder is 126 (with the aspect
     hint), anything else aos exec. Never the other side after a failure."""
     x, words = args[0], args[1:]
     c = choose(x, words, env)
     if c['side'] == 'both':
         say(both_line(x, words, c['exec'], c['req']))
         return 2
+    if c['side'] == 'lost':
+        say(lost_line(c['lost']))
+        return 126
     if c['side'] == 'req':
         return do_req(args)
     if c['side'] == 'none' and os.path.isdir(x) and not aos_mt.shut_why(x, words, env):
