@@ -1,4 +1,4 @@
-This file is the main block of the wca spec for matching conversations: a wca uses one conversation on W, usually sends only new messages, and switches and pastes everything on a mismatch. Old conversations are not kept.
+This file is the main block of the wca spec for matching conversations: a wca uses one conversation on W, usually sends only new messages, and switches and pastes everything on a mismatch. Old conversations are not kept, unless the adapter has `--keep`.
 
 # wca: main (matching the conversation)
 
@@ -48,6 +48,14 @@ Put system, the tool description, and the entire history (including this round's
 ## Old conversations are not kept
 
 After a switch, delete the old conversation from the page. W does this: once `send --new` gets an answer, W deletes this wca's previous conversation. wca does not call `rm` itself.
+
+With `--keep` on the adapter, the adapter passes it on with every `send --new`, so W keeps what it would delete (see aos-spec/webchat):
+
+- The old conversation stays on the page as `kept`; `--session` still reaches it, and this wca does not go back to it. So does a new one that got no answer.
+- Kept ones count toward W's limit on conversations opened under a name. At the limit, W refuses a new one (exit code 5) until a person takes some off with `rm` or `forget`.
+- Adding or removing `--keep` with `llm set` is no reason to switch.
+
+Without `--keep`:
 
 - If the new conversation gets no answer, W deletes the new one and keeps the old one. The next model call switches again; delete the old one only after a successful switch.
 - W retries deletions it cannot do immediately. Conversations W knows it cannot delete (keep-or-delete is rm-by-hand) stay on the page and appear in `W webchat ls`. This is W's responsibility; wca ignores them and writes no warning.

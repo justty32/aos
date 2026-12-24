@@ -3,8 +3,8 @@
 # Called as an llm (aos-spec/llm: {"system", "history", "tools"[, "round"]} on stdin, {"text", "calls"[, "warnings"]} on
 # stdout). This file does the one-shot kind (no AOS_AGENT_SELF, or no "round" on stdin: the compact trip): it pastes the
 # whole conversation into a throwaway conversation on the webchat proc W (send --throwaway; W deletes it after the
-# answer, --keep leaves it) and reads the page's reply, always with --from ("--from" in spec webchat/main-queue: programs
-# always give a name): X, or "webchat-llm" with no agent. A wca's call goes on in its own conversation (wcllmsession).
+# answer, --keep leaves it; in a wca's own calls --keep leaves the conversation a new one replaces) and reads the page's
+# reply, always with --from ("--from" in spec webchat/main-queue: programs always give a name): X, or "webchat-llm" with no agent. A wca's call goes on in its own conversation (wcllmsession).
 # Exit 0 answered, 1 not answered, try later (reason in English on stdout), 2 a bad call, 5 needs a person or cannot
 # fit, 6 over the page limit: compact first (a wca only). W's 7 (sent, no whole answer) is never passed on.
 import argparse
@@ -79,7 +79,7 @@ HELP_ROWS = (
     ('--model <name>', 'the page\'s model, given to the webchat proc'),
     ('--effort <level>', 'the page\'s thinking level'),
     ('-t <seconds>', 'the total budget of one call (default 240)'),
-    ('--keep', 'leave the throwaway conversation on the page'),
+    ('--keep', 'the conversation the webchat proc would take off the page this time stays'),
 )
 
 

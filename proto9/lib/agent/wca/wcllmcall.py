@@ -44,7 +44,7 @@ def page_limit(w, budget):
 
 
 def send_open(w, prompt, how, budget, frm=None, model=None, effort=None, keep=False):
-    """Open a session with the whole prompt: how is "--new" (a wca's; W takes its old one off once this one answered)
+    """Open a session with the whole prompt: how is "--new" (a wca's; W takes its old one off once this one answered; keep: it stays)
     or "--throwaway" (W takes this one off after its answer; keep: send --keep leaves it); "Old conversations are not
     kept" and "Model calls that are not a round" in aos-spec/agent/wca. frm: --from, who it is done for ("Give a name
     when sending to W"). -> (rc, session id or None, text-or-reason, went): rc is the llm's code (W's 7 is 1, a 4 opens

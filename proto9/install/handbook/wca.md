@@ -61,6 +61,8 @@ Spec: `spec/agent/wca/main-session.md#/wca new`
   `aos req X agent llm set "$AOS_HOME/bin/aos-webchat-llm" W`
 - Pick the model the page shows:
   `aos req X agent llm set "$AOS_HOME/bin/aos-webchat-llm" W --model <name>`
+- Leave old conversations on the page (W's limit counts them; take them off by hand):
+  `aos req X agent llm set "$AOS_HOME/bin/aos-webchat-llm" W --keep`
 
 Mind: it also needs the llm-self extension to find its conversation. `spec/agent/wca/main.md#/The adapter uses AOS_AGENT_SELF`
 Spec: `spec/agent/wca/as-wca.md#/Which agent is a wca`
@@ -77,7 +79,7 @@ How a round goes through the page, in the order it happens:
 3. If it matches, only the new messages go; else a new conversation gets everything pasted. `spec/agent/wca/main-session.md#/Paste everything`
 4. The adapter names this wca when sending, so only it goes on with that conversation. `spec/agent/wca/main.md#/Give a name when sending to W`
 5. The page's text is read for tool calls; anything else is the answer. `spec/agent/wca/main.md#/How the page's text is read`
-6. After a switch, W deletes the old conversation. `spec/agent/wca/main-session.md#/Old conversations are not kept`
+6. After a switch, W deletes the old conversation, unless the llm line has `--keep`. `spec/agent/wca/main-session.md#/Old conversations are not kept`
 
 Ours, not the spec's: `spec/agent/wca/impl.md`
 

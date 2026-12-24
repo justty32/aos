@@ -2,7 +2,7 @@
 # "One wca, one conversation" and the sections after it in aos-spec/agent/wca. The record X/wca/session.json (which session on which W,
 # what was sent and answered in it, as fingerprints), whether this call still fits it (a changed tools list does: a new
 # tools note goes first; else send --new and the whole paste, in at most half of W's limit; W takes the old one off the
-# page once the new one answered, the transfer never calls rm), send --session with only the new messages (and a one-line
+# page once the new one answered, unless --keep; the transfer never calls rm), send --session with only the new messages (and a one-line
 # reminder of the tools) when it does, --from X always, and over the page limit (what is to be sent, or W's 6: the
 # session is full): exit 6 once a round (the agent compacts and retries in a new session), the cut after that.
 import json
@@ -116,7 +116,7 @@ def send(w, sid, text, args, budget, x):
     = it went into the page (W's 7: no whole answer); the session it went into (a new one's id; None when W's 7 left
     it unnamed). --from X always ("Give a name when sending to W" in aos-spec/agent/wca): W's current session of this wca is the one --new replaces."""
     if sid is None:
-        rc, new, got, went = C.send_open(w, text, '--new', budget, x, args.model, args.effort)
+        rc, new, got, went = C.send_open(w, text, '--new', budget, x, args.model, args.effort, args.keep)
         return rc, got, new, went
     argv = ['webchat', 'send', '-j', '--session', sid, '--from', x, '-t', f'{min(max(budget.left() - 1, 1), 1e9):.1f}']
     rc, got = C.call(w, argv, text.encode('utf-8'), budget)
