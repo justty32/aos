@@ -1,0 +1,17 @@
+What the host of hardrules-1224 tried or read himself, one line per claim.
+- TRIED: a list with only {"mem":"2G"} (no fs) makes the proc "shut in" for outside callers: aos exec/call of a program under it is refused 126 (aos_box._boxes looks only whether ns/list.json exists). Plain proc: runs. aos_box.py:39-57.
+- TRIED: rest hidden + ro ["/dev/kvm"] -> not started, "the cage gives its own /dev; it cannot be listed" (nslist.own_dirs_why; spec ns/main-detail "cannot be named in the list"). No way to give a GPU/device to a hidden box.
+- TRIED N3: ro path under /tmp with rest hidden: started, path "No such file" inside, no message (spec says "never silently leave out any part of the list").
+- TRIED N4: rest ro, hide [h], ro [h/in]: h/in not readable, no message.
+- TRIED N6: ro [cwd] + --cwd same folder: still writable, no message.
+- TRIED K1: `kernel exec prog --port 80`: exit 2. K12: --name 測試 refused. K19: --env 'K=~/x' refused. K11: rm without --kill refused, only way deletes history.
+- TRIED N1/T1: shell tool in a box with rw repo2, ro ref listed: neither is there inside the command, no network; the same with a list of only {"mem":"2G"} (the shell loses every folder but the cwd, and the net).
+- TRIED N9/T3: MYKEY given with kernel exec --env, and AOS_KERNEL, are empty in the shell tool also for an agent that is not shut in.
+- TRIED T2: write_file to an rw-listed folder outside the cwd: OutsideCwd (shut in or not). N10/T13: no --cwd: shell BoxFailed, write_file OwnBody.
+- TRIED B3: tools add with '$ARGS' or '$HOME/x': refused, "there is no escape". B5: AOS_MTPP=/abs refused.
+- TRIED A4: a queued message cannot be cancelled while the agent is paused; it ran after resume.
+- TRIED K2: kernel start takes no --ns/--env. K4: role "smart" refused. K5: a role held in the tree refuses the sub-kernel's. K6: a kernel cannot take on any ext; an agent only the known names.
+- TRIED N18: "home/repo" in a list refused.
+- TRIED K5/D2: an agent shut in (rest hidden) that carries a kernel starts an unlisted child fine; `kernel srv <child> eca-kernel` there: "<outer top>/kernel/srv cannot be written". So a shut-in tree can hold no role of its own.
+- READ after argon's doubt: L15 is wcconf.py:62-64 (not 195); mailtranslate.py:114 is right; oaicli's parser has no --top-p/--top-k while llmkconf.py:111 offers them by default.
+- LIVE (read only): two procs run shut in today; both lists have rest hidden, no `hide`, nothing under /tmp or /dev, cwd not listed ro, no `net`; neither carries the shell tool, both carry write_file. So A1, A2, A5-A8 change nothing for them; A3 lets their write_file reach the list's `rw` folder (the CLI's own config folder), which the agent's CLI could write already.
