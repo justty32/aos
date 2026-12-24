@@ -12,13 +12,14 @@
 import os
 import re
 
+import ecaguardrules as N
 import ecaguardscan as X
 import ecashell as S
 import ecastepsbash as B
 import ecastepsrun as R
 
 COMMAND_MAX = 65536               # a longer command is not read: unsure
-RULES = ('no-destroy-outside-scratch', 'no-heredoc-into-repo', 'no-bare-ls')
+RULES = N.RULES
 SCRATCH = ['~/aos/scratch/', '/tmp/', '$TMPDIR/']                         # X/eca/guard/conf.json "scratch" overrides
 REPOS = ['~/repo/']                                                        # ... and "repos"
 ORDER = {'allow': 0, 'note': 1, 'unsure': 2, 'deny': 3}
@@ -50,8 +51,9 @@ class Places:
     """Where a path is: under a scratch folder, in a repo, elsewhere, or not known (as an earlier prototype's lib/view.lua
     place and under_any). home: for ~ (None: ~ stays as it is); tmpdir: $TMPDIR (None: unset, so $TMPDIR is '' as in bash and the rest is a plain path)."""
 
-    def __init__(self, home=None, tmpdir=None, scratch=None, repos=None):
+    def __init__(self, home=None, tmpdir=None, scratch=None, repos=None, off=()):
         self.home, self.tmpdir = home, tmpdir
+        self.off = tuple(off)      # the rules switched off: not judged
         self.home_var = home        # what $HOME is in the command being judged (None: the command sets HOME itself)
         self.scratch = list(SCRATCH if scratch is None else scratch)
         self.repos = list(REPOS if repos is None else repos)
@@ -184,9 +186,8 @@ def destroy(c, here, p, pl, out, pwd):
     if level == 'unsure':
         out.append(('unsure', '`%s` may reach %s, outside the scratch folders' % (what, ', '.join(outs))))
     elif what == 'git stash':
-        out.append(('deny', '`git stash` would take the uncommitted changes of %s away: stash hides uncommitted work of '
-                    'other agents sharing this tree. Leave the tree as it is: commit only your own files, or ask the '
-                    'person' % ', '.join(outs)))
+        out.append(('deny', '`git stash` would take the uncommitted changes of %s away, also those someone else is working '
+                    'on there. Leave the tree as it is: commit only your own files, or ask the person' % ', '.join(outs)))
     else:
         out.append(('deny', '`%s` would reach %s, outside the scratch folders (%s). Deleting or resetting is allowed '
                     'only under a scratch folder: cd to your scratch folder first and use paths under it; if something '
@@ -250,8 +251,8 @@ def bare_ls(c, p, out, nest):
     elif c['parent'] is None and nest() is not None:
         why = nest().why_out(p['word']['start'] - 1)
     if why:
-        out.append(('deny', 'a bare `ls` %s: on this machine `ls` is an alias of eza, which has hung there and not come '
-                    'back. Use /bin/ls (or `command ls`), or the Glob tool' % why))
+        out.append(('deny', 'a bare `ls` %s: its output is read here, and `ls` may be an alias that prints something else. '
+                    'Use /bin/ls (or `command ls`), or the Glob tool' % why))
     else:
         out.append(('note', 'a bare `ls` on its own'))
 
@@ -302,7 +303,7 @@ def judge(command, cwd, pl):
                 bare_ls(c, p, found[RULES[2]], nest)
             heredoc(c, here, p, pl, found[RULES[1]], ph)
     rules, why, deny = {}, [], []
-    for r in RULES:
+    for r in [x for x in RULES if x not in pl.off]:
         v = max([x for x, _ in found[r]] or ['allow'], key=ORDER.get)
         if v != 'allow':
             rules[r] = v

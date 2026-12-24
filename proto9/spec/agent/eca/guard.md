@@ -12,7 +12,8 @@ The CLI's own tools do not go through the agent ("Three things left alone"). The
 
 The guard applies to every start of the CLI: the screen and each round off screen are the same agent, and what protects one protects the other.
 
-- Only on a CLI that has hooks run before a tool step: Claude Code. Other CLIs (codex, pi, agy) have no guard; a mode file there changes nothing and is no error.
+- The guard needs a hook that runs before a tool step, one aos knows: Claude Code has it. Other CLIs (codex, pi, agy) cannot be guarded ([When the guard cannot be attached](#when-the-guard-cannot-be-attached)).
+- The guard is attached at a start: a mode set to `block` does not reach a screen already open without it.
 - The steps event file stays the screen's ("The steps event file" in events); the guard does not.
 
 ## The mode
@@ -33,7 +34,7 @@ Only Bash steps are judged; other tools and events pass.
 - `no-heredoc-into-repo`: writing a file in a repo through the shell (`cat`, `echo`, `printf`, `tee` into it); the CLI's Write tool is the way.
 - `no-bare-ls`: a bare `ls` where its output is read (inside `$( )`, on the left of a pipe); alone on its line it is only noted.
 
-The scratch folders and repos can be set per eca (impl).
+The scratch folders and repos can be set per eca, and each rule can be switched off on its own: a rule switched off is not judged, so it neither stops nor leaves a line (impl). Settings that cannot be read switch nothing off.
 
 ## Each judged step is one line
 
@@ -58,11 +59,13 @@ Input it cannot read, an error, or running too long: the step passes, with a lin
 
 The guard goes in through the settings file aos hands the CLI at that start, for the agent the CLI adapter works for. It cannot be attached when:
 
+- The CLI has no hook before a tool step that aos knows (codex, pi, agy).
 - The CLI's flags carry their own `--settings`: nothing of ours is handed over ("The user's own settings are left alone").
+- The mode is `block` and the llm line gives the CLI env of its own, which can change how it runs. In `log` the guard goes in as always, with no warning.
 - A round's llm call would go out without `AOS_AGENT_SELF` (the agent does not carry llm-self): the adapter does not know the agent ("The adapter uses AOS_AGENT_SELF" in main). The agent looks at this as the call goes out. compact's call for the summary is refused then anyway ("No compacting without AOS_AGENT_SELF" in [restart.md](restart.md)).
 
 Then, by the mode:
 
-- `block`: the CLI is not started. A round off screen is a failed llm call; `open` returns non-zero, nothing opened. stdout says why in English. A guard that should block must not be dropped silently.
+- `block`: the CLI is not started. A round off screen is a failed llm call; `open` returns non-zero, nothing opened. stdout says why in English and what to do. A guard that should block must not be dropped silently.
 - `log`: the CLI starts without the guard; one warning line in X/log at each such start.
 - `off` or no mode file: nothing.

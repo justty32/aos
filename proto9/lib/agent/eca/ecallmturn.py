@@ -3,8 +3,9 @@
 # round, the newest one's id still kept there); no root: a conversation of its own that is not kept, no tools. On Claude
 # Code with --claude-carried and a root (aos-spec/agent/eca/claude, ecaclaude.py, ecaclaudellm.py): each run gets its
 # settings file, a recap owed is put before the round. On Claude Code with a root, the eca guard's hook goes into this
-# start's settings when X/eca/guard/mode says log or block (ecaguardstart.offscreen; with no root the agent decides,
-# ecaguardstart.selfless). Every result is (0, the reply) or (rc, why in English).
+# start's settings when X/eca/guard/mode says log or block (ecaguardstart.offscreen, which also keeps a CLI without
+# hooks from starting in mode block; with no root the agent decides, ecaguardstart.selfless). The line's --env and
+# --merge-settings (ecaclaudemerge.py) go with each start. Every result is (0, the reply) or (rc, why in English).
 import json
 import os
 import tempfile
@@ -14,6 +15,7 @@ import aos_file
 import ecaargv as EA
 import ecaclaude as C
 import ecaclaudellm as CL
+import ecaclaudemerge as MS
 import ecalib as E
 import ecallmclaude as LC
 import ecallmrun as R
@@ -32,10 +34,14 @@ def _fork_prompt(root, sid, req, text):
 def agy(exe, flags, root, opts, req, text):
     """agy, through its ACP server (ecaagy.py): the tools and the system text go with the session."""
     import ecaagy
+    why = G.offscreen(root, flags, cli='agy')[1] if root else None      # no hooks: mode block, agy is not started
+    if why:
+        return 1, why
     sid = E.read_session(root, 'agy') if root and not opts['fresh'] else ''
     text, recapped = _fork_prompt(root, sid, req, text)
     t0 = time.time()
-    rc, msg, keep, u, usage_rows = ecaagy.turn(exe, flags, root, sid, req.get('system') or '', text, E.cli_env(),
+    env = dict(E.cli_env(), **E.start_env(root, 'eca-llm', opts['env']))
+    rc, msg, keep, u, usage_rows = ecaagy.turn(exe, flags, root, sid, req.get('system') or '', text, env,
                                                join=bool(root) and 'round' in req and not text.lstrip().startswith('/'))
     if root and keep and keep != sid and (not recapped or rc == 0):
         E.write_session(root, 'agy', keep)
@@ -61,11 +67,18 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
     plain, text = text, CL.compact_prompt(req) if comp else CL.owed(root, req, text) if cl else text
     text, recapped = _fork_prompt(root, sid, req, text) if not comp else (text, False)
     # the eca guard (aos-spec/agent/eca/guard): its hook in this start's settings when the mode says log or block;
-    # the flags' own --settings: mode block, the CLI is not started (before a session id is kept); mode log, a warning
-    # line (ecaguardstart.py)
-    guard, why = G.offscreen(root, flags) if cli == 'claude' and root else ({}, None)
+    # it cannot be attached (no hooks; the flags' own --settings; --env): mode block, the CLI is not started (before a
+    # session id is kept or a slot is taken); mode log, a warning line (ecaguardstart.py)
+    mode = G.mode(root) if root else 'off'      # one reading for this start
+    guard, why = G.offscreen(root, flags, cli=cli, envs=sorted(opts['env']), m=mode) if root else ({}, None)
     if why:
         return 1, why
+    theirs = None      # --merge-settings F (claude only, as own_opts saw), read at each start (ecaclaudemerge)
+    if opts['merge'] and cli == 'claude':
+        try:
+            theirs = MS.read(opts['merge'], mode == 'block', root, 'eca-llm')
+        except C.Blocked as e:
+            return 1, str(e)
     # "Joining a running turn" in aos-spec/agent/eca: a round of claude with a root runs with stdin open; not compact's
     # /compact, nor a prompt that is a slash command (as before: one `--output-format json` run)
     stream = cli == 'claude' and bool(root) and 'round' in req and not comp and not text.lstrip().startswith('/')
@@ -81,19 +94,23 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
         if not on_stdin:
             cmd = cmd + ['--', text]
         env = E.cli_env()        # not the names of a Claude Code session we may run under (ecalib.FOREIGN_ENV)
-        add = {}
+        add = E.start_env(root, 'eca-llm', opts['env'])      # the line's --env; what aos adds itself goes on top
+        env.update(add)
         if cl:     # its settings file, the account switch, the system snapshot, no CLI scheduling (ecaclaudellm.start)
             try:
-                more, add = CL.start(root, flags, sid, keep, req.get('system') or '', comp, guard)
+                more, mine = CL.start(root, flags, sid, keep, req.get('system') or '', comp, guard, theirs)
             except C.Blocked as e:      # hook.md: hooks.json unreadable, the CLI is not started (a failed llm call)
                 return 1, str(e)
             cmd[1:1] = more
-            env.update(add)
+            add.update(mine)
+            env.update(mine)
         elif guard:      # not carrying claude: a settings file with the guard's hook alone, for this start only
             # in X/eca, not tmpd: a CLI that stays keeps its settings file after this call
             gs = os.path.join(E.eca_dir(root), 'settings-guard.json')
-            aos_file.write_json(gs, {'hooks': guard})
+            aos_file.write_json(gs, MS.lay(root, 'eca-llm', {'hooks': guard}, theirs) if theirs else {'hooks': guard})
             cmd[1:1] = ['--settings', gs]
+        elif theirs is not None:      # no settings of ours at this start: their file itself
+            cmd[1:1] = ['--settings', opts['merge']]
         if cli == 'claude':
             dirs = M.dirs_of(req)
             stay = {'added': add, 'dirs': dirs, 'anew': 'a round with images' if dirs else

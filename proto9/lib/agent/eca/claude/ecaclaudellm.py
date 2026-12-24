@@ -12,6 +12,7 @@ import hashlib
 
 import ecalib as E
 import ecaclaude as C
+import ecaclaudemerge as MS
 
 SETTINGS = 'settings-llm.json'
 SAID = 'said.json'         # {"session"}: that conversation had a turn, so the CLI saved it (session.md details)
@@ -58,16 +59,19 @@ def snapshot(root, sid, system, new):
     return [] if rec['sha'] == sha(system) else ['--system-prompt-snapshot', 'off']
 
 
-def start(root, flags, sid, keep, system, compact=False, guard=None):
+def start(root, flags, sid, keep, system, compact=False, guard=None, theirs=None):
     """A round off screen (main "Starting the CLI") -> (more argv, more env). Raises C.Blocked (hooks.json unreadable).
     compact: this start runs /compact (WAIT set; any other start clears a WAIT left behind). guard: eca's own hooks for
-    this start (ecaguardstart.offscreen), put in the settings file first."""
+    this start (ecaguardstart.offscreen), put in the settings file first. theirs: the --merge-settings file as read
+    (ecaclaudemerge.read), merged under ours."""
     more = []
     if C.own_settings(flags):      # main "The user's own settings are left alone": theirs, not ours
         C.warn(root, 'eca-llm', "the llm line has its own --settings: claude's settings (memory, hooks, skills, inbox) "
                                 'were not handed over')
     else:
         doc = C.merge(root, {'hooks': dict(guard)} if guard else {}, False, True, 'eca-llm')
+        if theirs:
+            doc = MS.lay(root, 'eca-llm', doc, theirs)
         p = C.path(root, SETTINGS)
         C.write_json(p, doc)
         more += ['--settings', p]
@@ -140,12 +144,12 @@ def answered(root, sid):
     C.drop(C.path(root, RECAP))
 
 
-def screen_session(root, sid, system):
+def screen_session(root, sid, system, env=None):
     """The screen opens on sid -> (the id to open it on, more argv). One the CLI had saved and has no more: a new one, the
     log line, eca_session with "lost" (by the hook), the recap owed at the next round off screen (session.md "A new
     conversation when it cannot be continued"); one never saved keeps its id; a system changed since the conversation
     recorded it: --system-prompt-snapshot off ("system is appended" in claude/impl.md)."""
-    if sid and not E.claude_saved(sid):
+    if sid and not E.claude_saved(sid, env):
         if mark(root, SAID).get('session') != sid:
             snapshot(root, sid, system, True)      # the screen starts it as a new conversation (ecaargv.screen_argv)
             return sid, []

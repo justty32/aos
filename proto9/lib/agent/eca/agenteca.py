@@ -141,9 +141,12 @@ class EcaMixin:
         if self.screen_up():
             out.write(attach + name + '\n')
             return 0
-        refused = self.open_line()[1]      # what cannot open is refused at once, not after a wait
+        line, refused = self.open_line()      # what cannot open is refused at once, not after a wait
         if refused:
             return reply(out, *refused)
+        why = self.open_check(line[0], line[1], line[3], line[2], recap=wait is None)      # before --wait and the slot
+        if why:
+            return reply(out, 1, why)
         end = None if wait is None else time.time() + wait
         refused = self.kept_claim(wait, end)      # no model call in flight and no CLI staying, one deadline
         if refused:
@@ -170,7 +173,7 @@ HELP_ROWS = [('open [--wait [S]]', 'open the screen; the last line is its name (
              ('close', 'close the screen, keeping the conversation'),
              ('watch', 'follow what it does until this round is answered'),
              ('peek status|usage', 'the answer at once, not queued'),
-             ('tty [<rows> <cols> <TERM>]', 'used by a program: open -a relays the screen through it'),
+             ('tty [<rows> <cols> <TERM> [<key>]]', 'used by a program: open -a relays the screen through it'),
              ('quota [-t S]', 'used by a program: aos-eca-usage reads /usage with it'),
              ('ext ls | add <name> | rm <name>', 'what the eca level carries'),
              ('claude', 'what Claude Code as this eca is handed: claude ext ls | add <name> | rm <name>')]
@@ -187,7 +190,7 @@ PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, Int
                'llm_blocked': 'llm_blocked', 'hold_go': 'hold_go',
                'cli_stays': 'kept_refusal', 'call_procs': 'kept_procs',
                'compact_by_cli': 'cli_compact_way', 'compact_cli_start': 'cli_compact_start', 'compact_cli_end': 'cli_compact_end',
-               'llm_argv': 'eca_flags', 'llm_selfless': 'eca_selfless', 'ext_loaded': 'eca_loaded'},
+               'llm_argv': 'eca_flags', 'llm_shown': 'eca_shown', 'llm_selfless': 'eca_selfless', 'ext_loaded': 'eca_loaded'},
         'ext': {'names': {'X': ('kernel', ('eca',)), 'eca': (None, ('eca-a2a', 'claude'))},
                 'switch': {('X', 'eca'): {'add': 'eca_take_on', 'note': 'note_eca_off'},
                            ('agent', 'llm-self'): {'note': 'eca_note_llm_self'}},

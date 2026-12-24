@@ -10,6 +10,7 @@ import ecaa2a as A2A
 import ecaargv as EA
 import ecaclaude as C
 import ecaclaudellm as CL
+import ecaclaudemerge as MS
 import ecalib as E
 import ecaguardstart as G
 import ecascreen as S
@@ -38,6 +39,10 @@ class OpenMixin:
                 return None, (1, no_cli('open'))
             a2a, cl = self.eca_a2a(llm), cli[0] == 'claude' and self.claude_on()      # aos-spec/agent/eca/claude: session.md, memory.md details
         kind = cli[0]
+        try:      # own flags eca-llm would refuse: no screen with them as the CLI's flags
+            E.own_opts(E.agent_free(llm)[2:], kind)
+        except ValueError as e:
+            return None, (1, f'eca open: {e}; nothing opened')
         if kind in E.NO_SCREEN:      # "open" in aos-spec/agent/eca: a CLI with no screen (agy, eca impl) is refused, before PATH is looked at
             return None, (1, f"eca open: this agent's llm ({kind}) has no screen (its interactive mode cannot take the "
                              f'aos tools); talk to it by mail or "aos req {self.root()} agent say"; nothing opened')
@@ -48,18 +53,29 @@ class OpenMixin:
             return None, (1, f'eca open: {kind} is not on PATH')
         return (kind, cli[1], a2a, cl), None
 
-    def open_check(self, kind, flags, cl):
+    def open_check(self, kind, flags, cl, opts=None, recap=True):
         """The refusals of screen_make, looked at without writing anything (a yielding open stops nothing before them) ->
-        the sentence, or None."""
+        the sentence, or None. opts: eca-llm's own flags on the llm line (read here when not given). recap: False before
+        a --wait, whose end may be the first round of a forked agent."""
+        if opts is None:
+            opts = self.eca_a2a(self.llm_seen())
         own = kind == 'claude' and G.own_settings(flags)
-        if own and G.mode(self.proc) == 'block':      # theirs only: the guard cannot go in ("When the guard cannot be attached")
-            return f"eca open: {G.unattached(self.proc, 'eca open')}; nothing opened"
+        mode = G.mode(self.proc)
+        blocked = mode == 'block'
+        why = G.why_not(self.proc, kind, flags, sorted(opts.get('env') or {}), mode)
+        if why and blocked:      # the guard cannot go in ("When the guard cannot be attached")
+            return f"eca open: {G.unattached(self.proc, 'eca open', why, mode)}; nothing opened"
+        if opts.get('merge') and kind == 'claude':      # their settings file, checked before anything is written
+            try:
+                MS.read(opts['merge'], blocked)
+            except C.Blocked as e:
+                return f'eca open: {e}; nothing opened'
         if cl and not own:      # hooks.json unreadable: Blocked now, before anything is written
             try:
                 C.source_hooks(C.source_of(self.proc))
             except C.Blocked as e:
                 return f'eca open: {e}; nothing opened'
-        if not E.read_session(self.proc, kind) and E.fork_recap(self.proc):      # a screen has no prompt of ours to put it before: it would never be given
+        if recap and not E.read_session(self.proc, kind) and E.fork_recap(self.proc):      # a screen has no prompt of ours to put it before: it would never be given
             return ('eca open: this agent was forked and its recap has not been given to its CLI yet; that happens with its '
                     f'first round: aos req {self.root()} agent ask "...", then open; nothing opened')
         return None
@@ -69,32 +85,38 @@ class OpenMixin:
         Every refusal comes before anything is changed (the conversation, its marks, the settings files)."""
         with self.cv:
             system = effective_system(self)
-        why = self.open_check(kind, flags, cl)
+        why = self.open_check(kind, flags, cl, a2a)
         if why:
             return reply(out, 1, why)
         try:
-            if kind == 'claude' and G.own_settings(flags):
-                G.unattached(self.proc, 'eca open')      # mode log: its one warning line
+            mode = G.mode(self.proc)      # one reading for this start; it may have gone to block since open_check
+            why = G.why_not(self.proc, kind, flags, sorted(a2a.get('env') or {}), mode)
+            refused = why and G.unattached(self.proc, 'eca open', why, mode)      # mode log: None, its one warning line
+            if refused:
+                return reply(out, 1, f'eca open: {refused}; nothing opened')
+            theirs = None
+            if a2a.get('merge') and kind == 'claude':
+                theirs = MS.read(a2a['merge'], mode == 'block', self.proc, 'eca open')
             sid = E.read_session(self.proc, kind)
             if cl:
-                sid, more = CL.screen_session(self.proc, sid, system)
+                sid, more = CL.screen_session(self.proc, sid, system, a2a.get('env'))
                 flags = flags + more
-            return self.screen_start(kind, flags, sid, system, a2a, name, attach, out, cl)
+            return self.screen_start(kind, flags, sid, system, a2a, name, attach, out, cl, theirs)
         except C.Blocked as e:      # hooks.json unreadable: the CLI is not started (aos-spec/agent/eca/claude/hook)
             return reply(out, 1, f'eca open: {e}; nothing opened')
 
-    def screen_start(self, kind, flags, sid, system, a2a, name, attach, out, cl=False):
+    def screen_start(self, kind, flags, sid, system, a2a, name, attach, out, cl=False, theirs=None):
         if a2a.get('a2a') and kind in A2A.HAS_INBOX:
             # eca-a2a (aos-spec/agent/eca/eca-a2a): the screen's Claude Code takes messages from outside (crossSessionInbound accept) and
             # its hooks tell us the inbox, the receipts and the answers; only through --settings <a file of this agent>,
             # nothing of the user's own settings is written
             A2A.reset(self.proc)
-            flags = flags + ['--settings', A2A.write_settings(self.proc, cl)]      # cl: with claude's (ecaclaude.screen_merge)
+            flags = flags + ['--settings', A2A.write_settings(self.proc, cl, theirs)]      # cl: with claude's (ecaclaude.screen_merge)
         elif kind == 'claude' and not G.own_settings(flags):
             # no eca-a2a: still the one hook that keeps the session id (a /clear in the screen starts another one);
             # not when the CLI's flags have their own --settings (theirs is neither merged nor overridden; the guard: screen_make)
-            flags = flags + ['--settings', A2A.write_session_settings(self.proc, cl)]
-        argv, keep = EA.screen_argv(kind, flags, self.proc, sid, system)
+            flags = flags + ['--settings', A2A.write_session_settings(self.proc, cl, theirs)]
+        argv, keep = EA.screen_argv(kind, flags, self.proc, sid, system, a2a.get('env'))
         if keep:
             E.write_session(self.proc, kind, keep)     # "Same conversation" in aos-spec/agent/eca: the llm path goes on with this conversation
             if cl:      # a new conversation: what it is given is what it records ("system is appended" in claude/impl.md)
@@ -104,6 +126,7 @@ class OpenMixin:
         # tools get it ("env when calling the llm" in aos-spec/agent/llm-self), not ours
         env = {v: os.environ.get(v) for v in SCREEN_ENV}
         env[kernlib.KERNEL_ENV] = self.kernel_env().get(kernlib.KERNEL_ENV)
+        env.update(E.start_env(self.proc, 'eca open', a2a.get('env')))      # the line's --env, before `unset` is worked out
         # and never a Claude Code session's own names (E.FOREIGN_ENV): taken away on the CLI's own command line, the
         # layer that holds whoever started the tmux server
         unset = [a for v, val in env.items() if val is None for a in ('-u', v)] + \

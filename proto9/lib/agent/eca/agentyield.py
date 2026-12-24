@@ -3,7 +3,7 @@
 # The hold is self.held (the body's field: no round starts while it is set), ours when it has "by": "eca":
 #   {"since", "ran" (s the cut call had run, or None), "escaped" (no quiet release: a person stopped the yielded round's
 #    turn, or it could not be put in; kept with the group), "go" (ctl retry asked), "last" (the last time the screen was
-#    seen busy), "a2a", "panes" [(pid, start)]}
+#    seen busy), "a2a", "panes" [(pid, start)], "quiet" (the quiet time in s as last read, None: never)}
 # The kept round itself is the body's (retryq, kind "yielded"; r["yield"] on a running one tells it to give way).
 # Nothing here waits on a process, a file, tmux or a socket with self.cv held.
 import io
@@ -17,6 +17,7 @@ import aos_time
 import ecaa2a as A2A
 import ecainterject as I
 import ecalib as E
+import ecaquiet as Q
 import ecascreen as S
 from agentbase import log, reply
 from agentround import GAVE_WAY
@@ -28,7 +29,6 @@ LEFT_WAIT = 5.0           # seconds what was below the stopped CLI has to be gon
 STOP_POLL = 0.02          # seconds between two looks while the call is stopped
 WALK_EVERY = 0.1          # seconds between two walks of /proc for what is below the CLI, after the first second
 WATCH_POLL = 1.0          # seconds between two looks of the hold's watcher
-QUIET_WORDS = f'{YIELD_QUIET_S // 60} min quiet'
 STOPPED = 'eca open: the agent is stopping; nothing opened'
 NO_GO = 'nothing to retry now: a person has the screen; the kept messages run after it is left'
 
@@ -100,7 +100,7 @@ class YieldMixin:
             c = getattr(self, 'llm_call', None)
             if c and c.get('cli') not in (None, 'claude'):      # the llm line changed during another CLI's call: that one is not cut
                 return reply(out, 1, self.busy_refusal(c))
-        why = self.open_check(line[0], line[1], line[3]) or self.slot_yield(line[0], (line[2] or {}).get('kernel', ''))
+        why = self.open_check(line[0], line[1], line[3], line[2]) or self.slot_yield(line[0], (line[2] or {}).get('kernel', ''))
         if why:
             return reply(out, 1, why)
         if self.stopping:
@@ -157,6 +157,7 @@ class YieldMixin:
     def yield_mark(self, a2a):
         """(self.cv not held) The point of no return: read the round and the call, tell the round to give way, hold the loop,
         save (a kill -9 from here on finds the round as yielded). -> (the round or None, the call or None, the hold or None)."""
+        quiet = self.quiet_s()
         with self.cv:
             r, c, h = self.round, getattr(self, 'llm_call', None), None
             ran = time.time() - c['since'] if c and c['what'] == 'round' and r is not None else None
@@ -165,7 +166,7 @@ class YieldMixin:
             if r is not None or self.retryq or self.inbox:
                 if ran is None:      # a round kept before and not yet run again: what it was cut after
                     ran = next((g['yielded']['ran'] for g in self.retryq if g.get('yielded')), None)
-                h = self.held = self.yield_new(ran, a2a)
+                h = self.held = self.yield_new(ran, a2a, quiet)
         if h is not None:
             saved = False
             try:
@@ -241,9 +242,19 @@ class YieldMixin:
         return None, jobs
 
     # ----- "The hold" -----
-    def yield_new(self, ran, a2a, escaped=False):
+    def quiet_s(self):
+        """(self.cv not held: it reads a file) -> the quiet time of the hold in s, None: never (ecaquiet.read); one line in
+        X/log for each new wrong content of the file."""
+        q, bad = Q.read(self.root(), YIELD_QUIET_S)
+        if bad and bad != getattr(self, 'quiet_bad', None):
+            log(f'eca: warning: {bad[1]}')
+        self.quiet_bad = bad
+        return q
+
+    def yield_new(self, ran, a2a, quiet, escaped=False):
         now = time.time()
-        return {'by': 'eca', 'since': now, 'ran': ran, 'escaped': escaped, 'go': False, 'last': now, 'a2a': a2a, 'panes': []}
+        return {'by': 'eca', 'since': now, 'ran': ran, 'escaped': escaped, 'go': False, 'last': now, 'a2a': a2a, 'panes': [],
+                'quiet': quiet}
 
     def yield_hold(self, ran, escaped=False, replacing=None):
         """(self.cv not held) A hold on a screen already open (a yielded round stopped there, or could not go in; a start:
@@ -251,10 +262,11 @@ class YieldMixin:
         llm = self.llm_seen()
         cli = E.split_llm(llm)
         a2a = bool(cli and cli[0] in A2A.HAS_INBOX and (self.eca_a2a(llm) or {}).get('a2a'))
+        quiet = self.quiet_s()
         with self.cv:
             if replacing is not None and self.held is not replacing:
                 return False
-            h = self.held = self.yield_new(ran, a2a, escaped)
+            h = self.held = self.yield_new(ran, a2a, quiet, escaped)
         watched = False
         try:
             self.yield_watch(h)
@@ -282,7 +294,7 @@ class YieldMixin:
 
     def yield_after(self, h):
         """What lets them in, after /exit: ' or N min quiet' where the quiet time counts."""
-        return f' or {QUIET_WORDS}' if h['a2a'] and not h['escaped'] else ''
+        return Q.or_words(h)
 
     def yield_reply(self, h):
         with self.cv:
@@ -304,9 +316,8 @@ class YieldMixin:
             return []
         ids, n = self.yield_ids(), self.yield_count()
         cut = f'; cut after {h["ran"]:.0f} s' if ids and h['ran'] is not None else ''
-        left = f' or {QUIET_WORDS}' if h['a2a'] and not h['escaped'] else ''
         return [f'yielded: {" ".join(ids) if ids else "no round"} since {aos_time.utc_iso(h["since"])} (a person has the screen{cut})'
-                f'{waits(n)}; {they(ids, n)} after the screen is left{left}']
+                f'{waits(n)}; {they(ids, n)} after the screen is left{Q.or_words(h)}']
 
     def eca_status_lines(self):
         """(with self.cv held; PLUG 'at' status_lines) "background:" (agentinterject) and "yielded:"."""
@@ -346,20 +357,21 @@ class YieldMixin:
             self.yield_end(h, 'the screen is gone')
             return True
         h['panes'] = S.panes(root) or h['panes']      # a screen opened again meanwhile has others
+        quiet = h['quiet'] = self.quiet_s()      # read at each look: a change counts at once
         if h['a2a']:
             now = time.time()
             working = A2A.working(self.proc, now)
             typed = S.activity(root)      # keys typed, attach, detach; our own send-keys do not move it
             h['last'] = max(h['last'], now if working else 0, typed or 0)
-            if not working and (h['go'] or not h['escaped'] and now - h['last'] >= YIELD_QUIET_S):
-                self.yield_end(h, 'ctl retry' if h['go'] else f'the screen was quiet for {YIELD_QUIET_S} s')
+            if not working and (h['go'] or not h['escaped'] and quiet is not None and now - h['last'] >= quiet):
+                self.yield_end(h, 'ctl retry' if h['go'] else f'the screen was quiet for {quiet:g} s')
                 return True
         with self.cv:
             ids, n = self.yield_ids(), self.yield_count()
-        if (ids, n) != seen[0]:
+        if (ids, n, quiet) != seen[0]:
             S.note(root, self.yield_short(h, ids, n))
             self.update_state()
-            seen[0] = ids, n
+            seen[0] = ids, n, quiet
         return False
 
     def yield_end(self, h, why):
@@ -438,7 +450,7 @@ class YieldMixin:
 
     def yield_again(self, r):
         """Hold the yielded round r again, on the screen still open, with no quiet release (putting it in again every
-        YIELD_QUIET_S s would stop a person's work, or fail the same way). -> True: held."""
+        quiet time would stop a person's work, or fail the same way). -> True: held."""
         with self.cv:      # stays: not taken off when the hold ends; escaped goes into its group (agentround.finish)
             r['yield'], r['escaped'] = {'at': time.time(), 'ran': None, 'stays': True}, True
         return self.yield_hold((r.get('yielded') or {}).get('ran'), escaped=True)

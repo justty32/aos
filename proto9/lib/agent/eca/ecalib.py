@@ -15,7 +15,7 @@ AOS_MCP = aos_path.prog('aos-mcp')
 ECA_ATTACH = aos_path.prog('eca-attach')      # X/eca/.exec is a stub of this ("open -a" in aos-spec/agent/eca/main-screen)
 FORK_RECAP = os.path.join('eca', 'fork-recap.txt')
 # the words eca-attach does on the caller's side, its help rows ("help" in aos-spec/base/call)
-ATTACH_ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it (the other eca words are requests)')]
+ATTACH_ROWS = [('open -a [--wait [S]]', 'open the screen and put this terminal on it; leave: Ctrl-] then d (AOS_ECA_LEAVE_KEY=C-x: another first key)')]
 NO_SCREEN = ('agy',)      # CLIs with no screen: the interactive mode cannot take the agent's tools (eca open refuses them, agenteca.eca_open)
 SELF_ENV = 'AOS_AGENT_SELF'
 # every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried
@@ -42,6 +42,36 @@ FOREIGN_ENV = ('CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'C
 def cli_env():
     """Our env without FOREIGN_ENV: the env a CLI we start gets."""
     return {k: v for k, v in os.environ.items() if k not in FOREIGN_ENV}
+
+
+def start_env(root, who, env):
+    """env: the --env of the llm line ({name: value}) -> the env it adds to this start of the CLI, as written; one
+    warning line in X/log when a value starts with "~/" or "$", which nothing expands."""
+    raw = sorted(n for n, v in (env or {}).items() if v.startswith(('~/', '$')))
+    if raw and root:
+        import aos_log
+        from aos_time import utc_iso
+        aos_log.append_log(root, f'{utc_iso()} {who}: warning: --env {" ".join(raw)}: a value starting with "~/" or "$" is not '
+                                 'expanded; it is given to the CLI as written\n')
+    return dict(env or {})
+
+
+def line_lines(root, kind, opts, flags=()):
+    """peek status's lines on eca-llm's own flags (opts, of the llm line) and the eca guard at X = root; '' for none.
+    flags: the CLI's own; with them the guard line says why the guard cannot go into a start of it."""
+    o, out = opts or {}, ''
+    if o.get('env'):
+        out += f'env: {" ".join(sorted(o["env"]))}\n'
+    if o.get('merge'):
+        out += f'settings: {o["merge"]}, merged under aos\'s own\n'
+    import ecaguardstart as G
+    mode = G.mode(root)
+    if mode != 'off':
+        import ecaguardrules
+        off = ecaguardrules.rules_off(root)
+        why = G.why_not(root, kind, flags, sorted(o.get('env') or {}), mode)
+        out += f'guard: {mode}' + (f'; off: {" ".join(off)}' if off else '') + (f'; not attached: {why[0]}' if why else '') + '\n'
+    return out
 
 
 def read_session(root, cli):
@@ -81,10 +111,13 @@ def new_id():
     return str(uuid.uuid4())
 
 
-def claude_saved(sid):
+def claude_saved(sid, env=None):
     """Has Claude Code a saved conversation under this id? It keeps one file per conversation,
-    <its config folder>/projects/<the folder it ran in>/<id>.jsonl, written at the first words (seen with 2.1.345)."""
-    conf = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
+    <its config folder>/projects/<the folder it ran in>/<id>.jsonl, written at the first words (seen with 2.1.345).
+    env: the --env of the llm line, whose CLAUDE_CONFIG_DIR or HOME the CLI gets over ours."""
+    env = env or {}
+    conf = env.get('CLAUDE_CONFIG_DIR', os.environ.get('CLAUDE_CONFIG_DIR')) or \
+        os.path.join(env.get('HOME') or os.path.expanduser('~'), '.claude')
     return bool(glob.glob(os.path.join(glob.escape(conf), 'projects', '*', glob.escape(sid) + '.jsonl')))
 
 
@@ -92,5 +125,5 @@ def found(cli):
     return shutil.which(cli) is not None
 
 # moved to ecaopts / ecascreen; callers still reach them as ecalib.<name>
-from ecaopts import CLIS, A2A_WAIT, LLM_NAMES, A2A_CLIS, AGENT_FLAGS, UNLISTED_WHY, agent_free, own_opts, split_llm, a2a_of  # noqa: F401,E402
+from ecaopts import CLIS, A2A_WAIT, LLM_NAMES, A2A_CLIS, AGENT_FLAGS, UNLISTED_WHY, agent_free, own_opts, shown, mask_env, split_llm, a2a_of  # noqa: F401,E402
 from ecascreen import screen_name, tmux_argv, attach_cmd, SCREEN_KEYS, attach, screen_open  # noqa: F401,E402

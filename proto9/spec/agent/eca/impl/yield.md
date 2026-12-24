@@ -20,7 +20,8 @@ Nothing here is required by the spec. The rules: see "Giving way to a person" in
 
 ## The hold's end
 
-- The quiet time is 600 seconds.
+- The quiet time is 600 seconds, unless `X/eca/conf.json` says otherwise: `{"quiet_s": 1800}`, a number over 0, or `null` for never. No file or no key: 600. A file that is not a JSON object, or a `quiet_s` that is something else: 600, and one warning line in X/log for each new wrong content.
+- The file is read when a hold starts and at each look, so a change counts within a second.
 - The agent looks once a second. Typing is seen by the tmux session's activity time, which attaching and detaching move too and the agent's own keys do not. A running turn counts as activity.
 - A screen that is gone ends the hold once the pane's processes are gone too. A tmux that cannot be run is not taken for a gone screen.
 - A hold on a round that could not be put into the screen, or whose turn a person stopped, has no quiet release, also after a restart.
@@ -44,7 +45,7 @@ yielded: <ids> since <UTC> (a person has the screen; cut after 312 s), 7 message
 yielded: no round since <UTC> (a person has the screen), 1 message waits; it runs after the screen is left or 10 min quiet
 ```
 
-Without eca-a2a, or after a person stopped the yielded round's turn, `or 10 min quiet` is left out.
+`10 min quiet` stands for the quiet time: whole minutes as `30 min quiet`, else `90 s quiet`. Without eca-a2a, after a person stopped the yielded round's turn, or with `"quiet_s": null`, the `or … quiet` part is left out everywhere.
 
 open's reply: `gave way: 1 round cut after 312 s, 7 messages wait; they run after /exit or 10 min quiet`. The screen's status line, on its left: ` gave way: 1 cut, 7 wait; run after /exit or 10 min quiet `.
 

@@ -36,7 +36,7 @@ class EcaExtMixin:
         """(PLUG 'at' llm_selfless) the llm call about to go out with env, which does not name this agent
         (agenttools.llm_selfless) -> why it is refused, or None. eca-llm then has no root: compact's call is refused (the CLI
         would write the summary without the entries it replaces: "No compacting without AOS_AGENT_SELF" in
-        aos-spec/agent/eca/restart); a round on Claude Code, as the eca guard's mode says (ecaguardstart.selfless). Not
+        aos-spec/agent/eca/restart); a round, as the eca guard's mode says (ecaguardstart.selfless). Not
         eca-llm: None."""
         if ecalib.split_llm(run or []) is None:
             return None

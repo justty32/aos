@@ -64,6 +64,7 @@ The adapter uses only flags and env for this CLI start and files in this agent's
 
 - The CLI still loads the user's and project's settings. These belong to the user and project; this spec leaves them alone. When both sides set the same thing, Claude Code's rules decide which wins.
 - If flags on the llm line specify a settings file, the adapter does not add its own. Features this spec implements through that file may then not work, and the agent bears that risk.
+- The line may instead name a settings file to merge under aos's own: aos's wins, the hooks of both run. The CLI does not start on a file that turns aos's hooks off, gives a key aos knows a wrong type, or has env while the guard blocks. What aos cannot check is refused in `block`, else warned of.
 
 ### What is handed over stays in the instance
 

@@ -39,7 +39,7 @@ While the hold lasts X starts no round: the yielded round, the messages that wer
 ## When the hold ends
 
 - The screen is gone (see "When the screen is gone").
-- It was quiet: no turn ran in the screen and nothing was typed there, for a time set by the implementation.
+- It was quiet: no turn ran in the screen and nothing was typed there, for the quiet time. The implementation sets its default; each eca may set its own, or never. A change counts at once, also for a hold that is on. A setting that cannot be read leaves the default.
 - `X agent ctl retry` asked for the yielded round, or, with no id, for whatever waits: the hold ends once no turn runs in the screen. If nothing can be put into this screen, retry fails (1), says why, and the hold stays.
 
 ## The yielded round goes first

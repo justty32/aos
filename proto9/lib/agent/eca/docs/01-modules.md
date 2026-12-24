@@ -19,9 +19,12 @@ eca-llm 那邊（照它走的路）：
 - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
 - `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、`X/eca`、給 CLI 的環境；`ecaopts`、`ecascreen` 的名字也從這裡轉出（`ecalib.split_llm` 等照舊）。
 - `ecaopts.py`：`eca-llm` 的旗標（`own_opts`）、agent 自己放的旗標、把 agent 的 llm 那行拆開（`split_llm`、`a2a_of`）。
+- `ecaquiet.py`：讓位後的安靜時間（`X/eca/conf.json` 的 `quiet_s`）與顯示的字。
 - `ecascreen.py`：畫面的所有 tmux 動作：命名、接上、開啟、設鍵、查還在不在、讀字、送鍵、關閉。
   關閉＝停它自己的 tmux 伺服器，等 CLI 結束（CLI 起的、關的這幾秒裡還是它子孫行程的，連它們這時起的，凍住再一起收掉；CLI 自己先結束、tmux 已經不在也照收；pane 的 pid 連開始時間一起記，不會打到換了人的 pid），再移除留下的 socket。別處不直接叫 tmux，Windows 只換這一檔。
 - `ecamedia.py`：把這輪的圖交給 CLI（只有 claude）。
+- `claude/ecaclaudemerge.py`：`--merge-settings F`：檢查人的 settings 檔、併在 aos 寫的底下（aos 的贏）。
+- `guard/ecaguardrules.py`：護欄的 `conf.json`：規矩名、怎麼讀、哪幾條關了。
 - `ecaagy.py`：agy 那條路：經 `agy acp`（JSON-RPC）跑一輪，讓中途說的話也能接進這一輪。
 - `ecaagyjoin.py`：透過 `X/eca/interject/` 讀取中途說的話，逐句送進 agy；收進去就標記，最後加總每次回覆的用量。
 - `ecasleep.py`：`eca-sleep` 的共用部分。

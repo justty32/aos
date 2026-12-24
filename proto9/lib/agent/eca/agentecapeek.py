@@ -53,8 +53,9 @@ class PeekMixin:
                     more = f'a2a: off (the llm line cannot be called now: {L.one_line(why, 200)})\n'
                 else:
                     more = f'a2a: on, wait {a2a["wait"]:g} s\n' if a2a.get('a2a') else f'a2a: off ({a2a.get("off")})\n'
+            more += E.line_lines(self.proc, kind, a2a, flags)      # eca-llm's --env, --merge-settings, the eca guard (ecalib)
             more += slot_line(self.proc, (a2a or {}).get('kernel', ''))      # only with --eca-kernel in the llm line: waiting, held or none (agentecaslot)
-            out.write(f'{st}\ncli: {" ".join([kind] + flags)}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
+            out.write(f'{st}\ncli: {" ".join(E.mask_env([kind] + flags))}\nsession: {sid or "none yet"}\nscreen: {scr}\n{more}')
             return 0
         return self.h_agent(['tokens'], b'', out)       # usage: what agent tokens says ("tokens" in aos-spec/agent/tokens)
 

@@ -34,6 +34,10 @@ class ClaudeLineMixin:
             d = getattr(self, 'extd', None) or self.ext_plug()
             return self.ext_here('eca') and 'claude' in d['eca'].names()
 
+    def eca_shown(self, llm):
+        """(PLUG 'at' llm_shown) llm, the line as set -> the words "agent llm" prints: the values of eca-llm's --env hidden."""
+        return ecalib.shown(llm)
+
     def eca_flags(self, run):
         """(PLUG 'at' llm_argv) run: the llm argv as called now (agentext.llm_run_argv, under the agent's lock) -> run with
         eca-llm's own flags after the CLI's name, the agent's alone (any in the line are dropped): --a2a-unlisted when

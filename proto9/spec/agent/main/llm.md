@@ -12,7 +12,7 @@ llm's "stdin", "stdout", "Exit code", and "The reply may carry other keys": see 
 
 `X agent llm`: the model it uses, per aos-spec/llm.
 
-- `X agent llm`: print the current llm (path and arguments).
+- `X agent llm`: print the current llm (path and arguments). The eca's CLI adapter has the env values among them printed as `***`.
 - `X agent llm set <path> [arguments and modifiers...]`: switch to another llm. Record the arguments too and pass them on every call. Changing model or effort means using the same path with different arguments.
 
 `<path> [arguments and modifiers...]` is the program to run and the arguments passed on every call, written per "Programs to run later" in aos-spec/base/req. Each model call runs `<path> [arguments...]` once (exec).

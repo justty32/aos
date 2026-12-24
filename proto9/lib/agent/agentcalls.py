@@ -177,7 +177,8 @@ class CallsMixin:
         if sub == 'llm':
             if not rest:
                 with self.cv:
-                    out.write(aos_later.text(self.llm) + '\n' if self.llm else '\n')     # unreplaced ("Words with $")
+                    words = next((w for w in call(self, self.PLUGS, 'llm_shown', self.llm) if w), self.llm)      # eca: the values of its --env hidden
+                    out.write(aos_later.text(words) + '\n' if words else '\n')     # unreplaced ("Words with $")
                 return 0
             if rest[0] == 'timeout':        # "llm timeout" in aos-spec/agent/timeout: how long one llm call may take
                 return self.h_llm_timeout(rest[1:], out)

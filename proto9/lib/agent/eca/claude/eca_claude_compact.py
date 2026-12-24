@@ -29,20 +29,21 @@ class ClaudeCompactMixin:
     def cli_compact_start(self, run):
         """(PLUG 'at' compact_cli_start) compact holds the agent and the CLI compacts -> (exit code, why) of cli_compact_check; when
         nothing stops it, --cli-compact goes into run first (eca-llm runs /compact: decided here, not again on its side)."""
-        rc, why = self.cli_compact_check()
+        import ecalib as E
+        rc, why = self.cli_compact_check((E.a2a_of(run or []) or {}).get('env'))
         if not why:
             run.insert(2, CLI_COMPACT)
         return rc, why
 
-    def cli_compact_check(self):
+    def cli_compact_check(self, env=None):
         """aos-spec/agent/eca/claude/compact, before anything is done (-k was refused already) -> (exit code, why) or (0, ''): the screen open (1);
-        no conversation yet (0, "nothing to compact", no event)."""
+        no conversation yet (0, "nothing to compact", no event). env: the llm line's --env."""
         import ecalib as E
         from ecaclaudellm import SCREEN_COMPACT
         if self.screen_up():
             return 1, SCREEN_COMPACT
         sid = E.read_session(self.proc, 'claude')
-        if not sid or not E.claude_saved(sid):
+        if not sid or not E.claude_saved(sid, env):
             return 0, 'nothing to compact: Claude Code has no conversation for this agent yet'
         return 0, ''
 

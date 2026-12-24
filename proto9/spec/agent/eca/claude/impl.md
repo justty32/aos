@@ -16,7 +16,12 @@ Nothing here is required by the spec. This file describes how the standard adapt
 
 - Use the config folder named by `CLAUDE_CONFIG_DIR` in env, or `~/.claude` if unset. It also holds login data, which the adapter neither reads nor copies.
 - Pass settings with `--settings <a file in the instance>`. These override matching keys in user and project settings; list keys (for example hooks) are merged.
-- "Carry their own settings file" means the llm line has `--settings`.
+- "Carry their own settings file" means the llm line has `--settings`. That stays as it is without the flag below.
+- `--merge-settings F` (eca-llm's flag) is the merge: F is read at each start and laid under the settings aos writes, in every settings file of a start (off screen, the screen's, the guard's alone). Objects merge key by key; lists are joined, aos's first, so both sides' hooks run; for any other value aos's stays, and one warning line in X/log names the keys. When aos has no settings for a start (no claude carried and no guard), F itself is passed.
+- The CLI is not started when F cannot be read or is no JSON object; `disableAllHooks` is true; its `env` sets a name `--env` refuses (aos-spec/agent/eca/impl/line); a key aos knows has a wrong type (below); or the guard's mode is `block` and it has any `env`. `open` checks this before anything is changed or written.
+- One known key of a wrong type makes Claude Code drop the whole `--settings` file without a word, aos's hooks too. So in every mode these are checked (table `KNOWN` in `ecaclaudemerge.py`), and the refusal names the dotted key and what is wanted: `model` (a non-empty string); `language`, `outputStyle` (strings); `includeCoAuthoredBy`, `autoMemoryEnabled`, `alwaysThinkingEnabled` (true or false); `cleanupPeriodDays` (a whole number, 1 or more); `env` (string values); `permissions` (an object; `allow`, `deny`, `ask`, `additionalDirectories` lists of strings; `defaultMode` one of `default`, `acceptEdits`, `plan`, `bypassPermissions`, `dontAsk`); `hooks` (event -> list of groups; a group's `matcher` a string if there, its `hooks` a list of objects; a `command` hook a non-empty `command` and, if there, a `timeout` over 0).
+- Any other top-level key, `permissions` name or hook type cannot be checked: in `block` the CLI is not started and they are named; in `log` and `off` the file is taken and one warning line in X/log names them.
+- A changed F restarts a CLI that stays.
 
 ## system is appended
 

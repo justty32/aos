@@ -56,9 +56,20 @@ def iso_s(t):
         return None
 
 
+def line_env(agent):
+    """The --env of the agent's llm line (X/agent/save.json, read through ecaopts.env_of); any failure: none."""
+    try:
+        import ecaopts
+        with open(os.path.join(agent, 'agent', 'save.json')) as fh:
+            return ecaopts.env_of(json.load(fh)['llm'])
+    except Exception:      # noqa: BLE001 -- the gate goes on with its own env
+        return {}
+
+
 def conversation(agent):
     """The file of the Claude Code conversation this eca goes on with (X/eca/session.json, "Same conversation" in aos-spec/agent/eca):
-    <CLAUDE_CONFIG_DIR or ~/.claude>/projects/<the folder it ran in>/<session>.jsonl (the newest if more), or None."""
+    <CLAUDE_CONFIG_DIR or ~/.claude>/projects/<the folder it ran in>/<session>.jsonl (the newest if more), or None.
+    A CLAUDE_CONFIG_DIR or HOME the llm line gives the CLI (eca-llm --env) counts over ours."""
     try:
         with open(os.path.join(agent, 'eca', 'session.json')) as fh:
             d = json.load(fh)
@@ -67,7 +78,9 @@ def conversation(agent):
     sid = d.get('session') if isinstance(d, dict) and d.get('cli') == 'claude' else None
     if not isinstance(sid, str) or not sid or '/' in sid:
         return None
-    conf = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
+    env = line_env(agent)
+    conf = env.get('CLAUDE_CONFIG_DIR', os.environ.get('CLAUDE_CONFIG_DIR')) or \
+        os.path.join(env.get('HOME') or os.path.expanduser('~'), '.claude')
     fs = glob.glob(os.path.join(glob.escape(conf), 'projects', '*', glob.escape(sid) + '.jsonl'))
     try:
         return max(fs, key=os.path.getmtime) if fs else None
