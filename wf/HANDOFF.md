@@ -23,6 +23,8 @@
 
 ### 沒做完
 - **aos-mount 的 `folder` 介面**（線 folder-view-1225）：改動在工作區，**還沒 commit**：`proto9/tool/p9ft/`、`proto9/spec/other/folder/`、`proto9/spec/other/readme.md`、`proto9/spec/readme.md`、`proto9/test/misc/p-p9ft-folder.sh`。完整測試沒跑完就停了，要重跑再交；裝好後把 `mailboxes` 從暫時佈局（`mailboxes/kernel/procs/arcagi`）改成正式的，並同步改 `ns.json`、timer、agent 系統提示裡的信箱路徑。
+  - 已驗：新測試 23 過、`p-p9ft-sock.sh` 21 過；新舊程式讀活樹五種檢視輸出相同。整套停在 `eca-yield-more`；只有改過的那邊敗 `eca-relay` 的 `usage-plain`（像無關，沒重跑確認）。
+  - 接著跑：`wf/tools/scratch up --line folder-view-1225 --name new --overlay-changed`；`E=~/aos/scratch/folder-view-1225/new`；`wf/tools/scratch run $E -- $E/repo/proto9/test/run $E/home --work $E/test-work --only eca-relay eca-yield-more </dev/null`，再去掉 `--only` 跑整套（放背景）；過了用 `commit-request submit --line folder-view-1225` 交。
 
 ### 等他的
 - `spec-translator` 直接接 api-proxy 的 `llm/.sock`，那個 sock 收 `hook add`，等於能在外面跑任意程式（在暫存樹對同樣的接法試出來的）；要不要照 arcagi 的做法補，問過、還沒回。
