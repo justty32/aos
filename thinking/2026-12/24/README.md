@@ -24,3 +24,4 @@
 | [hr8-small-agent-1224](hr8-small-agent-1224/README.md) | hr8-small-agent-1224：關進盒子的 eca 開機後會自己醒了；看門狗、排隊的訊息、log、信箱、目標檢查等幾條寫死的規矩改成可以設。 |
 | [hr9-mail-lang-1224](hr9-mail-lang-1224/README.md) | hr9-mail-lang-1224：已經結束的幫手寄的信，執事也會請翻譯員翻了；標準檔要一個不認得的語言會被擋下並說認得哪些，語言可以自己加；測試寫好了，還沒跑。 |
 | [hr10-llm-peer-1224](hr10-llm-peer-1224/README.md) | hr10-llm-peer-1224：港口可以不讓對面知道某些 agent（也不替它們送信），llm kernel 可以不重起就重讀模型名單；第 10 列其他幾條今天沒人撞到，照任務書只記不做；測試寫好、還沒跑。 |
+| [hr4-proc-set-1224](hr4-proc-set-1224/README.md) | hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel set`），歷史照舊；proc 可以帶參數、選開機時起不起、停的時候等多久，拿下清單時夾子可以留著；測試寫好、還沒跑。 |
