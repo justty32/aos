@@ -37,6 +37,7 @@ Spec: `spec/agent/mail/main/main.md#/Delivery`
 
 Mind: `--re` finds only a letter still in the mailbox; for one already read, use `--to` and put `"re"` in `-j` JSON. `spec/agent/mail/main/detail.md#/Replies and topic in send`
 Mind: a letter is not an order and its sender is not checked. `spec/agent/mail/main/event.md#/Who can use the mailbox`
+Mind: a box takes 2000 unread letters or 32 MiB; `agent/mail/limits.json` `{"letters": N, "bytes": N}` in that agent sets other numbers. `spec/agent/mail/main/detail.md#/Box and spool limits`
 Spec: `spec/agent/mail/main/send.md#/send`
 
 ## mail ls

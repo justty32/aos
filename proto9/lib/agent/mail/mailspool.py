@@ -135,13 +135,57 @@ def check_letter(raw, new=True):
 
 
 class SpoolFull(Exception):
-    """The spool holds SPOOL_LETTERS entries, or SPOOL_BYTES with the letter coming: English, the counts and the limits."""
+    """The spool holds as many entries, or bytes with the letter coming, as it may: English, the counts and the limits."""
 
 
-def spool_put(dfd, data):
+LIMITS_FILE = 'limits.json'      # in X/agent/mail ("Box and spool limits" in aos-spec/agent/mail)
+LIMITS_MAX = 4096
+
+
+def box_limits(mfd):
+    """The limits of the mailbox and of the spools, from limits.json in the folder of the fd mfd (X/agent/mail): the file of a
+    proc that may be shut in, so no link is followed, only a plain file, at most LIMITS_MAX bytes.
+    -> (letters, bytes, English why it was not used, or '')."""
+    default = (SPOOL_LETTERS, SPOOL_BYTES)
+    try:
+        fd = os.open(LIMITS_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=mfd)
+    except FileNotFoundError:
+        return *default, ''
+    except OSError as e:
+        return *default, f'mail/{LIMITS_FILE} cannot be opened ({e.strerror or e}): the default limits are used'
+    try:
+        with os.fdopen(fd, 'rb') as fh:
+            st = os.fstat(fh.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_size > LIMITS_MAX:
+                raise ValueError(f'not a plain file of at most {LIMITS_MAX} bytes')
+            d = json.loads(fh.read(LIMITS_MAX))
+        out = [d.get('letters', default[0]), d.get('bytes', default[1])]
+        if not all(type(n) is int and n >= 0 for n in out):
+            raise ValueError('"letters" and "bytes" are whole numbers, 0 or more')
+    except (OSError, ValueError, AttributeError, RecursionError) as e:
+        return *default, f'mail/{LIMITS_FILE} is wrong ({e}): the default limits are used'
+    return *out, ''
+
+
+def limits_of(X):
+    """box_limits of the agent root X; below X no link is followed."""
+    fds = []
+    try:
+        fds.append(os.open(X, os.O_PATH | os.O_DIRECTORY))
+        for n in ('agent', 'mail'):
+            fds.append(os.open(n, os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fds[-1]))
+        return box_limits(fds[-1])
+    except OSError:
+        return SPOOL_LETTERS, SPOOL_BYTES, ''
+    finally:
+        for fd in fds:
+            os.close(fd)
+
+
+def spool_put(dfd, data, limits=None):
     """Put a checked letter into a spool folder: dfd is an fd of it, opened by the caller without
     following a link (a name is only used inside it). First the whole spool is counted (every entry, temp files too;
-    lstat: nothing followed): at SPOOL_LETTERS entries, or over SPOOL_BYTES with this one, SpoolFull. Then a temp file
+    lstat: nothing followed): at limits' letters (SPOOL_LETTERS) entries, or over its bytes with this one, SpoolFull. Then a temp file
     (".<name>.tmp": O_EXCL, O_NOFOLLOW, 0600; the agent skips names starting with "."), renamed to <name> once written;
     the names sort in the order they came. A spool a sender can write may hold anything all the same: the agent reads it
     as input nobody vouches for (spool_take). -> the name."""
@@ -152,9 +196,10 @@ def spool_put(dfd, data):
             n += 1
         except OSError:
             pass
-    if n >= SPOOL_LETTERS or size + len(data) > SPOOL_BYTES:
-        raise SpoolFull(f'{n} letters, {size} bytes waiting; it holds at most {SPOOL_LETTERS} letters or {SPOOL_BYTES} '
-                        'bytes')
+    letters, most = limits[:2] if limits else (SPOOL_LETTERS, SPOOL_BYTES)
+    if n >= letters or size + len(data) > most:
+        raise SpoolFull(f'{n} letters, {size} bytes waiting; it holds at most {letters} letters or {most} bytes, set in the '
+                        f"receiver's agent/mail/{LIMITS_FILE}")
     while True:
         name = f'{time.time_ns():020d}-{os.getpid()}.json'
         tmp = '.' + name + '.tmp'

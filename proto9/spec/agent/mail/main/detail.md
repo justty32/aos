@@ -14,6 +14,12 @@ This file contains the details of the mail spec; each section uses the correspon
 
 Do not recheck stored letters for control characters when taking them into the mailbox. Mailbox `"title"` and `"topic"` values may therefore contain control characters; `ls` and `mail_notify` print these as spaces.
 
+## Box and spool limits
+
+A mailbox takes no new letter while it holds 2000 unread ones, or would hold over 32 MiB of unread letters (their JSON); letters put meanwhile are refused by a running agent and wait in the spool of a stopped one. A sender puts nothing into a spool already holding 2000 entries, or over 32 MiB with this letter.
+
+`X/agent/mail/limits.json` `{"letters": N, "bytes": N}` sets both numbers for the mailbox and for each spool: whole numbers, 0 or more; a missing key keeps its default. It is read at each use. It may lie in a shut-in agent's folder, so it is read with no link followed below X, only as a plain file of at most 4096 bytes. A wrong file is not used: the defaults are, and X writes one line in its log. The limit of one letter (1 MiB) does not change.
+
 ## send
 
 The `-j` JSON:

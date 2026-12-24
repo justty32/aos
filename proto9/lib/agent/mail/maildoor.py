@@ -20,8 +20,6 @@ DOOR_CONNS = 32       # ours: the door's .sock answers at most 32 calls at once 
 DOOR_WAIT = 10        # a call's whole request (first line and letter) must come within 10 s,
 DOOR_LINE = 4096      # its first line is at most 4 KiB (a letter's put is 4 bytes),
 DOOR_BODY = 2 * M.MAIL_MAX     # and at most 2 MiB is read after it (one too big is read to here, so its sender hears why)
-BOX_LETTERS = 2000    # ours: a mailbox takes no new letter while it holds 2000 unread ones ...
-BOX_BYTES = 32 << 20  # ... or 32 MiB of unread letters (their JSON); it takes them again once some are read
 
 
 def door_dir(proc):
@@ -58,11 +56,15 @@ class DoorMixin:
 
     def mail_full_why(self, more=0, use=None):
         """(with self.cv held) Why the mailbox takes no new letter (more = the size of the one coming), or None: the
-        unread letters received are BOX_LETTERS already, or would be over BOX_BYTES with it."""
+        unread letters received are at the limit already, or would be over its bytes with it (mail/limits.json, else 2000
+        letters and 32 MiB)."""
         n, b = use or self.mail_box_use()
-        if n >= BOX_LETTERS or b + more > BOX_BYTES:
-            return (f'the mailbox is full ({n} unread letters, {b} bytes; it keeps at most {BOX_LETTERS} unread letters '
-                    f'or {BOX_BYTES} bytes of them): it takes letters again once some are read')
+        letters, most, why = M.limits_of(self.proc)
+        if why:
+            self.door_note(('limits', why), why)
+        if n >= letters or b + more > most:
+            return (f'the mailbox is full ({n} unread letters, {b} bytes; it keeps at most {letters} unread letters or {most} '
+                    f"bytes of them, set in the receiver's agent/mail/{M.LIMITS_FILE}): it takes letters again once some are read")
         return None
 
     def spool_dirs(self):

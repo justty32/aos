@@ -77,7 +77,7 @@ def main(argv):
     try:      # the spool folder opened without following a link; a cap on the whole spool (mailspool.spool_put)
         d = os.open(M.spool_dir(X), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:      # the very bytes checked (written out again they could be larger than checked)
-            M.spool_put(d, raw)
+            M.spool_put(d, raw, M.limits_of(X))
         finally:
             os.close(d)
     except (OSError, M.SpoolFull) as e:

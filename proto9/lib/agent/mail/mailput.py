@@ -284,7 +284,12 @@ def _spool(R, pfd, path, raw):
         return Put(1, f'{_s(R)} is not running and its spool {_s(path)} cannot be opened ({e.strerror or e}); not sent',
                    'not')
     try:
-        M.spool_put(sfd, raw)
+        mfd = os.open('..', os.O_PATH | os.O_DIRECTORY, dir_fd=pfd)      # pfd is mail/door, not a link: its parent is mail
+        try:
+            limits = M.box_limits(mfd)
+        finally:
+            os.close(mfd)
+        M.spool_put(sfd, raw, limits)
     except M.SpoolFull as e:
         return Put(1, f'{_s(R)} is not running and its spool {_s(path)} is full ({e}): wait until it starts and reads '
                       'them, then send it again; not sent', 'not')
