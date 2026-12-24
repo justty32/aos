@@ -42,7 +42,7 @@ class WakeMixin:
             return None
         was = e.get('late')
         try:
-            rc, msg = self.launch(i, ('sleeping',))
+            rc, msg = self.launch(i, ('sleeping',), by='kernel')
         finally:
             self.release(e)
         late = e.get('late') if rc else None
@@ -84,4 +84,5 @@ class WakeMixin:
             with self.lock:
                 i = next((i for i, x in self.procs.items() if x is e), None)
             if i is not None and not over():
+                e.pop('again', None)      # kernend.py handed it over: no start is planned any more
                 self.log(f'{i} did not wake in {WAKE_FOR} s: it stays sleeping ("kernel wake {i}" tries again)')

@@ -16,7 +16,8 @@ kernel：起、停、列 proc 的那支程式與它的模組，還有起停最�
 - `kernlib.py`：一個根上的 kernel（`Kernel`）：服務 `K/kernel/.sock`、起一個 proc、收掉它。`kernel` 與 agent（帶 kernel 領域的，規範 proc/kernel 的 as-kernel）共用。
 - `kerntop.py`：最上層 kernel 在 `K/.sock` 答的（state、log、ctl stop、ext）與寫在 K 的（`K/state`、`K/meta.json`）；`kernel` 用。
 - `kerncalls.py`：kernel 答的呼叫（exec、set、kill、add、rm、ls、start、sleep、wake、procs、rename、help），`Kernel` 的 mixin。
-- `kernwake.py`：kernel 起來時叫醒睡著的 proc；關起來的 proc 清單一時套不上（清單寫的東西別的 kernel 還沒起好）就在背景再試，最多 600 秒。`Kernel` 的 mixin。
+- `kernwake.py`：kernel 起來時叫醒睡著的 proc；關起來的 proc 清單一時套不上就在背景再試，最多 600 秒。`Kernel` 的 mixin。
+- `kernend.py`：自己結束的照 `--end-behavior` 再起。
 - `kernexec.py`：`exec` 的旗標檢查（`set` 共用的那幾個也在這）與起動；被拒不留東西。
 - `kernset.py`：`kernel set`，改停著的 proc 的設定，下次起才算；關過的紀錄 `P/ns/list.json` 不在這裡動。
 - `kernmv.py`：`kernel rm --mv <夾> <id>`，本體整個搬去那裡；關過的留記號 `ns/kept`（`aos_box` 認）。

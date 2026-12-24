@@ -16,6 +16,7 @@ from kernclean import cleanup_entries     # "Cleanup when a proc ends"
 import kernfd      # nothing inside a proc's root is followed
 import kernuser    # K/kernel/user.json: the user node
 from kerncalls import KERNEL_WAIT, KILL_WAIT, USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
+from kernend import EndMixin, wanted     # starting again one that ended by itself (--end-behavior)
 from kernexec import NOT_RUN, exec_of
 from kernwake import WakeMixin     # waking its procs when it starts again
 
@@ -101,7 +102,7 @@ def tail_lines(fd, start, n=TAIL):
     return ''.join(x + '\n' for x in lines[-n:])
 
 
-class Kernel(KernelCalls, WakeMixin):
+class Kernel(KernelCalls, WakeMixin, EndMixin):
     """One kernel rooted at K: everything of its own is under K/kernel/ ("Wrap the endpoint's top level" in
     aos-spec/base/req/top). procs: id -> {"kind": exec|add, "target", "cwd", "status": running|stopped|sleeping, "popen",
     "env" (--env, "exec --env" in aos-spec/proc/kernel/exec), "busy" (calls on it in flight, "rename" in
@@ -194,12 +195,14 @@ class Kernel(KernelCalls, WakeMixin):
             n = f'{base}-{i}'
         return n
 
-    def launch(self, pid_, allowed=None, expected=None):
+    def launch(self, pid_, allowed=None, expected=None, by='call'):
         """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): argv its "args"; env
         AOS_PROC_SELF=PROC, AOS_KERNEL=K; cwd = --cwd or PROC; stdout+stderr appended to PROC/<its --log name>
         ("exec --log" in aos-spec/proc/kernel/log), or to /dev/null when it has none.
         The reply is out within 1 s: wait at most 0.8 s for PROC/.sock. allowed: the statuses a start may begin from, checked
-        here under the lock so two starts, or a start racing a kill, cannot both pass. -> (exit code, English)."""
+        here under the lock so two starts, or a start racing a kill, cannot both pass. by: 'call' (exec, start, wake: a start that
+        ends at once is told to the caller, not made again by --end-behavior, and its tries count afresh), 'kernel' (waking at its start) or
+        'end' (--end-behavior: a target that cannot be run leaves it sleeping, kernend.py decides). -> (exit code, English)."""
         with self.lock:
             e = self.procs[pid_]
             if allowed and e['status'] not in allowed:
@@ -212,8 +215,9 @@ class Kernel(KernelCalls, WakeMixin):
             proc = os.path.join(self.pdir, pid_)
             m, why = exec_of(e['target'])
             if not m:
-                e['status'] = 'stopped'
-                kernreg.stamp(e)
+                if by != 'end':
+                    e['status'] = 'stopped'
+                    kernreg.stamp(e)
                 return 1, NOT_RUN.format(t=e['target']) + why
             if os.path.islink(proc) or not os.path.isdir(proc):      # K/kernel/procs: only the kernel writes there
                 return 1, f'{pid_} not started: its root {proc} is not a folder (a link, or missing)'
@@ -264,8 +268,9 @@ class Kernel(KernelCalls, WakeMixin):
                     except OSError as x:
                         if tfd >= 0:
                             os.close(tfd)
-                        e['status'] = 'stopped'
-                        kernreg.stamp(e)
+                        if by != 'end':
+                            e['status'] = 'stopped'
+                            kernreg.stamp(e)
                         return 1, f'cannot start {e["target"]}: {x}'
             finally:
                 for fd in fds:
@@ -280,8 +285,11 @@ class Kernel(KernelCalls, WakeMixin):
             kernreg.stamp(e)
             e.pop('ending', None)
             e.pop('ns', None)
-            for key in ('ended', 'exit', 'ran', 'by', 'why', 'left', 'clean', 'late'):
+            for key in ('ended', 'exit', 'ran', 'by', 'why', 'left', 'clean', 'late', 'gave_up'):
                 e.pop(key, None)
+            e['asked'] = by == 'call'      # until this start is answered: see watch()
+            if by == 'call':
+                e.pop('restarts', None)
             if ns and ns[4]:      # "ns in ls -j": the list files used, the shared one first; only of one shut in
                 e['ns'] = ns[3]
         self.save()
@@ -291,7 +299,11 @@ class Kernel(KernelCalls, WakeMixin):
         while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(proc, '.sock')):
             time.sleep(0.01)
         try:
-            if p.poll() is not None:
+            with self.lock:      # the answer is settled here: from now on an end is one of a proc that had started
+                gone = p.poll() is not None
+                if not gone and e.get('popen') is p:
+                    e['asked'] = False
+            if gone:
                 e['done'].wait(5)
                 if not lp:     # "No log by default": the exit code is all there is
                     return 1, (f'{pid_} ended at once ({ended(p.returncode)}); it keeps no log (started without --log), so '
@@ -340,7 +352,7 @@ class Kernel(KernelCalls, WakeMixin):
             if found:
                 self.log(f'{pid_} was a kernel and ended; still alive under its root: {kernold.left_text(found)}; '
                          f'they are left running (start {pid_} again to take them back, or end them yourself)')
-        again = False
+        again, wait = False, None
         if getattr(p, 'adopted', False) and e.get('ns'):
             until = time.time() + BOX_WAIT
             while kernold.procs_under(root, first=True, lower=False) and time.time() < until:
@@ -357,12 +369,18 @@ class Kernel(KernelCalls, WakeMixin):
                         self.log(f'{pid_} ended, but these are still alive on its root: {live}: it is not started again while they live')
                     elif e.get('ns') and not self.closed:      # ns-run ends a shut-in proc because its kernel is gone, not by itself
                         ending, again = 'sleeping', e.get('boot_behavior') != 'stay'
+                failed = not clean if adopted else p.returncode != 0
+                if ending is None and not e.get('asked') and not e.get('left') and wanted(e, failed):
+                    wait = self.end_wait(pid_, e)
+                    ending = None if wait is None else 'sleeping'      # until its next start: also woken when this kernel stops before that
                 self.mark_ended(e, p, ending or 'stopped')
                 if clean and e['by'] == 'self':
                     e['clean'] = True
                 how = 'exit unknown (taken back from an earlier run)' if adopted else f'exit {p.returncode}'
                 self.log(f'{pid_} ended ({how}), now {e["status"]}' +
                          (f'; took away {len(gone)} call entr{"y" if len(gone) == 1 else "ies"} it left' if gone else ''))
+                if wait is not None:
+                    self.start_again(pid_, e, wait)
         self.save()
         done.set()
         if again:

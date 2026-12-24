@@ -4,21 +4,22 @@ This file covers the "set" branch of the kernel spec: change what a stopped or s
 
 ← [kernel](readme.md)
 
-proc id, instance, state (`running`, `stopped`, `sleeping`), added procs, `start`, `wake`: see main. `--cwd`, `--env`, `--boot-behavior`, `--grace-wait`, the target's arguments: see the branch [exec.md](exec.md); `--log`: see the branch [log.md](log.md); `--ns`: see the branch kernel of aos-spec/proc/ns. X is the kernel's endpoint, and P is the instance of a proc under it.
+proc id, instance, state (`running`, `stopped`, `sleeping`), added procs, `start`, `wake`: see main. `--cwd`, `--env`, `--boot-behavior`, `--end-behavior`, `--grace-wait`, the target's arguments: see the branch [exec.md](exec.md); `--log`: see the branch [log.md](log.md); `--ns`: see the branch kernel of aos-spec/proc/ns. X is the kernel's endpoint, and P is the instance of a proc under it.
 
 ## set
 
 ```
 set <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|'']
-         [--boot-behavior wake|stay|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]
+         [--boot-behavior wake|stay|always] [--end-behavior stay|on-failure|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]
 ```
 
-Change what this proc keeps: env, log, `--ns` lists, cwd, target, arguments, `--boot-behavior`, `--grace-wait`. The proc id, instance, history, state, and `since` stay, and so does everything not given. Either all of it changes or nothing. It counts from the next start (`start`, `wake`, or waking when the kernel starts again).
+Change what this proc keeps: env, log, `--ns` lists, cwd, target, arguments, `--boot-behavior`, `--end-behavior`, `--grace-wait`. The proc id, instance, history, state, and `since` stay, and so does everything not given. Either all of it changes or nothing. It counts from the next start (`start`, `wake`, or waking when the kernel starts again).
 
 - `--env NAME=VALUE` sets that name; the other names stay. `--env ''` takes away all the proc had and all given before it on the line.
 - `--ns` may be repeated and gives the whole new list of files. `--ns ''` takes away the files the proc had and those given before it; alone, it leaves no list.
 - `--log`, `--cwd`, and `--grace-wait` replace what was kept. `''` takes it away: no log, the instance as cwd, the default wait.
 - `--boot-behavior` replaces what was kept; `wake` is the default.
+- `--end-behavior` replaces what was kept; `stay` is the default. It counts from the next end, so given alone it also works on a running proc.
 - `-- <target> [<argument>...]` replaces the target and all its arguments.
 
 On success, return exit code 0. stdout is empty except for the warning of "exec --env" and the note of "set on a proc that ran shut in".
@@ -38,9 +39,9 @@ In each of these cases, return a non-zero exit code, explain in English on stdou
 
 - There is no proc `<id>`.
 - The proc was added: the kernel keeps no settings for it.
-- The proc is `running`: stop it first (`kill` or `sleep`).
-- An `exec`, `start`, `wake`, `kill`, or `sleep` call on it has not finished replying.
-- Nothing is given, a flag is unknown, `--` has nothing after it, or the value of `--boot-behavior`, `--grace-wait`, or `--log` does not fit: exit code 2.
+- The proc is `running`: stop it first (`kill` or `sleep`). `--end-behavior` alone is accepted.
+- An `exec`, `start`, `wake`, `kill`, or `sleep` call on it has not finished replying. `--end-behavior` alone is accepted.
+- Nothing is given, a flag is unknown, `--` has nothing after it, or the value of `--boot-behavior`, `--end-behavior`, `--grace-wait`, or `--log` does not fit: exit code 2.
 - A value does not fit the rules `exec` has for that flag, or the new target cannot be run.
 
 What only a start can tell (whether the lists can be applied) is checked at the next start, as for any start.

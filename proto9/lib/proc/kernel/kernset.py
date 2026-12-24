@@ -1,17 +1,20 @@
 # kernset.py: `kernel set <id> ...` (the branch set of aos-spec/proc/kernel): change what a stopped or sleeping proc keeps; same id, same instance.
 # Only the kernel's record of the proc changes, all or nothing. What it says counts from the next start, which checks it as
-# any start does. The record P/ns/list.json of a proc shut in is not touched here: it says how the last run was, and goes
+# any start does (--end-behavior: from its next end, so it alone may be set on a running one too). The record P/ns/list.json of a
+# proc shut in is not touched here: it says how the last run was, and goes
 # only when a start without a box has succeeded (kernns.record_unboxed).
 import os
 
 import aos_box
 import aos_lib as L
+import kernend
 import kernenv
 import kernexec
 import kernns
+import kernreg
 
 USAGE = ("usage: kernel set <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] "
-         "[--boot-behavior wake|stay|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]")
+         "[--boot-behavior wake|stay|always] [--end-behavior stay|on-failure|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]")
 WHAT, NONE = 'kernel set', 'nothing was changed'
 
 
@@ -69,7 +72,7 @@ def c_set(k, rest, out):
             return k.fail(out, f'{WHAT}: no proc "{i}"; {NONE}')
         if e['kind'] != 'exec':
             return k.fail(out, f'{WHAT}: {i} was added, not started by this kernel: it keeps no settings here; {NONE}')
-        if e['status'] == 'running' or e.get('busy'):
+        if set(d) != {'end_behavior'} and (e['status'] == 'running' or e.get('busy')):
             why = (f'{i} is running: stop it first ("kernel kill {i}" or "kernel sleep {i}")' if e['status'] == 'running' else
                    f'a call on {i} has not answered yet (exec, start, wake, kill or sleep): try again when it has')
             return k.fail(out, f'{WHAT}: {why}; {NONE}')
@@ -80,10 +83,15 @@ def c_set(k, rest, out):
         for key, v in d.items():
             if key == 'cwd':      # always there; None: its instance
                 e[key] = v
-            elif v is None or v in ({}, []) or (key, v) == ('boot_behavior', 'wake'):
+            elif v is None or v in ({}, []) or (key, v) in (('boot_behavior', 'wake'), ('end_behavior', 'stay')):
                 e.pop(key, None)
             else:
                 e[key] = v
+        if d.get('end_behavior') == 'stay':
+            e.pop('gave_up', None)
+            if kernend.pending(e):      # it waits for a start that is no longer wanted
+                e['status'] = 'stopped'
+                kernreg.stamp(e)
         try:
             k.save()
         except OSError as x:

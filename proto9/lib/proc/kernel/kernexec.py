@@ -12,7 +12,7 @@ NAME_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}')      # "exec --name": 
 WIN_RESERVED = re.compile(r'(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?', re.I)      # device names, any case, any extension
 NOT_RUN = 'cannot start {t}: it cannot be run (not an executable, no exec metatable)'
 GRACE_WAIT_MAX = 86400      # seconds --grace-wait takes at most: a day
-SETTINGS = ('env', 'nsopt', 'log', 'args', 'boot_behavior', 'grace_wait')      # what a proc keeps besides its target and cwd; only there when given
+SETTINGS = ('env', 'nsopt', 'log', 'args', 'boot_behavior', 'end_behavior', 'grace_wait')      # what a proc keeps besides its target and cwd; only there when given
 
 
 def exec_of(target):
@@ -47,7 +47,7 @@ def split(p, rest):
 
 def setting_flags(p):
     """The flags exec and set share, added to the parser p."""
-    for f in ('--cwd', '--log', '--boot-behavior', '--grace-wait'):
+    for f in ('--cwd', '--log', '--boot-behavior', '--end-behavior', '--grace-wait'):
         p.add_argument(f)
     p.add_argument('--env', action='append')
     p.add_argument('--ns', action='append')
@@ -55,7 +55,7 @@ def setting_flags(p):
 
 def settings(a, words, what, none):
     """The flags of setting_flags in a, and words (the target and its arguments, or None), checked. -> (a dict of the ones
-    given: target, args, cwd, env, log, nsopt, boot_behavior, grace_wait; '') or (None, (exit code, why)). what, none: the call, and
+    given: target, args, cwd, env, log, nsopt, boot_behavior, end_behavior, grace_wait; '') or (None, (exit code, why)). what, none: the call, and
     what a refusal did, for the text."""
     d = {}
     if a.log is not None:      # one file name in its instance's top level, kept with the proc
@@ -79,6 +79,10 @@ def settings(a, words, what, none):
         if a.boot_behavior not in kernreg.BOOTS:
             return None, (2, f'{what} --boot-behavior {a.boot_behavior}: it takes {", ".join(kernreg.BOOTS)}; {none}')
         d['boot_behavior'] = a.boot_behavior
+    if a.end_behavior is not None:
+        if a.end_behavior not in kernreg.ENDS:
+            return None, (2, f'{what} --end-behavior {a.end_behavior}: it takes {", ".join(kernreg.ENDS)}; {none}')
+        d['end_behavior'] = a.end_behavior
     if a.grace_wait is not None:
         if not (a.grace_wait.isascii() and a.grace_wait.isdigit() and len(a.grace_wait) <= 9 and int(a.grace_wait) <= GRACE_WAIT_MAX):
             return None, (2, f'{what} --grace-wait {a.grace_wait}: it takes whole seconds, 0 to {GRACE_WAIT_MAX}; {none}')

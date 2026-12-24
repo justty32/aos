@@ -13,8 +13,9 @@ import kernold
 # log: the --log name as given ("exec --log" in aos-spec/proc/kernel/log), null when none
 KEPT = ('kind', 'target', 'cwd', 'status', 'log', 'since', 'exit', 'ran', 'by', 'clean', 'left', 'staging')
 PATHS = ('target', 'cwd')      # the kept keys that are paths: written $AOS_HOME/<rest> when they are under it, read back
-SET_KEYS = ('args', 'boot_behavior', 'grace_wait')      # written only when there: what its program gets, --boot-behavior, --grace-wait
+SET_KEYS = ('args', 'boot_behavior', 'end_behavior', 'grace_wait', 'gave_up')      # written only when there: what its program gets, the settings; gave_up: kernend.py
 BOOTS = ('wake', 'stay', 'always')      # --boot-behavior: what happens to it when this kernel starts again; the first is the default
+ENDS = ('stay', 'on-failure', 'always')      # --end-behavior: whether it is started again when it ends by itself (kernend.py); the first is the default
 NS_KEYS = ('nsopt', 'ns')      # exec --ns files (kept with the proc); the list files of its last start (ls -j "ns")
 JOURNAL = 'rename.json'      # K/kernel/rename.json: {"from": old id, "to": new id} while a kernel rename is under way
 CONF = 'conf.json'           # K/kernel/conf.json: {"registry": "off"} turns the registry off ("Switch for saving the registry list" in aos-spec/proc/kernel/registry)
@@ -99,6 +100,10 @@ def entry_why(i, e):
         return f'proc {json.dumps(i)}: "args" is not an array of strings'
     if e.get('boot_behavior') is not None and e['boot_behavior'] not in BOOTS:
         return f'proc {json.dumps(i)}: "boot_behavior" is not one of {", ".join(BOOTS)}'
+    if e.get('end_behavior') is not None and e['end_behavior'] not in ENDS:
+        return f'proc {json.dumps(i)}: "end_behavior" is not one of {", ".join(ENDS)}'
+    if e.get('gave_up') is not None and type(e['gave_up']) is not int:
+        return f'proc {json.dumps(i)}: "gave_up" is not a whole number'
     if wait is not None and (not isinstance(wait, int) or isinstance(wait, bool) or wait < 0):
         return f'proc {json.dumps(i)}: "grace_wait" is not a whole number of seconds'
     if e.get('pid') is not None and (not isinstance(e['pid'], int) or isinstance(e['pid'], bool)):

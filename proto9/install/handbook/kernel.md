@@ -46,6 +46,8 @@ Spec: `spec/proc/kernel/main.md#/AOS_KERNEL`
   `aos req K kernel exec -- /abs/program one two`
 - Say what it does when K starts again (`wake`, `stay`, `always`):
   `aos req K kernel exec --boot-behavior always S`
+- Have K start it again when it fails (`always`: after any end):
+  `aos req K kernel exec --end-behavior on-failure S`
 - Give it 60 seconds to stop by itself before it is killed:
   `aos req K kernel exec --grace-wait 60 S`
 - Start an agent under you and give it work, step by step:
@@ -54,9 +56,7 @@ Spec: `spec/proc/kernel/main.md#/AOS_KERNEL`
 Mind: the last line it prints is the id, and the new root is `K/kernel/procs/<id>`. S is a full path.
 Spec: `spec/proc/kernel/main.md#/exec`
 Spec, its flags: `spec/proc/kernel/exec.md`
-Spec: `spec/proc/kernel/exec.md#/exec arguments`
-Spec: `spec/proc/kernel/exec.md#/exec --boot-behavior`
-Spec: `spec/proc/kernel/exec.md#/exec --grace-wait`
+Spec: `spec/proc/kernel/end-behavior.md#/exec --end-behavior`
 Spec: `spec/proc/kernel/log.md#/exec --log`
 Spec: `spec/proc/ns/kernel.md#/exec --ns`
 Spec, the list: `spec/proc/ns/main.md#/The list`
@@ -72,7 +72,7 @@ Spec, the list: `spec/proc/ns/main.md#/The list`
 - Take its list away:
   `aos req K kernel set <id> --ns ''`
 
-Mind: stopped or sleeping only; it counts from the next start. One that ran shut in, if not shut in next, runs with all it wrote while shut in.
+Mind: stopped or sleeping only (`--end-behavior` alone: running too); it counts from the next start. One that ran shut in, if not shut in next, runs with all it wrote while shut in.
 Spec: `spec/proc/kernel/set.md#/set`
 Spec: `spec/proc/kernel/set.md#/set on a proc that ran shut in`
 

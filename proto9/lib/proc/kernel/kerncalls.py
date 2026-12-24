@@ -6,6 +6,7 @@ import json, os, shutil
 
 import aos_lib as L
 from aos_req import find
+import kernend
 import kernexec
 import kernmv
 import kernold
@@ -16,13 +17,14 @@ import kernset
 KILL_WAIT = 5          # "kill lets it stop itself first" in aos-spec/proc/kernel: seconds after SIGTERM before SIGKILL, unless --grace-wait says
 KERNEL_WAIT = 20       # the same in aos-spec/proc/kernel/impl for a proc that is a kernel too (PROC/kernel/ is there): it first puts its own to sleep
 USAGE = ('usage: kernel exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... '
-         '[--boot-behavior wake|stay|always] [--grace-wait <seconds>] [<target> | -- <target> <argument>...] | set <id> [the same flags but --name, --stopped] [-- <target> [<argument>...]] | '
+         '[--boot-behavior wake|stay|always] [--end-behavior stay|on-failure|always] [--grace-wait <seconds>] '
+         '[<target> | -- <target> <argument>...] | set <id> [the same flags but --name, --stopped] [-- <target> [<argument>...]] | '
          'kill [--if-since <since>] <id> | '
          'add <target> | rm [--kill | --mv <folder>] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
          'procs <id> <argv...> | rename <id> <new id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
 HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [--boot-behavior wake|stay|always] '
-         '[--grace-wait <seconds>] [<target> | -- <target> <argument>...]',
+         '[--end-behavior stay|on-failure|always] [--grace-wait <seconds>] [<target> | -- <target> <argument>...]',
          'start a target as a new proc and print its proc id', [
              ('--stopped', 'register the instance without running it'),
              ('--like <id>', 'with --stopped, copy an exec proc\'s setup instead of giving a target'),
@@ -33,15 +35,18 @@ HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>]
              ('--ns <list file>', 'what it may see and use (aos-spec/proc/ns); can be given again'),
              ('--boot-behavior wake|stay|always', 'when this kernel starts again: wake it if it was sleeping (the default); leave it; '
                                                   'start it even if it was stopped'),
+             ('--end-behavior stay|on-failure|always', 'when it ends by itself: leave it (the default); start it again after an exit other than 0 '
+                                                       'or a signal; after any end (limits: kernel/conf.json)'),
              ('--grace-wait <seconds>', f'how long it gets to stop by itself before it is killed (default {KILL_WAIT}, a kernel {KERNEL_WAIT})'),
              ('<target>', 'an absolute path: a program, or a folder with an exec metatable (an agent source)'),
              ('-- <target> <argument>...', 'the same, with the arguments it is started with')]),
         ("set <id> [--env NAME=VALUE|'']... [--log <name>|''] [--ns <list file>|'']... [--cwd <abs>|''] [--boot-behavior wake|stay|always] "
-         "[--grace-wait <seconds>|''] [-- <target> [<argument>...]]",
+         "[--end-behavior stay|on-failure|always] [--grace-wait <seconds>|''] [-- <target> [<argument>...]]",
          'change what a stopped or sleeping proc keeps (env, log, lists, cwd, target and arguments), from its next start; what is not given stays', [
              ('--env NAME=VALUE', 'set this name, the others stay; \'\' first takes all away'),
              ('--ns <list file>', 'the whole new list of files; \'\' takes all away'),
              ("--log '', --cwd '', --grace-wait ''", 'take it away: no log, its instance, the default'),
+             ('--end-behavior stay|on-failure|always', 'counts from its next end; given alone, on a running proc too'),
              ('-- <target> [<argument>...]', 'the target and all its arguments, both replaced')]),
         ('kill [--if-since <since>] <id>', 'stop a proc; it is kept, stopped (an added one is asked to ctl stop)'),
         ('add <target>', 'take in a running thing that accepts requests as a proc'),
@@ -65,10 +70,10 @@ def positive(flag, v):
     return int(v)
 
 
-def ls_json(i, e):
+def ls_json(i, e, lim):
     """One proc as one JSON line: id, kind, status ("added" for an added one), target; cwd, log, ns, env and the other settings only
     when there; ns: the list files its last start used, the shared one first ("ns in ls -j"); nsopt: its own --ns files, what the next
-    start uses; env: names only, never the values."""
+    start uses; env: names only, never the values; lim: the limits of --end-behavior (kernend.limits)."""
     d = {'id': i, 'kind': e['kind'], 'status': 'added' if e['kind'] == 'add' else e['status'], 'target': e['target']}
     for x in ('cwd', 'log', 'ns'):
         if e.get(x):
@@ -79,6 +84,7 @@ def ls_json(i, e):
         for x in ('args', 'nsopt', 'boot_behavior', 'grace_wait'):
             if e.get(x) not in (None, [], 'wake'):
                 d[x] = e[x]
+        d.update(kernend.facts(e, lim))
         if e.get('staging'):
             d['staging'] = True
         if e.get('since') is not None:
@@ -187,6 +193,7 @@ class KernelCalls:
             n, pg = positive('-c', a.c), positive('-p', a.p)
             if pg is not None and n is None:
                 raise L.UsageError(f'kernel ls -p {a.p}: -p needs -c (how many a page); {LS_USAGE}')
+            lim = kernend.limits(os.path.join(self.dir, kernreg.CONF))
             with self.lock:
                 ids = sorted(self.procs)
                 if n is not None:      # "ls paging and -j" in aos-spec/proc/kernel/ls: page pg (from 1) of n each; past the last page: nothing, exit 0
@@ -194,10 +201,11 @@ class KernelCalls:
                 for i in ids:
                     e = self.procs[i]
                     if a.json:
-                        out.write(ls_json(i, e) + '\n')
+                        out.write(ls_json(i, e, lim) + '\n')
                         continue
                     st = 'added' if e['kind'] == 'add' else e['status']     # "Added procs in ls -l" in aos-spec/proc/kernel: not read, not called
-                    out.write(f'{i}\t{st}\t{e["target"]}\n' if a.long else i + '\n')
+                    more = kernend.column(e, lim) if a.long and e['kind'] == 'exec' else ''
+                    out.write(f'{i}\t{st}\t{e["target"]}' + (f'\t{more}' if more else '') + '\n' if a.long else i + '\n')
             return 0
         if sub == 'procs':
             if not rest:
@@ -238,6 +246,12 @@ class KernelCalls:
     def c_sleep(self, i, e, out):
         if e['kind'] != 'exec':
             return self.fail(out, f'{i} was added, not started by this kernel: it cannot be put to sleep (and woken) here')
+        with self.lock:
+            waits = kernend.pending(e)      # it ended by itself and is to be started again: it stays asleep instead
+            if waits:
+                e.pop('again')
+        if waits:
+            return 0
         if e['status'] != 'running':
             return self.fail(out, f'{i} is {e["status"]}, not running')
         with self.lock:

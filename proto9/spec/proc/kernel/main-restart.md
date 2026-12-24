@@ -24,9 +24,9 @@ The kernel records a state for each proc started by exec:
 |---|---|
 | `running` | Running |
 | `stopped` | Stopped |
-| `sleeping` | Asleep; woken automatically when the kernel starts again, unless `--boot-behavior stay` |
+| `sleeping` | Asleep; woken automatically when the kernel starts again, unless `--boot-behavior stay`. Also one that ended by itself and is started again soon by `--end-behavior` |
 
-After `kill`, it records `stopped`. A proc that ends by itself (`ctl stop`, a crash) is also recorded as `stopped`.
+After `kill`, it records `stopped`. A proc that ends by itself (`ctl stop`, a crash) is also recorded as `stopped`, unless its `--end-behavior` starts it again (see the branch [end-behavior.md](end-behavior.md)).
 
 When the run ends, the kernel records `exit`, `ran`, and `by`. See [ls.md](ls.md) for these facts in `ls -j`.
 
@@ -36,11 +36,20 @@ Where they are stored is up to the implementation; they are kept under `X/kernel
 
 ### ls -l
 
-`ls -l`: one proc per line, with three TAB-separated columns:
+`ls -l`: one proc per line, with TAB-separated columns, for most procs these three:
 
 ```
 <proc id> TAB running|stopped|sleeping TAB <target>
 ```
+
+A proc with an `--end-behavior` other than `stay` has a fourth column that says so in words:
+
+```
+on-failure: 1 of 3 restarts in 600 s
+on-failure: gave up after 3 restarts
+```
+
+Its words are for people; programs read `ls -j`.
 
 `ls` without `-l` follows "ls": one proc id per line; stopped and sleeping procs are listed too.
 

@@ -22,14 +22,15 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 | Main | [main-restart.md](main-restart.md) | Starting again after a stop: registry list and state (what is kept after stopping, state, `ls -l`), starting again (`start`, `sleep`, `wake`, when the kernel stops and starts again), cleanup (when a proc ends), nested kernels (a kernel under a kernel) |
 | Details | [main-detail.md](main-detail.md) | Edge cases of some rules in main.md, and what each command does to each kind of proc (`start`, `wake`, `rm`, `procs`) |
 | Details | [main-detail-restart.md](main-detail-restart.md) | Edge cases of some rules in main-restart.md: when saving the registry list is off, an old process still alive on restart, which entries cleanup removes, nested kernels |
-| Branch | [exec.md](exec.md) | exec flags and arguments, stopped instances |
-| Branch | [set.md](set.md) | `set`: change what a stopped or sleeping proc keeps, not its env only |
+| Branch | [exec.md](exec.md) | exec flags, stopped instances |
+| Branch | [end-behavior.md](end-behavior.md) | `--end-behavior`: starting it again when it ends by itself |
+| Branch | [set.md](set.md) | `set`: change what a proc keeps, not its env only |
 | Branch | [log.md](log.md) | log: none by default, `exec --log`, opening the file before start, the kernel's own log |
-| Branch | [rename.md](rename.md) | `rename`: change the proc id of a proc under it |
-| Branch | [registry.md](registry.md) | Switch for saving the registry list: `X/kernel/conf.json` |
+| Branch | [rename.md](rename.md) | `rename`: change a proc id |
+| Branch | [registry.md](registry.md) | Switch for saving the registry list |
 | Branch | [ls.md](ls.md) | `ls` paging (`-c`, `-p`) and `-j` |
 | Branch | [link.md](link.md) | Links at fixed places: `X/kernel/links.json` and `aos-link` |
-| Branch | [user.md](user.md) | `kernel/user.json`: the user node and who answers |
+| Branch | [user.md](user.md) | The user node, who answers |
 | Branch | [as-kernel.md](as-kernel.md) | as-kernel: level X carries one more domain, kernel; an agent that carries it is also a kernel |
 | Declaration | [decl.json](decl.json) | Read-only requires of a kernel (root, nested, or an agent that carries it): `kernel ls` (plain, `-l`, `-j`, paging and its refusals), unknown words and stderr, `procs` and its 127, refused `exec`/`add` forms that start nothing, the `X/kernel/` layout, `meta.json` ext; `_note` names the heading of each |
 | Declaration | [test/](test/main.json) | Checks that change things, run only with `--test`, one file per page (main, main-detail, exec, registry, rename, log, as-kernel, endfacts, stopped), on children they start and remove; `kernel-lib.sh` is shared |

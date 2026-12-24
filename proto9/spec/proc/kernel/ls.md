@@ -4,7 +4,7 @@ This file covers the "ls paging and -j" branch of the kernel spec: printing `ls`
 
 ← [kernel](readme.md)
 
-`ls` and `ls -l` themselves, and proc id: see main. `--cwd`, `--env`, `--boot-behavior`, `--grace-wait`, arguments: see the branch [exec.md](exec.md); `--log`: see the branch [log.md](log.md).
+`ls` and `ls -l` themselves, and proc id: see main. `--cwd`, `--env`, `--boot-behavior`, `--end-behavior`, `--grace-wait`, arguments: see the branch [exec.md](exec.md); `--log`: see the branch [log.md](log.md).
 
 ## ls paging and -j
 
@@ -41,6 +41,11 @@ Keys of `-j`:
 | `"args"` | The target's arguments, as an array of strings | Exec procs, only if present |
 | `"nsopt"` | The `--ns` files the next start uses (`"ns"` is what the last start used) | Exec procs, only if present |
 | `"boot_behavior"` | `stay` or `always` | Exec procs, only when not `wake` |
+| `"end_behavior"` | `on-failure` or `always` | Exec procs, only when not `stay` |
+| `"restarts"` | How many times it was started again within the window (integer) | With `"end_behavior"` |
+| `"restart_tries"`, `"restart_window"` | The limits that hold: how many starts, in how many seconds (see [end-behavior.md](end-behavior.md)) | With `"end_behavior"` |
+| `"restarting"` | `true` | Sleeping exec procs that ended by themselves and whose next start is to come |
+| `"gave_up"` | How many starts were made before it was left stopped (integer) | With `"end_behavior"`, when it was left stopped because the tries were used up, until it starts again |
 | `"grace_wait"` | Seconds given by `--grace-wait` (integer) | Exec procs, only if present |
 | `"since"` | UTC time when the current status began | Exec procs, when recorded |
 | `"pid"` | Process id (integer) | Running exec procs, when recorded |
@@ -67,7 +72,9 @@ Keys of `-j`:
 
 Keep these facts with the other registry fields. A registry without these keys still loads; omit unrecorded facts. Remove `exit`, `ran`, `by`, and `clean` when the proc starts again. Added procs have none of these six keys.
 
+Keep `gave_up` with them too, and remove it when the proc starts again. `restarts` is not kept: a kernel that starts again counts afresh.
+
 - An implementation may add fields of its own.
-- The columns of `-l` follow "ls -l" and "Added procs in ls -l" in main, unchanged.
+- The columns of `-l` follow "ls -l" and "Added procs in ls -l" in main.
 - Tools read `ls -j`, not `registry.json`.
 - To save the output, the caller redirects it to a file (for example `> procs.jsonl`); the kernel does not save it.

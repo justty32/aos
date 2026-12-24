@@ -39,7 +39,7 @@ What each command does to each kind of proc under the kernel. The `running`, `st
 - The kernel gives a target no argv but the arguments given to `exec`. A target that is a folder, run by someone with the single word `help`, becomes no proc: it prints how it is started and ends with exit code 0 (see "A folder run with help only prints" in aos-spec/base).
 - Exit code 0 means the process has started and is still alive when `exec` answers. It does not guarantee that `P/.sock` is open yet: whoever sends it requests waits for `P/.sock` to appear, or tries again when it cannot connect. The same goes for `start` and `wake`.
 - When the kernel starts a proc (`exec`, `start`, `wake`, or waking on restart), env does not carry `AOS_MT_BUSY` (see "Recursion guard" in aos-spec/base).
-- More exec flags: `--cwd`, `--name`, `--env`, `--boot-behavior`, `--grace-wait`, and arguments in the branch [exec.md](exec.md); `--log` in the branch [log.md](log.md).
+- More flags: `--cwd`, `--name`, `--env`, `--boot-behavior`, `--end-behavior`, `--grace-wait`, and arguments in the branch [exec.md](exec.md); `--log` in the branch [log.md](log.md).
 
 ## target exits right after start
 
