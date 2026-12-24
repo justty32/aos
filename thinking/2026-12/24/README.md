@@ -17,3 +17,4 @@
 | [hr-srv-names-1224](hr-srv-names-1224/README.md) | hr-srv-names-1224：服務叫什麼名字都收；子樹可以有自己的同名服務，底下的人先找到最近的那個；現在樹上的三個服務與寫著它們的 llm 行都不變。 |
 | [fixes-1224b](fixes-1224b/README.md) | fixes-1224b：四個小毛病修好：從外面複製關進盒子的 agent 不再跟著連結讀到盒子外；暫存樹不再帶到 Claude 的變數；`eca watch` 能用了；放在自己底下的孩子跟著本尊有 log。 |
 | [hr6-blueprint-ns-1224](hr6-blueprint-ns-1224/README.md) | hr6-blueprint-ns-1224：藍圖寫得出「關進盒子」和「留 log」的 proc 了，建、重跑、拿掉都認得；停著的可以選擇叫起來或跳過，`llm-setup` 可以故意起第二隻、也可以換來源；`args` 還沒做，等第 4 條線。 |
+| [hr1-ns-list-1224](hr1-ns-list-1224/README.md) | hr1-ns-list-1224：盒子給什麼、不給什麼，現在照清單：只限記憶體、CPU 的清單不關任何東西；藏一個夾可以露裡面一個；裝置、`/tmp` 底下、唯讀的工作夾照寫的給；eca 的 CLI 也真的在上限裡。 |

@@ -51,7 +51,7 @@ def scope_prefix(m):
 
 def _cgroup_why(m):
     """'' when a systemd user scope with m's limits can be made here and really has the controllers, else why."""
-    key = ('scope', 'mem' in m, 'cpu' in m)
+    key = ('scope', m.get('mem'), m.get('cpu'))      # the values too: systemd may refuse one
     if key in _probed:
         return ''
     if not shutil.which('systemd-run'):
@@ -94,13 +94,31 @@ def limits_cannot(m, origin):
     return ''
 
 
-def limits_command(m, program, env):
-    """-> (the argv that runs program in the cgroup of m's mem and cpu and nothing else, the env to start it with)."""
-    a = [program]
+# run in the scope: "x" on the pipe (systemd-run got here), then the program in its place, which closes the pipe; "F" when it
+# cannot be run. The program does not get an XDG_RUNTIME_DIR only systemd-run needed, and gets the signals as they were
+WORD = """import os, signal, sys
+w, keep, p = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+os.set_inheritable(w, False)
+os.write(w, b"x")
+if keep == "unset":
+    os.environ.pop("XDG_RUNTIME_DIR", None)
+for s in (signal.SIGPIPE, signal.SIGXFSZ):
+    signal.signal(s, signal.SIG_DFL)
+try:
+    os.execv(p, [p])
+except OSError as x:
+    os.write(w, b"F")
+    sys.exit(f"cannot run {p}: {x.strerror}")
+"""
+
+
+def limits_command(m, program, env, word_fd):
+    """-> (the argv that runs program in the cgroup of m's mem and cpu and nothing else, the env to start it with). On
+    word_fd: "x" and then its end when the program runs; anything else when it does not (WORD)."""
+    keep = 'keep'
     if not env.get('XDG_RUNTIME_DIR'):      # systemd-run needs it; the program does not get it
-        a = ['/bin/sh', '-c', 'unset XDG_RUNTIME_DIR; exec "$0"', program]
-        env = dict(env, XDG_RUNTIME_DIR=runtime_env()['XDG_RUNTIME_DIR'])
-    return scope_prefix(m) + a, env
+        env, keep = dict(env, XDG_RUNTIME_DIR=runtime_env()['XDG_RUNTIME_DIR']), 'unset'
+    return scope_prefix(m) + [sys.executable, '-I', '-S', '-c', WORD, str(word_fd), keep, program], env
 
 
 def what_cannot(m, origin):
@@ -154,14 +172,12 @@ def command(m, places, cwd, program, env):
     a = [bwrap_path(), '--die-with-parent']
     a += ['--unshare-net'] if 'net' in m else []
     a += ['--unshare-pid'] if ps else []
-    if rest == 'ro':      # /proc "as outside", writable: a list inside needs it
-        a += ['--ro-bind', '/', '/', '--dev', '/dev'] + ([] if ps else ['--bind', '/proc', '/proc'])
-    elif rest == 'open':
-        a += ['--bind', '/', '/', '--dev-bind', '/dev', '/dev']
-    else:      # hidden: bwrap's own empty root; "/dev is a copy made for it", "/proc is its own", no /sys
-        a += ['--dev', '/dev', '--proc', '/proc']
-    if ps and rest != 'hidden':      # "only its own"; hidden has it above
-        a += ['--proc', '/proc']
+    own = ['--dev-bind', '/dev', '/dev'] if rest == 'open' else ['--dev', '/dev']      # else "a copy made for it"
+    if ps:      # "only its own"; rest hidden always
+        own += ['--proc', '/proc']
+    elif rest == 'ro':      # /proc "as outside", writable: a list inside needs it
+        own += ['--bind', '/proc', '/proc']
+    a += {'ro': ['--ro-bind', '/', '/'], 'open': ['--bind', '/', '/']}.get(rest, []) + own      # hidden: bwrap's empty root
     if rest == 'ro':      # a visible session bus runs commands outside (impl.md); an empty file or folder there, unless the list names it
         for w, isdir in session_ways(places):
             a += ['--tmpfs', w] if isdir else ['--ro-bind', '/dev/null', w]
@@ -188,9 +204,9 @@ def command(m, places, cwd, program, env):
             a += ['--ro-bind-fd' if kind == 'ro' else '--bind-fd', str(fd), dst]
         else:
             a += ['--ro-bind' if kind == 'ro' else '--bind', src or dst, dst]
-        if dst == '/' and kind != 'cover' and rest == 'hidden':      # "/" listed brought the machine's: the box's own go over it
-            a += ['--dev', '/dev', '--proc', '/proc']
-            a += ['--perms', '0000', '--tmpfs', '/sys', '--remount-ro', '/sys'] if os.path.isdir('/sys') else []
+        if dst == '/' and kind != 'cover':      # "/" listed brought the machine's: the box's own go over it
+            a += own
+            a += ['--perms', '0000', '--tmpfs', '/sys', '--remount-ro', '/sys'] if rest == 'hidden' and os.path.isdir('/sys') else []
     for dst in covers:
         a += ['--remount-ro', dst]
     if rest == 'hidden':

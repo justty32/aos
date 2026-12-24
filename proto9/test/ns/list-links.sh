@@ -48,3 +48,29 @@ for rest in hidden ro open; do
 done
 start ib "rd v '$L/box/inner/dir/f'" "{\"fs\":{\"ro\":[$SYS,\"$L/box\",\"$L/box/inner\"],\"rw\":[\"@O@\"]}}"
 look ib f6-hidden-link-inside-a-listed-folder v=MARK-R; end ib
+
+# ---- more than one name: what is placed at a real path holds under every written name of it that is not there as a link inside
+A=$W/un; mkdir -p "$A" "$L/more/sub"; echo RO > "$L/more/ro"; echo MARK-SEC > "$L/more/sub/sec"; echo MARK-K > "$L/more/sub/k"
+ln -sfn "$L/more" "$A/m"; ln -sfn "$R" "$A/up"; ln -sfn / "$A/root"; ln -sfn "$L/more/sub" "$L/more/ln"; ln -sfn loopb "$L/loopa"; ln -sfn loopa "$L/loopb"
+start nm1 "wr a '$A/m/ro'; wr b '$L/more/ro'; wr c '$A/m/new'; rd s '$A/m/sub/sec'; rd k '$A/m/sub/k'" \
+  "{\"fs\":{\"ro\":[$SYS,\"$L/more/ro\",\"$L/more/sub/k\"],\"rw\":[\"@O@\",\"$A/m\"],\"hide\":[\"$L/more/sub\"]}}"
+look nm1 names-ro-and-hide-hold-under-an-unseen-link a=no b=no c=ok s=NO k=MARK-K; end nm1
+i=0
+for how in rw cwd open; do
+  i=$((i+1)); n=gd$i; Q=$A/up/kernel/procs/$n; CD=
+  case $how in rw) f="\"rw\":[\"@O@\",\"$A/up\"]";; cwd) f="\"rw\":[\"@O@\"]"; CD=$A/up;; open)
+    f="\"rest\":\"open\",\"rw\":[\"$A/up\",\"@O@\"],\"hide\":[\"$A\"]";; esac
+  CWD=$CD start $n \
+    "try p test -d '$Q'; wr l '$Q/ns/list.json'; try m rm -f '$Q/agent/mail/.exec'; try v mv '$Q/ns' '$Q/ns2'; try w mv '$Q' '$Q.2'" \
+    "{\"fs\":{\"ro\":[$SYS],$f}}"
+  look $n "names-instance-guards-hold-by-another-name-$how" p=ok l=no m=no v=no w=no; end $n
+done
+refused rt names-unseen-link-to-root-refused 'link to /' "{\"fs\":{\"ro\":[$SYS,\"$A/root\"],\"hide\":[\"$A\"]}}" "{\"fs\":{}}"
+start nl "rd a '$A/m/ln/k'; rd b '$L/more/sub/k'" "{\"fs\":{\"ro\":[$SYS,\"$A/m\",\"$A/m/ln\"],\"rw\":[\"@O@\"]}}"
+look nl names-link-inside-an-unseen-link a=MARK-K b=MARK-K; end nl
+start lo "say up yes" "{\"fs\":{\"ro\":[$SYS,\"$L\"],\"rw\":[\"@O@\"],\"hide\":[\"$L/loopa\"]}}"; look lo names-hidden-link-loop-starts up=yes; end lo
+start sy "say up yes; see cg /sys/fs/cgroup" "{\"fs\":{\"ro\":[\"/\"],\"rw\":[\"@O@\"],\"hide\":[\"/sys/fs/cgroup\"]}}"; look sy root-listed-hide-in-sys-starts up=yes cg=no; end sy
+start rr "say init \"\$(tr '\\0' ',' < /proc/1/cmdline)\"; wr null /dev/null" "{\"fs\":{\"rest\":\"ro\",\"ro\":[\"/\"],\"rw\":[\"@O@\"]},\"ps\":\"own\"}"
+finished rr; R9=$W/o/rr/r
+ok root-listed-rest-ro-own-dev-proc "$(yes eval 'grep -qx null=ok "$R9" && grep -q ^init= "$R9" && ! grep -qxF "init=$init1" "$R9"')" "$started $(cat "$R9")"
+end rr

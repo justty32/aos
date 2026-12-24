@@ -17,7 +17,7 @@ Path format:
 - Within one file, `hide` `a`, `ro` `a/b`, `hide` `a/b/c`, and `rw` `a/b/c/d` all hold. Deeper means under it by written path or by real path.
 - A hidden folder with a child given back shows only the way to that child.
 - The proc cannot rename or remove a hidden folder, or a folder on the way to one, so a hidden path cannot be moved out from under its name.
-- For a link, give access to its target. Both the written path and real path exist inside.
+- For a link, give access to its target. Both the written path and real path exist inside, and what the list says of anything below holds under both. A link to `/` that is not itself seen inside is refused.
 - Giving `/a/b/c` makes `/a` and `/a/b` visible inside, containing only the path to `c`.
 
 Names of places:

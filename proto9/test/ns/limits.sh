@@ -168,6 +168,31 @@ stop tonone; rm -f "$R/kernel/ns.json"
 refusedthen tonone
 [ ! -e "$R/kernel/procs/tonone/ns/list.json" ]; ok tonone-record-gone $?
 
+# ---- systemd refuses the value: the program never ran, so the box stays; the word on the pipe decides, not the start of systemd-run
+start badcpu '{"net":"off"}' || ok badcpu-start 1 "$STARTED"
+stop badcpu; echo '{"cpu":1e12}' > "$W/badcpu.1.json"
+got=$(aos req "$R" kernel start badcpu 2>&1); [ $? != 0 ]; ok badcpu-start-refused $? "$got"
+inner badcpu; eq badcpu-leaves-the-box 126 "$IRC"
+got=$(python3 -I - "$H" "$W/word" <<'PY'
+import json, os, sys
+sys.path.insert(0, os.path.join(sys.argv[1], 'lib', 'base'))
+import aos_path, kernns
+kernns.WORD_WAIT = 0.5
+P = sys.argv[2] + '/kernel/procs/1'
+os.makedirs(P + '/ns')
+def case(word, close=True):
+    open(P + '/ns/list.json', 'w').write('{}')
+    r, w = os.pipe()
+    os.write(w, word)
+    if close:
+        os.close(w)
+    why = kernns.record_unboxed(sys.argv[2], P, ({'cpu': 1}, os.fdopen(r, 'rb', buffering=0)))
+    return f"{json.load(open(P + '/ns/list.json'))} {bool(why)}"
+print(case(b''), case(b'xF'), case(b'x', False), case(b'x'), sep='; ')
+PY
+)
+eq record-only-after-the-word "{} True; {} True; {} True; {'cpu': 1} False" "$got"
+
 # ---- the record decides, fail closed (a fake tree: no kernel) ----
 T=$W/fake/kernel/procs
 fake() {   # fake NAME: an instance with a program under it; the caller writes NAME/ns/list.json

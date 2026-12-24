@@ -4,6 +4,8 @@ import os
 import kernfd
 from nslist import NsError, under
 
+OWN_DIRS = ('/dev', '/proc', '/sys')      # rest "hidden": the box has its own (no /sys)
+
 
 class Plan:
     """The places of one start (see nsbwrap.command) and the fds opened for them (closed by close())."""
@@ -91,6 +93,10 @@ class Sight:
         """The same for a link itself (its folders already real), not followed."""
         return self.rest == 'hidden' or self.in_tmp(lp)
 
+    def own(self, p):
+        """p is in what the box has of its own (rest "hidden": /dev, /proc, no /sys), so the outside one is not seen there."""
+        return self.rest == 'hidden' and any(under(p, d) for d in OWN_DIRS)
+
     def above(self, s, p):
         """A place given at s shows p (not: s is above /tmp and p below it, where the private temp folder lies between)."""
         return under(p, s) and (not self.in_tmp(p) or self.in_tmp(s))
@@ -130,11 +136,24 @@ def inside_name(q, see, covers, shown, made, hops=40):
     return done
 
 
-def other_names(rq, covers, twice):
-    """The further names a place given back at rq needs: a listed or cwd link (written, real) in twice whose real folder has
-    the hidden folder above rq inside it."""
-    return [os.path.join(q2, os.path.relpath(rq, r2)) for q2, r2 in twice
-            if rq != r2 and under(rq, r2) and any(under(c, r2) and under(rq, c) for c in covers)]
+def place_names(pl, named, inside):
+    """Every place at or below a real path, once more under each written name of that path, so that a cover, a read-only path or
+    a guard of the instance holds under all of them. named: [(written, real)]; inside: inside_name. A name that is there
+    through a link seen inside needs nothing; one below another written name is reached through the link or folder there."""
+    made = {}
+    for q, r in named:
+        d = inside(q)
+        if d != r:
+            made[d] = r
+    real = [p for p in pl.places if p[1] != 'tmp']
+    for d, r in made.items():
+        if r == '/':
+            raise NsError(f'{d} is a link to /, and the link itself is not seen inside: list "/" instead')
+        if any(d != o and under(d, o) for o in made):
+            continue
+        for dst, kind, src in real:
+            if under(dst, r):
+                pl.put(kind, src if src is not None or kind == 'cover' else dst, d + dst[len(r):])
 
 
 def real_name(p):

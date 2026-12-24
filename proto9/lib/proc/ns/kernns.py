@@ -4,6 +4,8 @@
 # kernel is a path like any other: seen when the lists give it ("The kernel is a path like any other").
 # Paths in an instance are opened without following a link (kernfd.py) and bound by that fd. The record is written last.
 import os
+import select
+import time
 
 import aos_box
 import aos_path
@@ -17,6 +19,7 @@ import nslist
 from nslist import NsError
 
 SHIM = aos_path.prog('ns-run')       # between the kernel and bwrap: SIGTERM in, the exit code out
+WORD_WAIT = 10                             # seconds systemd-run may take to start the program under mem and cpu
 SHARED = 'ns.json'                         # X/kernel/ns.json
 under = nslist.under
 NS_DIR, TMP = kernnsrec.NS_DIR, kernnsrec.TMP
@@ -63,7 +66,7 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
     """The start of the proc proc_id of kernel k (entry e: e['nsopt'] its --ns files), cwd where it starts, m_target =
     (program, source folder or None), make_env(base env) -> the target's env with what the kernel gives it in addition.
     -> None without a list, else (argv, env, fds to pass and close, the list files used, whether it is shut in: False for a
-    list of mem and cpu only, which only gets the cgroup, and then also the merged list). A start that shuts nothing in does
+    list of mem and cpu only, which only gets the cgroup, and then also (the merged list, the pipe the start says a word on) for record_unboxed). A start that shuts nothing in does
     not touch the record here: record_unboxed() does, once the program runs. NsError (English: the key, the list, why) when
     it must not start; nothing has changed then."""
     P = os.path.join(k.pdir, proc_id)
@@ -76,8 +79,10 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
         why = nsbwrap.limits_cannot(m, origin)
         if why:
             raise NsError(why)
-        argv, env = nsbwrap.limits_command(m, m_target[0], make_env(os.environ))
-        return argv, env, [], files, False, m
+        r, w = os.pipe()
+        said = os.fdopen(r, 'rb', buffering=0)      # an object: closed with it when the start is refused after this
+        argv, env = nsbwrap.limits_command(m, m_target[0], make_env(os.environ), w)
+        return argv, env, [w], files, False, (m, said)
     why = nslist.own_dirs_why(m, origin) or nsbwrap.what_cannot(m, origin)
     if why:
         raise NsError(why)
@@ -90,12 +95,25 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
         raise
 
 
-def record_unboxed(K, P, m):
-    """The program of a start that shut nothing in now runs: the record of the proc at P becomes the merged list m (of mem and
-    cpu only), or goes (m None: no list). A start refused before this leaves the old record. -> '', or why it was not written."""
-    if m is None:
+def record_unboxed(K, P, limits):
+    """A start that shut nothing in was made: the record of the proc at P goes (limits None: no list, the program runs), or
+    becomes the merged list of limits = (list, pipe) once the pipe says that the program runs: systemd-run may fail before it.
+    A start that did not get there leaves the old record. -> '', or why it was not written."""
+    if limits is None:
         kernnsrec.drop_record(P)
         return ''
+    m, said = limits
+    got, end = b'', time.monotonic() + WORD_WAIT
+    with said:
+        while select.select([said], [], [], max(0, end - time.monotonic()))[0]:
+            c = said.read(8)
+            if not c:
+                break
+            got += c
+        else:
+            got = b''
+    if got != b'x':
+        return 'systemd-run did not start the program'
     pl = kernnsplace.Plan(os.path.join(os.path.realpath(K), 'kernel', 'procs'))
     try:
         pfd = pl.walk(os.path.dirname(P), [os.path.basename(P)], 'the instance of the proc')
@@ -151,40 +169,39 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
     given = [rq for _, _, rq, _ in listed]
     shown = [s for s in given + ([cwd, rcwd, rP] + given_ro if fs is not None else []) if not see.is_tmp(s)]
     hide_covers = [h for h in hidden_real      # never on the private /tmp itself
-                   if os.path.lexists(h) and not see.is_tmp(h) and (not see.gone(h) or any(see.above(s, h) for s in shown))]
-    twice = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else [])      # placed at both names: covered under both
+                   if os.path.lexists(h) and not os.path.islink(h) and not see.is_tmp(h) and not see.own(h) and (not see.gone(h) or any(see.above(s, h) for s in shown))]
     made = {lp for lp, _ in links}      # there inside whatever covers them: as outside, or made again below
     real_shown = [s for s in shown if s != cwd or cwd == rcwd]      # the cwd as written may be a link nobody gives
-    inside = lambda q: kernnsplace.inside_name(q, see, hide_covers, real_shown, made)      # nothing is mounted through a link
     for h in hide_covers:
-        pl.put('cover', None, h, *(inside(q + h[len(rq):]) for q, rq in twice if q != rq and h != rq and under(h, rq)))
-    others = lambda rq: kernnsplace.other_names(rq, hide_covers, twice)      # a child given back, under a linked folder too
+        pl.put('cover', None, h)
     for kind, q, rq, fd in listed:
         dev = kind == 'rw' and under(rq, '/dev') and nslist.is_device(rq)
-        pl.put('dev' if dev else kind, rq if dev else fd, rq, inside(q), *map(inside, others(rq)))
+        pl.put('dev' if dev else kind, rq if dev else fd, rq)
     covered = lambda p: any(kernnsplace.under_cover(x, hide_covers, given) for x in (kernnsplace.real_name(p), os.path.realpath(p)))
     seen = lambda p: any(see.above(rq, p) for rq in given)
     if fs is not None:      # "What fs always gives": the cwd; what it needs to run, read only
         if rest != 'open' or covered(cwd):
-            pl.put('ro' if ro_cwd else 'rw', cfd, rcwd, inside(cwd), *map(inside, others(rcwd)))
+            pl.put('ro' if ro_cwd else 'rw', cfd, rcwd)
         for p in given_ro:      # not over what the list gives already (it may give it writable)
             if covered(p) or (see.gone(p) and not seen(p)):
                 pl.put('ro', None, p)
         for lp, content in links:      # the links on the way to the program, as the same links inside
-            if not any(see.above(s, lp) for s in shown) and (see.gone_link(lp) or covered(lp)):
+            if covered(lp) or (see.gone_link(lp) and not any(see.above(s, lp) for s in real_shown)):
                 pl.put('link', content, lp)
-    alias = lambda q: (q, inside(P + q[len(rP):]))      # what is in P, at its real path and at the path the kernel knows
-    pl.put('rw', pfd, *alias(rP))      # its own instance, writable, whatever covers it
+    pl.put('rw', pfd, rP)      # its own instance, writable, whatever covers it
     nfd = pl.walk(pfd, [NS_DIR], 'the record of the proc', True)
-    pl.put('ro', nfd, *alias(os.path.join(rP, NS_DIR)))      # "P/ns/list.json and the name P/ns cannot be changed"
+    pl.put('ro', nfd, os.path.join(rP, NS_DIR))      # "P/ns/list.json and the name P/ns cannot be changed"
     for g, kind, fd in kernmailguard.mail_guard(pfd, P, lambda f, parts, w, c=False: pl.walk(f, parts, w, c), pl.keep):
-        pl.put(kind, fd, *alias(g))
+        pl.put(kind, fd, g)
     if private:
         tfd = pl.keep(kernnsrec.fresh_tmp(nfd, os.path.join(P, NS_DIR)))
-        pl.put('rw', tfd, *alias(os.path.join(rP, NS_DIR, TMP)))
+        pl.put('rw', tfd, os.path.join(rP, NS_DIR, TMP))
         pl.put('tmp', tfd, '/tmp')      # the last place at /tmp; what is deeper goes over it
     # "hide" cannot be moved out from under its name; nor P (rest "open" holds nothing back, and pins would split its file systems)
     kernnsplace.pin_ways(pl, hide_covers + ([rP] if rest != 'open' else []), rest)
+    # all is placed at its real path; now the same under each name written: a listed path, the cwd, P as the kernel knows it
+    named = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else []) + [(P, rP)]
+    kernnsplace.place_names(pl, named, lambda q: kernnsplace.inside_name(q, see, hide_covers, real_shown, made))
     kernnsrec.write_record(nfd, P, m)
     argv, extra, env = nsbwrap.command(m, pl.places, cwd, m_target[0], env)
     pl.fds += extra
