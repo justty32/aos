@@ -26,3 +26,4 @@
 | [hr10-llm-peer-1224](hr10-llm-peer-1224/README.md) | hr10-llm-peer-1224：港口可以不讓對面知道某些 agent（也不替它們送信），llm kernel 可以不重起就重讀模型名單；第 10 列其他幾條今天沒人撞到，照任務書只記不做；測試寫好、還沒跑。 |
 | [hr4-proc-set-1224](hr4-proc-set-1224/README.md) | hr4-proc-set-1224：停著的 proc 可以改設定再起（`kernel set`），歷史照舊；proc 可以帶參數、選開機時起不起、停的時候等多久，拿下清單時夾子可以留著；測試寫好、還沒跑。 |
 | [hr12-small-holes-1224](hr12-small-holes-1224/README.md) | 關在盒子裡的程式不能再冒名擋住別隻 proc 改名，一個寄件人也塞不滿別人的信箱；只寫沒跑，測試交給 Duet。 |
+| [hr2-box-tools-1224](hr2-box-tools-1224/README.md) | hr2-box-tools-1224：關進盒子的 agent，它的 shell 和 write_file 現在照清單做：清單給的夾讀得到、寫得到；sock 和網路清單點名才給；測試寫好了，還沒跑。 |

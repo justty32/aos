@@ -71,7 +71,8 @@ chk cwd-and-tmp-writable "^w$" "$(sh "$X" 'touch "$PWD/inbox" /tmp/t1 && echo w'
 eq cwd-file-is-outside "1" "$([ -e "$W/work/inbox" ] && echo 1 || echo 0)"
 eq tmp-is-fresh-each-call "0" "$(sh "$X" 'ls -A /tmp | wc -l' | head -1)"
 nochk tmp-not-the-agents-tmp "t1" "$(ls "$X/ns/tmp" 2>&1)"
-chk usr-ro "Read-only file system" "$(sh "$X" 'touch /usr/x 2>&1; touch "$AOS_HOME/x" 2>&1')"
+chk usr-ro "Read-only file system" "$(sh "$X" 'touch /usr/x 2>&1')"
+chk aos-home-ro "Read-only file system" "$(sh "$X" 'touch "$AOS_HOME/x" 2>&1')"
 CONNECT=$(cat <<EOF
 python3 -c "
 import socket

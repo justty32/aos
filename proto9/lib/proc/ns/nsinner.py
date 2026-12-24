@@ -154,12 +154,13 @@ class Box:
         self.net = shell.get('net') == 'on' and rec.get('net') != 'off'
         self.me, self.cwd, self.notes = me, cwd, []
         self.sys = nslist.place_paths('sys')
+        rw = _paths(fs.get('rw'))
+        self.writable = [cwd] + [r for _, r in rw]
+        home = '' if home and self._moved(home, '$AOS_HOME is') else home
         self.home = os.path.realpath(home) if home else ''
         self.base = {os.path.realpath(d) for d in self.sys} | ({self.home} if home else set())      # given read only, not looked through
         self.places, self.covers, written = {}, set(), [home] if home else []      # places: {real path: ro, rw or dev}
         self.why = ''      # why nothing may run
-        rw = _paths(fs.get('rw'))
-        self.writable = [cwd] + [r for _, r in rw]
         for kind, es in (('ro', _paths(fs.get('ro'))), ('rw', rw)):      # rw last: of a path in both it wins
             for q, r in es:
                 if self._listed(kind, q, r):
@@ -169,14 +170,26 @@ class Box:
         self._look([r for _, r in socks])
         written += [q for q, r in socks if self._named(q, r)]
         for c in list(self.covers):      # one inside another says nothing more
-            if self.holder(os.path.dirname(c))[1] == 'cover':
+            if c not in self.places and self.holder(os.path.dirname(c))[1] == 'cover':
                 self.covers.discard(c)
+        self.pins = self._pins()
         self.links = self._links(written)
 
-    def _moved(self, q):
+    def _pins(self):
+        """The folders on the way to what is covered or placed, from the writable place that holds them: bound onto themselves, so
+        that a command cannot move one (and with it a covered folder to a path the list names, or the cwd from under its name)."""
+        out, fixed = set(), {self.cwd, *self.base, *self.places, *self.covers}
+        for p in (self.cwd, *self.places, *self.covers):
+            a = os.path.dirname(p)
+            while a not in fixed and a not in out and self.holder(a)[1] == 'rw':
+                out.add(a)
+                a = os.path.dirname(a)
+        return out
+
+    def _moved(self, q, names='the list names'):
         lp = moved_by(q, self.writable)
         if lp:
-            self.notes.append(f'the list names {q}, but the command does not get it: {lp} on the way is a link in a folder a command may '
+            self.notes.append(f'{names} {q}, but the command does not get it: {lp} on the way is a link in a folder a command may '
                               'write, so it may lead anywhere; whoever wrote the list can name the real path')
         return bool(lp)
 
@@ -240,6 +253,8 @@ class Box:
             self.covers.discard(r)
             self.places.setdefault(r, 'ro')
             return True
+        elif self.holder(r)[1] != 'cover' and any(under(d, r) for d in (self.cwd, *self.places)):      # above what it has
+            return True
         elif os.path.isdir(r) and not _never(r):
             if self.holder(r)[1] != 'cover':
                 if self.holder(r)[0]:
@@ -270,6 +285,7 @@ class Box:
         a += ['--dev', '/dev'] + (['--proc', '/proc'] if proc else [])
         links = dict(self.links)
         binds = [('/tmp', 'rw', tmp), (self.cwd, self.cwd_kind, self.cwd)] + [(r, k, r) for r, k in self.places.items()]
+        binds += [(a, 'rw', a) for a in self.pins]
         for d in self.sys:
             if os.path.islink(d):      # /bin -> usr/bin and the like: made as the same link
                 links[d] = os.readlink(d)

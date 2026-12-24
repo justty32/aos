@@ -45,7 +45,7 @@ def roots():
         more = (nsrecord.rw_paths(rec) if rec else []) + more
     except nsrecord.Missing as e:
         raise Fail("ToolBad", "%s; nothing was written" % e)
-    more = [(os.path.normpath(p), os.path.realpath(p)) for p in more]
+    more = [(p, os.path.realpath(p)) for p in map(os.path.normpath, more)]
     out = [(cwd, cwd)]
     if more:
         try:

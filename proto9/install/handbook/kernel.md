@@ -40,6 +40,8 @@ Spec: `spec/proc/kernel/main.md#/AOS_KERNEL`
   `{"fs": {"rest": "open", "hide": ["home"], "rw": ["home/work"]}}`
 - Give a device, named one by one, in `rw`:
   `{"fs": {"rw": ["/dev/kvm"]}}`
+- Let the `shell` tool of the agent in it use the network and one root's sock too (it gets the `ro` and `rw` paths by itself):
+  `{"fs": {"ro": ["sys", "/x/.sock"]}, "shell": {"net": "on", "sock": ["/x/.sock"]}}`
 - Give the program arguments, at every start:
   `aos req K kernel exec -- /abs/program one two`
 - Say what it does when K starts again (`wake`, `stay`, `always`):

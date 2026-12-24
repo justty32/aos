@@ -109,9 +109,9 @@ for pair in "unboxed $XGU" "boxed $XGB"; do
   eq "env-$k-get-shows-argv" "['MYKEY']" "$(aos req "$x" agent tools get shell 2>&1 | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("argv"))' 2>&1)"
   aos req "$x" agent tools rm shell >/dev/null 2>&1
   aos req "$x" agent tools add -- "$H/tool/base/shell" A-B >/dev/null 2>&1
-  out=$(sh "$x" "touch $F/bad-$k; echo ran")
+  out=$(sh "$x" "touch bad-word; echo ran")
   chk "env-$k-bad-word-refused" "shell: error: ToolBad" "$out"
-  eq "env-$k-bad-word-ran-nothing" 0 "$([ -e "$F/bad-$k" ] && echo 1 || echo 0)"
+  eq "env-$k-bad-word-ran-nothing" 0 "$([ -e "$F/cu/bad-word" ] || [ -e "$F/cg/bad-word" ] && echo 1 || echo 0)"
 done
 
 # h. write_file (the one of the source folder fsm-text, until added again): the cwd, the list's rw, the folders given as words
@@ -154,3 +154,13 @@ mkdir -p "$F/cu/out"; aos req "$XGU" agent tools add -- "$H/tool/base/write_file
 rmdir "$F/cu/out"; ln -s "$F/third" "$F/cu/out"
 chk wf-swapped-folder-refused "LinkOutside" "$(wf "$XGU" "$F/cu/out/k1")"
 eq wf-swapped-folder-nothing NONE "$(got "$F/third/k1")"
+# a folder above a covered one, or above the cwd, cannot be moved; a listed folder inside a covered one, closed, is not given open again
+chk above-covered-not-moved "rc=[1-9]" "$(sh "$XB" "mv $F/lb/tree $F/lb/moved 2>&1; echo \"rc=\$?\"")"
+eq above-covered-still-there 1 "$([ -d "$F/lb/tree/plain" ] && [ ! -e "$F/lb/moved" ] && echo 1 || echo 0)"
+mkdir -p "$F/lj/a/w" "$F/lj/tree/kernel/procs/x"
+go XJ slj "$F/lj/a/w" "$(lst "" "\"$F/lj\",\"$F/lj/tree/kernel/procs/x\"")"
+chk above-cwd-not-moved "rc=[1-9]" "$(sh "$XJ" "mv $F/lj/a $F/lj/z 2>&1; echo \"rc=\$?\"")"
+eq above-cwd-still-there 1 "$([ -d "$F/lj/a/w" ] && [ ! -e "$F/lj/z" ] && echo 1 || echo 0)"
+chk in-covered-writable "^wrote$" "$(sh "$XJ" "echo OPEN > $F/lj/tree/kernel/procs/x/f && echo wrote; chmod 0 $F/lj/tree/kernel/procs/x")"
+nochk in-covered-closed-stays-closed "OPEN" "$(sh "$XJ" "chmod 700 $F/lj/tree/kernel/procs/x; cat $F/lj/tree/kernel/procs/x/f 2>&1; true")"
+chmod 700 "$F/lj/tree/kernel/procs/x"
