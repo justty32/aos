@@ -33,3 +33,4 @@
 | [watch-simple-build-1224](watch-simple-build-1224/README.md) | watch-simple-build-1224：「掛了再起」變成 kernel 裡每隻 proc 自己的設定 `--end-behavior`，外面只剩 `aos-ping` 問一聲、寄信；舊看門狗還在，換版時照這份搬；只寫沒跑，測試交給 Duet。 |
 | [pathlen-1224](pathlen-1224/README.md) | pathlen-1224：路徑太長會怎樣、怎麼避開；結論是要做的很少：位址照用完整路徑，先把 aos 自己訂的 256 字上限放寬到 4096，再把會讓人認錯人的縮寫改好（只讀程式，沒跑、沒改任何程式）。 |
 | [journeys-1224](journeys-1224/README.md) | journeys-1224：開發 Go 程式的四種歷程、信任、先糊泥再雕、臨時發明的資源、把使用者也看成大樓；結論照他 16:10 的規矩重新回爐：資源就是「一個名字，加上底下放什麼都行」，其餘都只是可以換掉的預設（只有文件，什麼都沒跑）。 |
+| [resource-plan-1224](resource-plan-1224/README.md) | resource-plan-1224：成本、資源、影響的調查（只有文件，沒跑過任何東西）；結論是四欄分開記、不合成一個分數，他的注意力只約束 agent、不換成錢，先做「只顯示的對帳單」。 |
