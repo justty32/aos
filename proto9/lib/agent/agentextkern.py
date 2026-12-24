@@ -2,9 +2,12 @@
 # Without it: no X/kernel, its tools ask the kernel over it. KernelExtMixin (a mixin of agent.Agent): taking kernel on
 # and off while running ("X ext add|rm kernel"), making it once, serving X/kernel/*.sock, AOS_KERNEL for its tools, and
 # its procs put to sleep on a stop and woken on a start. agentext.py calls these from the ext switches and ext_load.
+import os
+
 import kernlib
 import kernold
 import kernreg
+import kernuser
 from agentbase import log
 
 
@@ -71,12 +74,39 @@ class KernelExtMixin:
 
     def kernel_env(self):
         """AOS_KERNEL for its tools: itself when it is a kernel too; else the kernel that manages it (the AOS_KERNEL it was
-        started with, "AOS_KERNEL" in aos-spec/proc/kernel), none when it had none."""
+        started with, "AOS_KERNEL" in aos-spec/proc/kernel), none when it had none. A kernel also gives the user node its
+        own kernel/user.json names, as its procs get it (aos-spec/proc/kernel/user.md)."""
         if not self.proc:
             return {}
         if self.kernel is not None:
-            return {kernlib.KERNEL_ENV: self.proc}
+            return {kernlib.KERNEL_ENV: self.proc, **self.kernel_user_env()}
         return {kernlib.KERNEL_ENV: self.up_kernel} if self.up_kernel else {}
+
+    def kernel_user_env(self):
+        """AOS_USER_KERNEL from X/kernel/user.json's "node", read each time. A file written wrong stops no tool: it is
+        left out, and the log says so once until the file is right or wrong in another way."""
+        node, why = kernuser.own_node(self.proc)
+        if why and why != getattr(self, 'user_file_why', ''):
+            log(f'warning: {why}; its tools get no user node from it')
+        self.user_file_why = why
+        return {kernuser.NODE_ENV: node} if node else {}
+
+    def user_node_line(self):
+        """The line "agent status" adds: the user node its tools reach and how it was found, in the order of the tools
+        user_ask and user_notify (tool/lib/aos_tool/userask.py). '' when there is none or it is this agent itself."""
+        if not self.proc:
+            return ''
+        u = self.kernel_env().get(kernuser.NODE_ENV) or os.environ.get(kernuser.NODE_ENV, '')
+        how = kernuser.NODE_ENV
+        if not u.startswith('/'):
+            u, how, d = '', 'nearest kernel/procs/user', self.proc
+            while not u and d != os.path.dirname(d):
+                d = os.path.dirname(d)
+                p = os.path.join(d, 'kernel', 'procs', 'user')
+                u = p if os.path.isdir(p) else ''
+        if not u or os.path.realpath(u) == os.path.realpath(self.proc):
+            return ''
+        return f'user-node {u} ({how})\n'
 
     def kernel_open(self):
         """The kernel part is made only when needed and only once: on a start whose list has kernel (ext_load), or "X ext

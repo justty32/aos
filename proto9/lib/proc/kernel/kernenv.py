@@ -3,9 +3,10 @@
 import json, re
 
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
-# AOS_PROC_SELF, AOS_KERNEL: the kernel's own ("exec", "AOS_KERNEL" in aos-spec/proc/kernel); AOS_MT_BUSY: not passed on ("exec"); AOS_OBJ,
-# AOS_OP: set by the one that runs it ("Who runs the metatable program" in aos-spec/base)
-RESERVED = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_MT_BUSY', 'AOS_OBJ', 'AOS_OP')
+# AOS_PROC_SELF, AOS_KERNEL: the kernel's own ("exec", "AOS_KERNEL" in aos-spec/proc/kernel); AOS_USER_ANSWERS: the kernel's too, from
+# K/kernel/user.json (aos-spec/proc/kernel/user.md); AOS_MT_BUSY: not passed on ("exec"); AOS_OBJ, AOS_OP: set by the one that runs it
+# ("Who runs the metatable program" in aos-spec/base)
+RESERVED = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_USER_ANSWERS', 'AOS_MT_BUSY', 'AOS_OBJ', 'AOS_OP')
 
 
 def parse(pairs):
@@ -23,8 +24,8 @@ def parse(pairs):
                           'letters, digits and "_" only, not starting with a digit, not empty; nothing was started')
         if name in RESERVED:
             return None, (f'kernel exec --env: {name} cannot be given ("exec --env" in aos-spec/proc/kernel/exec): AOS_PROC_SELF and AOS_KERNEL are '
-                          'set by the kernel, AOS_MT_BUSY is never passed on, AOS_OBJ and AOS_OP are set by the one that '
-                          'runs it; nothing was started')
+                          'set by the kernel, AOS_USER_ANSWERS comes only from the kernel\'s kernel/user.json, AOS_MT_BUSY is '
+                          'never passed on, AOS_OBJ and AOS_OP are set by the one that runs it; nothing was started')
         if '\n' in value:
             return None, (f'kernel exec --env: the value of {name} has a line break (not taken; the value is not repeated '
                           'here); nothing was started')

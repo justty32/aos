@@ -339,18 +339,28 @@ def butler_of(root):
 
 
 def mail_send(root, rest):
-    """agent mail send with the confirm text around the user's words (butlerwrap); a title given on stdin's first line
+    """agent mail send with the confirm text around the words (butlerwrap; the node's attention says which: who answers
+    there, else the user's); a title given on stdin's first line
     stays the first line, a -j letter gets it around its "text"."""
     import butlerwrap
+    rc, text = req(root, ['attention', 'confirm'])
+    head, cut, tail = text.partition('\n---\n')
+    if rc == 0 and cut:
+        pair = head.strip(), tail.strip()
+    elif rc == 2 and 'unknown call' in text:      # a node without attention
+        pair = None
+    else:      # not told who answers: the user's text is not put on a guess
+        sys.stdout.write(text)
+        return rc or 1
     data = sys.stdin.read()
     words = [w for w in rest[:rest.index('--')] if not w.startswith('-')] + rest[rest.index('--') + 1:] if '--' in rest else \
         [w for i, w in enumerate(rest) if not w.startswith('-') and (i == 0 or rest[i - 1] not in ('--to', '--re', '--topic'))]
     if '-j' in rest or '--json' in rest:
         doc = json.loads(data)
-        doc['text'] = butlerwrap.wrap(doc.get('text') or '')
+        doc['text'] = butlerwrap.wrap(doc.get('text') or '', pair=pair)
         data = json.dumps(doc, ensure_ascii=False)
     else:
-        data = butlerwrap.wrap(data, title_line=not words)
+        data = butlerwrap.wrap(data, title_line=not words, pair=pair)
     p = subprocess.run([AOS, 'req', root, 'agent', 'mail', 'send'] + rest, input=data.encode())
     return p.returncode
 

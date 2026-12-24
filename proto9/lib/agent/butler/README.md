@@ -33,7 +33,7 @@ aos req $U agent hook new_mail add --name mail_copy -- $AOS_HOME/lib/agent/butle
 - `butlerleave.py`：`leave_set`、`leave_ask` 的本體（`leave_sail` 的 `sail` 由這裡轉出）。
 - `butlersail.py`：`leave_sail` 的本體：每個港口出港一次、經 attention 告訴使用者。
 - `butlerleavestate.py`：下班那三支共用的：今天的 `leave.json`、`leave-conf.json`、字樣。
-- `confirm.txt`：那段固定的字：頭、單獨一行 `---`、尾。英文（收信的是 agent）。
+- `confirm.txt`：那段固定的字：頭、單獨一行 `---`、尾。英文（收信的是 agent）。回話的不是使用者時用 `confirm-named.txt`、`confirm-unsaid.txt`。
 - `butler-words.json`：程式寫給使用者看的中文字樣（譯本檔第一行、「只譯了開頭」那一行、下班前出港的幾句）；程式裡不寫死。
 
 ## 規則

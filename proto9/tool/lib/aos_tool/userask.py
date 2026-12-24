@@ -1,7 +1,8 @@
 """userask: the shared part of the tools user_ask and user_notify: the arguments JSON becomes `<user node> attention ask|notify --from $AOS_AGENT_SELF ...`.
 
-"Tools" in aos-spec/agent/attention: for agents with no shell. The user node is $AOS_USER_KERNEL; when that is not
-set, the nearest `kernel/procs/user` found going up from $AOS_AGENT_SELF. What the call printed is printed as it
+"Tools" in aos-spec/agent/attention: for agents with no shell. The user node is $AOS_USER_KERNEL (the node or a door
+to it: its kernel may name it, aos-spec/proc/kernel/user.md); when that is not set, the nearest `kernel/procs/user`
+found going up from $AOS_AGENT_SELF. What the call printed is printed as it
 is. Its exit code is given back but for 3 (taken, the answer comes later as a letter), which a tool gives as 0: an
 agent shows every other exit of a tool to its model as a failure, and taken is not one. 2 = the item is not well
 formed, the lines say what to fix; 5 = over a limit."""

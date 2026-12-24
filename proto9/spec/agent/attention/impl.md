@@ -19,8 +19,12 @@ The code is in `$AOS_HOME/lib/agent/attention/`; the butler's side (the copy hoo
 | `conf.json` | Optional: `butler` (its root; `null` for none), `butler_wait`, `copy_per_hour`, `copies`, `translations` |
 | `line` | One line for a shell prompt: how many wait, in the standard's words |
 | `.sock` | The extension's own endpoint while carried |
+| `doors.json` | The record of the doors |
+| `door/<name>/.sock` | A door, made while carried; the folder stays |
 
 Ids are `u1`, `u2`, ... and are never used again. Ended items are kept 30 days and ledger files 90 (`keep_days` in the standard).
+
+A door takes a request line of up to 64 KiB and up to 256 KiB of stdin, gives a whole request 10 s, and serves 32 calls at once; its stdin is read before the queue's lock is taken.
 
 ## The shipped standard and limits
 
@@ -49,7 +53,7 @@ Every string meant for the user is in the standard's `words` and `marks`; only w
 | `me mode [ack \| park]` | What a spoken question gets on this node: `ack` a fixed line at once, `park` it is held for the user. No word: says which. Changes `--mode` in the node's `agent llm` line and nothing else in it; when the llm is not `human-llm`, changes nothing and exits 1 |
 | `me afk [note]`, `me back [note]` (`bak`) | Set user-state |
 | `me leave [HH:MM \| clear]` | Sets when the user will shut down and leave today; `clear` empties it (`none` is the same), no word shows it. Not attention's: runs the butler's `leave_set` (lib/agent/butler) for U's butler (`conf.json` `butler`, else the proc `butler` under U); with `butler` `null`, says so and exits 1 |
-| `me mail send ...` | `agent mail send` with the confirm text around the words |
+| `me mail send ...` | `agent mail send` with the confirm text around the words: what `attention confirm` gives (the user's on a node without attention). Not told for any other reason, it sends nothing |
 | anything else | passed on as `aos req <node> agent ...` |
 
 - An id is an item's (`u<n>`) or a spoken message's (`m<n>`). For `m<n>`, `me` asks `attention get`; when no open item has that message still waiting, or the node carries no attention, it works on the human desk itself (`human-llm` in aos-spec/llm/impl). A round takes one answer by either way: the first.

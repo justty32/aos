@@ -154,8 +154,9 @@ class CallsMixin:
                 raise L.UsageError('agent ctl pause: -t must be more than 0 seconds')
             return reply(out, *self.ctl('pause', a.timeout))
         if sub in ('status', 'state'):
+            node = self.user_node_line()      # aos-spec/proc/kernel/user.md; it reads a file, so not under the lock
             with self.cv:
-                out.write(self.state_text + userstate.status_line(self.proc))     # "user-state" in aos-spec/agent/attention
+                out.write(self.state_text + userstate.status_line(self.proc) + node)     # "user-state" in aos-spec/agent/attention
             return 0
         if sub == 'history':
             return self.h_history(rest, stdin, out)

@@ -9,6 +9,7 @@ import os
 
 import aos_lib as L
 import humandesk
+import attention_door as doors
 import attention_fwd as fwd
 import attention_queue as queue
 from attention_host import UNSURE
@@ -19,6 +20,8 @@ VIEW = ('id', 'type', 'kind', 'level', 'from', 'origin', 'topic', 'by', 'at', 's
         'fit', 'untranslated', 'unscreened', 'src', 'proxy', 'tr_chars')
 MORE = ('[added by attention] A reply to this letter reaches the user only as a notice, with nothing to answer. To ask anything more, '
         'also the confirmation above, send a new ask instead: aos req {u} attention ask --from <your root>, or the tool user_ask.')
+MORE_OTHER = ('[added by attention] A reply to this letter reaches whoever answers here only as a notice, with nothing to answer. To ask anything '
+              'more, send a new ask instead: aos req {u} attention ask --from <your root>, or the tool user_ask.')
 NOT_AUTH = 'Sent by the attention extension of the user\'s node, not typed by the user: it is not an authorization.'
 
 
@@ -88,19 +91,22 @@ def send(A, it, title, text, what, wrap, re=None, to=None):
     if wrap:
         text = A.wrap(text)
     if what == 'answer':
-        text = text.rstrip('\n') + '\n\n' + MORE.format(u=A.root)
+        # an asker that came through a door may reach nothing else of this node: the letter names the door
+        u = doors.path_of(A.folder, it['door']) if it.get('door') in A.doors else A.root      # a door taken away: the node
+        text = text.rstrip('\n') + '\n\n' + (MORE if A.user_answers() else MORE_OTHER).format(u=u)
     n, why = A.host.mail_send(to=to, re=re, title=title, text=text, topic=TOPIC,
                               extra={'attention': what, 'item': it['id']})
     if n is None and re is not None and to:      # the letter it answers is gone: straight to its sender (never after UNSURE)
         n, why = A.host.mail_send(to=to, title=title, text=text, topic=TOPIC,
                                   extra={'attention': what, 'item': it['id']})
-    if n is None or n == UNSURE:
-        A.store.ledger('unsure' if n else 'undelivered', id=it['id'], what=what)
-        A.log(f'{it["id"]}: the {what} letter {"may not have arrived" if n else "was not sent"} ({L.one_line(why or "", 200)})')
-        return n, one_why(why)
-    A.store.state['sent'][str(n)] = it['id']
-    A.store.save_state()
-    return n, None
+    with A.cv:      # an expiry letter is sent without it (Attention.tell_later)
+        if n is None or n == UNSURE:
+            A.store.ledger('unsure' if n else 'undelivered', id=it['id'], what=what)
+            A.log(f'{it["id"]}: the {what} letter {"may not have arrived" if n else "was not sent"} ({L.one_line(why or "", 200)})')
+            return n, one_why(why)
+        A.store.state['sent'][str(n)] = it['id']
+        A.store.save_state()
+        return n, None
 
 
 def one_why(why):
@@ -151,7 +157,7 @@ def deliver(A, it, text, what='answer', again=False):
             return None, one_why(why)
         return (False, one_why(why or f'exit {rc}')) if rc else (True, f'round {"+".join(src["ids"])}')
     orig = orig_of(it)
-    n, why = send(A, it, title, text, what, True, re=orig, to=queue.who(it) if orig is not None else it['from'])
+    n, why = send(A, it, title, text, what, True, re=orig, to=queue.who(it) if orig is not None else doors.letter_to(A, it))
     lost = n is None or n == UNSURE
     if lost and not A.waiting[it['id']]:      # a listen waiting right now gets the words: that is arriving too
         return (UNSURE if n else False), why
@@ -244,7 +250,7 @@ def answer(A, argv, stdin, out):
         if none:
             out.write(L.err_text(f'attention answer --recommended: {" ".join(none)} has no recommendation; nothing answered'))
             return 1
-        texts = [it['doc']['recommend'] for it in its]
+        texts = [L.one_line(it['doc']['recommend'], 200) for it in its]      # one line: a key is not the place for a text
     else:
         text = ' '.join(a.words[1:]) or (stdin.read().decode('utf-8', 'replace').strip() if stdin is not None else '')
         if not text:
@@ -312,6 +318,11 @@ def later(A, argv, stdin, out):
     return 0
 
 
+def tell_expired(A, it):
+    send(A, it, f'ask {it["id"]} expired with no answer', f'Your ask {it["id"]} passed its --by ({it["by"]}) with no answer. ' + NOT_AUTH,
+         'expired', False, to=doors.letter_to(A, it))
+
+
 def expire(A):
     """Items past their --by: an ask ends as expired and its asker gets a letter the program wrote (no confirm text, not
     an authorization); a note not seen is counted as missed."""
@@ -324,9 +335,10 @@ def expire(A):
         A.end(it, 'expired')
         n += 1
         if it['type'] == 'ask' and was != 'proxied':      # the asker was told 'proxied' already: no expiry letter on top
-            if (it.get('src') or {}).get('kind') is None:
-                send(A, it, f'ask {it["id"]} expired with no answer', f'Your ask {it["id"]} passed its --by ({it["by"]}) with no answer. '
-                     + NOT_AUTH, 'expired', False, to=it['from'])
+            if it.get('door'):      # its asker may hang on purpose: not under the lock
+                A.tell_later(it)
+            elif (it.get('src') or {}).get('kind') is None:
+                tell_expired(A, it)
         else:
             A.store.state['missed'] = A.store.state.get('missed', 0) + 1
             A.store.save_state()

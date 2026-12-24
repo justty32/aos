@@ -7,6 +7,7 @@ import json
 import os
 
 import aos_lib as L
+import attention_door as doors
 import attention_fwd as fwd
 import attention_item as item
 import attention_limit as limit
@@ -45,11 +46,13 @@ def state_line(A, short=False):
     return f'{head}; waiting {c["asks"]}; usual answer {queue.usual(A.store)}'
 
 
-def take(A, typ, argv, stdin, out, mode='real'):
+def take(A, typ, argv, stdin, out, mode='real', door=None):
     """ask | notify (mode real), check ask|notify (mode check: judged the same, nothing queued or counted), record
     ask|notify (mode record: shown on screen already, counted only)."""
     a = parser(typ).parse_args(argv)
     name = f'attention {typ}'
+    if door:      # who asks is the door's to say: judged before anything is queued or counted
+        a.frm, a.origin = doors.identity(door, typ, a.frm, a.origin)
     if not a.frm or not a.frm.startswith('/'):
         raise L.UsageError(f'{name}: give --from <your absolute root> (who asks; nothing taken)')
     if a.origin is not None and not a.origin.startswith('/'):
@@ -71,7 +74,8 @@ def take(A, typ, argv, stdin, out, mode='real'):
     frm, origin = os.path.normpath(a.frm), os.path.normpath(a.origin) if a.origin else None
     w = origin or frm
     doc, why = item.read(stdin.read() if stdin is not None else b'')
-    bad = [('json', why)] if why else item.check(doc, typ, kind, std)
+    # through a door "detail" is not looked at: what this node can read is not the asker's to know
+    bad = [('json', why)] if why else item.check(doc, typ, kind, std, look=not door)
     if bad:
         if mode != 'check':
             A.store.ledger('bad', **{'from': frm, 'origin': origin, 'type': typ, 'rules': sorted({r for r, _ in bad})})
@@ -82,6 +86,8 @@ def take(A, typ, argv, stdin, out, mode='real'):
     notes = item.notes(doc, typ, kind, cost, std)
     it = {'type': typ, 'kind': kind, 'level': a.level, 'from': frm, 'origin': origin, 'topic': a.topic, 'by': a.by, 'due': a.by is not None,
           'doc': doc, 'cost': cost, 'notes': [n for n, _ in notes]}
+    if door:
+        it['door'] = door[1]
     head = f'cost {json.dumps(cost)}\n' + ''.join(f'note {n}: {s}\n' for n, s in notes) + state_line(A, True) + '\n'
     same = None if mode != 'real' else next((x for x in A.store.open_items() if x['state'] != 'proxied' and x['from'] == frm and x['type'] == typ
                                              and all(x['doc'].get(k) == doc.get(k) for k in ('title', 'text'))), None)
@@ -123,7 +129,7 @@ def take(A, typ, argv, stdin, out, mode='real'):
     A.changed()
     out.write(head + it['id'] + '\n')
     if typ == 'ask' and a.timeout:
-        rc, text = wait(A, it['id'], a.timeout)
+        rc, text = wait(A, it['id'], min(a.timeout, doors.LISTEN_MAX) if door else a.timeout)
         if rc != TAKEN:
             out.write(text + '\n')
         return rc
@@ -164,26 +170,31 @@ def wait(A, iid, t):
             A.waiting[iid] -= 1
 
 
-def listen(A, argv, stdin, out):
+def listen(A, argv, stdin, out, door=None):
     p = L.AP('attention listen')
     p.add_argument('-t', '--timeout', type=float, default=LISTEN_WAIT)
     p.add_argument('id')
     a = p.parse_args(argv)
     it = A.store.get(a.id)
+    if it is not None and door and not doors.owns(door, it):
+        it = None      # another asker's: said exactly as an id that does not exist
     if it is None:
         out.write(L.err_text(f'attention listen: no item {a.id} (ended ones are kept {A.std_or({}).get("keep_days", {}).get("items", 30)} days)'))
         return 1
     if it['type'] != 'ask':
         raise L.UsageError(f'attention listen: {a.id} is a notify: it has no answer')
+    a.timeout = min(a.timeout, doors.LISTEN_MAX) if door else a.timeout
     rc, text = wait(A, a.id, max(a.timeout, 0.01))
     out.write((f'not answered yet (waited {a.timeout:g} s); listen again later\n' if rc == TAKEN else '') + text + '\n')
     return rc
 
 
-def rm(A, argv, stdin, out):
+def rm(A, argv, stdin, out, door=None):
     if len(argv) != 1:
         raise L.UsageError('usage: attention rm <id>   (withdraw an item you sent)')
     it = A.store.get(argv[0])
+    if it is not None and door and not doors.owns(door, it):
+        it = None
     if it is None or it['state'] not in OPEN:
         out.write(L.err_text(f'attention rm: {argv[0]} is not waiting ({it["state"] if it else "no such item"}); nothing done'))
         return 1
@@ -230,10 +241,14 @@ def ls(A, argv, stdin, out):
     return 0
 
 
-def status(A, argv, stdin, out):
+def status(A, argv, stdin, out, door=None):
     p = L.AP('attention status')
     p.add_argument('--from', dest='frm')
     a = p.parse_args(argv)
+    if door:
+        if a.frm is not None:
+            doors.identity(door, 'status', a.frm, None)
+        a.frm = door[0]
     c = queue.counts(A.store)
     s = state_line(A) + '\n'
     if A.store.state.get('last_terminal'):
@@ -245,8 +260,20 @@ def status(A, argv, stdin, out):
         day = [r for r in A.store.day() if r.get('ev') in ('in', 'record') and (r.get('origin') or r.get('from')) == w]
         mine = sum(1 for it in A.store.open_items('ask') if queue.who(it) == w)
         s += f'you ({w}): asks {sum(1 for r in day if r.get("type") == "ask")} today, waiting {mine}\n'
-    out.write(s + fwd.outside_line(fwd.outside(A)))
+    s += answered_line(A)
+    # the "outside" line names other people's rounds: not through a door
+    out.write(s + (f'this door asks as {door[0]}\n' if door else fwd.outside_line(fwd.outside(A))))
     return 0
+
+
+def answered_line(A):
+    """Who answers here, said only when it is not the user ("How an answer travels")."""
+    try:
+        import butlerwrap
+        w = butlerwrap.answers(A.root)
+    except ImportError:
+        return ''
+    return '' if w == '' else 'answered by: its kernel does not say\n' if w is None else f'answered by {w}\n'
 
 
 def limit_call(A, argv, stdin, out):

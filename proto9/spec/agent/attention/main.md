@@ -26,7 +26,7 @@ Any other key, or a value of the wrong type, is rejected. An item is never chang
 
 `U attention ask --from A [--kind K] [--level L] [--by T] [--topic W]` queues one item that wants an answer. `U attention notify --from A [--level L] [--by T] [--topic W] [--replace KEY]` queues one that wants none.
 
-- `--from` is required: the absolute root of the asker. Answers and notices go to its mailbox. `--origin R` may name the agent on whose behalf A asks; the account charged is then R's.
+- `--from` is required: the absolute root of the asker. Through a door (see [as-attention-reach.md](as-attention-reach.md)) it may be left out and is then the door's root. Answers and notices go to its mailbox. `--origin R` may name the agent on whose behalf A asks; the account charged is then R's.
 - `--kind` (ask only): `decide` (pick one of 2 to 4 options; `recommend` is required), `review` (look at something), `do` (1 to 5 `steps` only the user can do), `open` (a free question, the default).
 - `--level`: `high`, `normal` (default), `low`. A level is the caller's own claim; the limits bound how often `high` may be claimed.
 - `--by T`: a UTC time after which the item is of no use. Past it the item expires. A notify with no `--by` expires after a number of days the standard gives.
@@ -58,7 +58,7 @@ The same sender sending the same title and text while the first still waits gets
 
 ## status
 
-`U attention status [--from R]` prints, first line, the user-state (see main-user); then how many asks and notes wait and how old the oldest ask is; then how long an answer usually takes; with `--from`, that asker's own numbers today. When parked spoken rounds have no item, one more line, after these, counts and names them. `U attention limit ls|status` and `U attention readings` are the calls of aos-spec/impl/std/limit.
+`U attention status [--from R]` prints, first line, the user-state (see main-user); then how many asks and notes wait and how old the oldest ask is; then how long an answer usually takes; with `--from`, that asker's own numbers today. When parked spoken rounds have no item, one more line, after these, counts and names them. Through a door it shows that asker's numbers and who the door asks as. `U attention limit ls|status` and `U attention readings` are the calls of aos-spec/impl/std/limit.
 
 An asker should read the first line before choosing what to ask: a user who is away answers late, so decide what can be decided and queue the rest as one item.
 

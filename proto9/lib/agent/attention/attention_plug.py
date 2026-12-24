@@ -8,6 +8,7 @@ import os
 import aos_lib as L
 import aos_path
 from attention_core import NAME, Attention
+import attention_door as doors
 from attention_help import HELP      # moved to attention_help; the agent's help reaches it as attention_plug.HELP
 from attention_host import Host
 import attention_std as stdlib
@@ -73,6 +74,7 @@ class AttentionMixin:
                 self.srvs.remove(srv)
             L.stop_serving(srv)
         if getattr(self, 'attn', None) is not None:
+            doors.close_all(self.attn)
             self.attn.close()
             self.attn = None
         log('ext rm: attention (its queue stays in attention/; nothing is passed on to it from now on)')
@@ -85,6 +87,7 @@ class AttentionMixin:
         a = self.attention_open()
         self.attn_srv = L.serve(os.path.join(a.folder, '.sock'), self.h_attention_sock, 'agent')
         self.srvs.append(self.attn_srv)
+        doors.open_all(a)
 
     def h_attention_sock(self, argv, stdin, out):
         try:

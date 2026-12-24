@@ -1,10 +1,10 @@
-This file is the "as-attention" branch of the attention spec: which node carries attention, where its things are, how letters and spoken rounds are passed on to it, how other agents find the user node, the two tools, and stop and start.
+This file is the "as-attention" branch of the attention spec: which node carries attention, where its things are, how letters and spoken rounds are passed on to it, and stop and start.
 
 # attention: as-attention
 
 ← [attention](readme.md)
 
-`ext`, the list, "Remove now: rm", "The list is a record": see aos-spec/base/ext. "What X's level can add and remove": see aos-spec/agent. Notify hooks, `new_mail`, `parked`: see aos-spec/agent (hook) and aos-spec/agent/mail. Parking: see aos-spec/agent (park). Tools: see aos-spec/agent. The calls: see [main.md](main.md) and [main-user.md](main-user.md). Below, X is the endpoint of the agent that carries attention.
+`ext`, the list, "Remove now: rm", "The list is a record": see aos-spec/base/ext. "What X's level can add and remove": see aos-spec/agent. Notify hooks, `new_mail`, `parked`: see aos-spec/agent (hook) and aos-spec/agent/mail. Parking: see aos-spec/agent (park). Tools: see aos-spec/agent. The calls: see [main.md](main.md) and [main-user.md](main-user.md). Finding the node, doors and the tools: see [as-attention-reach.md](as-attention-reach.md). Below, X is the endpoint of the agent that carries attention.
 
 ## Which node carries it
 
@@ -16,6 +16,7 @@ One-shot agents cannot carry it (they have no endpoint).
 
 - Requests: at X, words starting with `attention`; and at `X/attention/.sock`, the same calls without that first word. Both exist only while it is carried. `X/attention` is X's attention aspect folder (see "Two spellings of one call" in aos-spec/base/ext); there is no `X/attention/.exec`.
 - `X/attention/`: its own folder: the items, the ledger, the node's own standard and limit table when it has them (see the branch standard). The folder stays when attention is taken off and is read again when it is put back.
+- `X/attention/doors.json` and `X/attention/door/<name>/.sock`: one socket per asker (see "A door per asker").
 - `X/user-state.json` is the node's, not attention's (see "user-state" in main-user).
 
 ## Letters are passed on
@@ -44,20 +45,11 @@ A round answered on the desk directly ends its item as answered; a round cancell
 
 ## When it is taken off
 
-`X ext rm attention` removes the two hooks and `X/attention/.sock`, and ends every waiting `listen`. From then on `X attention ...` exits 2 with `unknown call`, letters arrive in the mailbox as before attention existed, and spoken rounds park as before. Nothing in `X/attention/` is deleted; `ext add` brings the queue back as it was.
+`X ext rm attention` removes the two hooks, `X/attention/.sock` and the doors' sockets (their folders stay), and ends every waiting `listen`. From then on `X attention ...` exits 2 with `unknown call`, letters arrive in the mailbox as before attention existed, and spoken rounds park as before. Nothing in `X/attention/` is deleted; `ext add` brings the queue back as it was.
 
-## Finding the user node
+## A door per asker
 
-Other agents reach the user node through the env name `AOS_USER_KERNEL`: the root of the whole user node, not of the extension. The call is written `aos req "$AOS_USER_KERNEL" attention ask --from "$AOS_AGENT_SELF" ...`, never a fixed path.
-
-- The name is given to an agent when it is started (`kernel exec --env AOS_USER_KERNEL=...`), as `AOS_LLM_KERNEL` is.
-- An agent started without it finds the node where the handbook of its tree says it is.
-
-## Tools
-
-Agents with no shell use two tools, `user_ask` and `user_notify`. Their arguments are the flags of `ask` and `notify` (`kind`, `level`, `by`, `topic`, `replace`), `item` (the item), and `check` (judge only). The tool finds the user node by `AOS_USER_KERNEL`, and without it by the nearest `kernel/procs/user` above the agent; `--from` is always the agent itself.
-
-A tool prints what the call printed. Its exit code is the call's, with one change: where `ask` exits 3 (taken), the tool exits 0, because an agent shows every non-zero exit of a tool to its model as a failure. So 0 from `user_ask` says taken, not answered: the answer comes later, as a letter. Every other exit code passes unchanged and is the tool's failure, with the same lines.
+A socket of the node for one asker, which takes only the asking calls: see "A door per asker" in [as-attention-reach.md](as-attention-reach.md), with "Finding the user node" and "Tools".
 
 ## Stop and start
 

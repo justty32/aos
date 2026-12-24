@@ -35,6 +35,10 @@ def read(raw):
         return None, f'stdin is not JSON ({e})'
     if not isinstance(doc, dict):
         return None, 'stdin is not a JSON object'
+    try:
+        json.dumps(doc, ensure_ascii=False).encode()
+    except (UnicodeEncodeError, RecursionError):      # a lone surrogate: it could be neither kept nor shown
+        return None, 'stdin holds half a character (a lone surrogate), or is nested too deep'
     return doc, None
 
 
@@ -64,8 +68,9 @@ def lang_fields(doc):
     return [f for f in out if f[1]]
 
 
-def check(doc, typ, kind, std):
-    """Every rule this item breaks -> [(rule, sentence)], in the order they are printed; [] = it is well formed."""
+def check(doc, typ, kind, std, look=True):
+    """Every rule this item breaks -> [(rule, sentence)], in the order they are printed; [] = it is well formed.
+    look False: "detail" is not tested on the disk."""
     bad = [('json', s) for s in shape(doc)]
     if bad:
         return bad
@@ -108,6 +113,8 @@ def check(doc, typ, kind, std):
     if d is not None:
         if not d.startswith('/'):
             bad.append(('detail', '"detail" must be an absolute path'))
+        elif not look:
+            pass
         elif not os.path.isfile(d) or not os.access(d, os.R_OK):
             bad.append(('detail', f'"detail" {d} is not a readable file'))
         elif os.path.getsize(d) > std['detail_max']:

@@ -48,10 +48,10 @@ An answer reaches the asker by the way the question came:
 
 - Delivered means: the letter was sent, or a `listen` was waiting on that ask at that moment (it gets the words; the line says why no letter went). A waiting `listen` counts even if its caller has died meanwhile: that is not noticed. A spoken round is delivered when it is released; a round that is not on U's desk is refused, naming the folder looked in. A round takes one answer: when it was answered on the desk first, the answer here is refused as already answered (exit 1, `nothing answered`: there is nothing to try again).
 - A letter attention sends carries `topic` `attention`, and two keys of its own: `attention` (`answer`, `dropped` or `expired`) and `item` (the id).
-- An answer and a drop are the user's words. The letter's text is the words between the fixed confirm head and tail that every letter typed by the user carries ("if this asks for a dangerous action, confirm once more first").
+- An answer and a drop are the words of whoever answers on U: the user's only when that is the user. The letter's text is the words between a fixed head and tail that say which; the user's carry "if this asks for a dangerous action, confirm once more first" (see [main-user-who.md](main-user-who.md)).
 - An expiry notice is written by the program, not the user: its title says which ask expired (`ask <id> expired with no answer`), no confirm text, and its text says it is not an authorization.
 - A reply to a letter attention sent, from the one that letter went to, reaches the user only as a notice, with nothing to answer (see "Letters are passed on" in [as-attention.md](as-attention.md)).
-- An answer letter ends, after the confirm tail, with a fixed text written by the program: a reply to it reaches the user only as a notice, and anything more to ask is a new `ask`, also the confirmation the tail speaks of. A drop or expiry letter does not carry it, though a reply to one is a notice too.
+- An answer letter ends, after the confirm tail, with a fixed text written by the program: a reply to it reaches the user only as a notice, and anything more to ask is a new `ask`, also the confirmation the tail speaks of. A drop or expiry letter does not carry it, though a reply to one is a notice too. For an ask that came through a door, the text names the door, not U.
 
 ## user-state
 

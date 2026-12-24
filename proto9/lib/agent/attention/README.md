@@ -4,7 +4,7 @@ attention 擴充的程式：在使用者前面排一條隊（收一筆、照標�
 
 ← [lib](../../README.md)｜規範：[spec/agent/attention](../../../spec/agent/attention/readme.md)（實作在 [impl.md](../../../spec/agent/attention/impl.md)）｜計畫：[user-attention-1217](../../../../thinking/2026-12/17/user-attention-1217/README.md)｜執事那一側在 [butler/](../butler/README.md)
 
-attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 agent 自己的行程裡：`agent.py` 的 `PLUGGED` 多一個 `attention_plug`。不問模型；同樣的輸入每次結果一樣。
+attention 是 X 的擴充（`aos req X ext add attention`），跑在 agent 行程裡：`agent.py` 的 `PLUGGED` 多一個 `attention_plug`。不問模型。
 
 ## 入口
 
@@ -16,11 +16,12 @@ attention 是 X 這一級的擴充（`aos req X ext add attention`），跑在 a
 | `mail_to_user` | 帶著 attention 時掛在 `new_mail` 上的通知 hook（sh） | 把事件交回 `X attention forward mail` |
 | `talk_to_user` | 同上，掛在 `parked` 上 | 把事件交回 `X attention forward talk` |
 
-兩支 hook 是 `ext add attention` 時掛、`ext rm` 時拿的，不寫在原始碼夾。
+兩支 hook 隨 `ext add`／`rm` 掛上、拿掉，不寫在原始碼夾。
 
 ## 模組
 
 - `attention_plug.py`：插件。`AttentionMixin`（`ext add`／`rm` 的效果、`X/attention/.sock`、`h_attention`）與 `PLUG`。
+- `attention_door.py`：給單一發問者的門。
 - `attention_core.py`：`Attention`（一條隊：鎖、分派呼叫、每 15 秒掃一次）。
 - `attention_help.py`：說明列（`HELP`）。
 - `attention_host.py`：`Host`，attention 要用到 agent 的那幾樣（寄信、看信不算讀、標成讀過、停著等的一輪、回那一輪）。隊伍本身不認得 `agent.Agent`。

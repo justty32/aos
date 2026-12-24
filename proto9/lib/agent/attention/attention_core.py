@@ -7,6 +7,7 @@ import threading
 import aos_file
 import aos_lib as L
 import attention_calls as calls
+import attention_door as doors
 import attention_fwd as fwd
 from attention_help import HELP
 import attention_limit as limit
@@ -31,6 +32,8 @@ class Attention:
         os.makedirs(self.folder, exist_ok=True)
         self.cv = threading.Condition(threading.RLock())
         self.waiting = collections.Counter()      # item id -> the listens waiting on it now
+        self.late = {}      # door name -> its expired items still to be told (tell_later)
+        self.doors, self.door_said = {}, {}      # the doors served now; when a refusal was last logged (attention_door)
         self.outside_since, self.outside_said = {}, set()      # spoken rounds without an item (attention_fwd)
         self.store, self.closed, self.started, self.swept = Store(self.folder), False, ts(), 0
         renum.forget(self)      # first: no sweep may meet a number the node is about to give out again
@@ -69,7 +72,7 @@ class Attention:
     def wrap(self, text):
         try:
             import butlerwrap
-            return butlerwrap.wrap(text)
+            return butlerwrap.wrap(text, pair=butlerwrap.confirm(self.root), always=True)
         except Exception as e:      # the confirm text is missing: the answer still goes, and the log says so
             self.log(f'the confirm text was not added to a letter ({type(e).__name__}: {e})')
             return text
@@ -125,8 +128,47 @@ class Attention:
         with self.cv:
             self.cv.notify_all()
 
-    def call(self, argv, stdin, out):
-        rc = L.help_at(argv, HELP, out, NAME)
+    def tell_later(self, it):
+        """The expiry letter of an item that came through a door: one thread a door, so a hanging asker holds up only itself."""
+        name = it['door']
+        first = name not in self.late
+        self.late.setdefault(name, []).append(it)
+        if first:
+            threading.Thread(target=self.tell_door, args=(name,), daemon=True).start()
+
+    def tell_door(self, name):
+        while True:
+            with self.cv:
+                if self.closed or not self.late.get(name):
+                    self.late.pop(name, None)
+                    return
+                it = self.late[name].pop(0)
+            try:
+                user.tell_expired(self, it)
+            except Exception as e:      # one letter must not end the others
+                self.log(f'{it["id"]}: the expiry letter was not sent ({type(e).__name__}: {e})')
+
+    def user_answers(self):
+        """Whether the one who answers on this node is the user ("How an answer travels")."""
+        import butlerwrap
+        return butlerwrap.answers(self.root) == ''
+
+    def confirm(self, argv, stdin, out):
+        """The confirm text a letter of this node's gets: head, "---", tail."""
+        if argv:
+            raise L.UsageError('usage: attention confirm')
+        try:
+            import butlerwrap
+            out.write('%s\n---\n%s\n' % butlerwrap.confirm(self.root))
+        except (ImportError, OSError, ValueError) as e:
+            out.write(L.err_text(f'attention confirm: {e}'))
+            return 1
+        return 0
+
+    def call(self, argv, stdin, out, door=None):
+        """door: (R, name, path) when the call came through a door (attention_door, which lets only its verbs in)."""
+        rows = HELP if door is None else [r for r in HELP if r[0].split(' ')[0] in doors.VERBS]
+        rc = L.help_at(argv, rows, out, NAME)
         if rc is not None:
             return rc
         if not argv:
@@ -136,11 +178,11 @@ class Attention:
             if now() - self.swept > 2 and w not in ('sweep', 'help'):
                 self.sweep()
             if w in ('ask', 'notify'):
-                return calls.take(self, w, rest, stdin, out)
+                return calls.take(self, w, rest, stdin, out, door=door)
             if w in ('check', 'record'):
                 if rest[:1] not in (['ask'], ['notify']):
                     raise L.UsageError(f'usage: attention {w} ask|notify ...   (the same words and stdin as ask or notify)')
-                return calls.take(self, rest[0], rest[1:], stdin, out, w)
+                return calls.take(self, rest[0], rest[1:], stdin, out, w, door=door)
             if w == 'forward' and rest in (['mail'], ['talk']):
                 return (fwd.mail if rest[0] == 'mail' else fwd.talk)(self, stdin, out)
             if w == 'sweep' and not rest:
@@ -148,11 +190,11 @@ class Attention:
                 return 0
             f = {'listen': calls.listen, 'rm': calls.rm, 'get': calls.get, 'ls': calls.ls, 'status': calls.status,
                  'limit': calls.limit_call, 'readings': calls.readings, 'next': user.next_call, 'answer': user.answer,
-                 'drop': user.drop, 'later': user.later}.get(w)
+                 'drop': user.drop, 'later': user.later, 'door': doors.call, 'confirm': Attention.confirm}.get(w)
             if f is None:
                 raise L.unknown_word(w, HELP, NAME)
             try:
-                return f(self, rest, stdin, out)
+                return f(self, rest, stdin, out, **({'door': door} if door and w in ('listen', 'rm', 'status') else {}))
             except stdlib.Broken as e:
                 out.write(L.err_text(str(e)))
                 return 1

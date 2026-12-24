@@ -81,7 +81,7 @@ If a proc with the same name already exists (running, stopped, sleeping, or adde
 
 ### exec --env
 
-The target's env starts with the kernel's own env (see "exec" in aos-spec/base), plus `AOS_PROC_SELF` and `AOS_KERNEL`, without `AOS_MT_BUSY` (see "exec" in the details of main).
+The target's env starts with the kernel's own env (see "exec" in aos-spec/base), plus `AOS_PROC_SELF` and `AOS_KERNEL`, plus what `kernel/user.json` gives (which may override `--env`; see [user.md](user.md)), without `AOS_MT_BUSY` (see "exec" in the details of main).
 
 Form:
 
@@ -94,6 +94,7 @@ Form:
 These names are not accepted; if one is given, return a non-zero exit code, explain in English on stdout, and start nothing:
 
 - `AOS_PROC_SELF`, `AOS_KERNEL`: the kernel sets these itself.
+- `AOS_USER_ANSWERS`: comes only from `kernel/user.json`.
 - `AOS_MT_BUSY`: the kernel does not carry it when starting procs.
 - `AOS_OBJ`, `AOS_OP`: set by whoever runs the program (see "Who runs the metatable program" in aos-spec/base).
 

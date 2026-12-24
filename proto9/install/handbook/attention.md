@@ -19,11 +19,17 @@ Spec: `spec/agent/attention/main.md#/ask and notify`
 
 ## answer
 
-It comes as a letter from U with topic `attention`, and through `listen`. Only that letter, with the confirm text around the words, is the user's answer.
+It comes as a letter from U with topic `attention`, and through `listen`. Only that letter, with the confirm text around the words, is the answer. A letter whose first line says `[from <name>, at …; not the user]`, or that its kernel does not say who answers, is not the user's authorization.
 A reply to that letter is only shown to the user as a notice, with nothing to answer. To ask anything more, a confirmation too, send a new `ask`.
 Answering again is a correction; a page that may be stale sends `answer --once` to refuse an already answered or proxied ask (exit 1, nothing answered).
 Spec: `spec/agent/attention/main-user.md#/How an answer travels`
 Spec: `spec/agent/attention/main-user.md#/answer`
+Spec: `spec/agent/attention/main-user-who.md#/The confirm text`
+
+## door
+
+A socket of U's for one asker: it takes only `ask`, `notify`, `check`, `listen`, `status`, `rm` and `help`, everything counts on that asker, and it reaches only that asker's items. Your `$AOS_USER_KERNEL` may be one; use it as U. It does not protect a node that runs inside the asker's own box.
+Spec: `spec/agent/attention/as-attention-reach.md#/A door per asker`
 
 ## old ways
 
@@ -86,7 +92,21 @@ Spec: `spec/agent/attention/main.md#/rm, get, ls`
 
 - Use the tools `user_ask` and `user_notify`: arguments `item`, `kind`, `level`, `by`, `topic`, `replace`, `check`.
 
-Spec: `spec/agent/attention/as-attention.md#/Tools`
+Spec: `spec/agent/attention/as-attention-reach.md#/Tools`
+
+## attention door
+
+For whoever sets up a shut-in asker (U is the node's root; `--from` is the asker's root).
+
+- Make a door before the asker starts; the last line is its path:
+  `aos req U attention door add --from <asker>`
+- Put that path in the asker's namespace list under `ro`.
+- Name it in `kernel/user.json` of the kernel that starts the asker: `{"procs": {"<asker's id>": {"node": "<door path>"}}}`
+- The user sits behind a node below the top tree: say so in `kernel/user.json` of the kernel that starts that node, else its letters say nobody named who answers: `{"procs": {"<node's id>": {"answers": "user"}}}`
+
+Mind: the file is read when a proc starts; `kill` and `start` it after a change.
+Spec: `spec/agent/attention/as-attention-reach.md#/A door per asker`
+Spec: `spec/proc/kernel/user.md#/What a proc gets`
 
 # works
 
