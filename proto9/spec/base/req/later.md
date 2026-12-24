@@ -21,17 +21,19 @@ Some programs are not run when they are registered: they are registered with R f
 
 ## Words with $
 
-A name uses only English letters, digits, and `_`, and does not start with a digit. Words with `$` in target and argv are of three kinds:
+A name uses only English letters, digits, and `_`, and does not start with a digit. Words with `$` in target and argv are of four kinds:
 
 | Shape | What happens | Example |
 |---|---|---|
 | The whole word is `$name`, or it starts with `$name/`, and the name starts with `AOS_` | Replaced: that part becomes the value of this name in R's env | `$AOS_HOME/bin/aos` |
 | The same shape, but the name does not start with `AOS_` | Not replaced; the line cannot be called (see "Cannot be called, and ran and failed") | `$HOME/x`, `$USER` |
-| Anything else | An ordinary word, taken literally; there is no escape | `$1`, `a$B`, `${B}`, `$B.txt` |
+| The whole word is `$$name`, or it starts with `$$name/` | The escape: it stands for the same text with one `$` less, not replaced further | `$$ARGS` gives `$ARGS`, `$$HOME/x` gives `$HOME/x` |
+| Anything else | An ordinary word, taken literally, every `$` kept | `$1`, `a$B`, `a$$B`, `$$`, `$$1`, `${B}`, `$B.txt` |
 
-- The replacement happens at the moment of each run. What is stored is the unreplaced form.
+- The replacement happens at the moment of each run. What is stored is the unreplaced form (`$$ARGS` is stored and listed as `$$ARGS`).
 - A replaced word is taken as written: the path is not tidied first, for example `..` is not collapsed.
 - Only the one name at the start is replaced, and only once. This does not mimic the shell.
+- The escape is for argv. A target of that shape stands for text starting with `$`, which is not an absolute path.
 - If target is still not an absolute path after replacement, the line cannot be called.
 
 ## Registered by a request

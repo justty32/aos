@@ -1,11 +1,12 @@
 # aos_later.py: "Programs to run later" in aos-spec/base/req (later.md, later-detail.md): a registered program is a string of
 # words "<target> [argv...]", kept unreplaced; at each run the words of the shape $AOS_<..> or $AOS_<..>/... are replaced
-# from the runner's own env. Pure functions; the side that registers and runs one (agent llm, ...) says what a failure means.
+# from the runner's own env; $$<..> stands for the text $<..>. Pure functions; the side that registers and runs one (agent llm, ...) says what a failure means.
 import os, re
 
 from aos_wire import LineError, argv_line, read_argv_line
 
 _WORD = re.compile(r'\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?', re.S)     # "Words with $": the whole word $name, or $name/...
+_ESCAPED = re.compile(r'\$\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?', re.S)     # ... $$name, $$name/...: the text with one $ less
 # names whose value must be an absolute path, else the line cannot be called: AOS_LLM_KERNEL ("request-sending programs and
 # $AOS_LLM_KERNEL" in aos-spec/llm/kernel/main-detail.md: absent, empty or not an absolute path)
 ABSOLUTE = ('AOS_LLM_KERNEL',)
@@ -19,7 +20,11 @@ class CannotCall(ValueError):
 
 def word_kind(w):
     """"Words with $": -> ('aos', name, rest) to be replaced, ('bad', name, rest) not replaced and so the line cannot be
-    called, or None: an ordinary word, taken literally ($1, a$B, ${B}, $B.txt)."""
+    called, ('text', name, rest) for $$name[/...], which stands for the text $name[/...], or None: an ordinary word, taken
+    literally ($1, a$B, ${B}, $B.txt, $$, $$1, a$$B)."""
+    m = _ESCAPED.fullmatch(w)
+    if m:
+        return 'text', m.group(1), m.group(2) or ''
     m = _WORD.fullmatch(w)
     if not m:
         return None
@@ -34,8 +39,9 @@ def is_replaced(w):
 def bad_word_why(w):
     """English for a word of the not-replaced kind ($HOME/x, $USER)."""
     _, name, rest = word_kind(w)
-    return (f'"{w}": ${name} is not replaced (only names starting with AOS_ are; there is no escape): write the value '
-            'out, or give the one running this line an env variable whose name starts with AOS_ and write that name')
+    return (f'"{w}": ${name} is not replaced (only names starting with AOS_ are). To hand over the text itself, write '
+            f'"${w}"; to hand over the value, write it out, or give the one running this line an env variable whose name '
+            'starts with AOS_ and write that name')
 
 
 def refused(words):
@@ -62,6 +68,9 @@ def replace(words, env=None):
             out.append(w)
             continue
         kind, name, rest = k
+        if kind == 'text':
+            out.append(w[1:])
+            continue
         if kind == 'bad':
             raise CannotCall(bad_word_why(w))
         v = env.get(name, '')

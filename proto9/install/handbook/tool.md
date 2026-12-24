@@ -49,7 +49,7 @@ Spec: `spec/agent/main/llm.md#/tools`
 - Give it with your own description for the model:
   `aos req X agent tools add --desc 'the time now' -- '$AOS_HOME/tool/base/now'`
 
-Mind: T is a full path, or a word like `$AOS_HOME/...` in quotes, kept as written; it is recorded, not copied. `spec/agent/main/detail.md#/tools`
+Mind: T is a full path, or a word like `$AOS_HOME/...` in quotes, kept as written; it is recorded, not copied. To give a tool, hook or timer the text `$NAME` as an argument, write `'$$NAME'`. `spec/agent/main/detail.md#/tools`
 Spec: `spec/agent/main/llm.md#/tools`
 
 ## tools rm

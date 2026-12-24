@@ -10,7 +10,7 @@ This file holds the details of the branch "Programs to run later" of the request
 - A value put in is not replaced again. A value containing blanks is still one word after replacement.
 - Do not keep keys in environment variables starting with `AOS_`: a replaced word appears in argv.
 - To pass a per-machine location whose name does not start with `AOS_` (for example the home directory): give R another environment variable starting with `AOS_` when starting it, and write that name in the registered word.
-- To hand the program a literal `$AOS_…` as an argument: wrap it in a small program and write it there.
+- To hand the program a literal `$name` or `$name/…` as an argument, for any name, write `$$name` or `$$name/…` (in a shell, in single quotes).
 - Listing registered programs prints the unreplaced form, written the way the caller writes in "The first line" (a word that contains a blank, is empty, or starts with `"` is written as a JSON string). What is printed, pasted back into a file, reads as the same words.
 - Where registering checks target first, replace with the env at the moment of registering and then check. What is stored is still the unreplaced form.
 
