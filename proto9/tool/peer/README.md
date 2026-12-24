@@ -27,6 +27,6 @@ aos exec ~/aos/peer/manjaro/peer go            # 放開；go 不開船，要馬�
 
 | 分檔 | 涵蓋的段 |
 |---|---|
-| [docs/01-setup](docs/01-setup.md) | 架一個港口（`peer-setup`；`.exec` 與門牌是小程式加 mapping，不是連結） |
+| [docs/01-setup](docs/01-setup.md) | 架一個港口；不讓對面知道某些 agent（`peerserve.py`）（`peer-setup`；`.exec` 與門牌是小程式加 mapping，不是連結） |
 | [docs/02-eca](docs/02-eca.md) | 那隻 eca、別的節點要它現在出港 |
 | [docs/03-files](docs/03-files.md) | 檔、還沒做的 |

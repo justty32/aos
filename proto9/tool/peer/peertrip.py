@@ -10,6 +10,7 @@ import sys
 
 import peerconf
 import peernode
+import peerserve
 
 
 class NoInstall(Exception):
@@ -34,12 +35,14 @@ def mail_modules():
 
 
 class Trip:
-    """One sync. counts: what happened, for the result line. tells: lines for the port's agent, said at the end."""
+    """One sync. counts: what happened, for the result line. tells: lines for the port's agent, said at the end.
+    served: which agents the hub is to have (peerserve), read once here, before anything is written for the hub."""
 
     def __init__(self, conf):
         self.conf = conf
         self.state = peerconf.load_state(conf)
         self.put, self.spool, self.mail_exec = mail_modules()
+        self.served = peerserve.load(conf)
         self.counts = {}
         self.tells = []
 

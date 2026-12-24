@@ -25,3 +25,19 @@ aos exec ~/aos/peer/manjaro/peer sync                                          #
 5. 加定時器 `peer-clock`（預設 30 分鐘，`--every` 改，`--no-timer` 不加）。
 
 `conf.json` 的鍵與預設值在規範的 `impl.md`「Settings」。換版（刪掉 home 重裝）之後重跑一次：舊的連結換成小程式（會說）；安裝裡要的檔不在了它也會說。`AOS_HOME` 沒設、不是絕對路徑（例如 `.`、`home`）或含空白，或安裝裡沒有 `lib/peer/`（舊版）、`lib/peer/peer` 不能執行，它什麼都不動、退 2。重跑時那隻 agent 在、可是沒在跑（`stopped`、`sleeping`），它不往下做，印出要先下的那一行 `kernel start`、退 1。門牌的 `.exec`（一支小程式加 `agent/mail/meta.json` 的 mapping，用安裝的 `aos_mt.place_stub` 寫）每次 `sync` 都對一次：不一樣（舊的連結、安裝換了路徑）就重寫，是夾的不動、說出來。拿掉門牌時這兩個檔一起拿掉（`meta.json` 裡還有別的東西就留著）。
+
+## 不讓對面知道某些 agent
+
+不設就跟以前一樣：根底下有信箱的 agent 全部公布、信兩邊都送。要拿掉幾隻，改 `N/peer/conf.json`（沒有指令，手改）：
+
+```json
+"include": ["repo-aos"],
+"exclude": ["user", "repo-aos/alt"]
+```
+
+- 每一項是從根算起的路徑，跟清單寫的一樣（`guanyu`、`repo-aos/main`；前後不加 `/`），指那一隻和它底下全部；`""` 是根，也就是全部。比對整個名字（`gu` 不算 `guanyu`）。
+- 沒有 `include` 就是全部；`"include": []` 一隻都不給。`exclude` 贏過 `include`。
+- 同一個 hub 上的清單每台機器只有一份，所以放港口的夾裡 `self`、`root`、`repo`、`branch` 都一樣的港口合起來算：任一個拿掉就是全部拿掉。要某個港口多給一些，替它另開一個 hub。其中一個的 `conf.json` 讀不了或寫錯，相關的港口 `sync` 什麼都不做、退 2，並跟港口那隻 agent 說一次。
+- 合起來算的那幾個港口自己的 agent 拿不掉：它們寄失敗信、報告，要有地方收回信。
+- 下一次 `sync` 起生效。**從一開始就不能公布的，要在第一次 `sync` 之前寫好**（`peer-setup` 之後、`sync` 之前；定時器也算 `sync`）；已經公布過的名字留在 hub 的 git 歷史裡。
+- `status` 的 `agents shown: <n> of <m>` 看現在給幾隻。

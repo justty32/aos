@@ -58,6 +58,14 @@ def _one(trip, key, letter):
     if not got or got[0] != conf.me:
         _bounce(trip, letter, sender, f'the address is not on {conf.me}')
         return SETTLED
+    why = trip.served.left_out(got[1])      # before the folder is looked at: the answer does not tell whether one is there
+    if why:
+        trip.log(f'{why} leaves out {peernode.plain(letter.get("to"))}')
+        if letter.get('peer_note') is not None:      # a port's own letter is not answered (_bounce): said here instead
+            trip.tell(f'left out {key}', 'a letter the other port wrote itself (a report or a failure letter) came for an agent '
+                                         f'left out here and is dropped: {why}, to {peernode.plain(letter.get("to"))}')
+        _bounce(trip, letter, sender, 'this port takes no letters for that address')
+        return SETTLED
     real = peeraddr.real_of(conf.root, got[1])
     out = dict(letter, to=real)
     out['from'] = sender

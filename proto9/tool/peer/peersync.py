@@ -67,10 +67,11 @@ def _match_stubs(trip):
 
 
 def _own_list(trip):
-    """Write this machine's list into the working copy when its agents are not the ones the repo has."""
+    """Write this machine's list into the working copy when its agents (those not left out) are not the ones the repo
+    has."""
     conf = trip.conf
     path = os.path.join(conf.clone, peerwire.list_path(conf.me))
-    agents = peerstub.agents_of(conf.root)
+    agents = trip.served.shown(peerstub.agents_of(conf.root))
     raw, _ = peerwire.read_list(path)
     if raw is not None and peerwire.parse_list(raw, conf.me)[0] == agents:
         return
@@ -158,6 +159,25 @@ def _sail(trip, by_timer):
     return OK, f'received {trip.counts.get("received", 0)}, {sent}' + (f' ({got})' if got else '')
 
 
+def _trip(conf):
+    """The Trip of this sync. When a settings file does not let it start (peerserve), the port's agent is told, once for
+    the same reason: a timer's sync has nobody else to see it. Raises peerconf.ConfError then."""
+    try:
+        trip = peertrip.Trip(conf)
+    except peerconf.ConfError as e:
+        state, why = peerconf.load_state(conf), str(e)
+        if state.get('conf_told') != why:
+            state['conf_told'] = why
+            peernode.say(conf, state, f'[peer {conf.peer}] sync does nothing until a settings file is right: {why}',
+                         lambda s: peerconf.log(conf, s))
+            peerconf.log(conf, f'sync did nothing: {why}')
+        state['last'] = {'at': peerconf.stamp(), 'line': 'did nothing: a settings file is wrong'}
+        peerconf.save_state(conf, state)
+        raise
+    trip.state.pop('conf_told', None)
+    return trip
+
+
 def run(conf, env):
     """One sync of the port conf. env: the caller's environment (AOS_TIMER there means a timer runs it: only then is
     the port's agent told before loading, and waited conf.wait seconds for)."""
@@ -169,7 +189,7 @@ def run(conf, env):
         return OK, f'sync {conf.peer}: a sync of this port is already running; nothing done'
     try:
         peerconf.set_phase(conf, 'waiting')
-        trip = peertrip.Trip(conf)
+        trip = _trip(conf)
         code, line = FAILED, 'ended part way'
         try:
             code, line = _sail(trip, bool(env.get('AOS_TIMER')))

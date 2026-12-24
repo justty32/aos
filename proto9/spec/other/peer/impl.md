@@ -54,6 +54,10 @@ timer. In the source, `.exec` is a small program with a mapping in `meta.json`, 
 | `hold_max` | The limit of a hold, in seconds | 86400 |
 | `tell_after` | Failures in a row before the port's agent is told | 3 |
 | `stuck_after` | Seconds a letter may stay not settled before the port's agent is told | 21600 |
+| `include` | The agents on the list: paths from the root, each with all below it; `""` is all, `[]` none | all |
+| `exclude` | Agents left out, written the same way; wins over `include` | none |
+
+A path is written as on the list: names joined by `/`, with no `/` at either end. The ports that count together are those in the folder of ports whose `conf.json` has the same `self`, `root`, `repo` (the same text), and `branch`. When one port must show more than another, give it a hub of its own. A change counts from the next `sync`. Names already published stay in the history of the hub's git repo.
 
 ## sync
 

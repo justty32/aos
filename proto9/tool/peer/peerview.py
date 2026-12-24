@@ -3,6 +3,7 @@
 import peeraddr
 import peerconf
 import peerhold
+import peerserve
 import peerstub
 
 
@@ -12,8 +13,19 @@ def ls(conf):
             for rel in peerstub.stubs_there(conf.stubs)]
 
 
+def _shown(conf):
+    """-> "<agents on the list> of <agents with a mailbox>", or why that cannot be said."""
+    try:
+        served = peerserve.load(conf)
+    except peerconf.ConfError as e:
+        return f'cannot say ({e})'
+    agents = peerstub.agents_of(conf.root)
+    return f'{len(served.shown(agents))} of {len(agents)}'
+
+
 def status(conf):
-    """"key: value" lines: the last sync, failures in a row, letters waiting, the hold, what is kept for later."""
+    """"key: value" lines: the last sync, failures in a row, letters waiting, the hold, what is kept for later, how
+    many agents are on the list."""
     state = peerconf.load_state(conf)
     last = state.get('last') or {}
     waiting = sum(len(peerstub.waiting(conf.stubs, rel)) for rel in peerstub.stubs_there(conf.stubs))
@@ -27,4 +39,5 @@ def status(conf):
             f'unsure: {len(state.get("unsure", []))}',
             f'kept for the port\'s agent: {len(state.get("pending", []))}',
             'sending: ' + (peerhold.describe(hold, end) if what == 'held' else 'free'),
-            'sync running: ' + (running or 'no')]
+            'sync running: ' + (running or 'no'),
+            f'agents shown: {_shown(conf)}']

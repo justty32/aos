@@ -43,6 +43,20 @@ A letter put in a stub is carried to M by the next `sync` that sends. There the 
 - `"from"` and `"reply_to"` must be agents of this machine or stubs of one of its ports. A letter with any other is not carried; the port answers it here with a failure letter (its title says what was not delivered or carried, and why).
 - A letter that cannot be delivered on M is answered from there with a failure letter. See details.
 
+### Agents left out
+
+A port's settings may name agents of this machine that the other machine is not to have. An entry names an agent and everything below it. When there is a list of what to include, every other agent is left out. What is excluded is left out, even when it is also included.
+
+The hub holds one list for each machine, and every machine of the hub can read it. So an agent left out by one port of this machine is left out by every port of this machine on the same hub. A port on another hub does not count.
+
+For every port on that hub, an agent left out:
+
+- is not on this machine's list;
+- takes no letter from the other machine. The letter is answered with a failure letter. Its reason is the same whether or not an agent is at the address;
+- sends none. A letter with it as `"from"` or `"reply_to"` is not carried. It is answered here with a failure letter.
+
+The agents of these ports are never left out. When a port cannot tell what the other ports leave out, `sync` does nothing and tells the port's agent once which file is wrong.
+
 ## The attached program
 
 ### Attached, not a domain
@@ -76,7 +90,7 @@ When a timer runs `sync` (`AOS_TIMER` is set) and letters wait to be sent, the p
 ### ls and status
 
 - `ls`: one line a stub: its address on this machine, TAB, the number of letters waiting in it.
-- `status`: lines of `key: value`: the last `sync` and its result line, failures in a row, letters waiting, and the hold.
+- `status`: lines of `key: value`: the last `sync` and its result line, failures in a row, letters waiting, the hold, and how many agents are on the list.
 
 Neither changes anything.
 

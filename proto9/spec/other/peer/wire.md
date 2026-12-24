@@ -46,6 +46,7 @@ A bundle is one JSON object: the letters one `sync` loaded.
 
 - Each entry is a path from that machine's root; the root itself is `""`.
 - Kernels and procs without a mailbox are not listed, so they get no stub.
+- An agent left out is not listed (see "Agents left out" in [main.md](main.md)). The list is one for the whole hub, so what any port of this machine on that hub leaves out is listed by none of them.
 - Each machine writes its own list, and rewrites it only when the agents changed.
 
 ## Version

@@ -23,6 +23,7 @@ What the port on the receiving machine does with one letter of a bundle:
 
 | Case | What the port does | The port's agent |
 |---|---|---|
+| The receiver is an agent left out (judged before its folder is looked at) | Settled; answered with a failure letter whose reason is `this port takes no letters for that address`; the port's log names the settings file | Told only of a letter with `"peer_note"`, which is not answered |
 | The receiver took it, or stored it while stopped | Settled | Not told |
 | Nobody at that address, not an agent, a letter that fails the checks of `put` | Settled; answered with a failure letter (its title says what was not delivered or carried, and why) to its `"from"`, sent as the port, `"re"` set to its id | Not told |
 | The receiver is busy or its mailbox is full | Not settled: tried again by the next `sync`; the bundle stays in the hub | Told once after a set time |
@@ -32,6 +33,7 @@ What the port on the receiving machine does with one letter of a bundle:
 - The failure letter goes into the stub of the sender and sails with the next bundle. It names the letter by its envelope only.
 - A letter the program itself wrote carries the key `"peer_note"`. Such a letter is never answered with a failure letter, so two ports do not answer each other without end.
 - A `sync` that dies part way starts again after the last letter it recorded. The one letter in between may arrive twice; both copies have the same `"id"` and `"from"`.
+- A letter from the other machine is not judged by its `"reply_to"`. A letter loaded here is: a `"reply_to"` naming an agent left out stops it, as such a `"from"` does. The settings file is named only to a sender on this machine.
 - `"reply_to"` of a third machine is rewritten to the stub of the port for that machine. With no such port on the receiving machine, only the reply fails.
 
 ## sync

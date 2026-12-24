@@ -2,7 +2,7 @@
 """"Loading" in aos-spec/other/peer. gather() reads and does not delete: a letter leaves its stub only after the bundle
 holding it was pushed (peersync). Two kinds do leave at once, because no later sync could carry them either: a file
 that is not a letter (deleted, one line in the log), and a letter whose "from" or "reply_to" cannot be written for
-another machine (answered here with a failure letter, then deleted)."""
+another machine or is an agent left out (answered here with a failure letter, then deleted)."""
 import os
 
 import peeraddr
@@ -20,6 +20,19 @@ def _unsendable(trip, rel, which, name, letter, size, why):
     trip.log(f'not loaded ({why}): {env}')
     trip.count('refused')
     peerstub.take_away(trip.conf.stubs, rel, which, name)
+
+
+def _left_out(trip, letter):
+    """-> '' or why the letter is not carried: its "from" or "reply_to" is an agent of this machine that is left out.
+    The file that leaves it out is named to a sender on this machine only; the log has it always."""
+    here = peeraddr.rel_of(trip.conf.root, letter['from']) is not None
+    for key in ('from', 'reply_to'):
+        rel = peeraddr.rel_of(trip.conf.root, letter.get(key))
+        why = trip.served.left_out(rel) if rel is not None else ''
+        if why:
+            trip.log(f'{why} leaves out {peernode.plain(letter[key])}')
+            return f'"{key}" is an agent this port leaves out' + (f' ({why})' if here else '')
+    return ''
 
 
 def gather(trip):
@@ -48,6 +61,10 @@ def gather(trip):
                     _unsendable(trip, rel, which, name, letter, len(raw), '"reply_to" is neither under this machine\'s root nor a '
                                                                 'stub of a port')
                     continue
+            why = _left_out(trip, letter)
+            if why:
+                _unsendable(trip, rel, which, name, letter, len(raw), why)
+                continue
             if len(out) >= peerwire.BUNDLE_LETTERS or (out and size + len(raw) > peerwire.BUNDLE_BYTES):
                 left += 1
                 continue
