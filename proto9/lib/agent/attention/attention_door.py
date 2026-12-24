@@ -164,6 +164,15 @@ def close_all(A):
             close_one(A, name)
 
 
+def still(A, door):
+    """Under A's lock: whether door = (R, name, path) of a call is still served, and still asks as R."""
+    try:
+        rec = read(A.folder).get(door[1])
+    except (OSError, ValueError):
+        return False
+    return rec is not None and door[1] in A.doors and norm(rec['from']) == door[0]
+
+
 def handle(A, name, argv, stdin, out):
     """One call that came through the door name. stdin is read whole here, before A's lock is taken."""
     try:

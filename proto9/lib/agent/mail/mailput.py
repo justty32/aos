@@ -9,6 +9,7 @@
 import errno, os, socket, stat, time
 from collections import namedtuple
 
+import aos_box
 import kernfd
 import mailspool as M
 try:
@@ -88,7 +89,7 @@ def _in_box(R, rfd):
         return
     b = os.path.dirname(os.path.normpath(R))
     while b != '/':
-        if os.path.basename(os.path.dirname(b)) == 'procs' and os.path.isfile(os.path.join(b, 'ns', 'list.json')) and \
+        if os.path.basename(os.path.dirname(b)) == 'procs' and aos_box.record_shuts(b) and \
                 not (real + '/').startswith(os.path.realpath(b) + '/'):
             raise _No(1, f'{_s(R)} leads out of {_s(b)}, which is shut in: not sent')
         b = os.path.dirname(b)

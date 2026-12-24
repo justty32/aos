@@ -33,6 +33,7 @@ class Attention:
         self.cv = threading.Condition(threading.RLock())
         self.waiting = collections.Counter()      # item id -> the listens waiting on it now
         self.late = {}      # door name -> its expired items still to be told (tell_later)
+        self.telling = set()      # ids of the items whose expiry letter is queued or on its way
         self.doors, self.door_said = {}, {}      # the doors served now; when a refusal was last logged (attention_door)
         self.outside_since, self.outside_said = {}, set()      # spoken rounds without an item (attention_fwd)
         self.store, self.closed, self.started, self.swept = Store(self.folder), False, ts(), 0
@@ -134,6 +135,9 @@ class Attention:
         if not it.get('untold'):
             it['untold'] = True      # kept on the item: a stop before the letter went loses nothing
             self.store.put(it)
+        if it['id'] in self.telling:      # queued already, or on its way
+            return
+        self.telling.add(it['id'])
         first = name not in self.late
         self.late.setdefault(name, []).append(it)
         if first:
@@ -154,6 +158,9 @@ class Attention:
                         self.store.put(it)
             except Exception as e:      # one letter must not end the others
                 self.log(f'{it["id"]}: the expiry letter was not sent ({type(e).__name__}: {e})')
+            finally:
+                with self.cv:
+                    self.telling.discard(it['id'])
 
     def user_answers(self):
         """Whether the one who answers on this node is the user ("How an answer travels")."""
@@ -182,7 +189,7 @@ class Attention:
             raise L.unknown_word('', HELP, NAME)
         w, rest = argv[0], argv[1:]
         with self.cv:
-            if door and self.closed:      # taken off while this call waited for the lock
+            if door and (self.closed or not doors.still(self, door)):      # taken off while this call waited for the lock
                 raise L.UsageError('this door is closed; nothing done')
             if now() - self.swept > 2 and w not in ('sweep', 'help'):
                 self.sweep()
