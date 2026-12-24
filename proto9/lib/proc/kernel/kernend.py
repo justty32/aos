@@ -112,7 +112,7 @@ class EndMixin:
             with self.lock:      # by the entry, not the id: a rename may have come
                 i = next((i for i, x in self.procs.items() if x is e), None)
                 if i is None or not pending(e) or e['again'] != since:
-                    return      # someone started, killed or deleted it; or set took the setting away
+                    return      # someone started, killed, put to sleep or deleted it; or set took the setting away
                 if self.closed:      # the kernel stops: it stays sleeping and is woken at the next start as any other
                     e.pop('again')
                     return
@@ -122,7 +122,7 @@ class EndMixin:
                 e.setdefault('restarts', []).append(time.monotonic())
                 self.hold(i)
             try:
-                rc, msg = self.launch(i, ('sleeping',), by='end')      # the same start as a wake: its lists, log, env as they are now
+                rc, msg = self.launch(i, ('sleeping',), expected=since, by='end')      # the same start as a wake: its lists, log, env as they are now
             except (OSError, KeyError) as x:      # e.g. its lists or log cannot be read; deleted this moment
                 rc, msg = 1, f'{type(x).__name__}: {x}'
             finally:

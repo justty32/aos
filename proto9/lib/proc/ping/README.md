@@ -25,12 +25,12 @@ aos-ping ROOT LIST [--from AGENT]
 - `tell`：預設收信的 agent（每隻都自帶收信人時可省）。
 - `fails`：連續幾趟沒回才寄信（預設 3）。`wait`：一次問等幾秒（預設 5）。
 
-怎樣算回了：對它發 `state`，退出碼 0。沒回時看它上一層 kernel 的 `ls -j`：被 `kill`、`sleep`、`shutdown` 停掉的或從沒跑過的算故意停的，不計次。
+怎樣算回了：對它發 `state`，退出碼 0。沒回時看它上一層 kernel 的 `ls -j`：被 `kill`、`sleep` 停掉的、`--boot-behavior stay` 沒叫醒的、從沒跑過的算故意停的，不計次。
 kernel 試著叫醒但叫不起來的（`unwoken`）照算。
 
 ## 狀態檔
 
-`LIST.state.json`：`{名: {"fails": n, "told": true}}`，只留有事要記的；從清單拿掉的名字跟著丟。整個換寫、有變才寫；讀不懂就在 stderr 說一行、從空的開始。
+`LIST.state.json`：`{名: {"fails": n, "told": true}}`，只留有事要記的；從清單拿掉的名字跟著丟。整個換寫、有變才寫；讀不懂就在 stderr 說一行、從空的開始；寫不進去就數不到三，退 1。
 寄失敗的信下一趟再寄。不上鎖（timer 上一趟還沒完就跳過這次）。
 
 ## 掛在 timer 上

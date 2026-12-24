@@ -29,7 +29,7 @@ The kernel waits a little before each start, longer each time. When it has start
 ### exec --end-behavior
 
 - Another value returns exit code 2.
-- Until its next start the proc is `sleeping`, with `by` set to `self`, and `ls -j` shows `restarting`. So a kernel that stops, or is cut off, in between wakes it when it starts again (unless `--boot-behavior stay`). `start` and `wake` start it at once; `kill`, or `set` to `stay`, leaves it `stopped`; `sleep` leaves it `sleeping` with no start to come.
+- Until its next start the proc is `sleeping`, with `by` set to `self`, and `ls -j` shows `restarting`. So a kernel that stops, or is cut off, in between wakes it when it starts again (unless `--boot-behavior stay`). `start` and `wake` start it at once; `kill`, or `set` to `stay`, leaves it `stopped`; `sleep` leaves it `sleeping` with no start to come. For these two calls `by` then says `kill` or `sleep`.
 - The start is the same as a `wake`: its lists, log, and env as they are then. When the lists of a proc shut in cannot be applied, the kernel tries again as described in "When the kernel stops and starts again" in [main-detail-restart.md](main-detail-restart.md).
 - A start that fails or ends at once counts as one of the tries. But when `exec`, `start`, or `wake` asked for the start and it ends at once, the one who asked is told ("target exits right after start") and the kernel does not start it again.
 - `start` and `wake` make the count begin again, and so does a kernel that starts again. Starts older than the window do not count.

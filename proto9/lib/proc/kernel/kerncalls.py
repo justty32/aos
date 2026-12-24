@@ -249,8 +249,11 @@ class KernelCalls:
         with self.lock:
             waits = kernend.pending(e)      # it ended by itself and is to be started again: it stays asleep instead
             if waits:
-                e.pop('again')
+                e['by'] = 'sleep'
+                e.pop('late', None)
+                kernreg.stamp(e)      # both that wait to start it see by this that it is no longer theirs
         if waits:
+            self.save()
             return 0
         if e['status'] != 'running':
             return self.fail(out, f'{i} is {e["status"]}, not running')
@@ -291,6 +294,8 @@ class KernelCalls:
                     why = (f'{i} is {e["status"]} here, but its process from before this kernel started is still alive ({old}): '
                            'not killed, nothing changed; this kernel cannot stop a process it did not start')
                 else:
+                    if kernend.pending(e):      # what keeps it down is this kill, no longer its own end
+                        e['by'] = 'kill'
                     e['status'] = 'stopped'
                     kernreg.stamp(e)
                     why = ''

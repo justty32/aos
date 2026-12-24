@@ -141,9 +141,9 @@ call exec --name tw --end-behavior on-failure -- "$W/probe" once3; [ "$RC" = 0 ]
 upto 15 waiting sw; call sleep sw; slept="$RC $OUT"
 upto 15 waiting tw; call set tw --end-behavior stay; stayed="$RC $OUT"
 sleep 4
-eq sleep-while-waiting '0  sleeping - 1' "$slept $(rows sw status restarting) $(runs sw)"
+eq sleep-while-waiting '0  sleeping sleep - 1' "$slept $(rows sw status by restarting) $(runs sw)"
 eq set-stay-while-waiting '0  stopped - 1' "$stayed $(rows tw status restarting) $(runs tw)"
-eq kill-while-waiting '0  stopped - 1' "$said $(rows kw status restarting) $(runs kw)"
+eq kill-while-waiting '0  stopped kill - 1' "$said $(rows kw status by restarting) $(runs kw)"
 conf 0.2
 
 # an explicit call that starts it and ends at once: told as a failure, not started again

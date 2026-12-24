@@ -2,7 +2,7 @@
 # aos-ping: asks every listed proc once whether it answers, mails an agent about one that does not and again when it does, and never starts or kills.
 # Usage: aos-ping ROOT LIST [--from AGENT]     (ROOT: the root of the top kernel; --from defaults to $AOS_AGENT_SELF, which a timer of an agent sets)
 #   LIST: {"tell": "/abs/agent", "procs": ["user", "llms/api-proxy", {"repo/x": "/abs/other/agent"}], "fails": 3, "wait": 5}
-# State is kept in LIST.state.json. One pass, then it ends. A proc stopped on purpose (kill, sleep, shutdown, never run) is not counted.
+# State is kept in LIST.state.json. One pass, then it ends. A proc stopped on purpose (kill, sleep, never run) is not counted.
 # Exit: 0 the pass did its work (also when some do not answer), 1 a letter could not be sent or the state not written, 2 bad arguments or list.
 # Not in any spec: a tool of this install, like install.
 import json
@@ -27,7 +27,7 @@ USAGE = 'aos-ping ROOT LIST [--from AGENT]'
 FAILS, WAIT = 3, 5
 MAIL_WAIT = 30.0      # seconds for "mail send", which itself gives up after 25
 WHY_CHARS = 400       # most of a one-line reason kept
-ON_PURPOSE = ('kill', 'sleep', 'shutdown')
+ON_PURPOSE = ('kill', 'sleep')
 
 
 def capture(endpoint, words, timeout, data=b''):
@@ -122,8 +122,9 @@ def kernel_says(parent, pid, wait):
             continue
         if isinstance(row, dict) and row.get('id') == pid:
             status, by = row.get('status'), row.get('by')
-            # "unwoken": its kernel tried to wake it and could not, which nobody asked for
-            on_purpose = status != 'running' and 'unwoken' not in row and (by in ON_PURPOSE or status == 'stopped' and by is None)
+            # by shutdown and still down though its kernel answers: it could not be woken, unless it is not to be woken at all
+            left = by == 'shutdown' and row.get('boot_behavior') == 'stay'
+            on_purpose = status != 'running' and 'unwoken' not in row and (by in ON_PURPOSE or left or status == 'stopped' and by is None)
             facts = ', '.join(f'{k} {row[k]}' for k in ('status', 'by', 'exit', 'gave_up', 'unwoken') if k in row)
             return on_purpose, f'its kernel says: {" ".join(facts.split())}'
     return False, f'its kernel {parent} has no proc {pid}'
@@ -143,6 +144,8 @@ def ask(root, name, wait, found):
 def send(sender, to, title, body):
     """A letter through the sender's own mailbox -> whether it went out (why not, on stderr)."""
     code, out = capture(sender, ['agent', 'mail', 'send', '--to', to, title], MAIL_WAIT, body.encode('utf-8', 'replace'))
+    if code != OK and 'not sure whether the letter is in' in out:      # rather one too few than the same letter every pass
+        return True
     if code != OK:
         print(f'error: aos-ping: "{title}" to {to}: the letter was not sent: {one_line(code, out)}', file=sys.stderr)
     return code == OK
