@@ -121,7 +121,7 @@ def orig_of(it):
 
 def nothing_at(path):
     """Surely nothing at this address: what cannot be told counts as something there."""
-    if not isinstance(path, str) or not path.startswith('/') or '/kernel/srv/' in path:      # a service's link is away while it is stopped
+    if not isinstance(path, str) or not path.startswith('/'):
         return False
     try:
         os.lstat(path)

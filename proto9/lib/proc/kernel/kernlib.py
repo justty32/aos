@@ -14,7 +14,6 @@ import kernreg     # the registry K/kernel/registry.json (0600, it keeps --env) 
 import kernns      # a proc shut in: X/kernel/ns.json and exec --ns (aos-spec/proc/ns, the branch kernel)
 from kernclean import cleanup_entries     # "Cleanup when a proc ends"
 import kernfd      # nothing inside a proc's root is followed
-import kernsrv     # a proc with a role: its link in <top>/kernel/srv
 from kerncalls import USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 from kernexec import NOT_RUN, exec_of
 from kernwake import WakeMixin     # waking its procs when it starts again
@@ -149,7 +148,6 @@ class Kernel(KernelCalls, WakeMixin):
         "K/kernel/ls" is no root, "K/kernel ls" is)."""
         sp = os.path.join(self.dir, '.sock')
         self.servers.append(L.serve(sp, self.cmd, 'kernel'))
-        kernsrv.started(self)      # also when an agent's kernel is taken off and back on
 
     def shutdown(self, extra_servers=()):
         """Stop taking calls (let the replies being sent end, at most 1 s), then put every proc we run to sleep (SIGTERM,
@@ -158,7 +156,6 @@ class Kernel(KernelCalls, WakeMixin):
         sleep."""
         with self.lock:
             self.closed = True
-        kernsrv.stop_sweeper(self)
         srvs = list(self.servers) + list(extra_servers)
         L.stop_serving_all(srvs, 1)
         self.servers = []
@@ -297,7 +294,6 @@ class Kernel(KernelCalls, WakeMixin):
                            (t or '(nothing)\n'))
             return 0, ''
         finally:
-            kernsrv.tell(self, e)      # its link goes up, only while it is still the running one
             if tfd >= 0:
                 os.close(tfd)
 
@@ -309,7 +305,6 @@ class Kernel(KernelCalls, WakeMixin):
             if e.get('exit') is None and rc is not None:
                 e['exit'] = exit_fact(rc)
             return
-        kernsrv.tell(self, e, ended=True)      # its link is gone before the end is recorded
         e['ended'] = p
         e['pid'] = e['pid_start'] = e['boot_id'] = None
         e['status'] = status

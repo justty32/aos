@@ -78,9 +78,3 @@ The kernel passes the bytes on as they come, also from a proc shut in. Showing t
 ## An exec-started instance lives here
 
 The underlying storage location is up to the implementation; the spec does not fix it. For example, it may live directly in this folder; with FUSE, it may also map directly to `/proc/<PID>`.
-
-## Fixed links are in X/kernel/srv
-
-- A link is relative and leads to an instance under `X/kernel/procs/`, at any depth.
-- Whoever looks after the tree makes and repoints the links whose proc holds no role. Those the kernel neither makes, reads, lists nor removes, and a tree without the folder is complete. The link of a role: branch [srv.md](srv.md).
-- A request sent to the link is a request to the proc it leads to at that moment, so when the proc moves only the link changes. A caller that is already connected or waiting stays with the old proc until that connection ends.

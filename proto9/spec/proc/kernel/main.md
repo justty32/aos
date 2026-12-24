@@ -133,7 +133,3 @@ For a proc started by exec, `X/kernel/procs/<proc id>` is its runtime instance; 
 For a proc started by exec, `rm` without `--kill` is always refused. Return a non-zero exit code and explain in English on stdout that it was started by exec, its instance is right here, and `rm --kill <proc id>` deletes it.
 
 An added proc follows "add and rm" and "An added instance is a link": only the link is removed; the instance is not affected.
-
-## Fixed links are in X/kernel/srv
-
-`X/kernel/srv` is an optional folder of symbolic links, one for each proc under X that many others call; the link's name is the role (`X/kernel/srv/eca-kernel`). A name there is not a proc id. The link of a proc's role is the kernel's: branch [srv.md](srv.md).

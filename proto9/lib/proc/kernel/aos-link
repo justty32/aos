@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+# aos-link: makes the symbolic links that a kernel's kernel/links.json names, place by place (aos-spec/proc/kernel/link); aos-boot runs it too.
+"""usage: aos-link [--check] [<root>]
+  For the kernel at <root>, then each kernel below it, that has a kernel/links.json: make or repoint the symbolic link at
+  each place the file names, one line printed for each change. It removes nothing.
+  --check  change nothing: one line for each place: the place, its target, and what "state" says there
+  <root>   a kernel root; not given: ~/aos/run/root
+  the file {"<place>": "<target>", ...}, both relative to that kernel or absolute; a place is inside that kernel's folder
+           and not in its kernel/procs/, e.g. {"kernel/srv/api": "kernel/procs/llms/kernel/procs/api"}
+  exit     0 done | 1 a file, a place or (--check) a link or its target is wrong | 2 bad use"""
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+    _L = os.path.dirname(_L)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aos_path  # noqa: E402,F401
+import aos_req
+import kernfd
+
+PROG, CONF = 'aos-link', ('kernel', 'links.json')
+PROCS = ('kernel', 'procs')
+MAX = 1 << 20      # bytes of a file read
+WRONG = (OSError, ValueError, RecursionError, kernfd.LinkError)
+# A kernel is given as (root, at): at, the names from root down to it. A sub-tree may be shut in and write its own folders while
+# this runs, so below root everything is opened by kernfd.walk, which follows no link, and changed through that fd.
+
+
+def say(line, file=None):
+    """Print one line; a character a terminal may obey, or a line break in a name, shows as "?"."""
+    print(aos_req.plain(line.replace('\n', '?').encode('utf-8', 'replace').decode('utf-8')), file=file)
+
+
+def names(root, parts):
+    """What is in that folder below root, [] when it cannot be read or is no folder."""
+    try:
+        fd = kernfd.walk(root, parts)
+    except WRONG:
+        return []
+    try:
+        return sorted(os.listdir(f'/proc/self/fd/{fd}'))
+    except OSError:
+        return []
+    finally:
+        os.close(fd)
+
+
+def kernels(root):
+    """at of every kernel, from the outer to the inner."""
+    todo = [()]
+    while todo:
+        at = todo.pop(0)
+        yield at
+        todo += [at + PROCS + (i,) for i in names(root, at + PROCS) if names(root, at + PROCS + (i, 'kernel'))]
+
+
+def read(root, at):
+    """The file of that kernel as {place: target}, places relative to it; {} when there is no file."""
+    x = os.path.join(root, *at)
+    try:
+        fd = kernfd.walk(root, at + CONF, last_dir=False)
+    except FileNotFoundError:
+        return {}
+    try:
+        with open(f'/proc/self/fd/{fd}', 'rb') as fh:
+            text = fh.read(MAX + 1)
+    finally:
+        os.close(fd)
+    conf, out = os.path.join(x, *CONF), {}
+    if len(text) > MAX:
+        raise ValueError(f'{conf} is over {MAX} bytes')
+    try:
+        pairs = json.loads(text, object_pairs_hook=tuple)      # an object is a tuple of pairs, an array a list
+    except (ValueError, RecursionError) as e:
+        raise ValueError(f'{conf}: {e}')
+    if not isinstance(pairs, tuple) or not all(isinstance(t, str) and t for _, t in pairs):
+        raise ValueError(f'{conf} is not an object of "<place>": "<target>"')
+    for place, target in pairs:
+        rel = os.path.relpath(os.path.join(x, place), x)
+        if rel in out:
+            raise ValueError(f'{conf}: the place {rel} is there twice')
+        out[rel] = target
+    return out
+
+
+def do(root, at, rel, target, checking):
+    """One link of that kernel: put it right, or (checking) print its line. One of WRONG when it cannot be, or is not right."""
+    x = os.path.join(root, *at)
+    link = os.path.join(x, rel)
+    if rel in ('.', '..') or rel.startswith('../') or f'{rel}/'.startswith('kernel/procs/'):
+        raise ValueError(f'{rel}: a place is inside {x} and not in its kernel/procs/')
+    text = target if os.path.isabs(target) else os.path.relpath(os.path.join(x, target), os.path.dirname(link))
+    if checking:
+        if not os.path.islink(link) or os.readlink(link) != text:
+            raise ValueError(f'{link} is not as the file says: run {PROG}')
+        if not os.path.exists(link):
+            raise ValueError(f'{link}: its target {target} is not there')
+        answer = aos_req.capture(link, ['state'], timeout=5)[1].strip().split('\n')[-1]
+        return say(f'{link}\t{target}\t{answer}')
+    *above, name = rel.split('/')
+    fd = kernfd.walk(root, at + tuple(above), create=True)
+    try:
+        try:
+            old = os.readlink(name, dir_fd=fd)
+        except FileNotFoundError:
+            old = None
+        except OSError:
+            raise ValueError(f'{link} is there and is not a symbolic link: left alone')
+        if old != text:
+            tmp = f'{name}.{os.getpid()}'      # then moved over it: whoever calls through the link finds no gap
+            os.symlink(text, tmp, dir_fd=fd)
+            os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+            say(f'{link} -> {text}' + (f' (it was -> {old})' if old else ''))
+    finally:
+        os.close(fd)
+
+
+def main(argv):
+    if argv[:1] in (['-h'], ['--help']):
+        print(__doc__)
+        return 0
+    checking = argv[:1] == ['--check']
+    rest = argv[checking:] or [os.path.expanduser('~/aos/run/root')]
+    root = os.path.abspath(rest[0])
+    if len(rest) > 1 or not rest[0] or rest[0].startswith('-') or not os.path.isdir(os.path.join(root, 'kernel')):
+        say(f'{PROG}: no kernel at {root}, or bad use; see {PROG} --help', sys.stderr)
+        return 2
+    rc = 0
+    for at in kernels(root):
+        try:
+            for rel, target in read(root, at).items():
+                try:
+                    do(root, at, rel, target, checking)
+                except WRONG as e:
+                    rc = 1
+                    say(f'{PROG}: {e}', sys.stderr)
+        except WRONG as e:
+            rc = 1
+            say(f'{PROG}: {e}', sys.stderr)
+    return rc
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

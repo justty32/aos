@@ -8,7 +8,6 @@ import aos_lib as L
 import kernexec
 import kernold
 import kernreg
-import kernsrv
 
 USAGE = 'usage: kernel rename <id> <new id>'
 
@@ -48,9 +47,6 @@ def rename(k, argv, out):
                 return k.fail(out, f'kernel rename: something under {old} is still alive ({alive}): not renamed while it '
                                    'runs on the old root (it did not end cleanly, or a kernel there was cut off and what it '
                                    'started still runs); stop that first. Nothing was changed')
-        why = kernsrv.leave(k, e, old)
-        if why:
-            return k.fail(out, f'kernel rename: {why}; nothing was changed')
         try:
             kernreg.journal(k, i, new)
         except OSError as x:
@@ -73,12 +69,7 @@ def rename(k, argv, out):
                 kernreg.journal_done(k)
             except OSError:
                 pass       # the journal stays: the next start finishes or undoes it from what is there
-            if not os.path.lexists(old):      # it could not be put back: the marks follow the root
-                kernsrv.moved(k, old, to)
             return k.fail(out, f'kernel rename: cannot write the registry ({x}); put back as it was')
         kernreg.journal_done(k)
-        kernsrv.moved(k, old, to)
-        if staging is not None and e.get('srv_local'):      # published now: its mark, if the old holder's went
-            kernsrv.tell(k, e)
     k.log(f'{i} renamed {new}' + (' (an added one: its link only)' if e['kind'] == 'add' else ''))
     return 0

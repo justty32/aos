@@ -79,8 +79,6 @@ r((rc, o, st, listed) == (0, f'dropped g1: nobody was told: nothing is at {gone}
   'drop with nothing at the asker\'s root ends the item and says nobody was told')
 drop_of('g5', gone, src={'kind': 'mail', 'n': 900})
 r(900 in A.host.seen, 'the letter behind a dropped item is read, told or not')
-rc, o, st, _ = drop_of('g2', os.path.join(W, 'x/kernel/srv/a'))
-r(rc == 1 and st == 'queued' and 'attention rm g2' in o, 'drop keeps an item whose asker is under kernel/srv/')
 A.host.talk_cancel = lambda ids: (1, 'no message waiting')
 rc, o, st, _ = drop_of('g3', gone, src={'kind': 'talk', 'ids': ['m5']})
 r(rc == 1 and st == 'queued', 'drop keeps a spoken round whose cancel is refused, asker or no asker')

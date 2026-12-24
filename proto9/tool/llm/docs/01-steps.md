@@ -14,7 +14,7 @@
 
 重跑：每一步先看做過沒有，所以可以一直重跑。X 已經在就**不重起它**，對話、信、帳都不碰。起的時候給過 `--under`、`--name`，重跑要照給；沒給對（樹裡別的 proc 的 `llm/conf.json` 已經連到同一個名單檔，而 X 不是「在跑、自己也連著它」）就回 2、什麼都不做，並印該給哪兩個（也說：故意要起第二隻就給 `--second`）。X 在跑但不是 agent（`ext ls` 沒有 `agent`）就回 1、什麼都不改。公司那台已經全部架好（現在是 `llms/api-proxy`），用同樣的選項（含 `--under`、`--name`）重跑只會一路跳過、印出第 5 步。
 
-共用的那一隻架好後再給角色一次：`aos req <--under 那個 kernel> kernel srv api-proxy api-proxy`（`llm-setup` 不做這步）；之後它在跑的時候根的 `kernel/srv/api-proxy` 就在。
+共用的那一隻架好後，在根的 `kernel/links.json` 加一項 `"kernel/srv/api-proxy": "<它相對於根的位置>"`，跑一次 `aos-link <根>`（`llm-setup` 不做這步）；之後大家寫根的 `kernel/srv/api-proxy`。
 
 ## `--second`：同一份名單故意起第二隻
 

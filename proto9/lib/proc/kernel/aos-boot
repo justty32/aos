@@ -7,6 +7,7 @@
   Starts the top kernel of <root> ($AOS_HOME/bin/aos-kernel [--log <name>] <root>) in the background and waits until it
   answers "state" (at most 15 s). What was running when it last stopped wakes up by itself (its registry), after this
   returns: see it with  aos req <root> kernel ls -l.
+  Before that it runs aos-link <root>: the links that the kernel/links.json files name; a mistake there does not stop the boot.
   <root>  a folder outside AOS_HOME: not there yet (made, with the folders above it that are not there either, like
           mkdir -p), empty, or a kernel root (has kernel/ in it). Anything else is refused. Not given:
           $HOME/aos/run/root (~/aos/run/root), which must be there already (not made: give it to have it made).
@@ -157,6 +158,12 @@ def main(argv):
             os.makedirs(root)       # with the folders above it that are not there; mode 0777 less the umask, as mkdir -p
         except OSError as e:
             die(f'cannot make {root}: {e.strerror or e}', 1)
+    if os.path.isdir(kdir):      # the links its files name, before anything wakes; what it cannot do it says, and the boot goes on
+        try:
+            subprocess.run([os.path.join(HERE, 'aos-link'), root], stdin=subprocess.DEVNULL, timeout=WAIT)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f'{PROG}: aos-link did not finish: {e}', file=sys.stderr)
+        end = time.time() + WAIT      # what it took is not the kernel's
     env = {k: v for k, v in os.environ.items() if k not in DROP}
     hb = os.path.join(home, 'bin')
     path = env.get('PATH', '')

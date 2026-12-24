@@ -9,7 +9,6 @@ import sys
 
 import aos_mt
 import aos_req
-import aos_srv
 from aos_helpatt import attached_lines, is_tool, tool_row
 from aos_plain import plain
 from aos_quick import TIMED_OUT, WAIT, run_quick
@@ -61,7 +60,6 @@ def why_line(side, x, rc, text):      # rc TIMED_OUT: no answer in time (a code 
 
 def main(x, words, env, say):
     """aos help X [WORDS...] -> exit code. Groups on stdout; aos's own sentences through say (stderr)."""
-    x = aos_srv.found(x)      # a fixed link: the nearest holder, for both sides
     if not os.path.lexists(x):
         msg = '%s: no such file or folder' % x
         if '/' not in x:

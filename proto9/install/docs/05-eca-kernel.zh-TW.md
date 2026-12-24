@@ -10,7 +10,7 @@
 
 ```sh
 aos req ~/aos/run/root kernel exec --name eca-kernel "$AOS_HOME/src/eca-kernel"
-aos req ~/aos/run/root kernel srv eca-kernel eca-kernel      # 給它角色，一次就好
+echo '{"kernel/srv/eca-kernel": "kernel/procs/eca-kernel"}' > ~/aos/run/root/kernel/links.json; aos-link      # 它的固定連結，一次就好；檔已經在就改成把這一項加進去
 K=~/aos/run/root/kernel/procs/eca-kernel
 cat > $K/eca-kernel/limits.json <<'EOF'
 [{"cost": "running", "cli": "claude", "who": "all", "per": "now", "max": 5, "then": "wait"},
@@ -19,7 +19,7 @@ EOF
 aos req $K eca-kernel queue      # 第一行例如 running 0 waiting 0; claude 0/5; mem -; cpu -
 ```
 
-有了角色，它在跑的時候根的 `kernel/srv/eca-kernel` 這條連結就在（[spec/proc/kernel/srv](../../spec/proc/kernel/srv.md)）。
+之後根的 `kernel/srv/eca-kernel` 就指到它，`aos-boot` 每次照檔案放好；搬了家就改檔、再跑一次 `aos-link`（[spec/proc/kernel/link](../../spec/proc/kernel/link.md)）。
 
 要被算的 eca，把 K 寫進它的 llm 行（不用環境變數，也不用重起 root kernel）：
 

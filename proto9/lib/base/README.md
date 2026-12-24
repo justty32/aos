@@ -7,7 +7,6 @@
 | 模組 | 放什麼 |
 |---|---|
 | `aos_path` | 每個夾、每支程式在哪（`DIRS`、`PROGS`） |
-| `aos_srv` | kernel 的固定連結放哪（預設只寫在這裡，`$AOS_SRV` 可蓋掉）；不 import aos 的東西，`wf/tools` 也從 repo 直接載它 |
 | `aos_lib` | 把下面各模組的名字集中轉出，`import aos_lib as L` |
 | `aos_args` | 一次呼叫的字 |
 | `aos_help` | `help` 的回答 |

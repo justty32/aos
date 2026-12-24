@@ -19,8 +19,8 @@
 AOS_HOME=~/aos/home proto9/tool/llm/llm-setup --root ~/aos/run/root --repo ~/repo/llm_proxy \
     --conf <名單檔> [--window <窗口的根>] [--env CLAUDE_CONFIG_DIR=<夾>] \
     --under ~/aos/run/root/kernel/procs/llms --name api-proxy
-# 共用的那一隻再給角色（一次）；它在跑的時候根的 kernel/srv/api-proxy 就在
-aos req ~/aos/run/root/kernel/procs/llms kernel srv api-proxy api-proxy
+# 共用的那一隻：在根的 kernel/links.json 加一項 "kernel/srv/api-proxy": "kernel/procs/llms/kernel/procs/api-proxy"，再放連結
+aos-link ~/aos/run/root
 # 家機（根就是頂層 kernel 本身）
 AOS_HOME=~/aos/home proto9/tool/llm/llm-setup --root ~/aos/run --repo ~/repo/llm_proxy --conf <名單檔>
 ```

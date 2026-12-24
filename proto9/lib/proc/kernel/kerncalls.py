@@ -2,21 +2,19 @@
 # aos-spec/proc/kernel: exec (kernexec.py), kill, add, rm, ls [-l|-j] [-c K [-p P]], start, sleep, wake, procs, rename
 # (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word this
 # level does not know). USAGE is the kernel's usage line.
-import contextlib, json, os, shutil
+import json, os, shutil
 
 import aos_lib as L
-import aos_srv
 from aos_req import find
 import kernexec
 import kernold
 import kernreg
 import kernrename
-import kernsrv
 
 USAGE = ('usage: kernel exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [<target>] | '
          'kill [--if-since <since>] <id> | '
          'add <target> | rm [--kill] <id> | ls [-l|-j] [-c <count> [-p <page>]] | start [--if-since <since>] <id> | sleep <id> | wake <id> | '
-         'procs <id> <argv...> | rename <id> <new id> | srv [--under <kernel>] <id> <role> | srv --rm <id>')
+         'procs <id> <argv...> | rename <id> <new id>')
 LS_USAGE = 'usage: kernel ls [-l|-j] [-c <count> [-p <page>]]'
 HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>] [--env NAME=VALUE]... [--log <name>] [--ns <list file>]... [<target>]',
          'start a target as a new proc and print its proc id', [
@@ -37,9 +35,6 @@ HELP = [('exec [--stopped [--like <id>] [--staging]] [--cwd <abs>] [--name <id>]
         ('wake <id>', 'start a sleeping proc again'),
         ('procs <id> <argv...>', 'send the words after <proc id> to that proc as a request'),
         ('rename <id> <new id>', 'give a stopped or sleeping proc a new proc id'),
-        ('srv <id> <role>', 'give a proc a role: the link kernel/srv/<role> of the top kernel (or of --under) is up while it runs', [
-            ('--under <kernel>', 'serve only the tree of that kernel: this one, or one above it'),
-            ('--rm <id>', 'take the role and its link away')]),
         L.HELP_ROW]
 
 
@@ -52,7 +47,7 @@ def positive(flag, v):
     return int(v)
 
 
-def ls_json(i, e, kernel):
+def ls_json(i, e):
     """One proc as one JSON line: id, kind, status ("added" for an added one), target; cwd, log, ns, env only when there;
     ns: the list files its last start used, the shared one first ("ns in ls -j"); env: names only, never the values."""
     d = {'id': i, 'kind': e['kind'], 'status': 'added' if e['kind'] == 'add' else e['status'], 'target': e['target']}
@@ -61,12 +56,6 @@ def ls_json(i, e, kernel):
             d[x] = e[x] if x != 'ns' or isinstance(e[x], list) else [e[x]]
     if e.get('env'):
         d['env'] = sorted(e['env'])
-    if e.get('srv_local'):
-        d['srv'] = e['srv_local']['role']
-        with contextlib.suppress(ValueError):      # nothing at that distance: no tree to name
-            d['srv_under'] = aos_srv.serves(kernel, e)[1]
-    elif e.get('srv'):
-        d['srv'] = e['srv']
     if e['kind'] == 'exec':
         if e.get('staging'):
             d['staging'] = True
@@ -174,7 +163,7 @@ class KernelCalls:
                 for i in ids:
                     e = self.procs[i]
                     if a.json:
-                        out.write(ls_json(i, e, self.K) + '\n')
+                        out.write(ls_json(i, e) + '\n')
                         continue
                     st = 'added' if e['kind'] == 'add' else e['status']     # "Added procs in ls -l" in aos-spec/proc/kernel: not read, not called
                     out.write(f'{i}\t{st}\t{e["target"]}\n' if a.long else i + '\n')
@@ -194,8 +183,6 @@ class KernelCalls:
             return rc
         if sub == 'rename':
             return kernrename.rename(self, rest, out)
-        if sub == 'srv':
-            return kernsrv.call(self, rest, out)
         raise L.unknown_word(sub, HELP, 'kernel')
 
     def c_start(self, i, e, out, expected=None):
@@ -331,11 +318,6 @@ class KernelCalls:
             return self.fail(out, f'{i} was not deleted: still alive under its root {path}: {what}; {change}. '
                                   f'To end them: "kernel start {i}", then "kernel kill {i}" (a kernel there takes back '
                                   f'its own), then "kernel rm --kill {i}" again')
-        why = kernsrv.leave(self, self.procs[i], path)
-        if why:
-            if stopped:
-                self.save()
-            return self.fail(out, f'{i} was not deleted: {why}; {"stopped, but nothing deleted" if stopped else "nothing changed"}')
         try:
             shutil.rmtree(path)
         except OSError as exc:
@@ -345,5 +327,4 @@ class KernelCalls:
                 return self.fail(out, f'{i} was not deleted: cannot remove {path}: {exc}')
         self.procs.pop(i)
         self.save()
-        kernsrv.forget(self, path)
         return 0

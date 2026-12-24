@@ -5,7 +5,7 @@ init top "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/work"
 R=$W/r
 export AOS_WATCH_DIR=$W/no-watch      # never the user's own state files
-unset AOS_TOP_ECA_KERNEL AOS_SRV
+unset AOS_TOP_ECA_KERNEL
 BG=
 trap '[ -n "$BG" ] && kill $BG 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; true' EXIT
 
@@ -150,7 +150,7 @@ chk bad-args-error '^error:' "$(cat "$W/bad.err")"
 
 # -q: the eca kernel is the one behind the fixed link kernel/srv/eca-kernel. These start new procs: keep them last.
 link=$R/kernel/srv/eca-kernel
-note="^! .*: -q found no eca-kernel at $link: it is down \(see wf/tools/aos-srv check\) or has no role yet \(aos req <its kernel> kernel srv <id> eca-kernel\); or give --eca-kernel\$"
+note="^! $R: -q found no eca-kernel at $link: give --eca-kernel\$"
 none() {   # none NAME: aos-top -q says in one line that there is no link, and exits 0
   "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
   chk "$1-exit" "^$OK$" "$?"
@@ -158,12 +158,6 @@ none() {   # none NAME: aos-top -q says in one line that there is no link, and e
   chk "$1-note" "$note" "$(cat "$W/q.err")"
 }
 none queue-no-link
-AOS_SRV=else "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
-chk queue-srv-renamed "^! .*: -q found no eca-kernel at $R/else/eca-kernel: it is down " "$(cat "$W/q.err")"
-AOS_SRV=/abs "$H/bin/aos-top" -q "$R" >/dev/null 2>"$W/q.err"
-chk queue-srv-bad "^$BAD_ARGS$" "$?"
-AOS_SRV=/abs "$H/bin/aos-top" "$R" >/dev/null 2>"$W/q.err"
-chk queue-srv-bad-without-q "^$OK$" "$?"
 
 queued() {   # queued EK REGEX: wait until the first line of that eca kernel's queue matches
   local until=$((SECONDS + 10))
@@ -220,16 +214,15 @@ top_q "$W/link"
 chk queue-symlink-slot-wait "$slot" "$(a1_row)"
 release "$NK"
 
-# A sub-kernel has no links: -q there reads the top root's. The waiting caller is a row of that sub-kernel.
-hold "$NK" "$NK"
-top_q "$R/kernel/procs/llms"
-chk queue-sub-kernel-no-note '^$' "$(cat "$W/q.err")"
-chk queue-sub-kernel-slot-wait "$slot" "$(grep '"id": "eca-kernel"' "$W/q.jsonl")"
-release "$NK"
+# -q looks only below the kernel given: a sub-kernel without a link of its own gets the note, not the one above.
+S=$R/kernel/procs/llms
+top_q "$S"
+chk queue-sub-kernel-one-line '^1$' "$(grep -c '' "$W/q.err")"
+chk queue-sub-kernel-note "^! $S: -q found no eca-kernel at $S/kernel/srv/eca-kernel: give --eca-kernel\$" "$(cat "$W/q.err")"
 
 "$H/bin/aos-top" -q "$W/made-up" >/dev/null 2>"$W/q.err"
 chk queue-no-tree-one-line '^1$' "$(grep -c '' "$W/q.err")"
-chk queue-no-tree-note "^! $W/made-up: -q found no eca-kernel: the top root above .* has no kernel/ folder" "$(cat "$W/q.err")"
+chk queue-no-tree-note "^! $W/made-up: -q found no eca-kernel at $W/made-up/kernel/srv/eca-kernel: give --eca-kernel\$" "$(cat "$W/q.err")"
 
 ln -sfn ../procs/eca-kernel "$link"
 hold "$OTHER"

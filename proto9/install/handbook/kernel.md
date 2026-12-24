@@ -127,15 +127,16 @@ Spec: `spec/proc/kernel/main.md#/procs`
 Mind: a running one must be stopped or put to sleep first.
 Spec: `spec/proc/kernel/rename.md#/rename`
 
-## srv
+## link
 
-- Give proc `<id>` its role, so others call it at `kernel/srv/<role>` of the top root:
-  `aos req K kernel srv <id> <role>`
-- Take the role back:
-  `aos req K kernel srv --rm <id>`
+- Give something that may move a fixed path: name the place and the target in `K/kernel/links.json`, both relative to K, then make the links:
+  `{"kernel/srv/<name>": "kernel/procs/<id>"}`
+  `aos-link <root>`
+- See what each place leads to and what answers there:
+  `aos-link --check <root>`
 
-Mind: the link is there only while the proc runs.
-Spec: `spec/proc/kernel/srv.md#/srv`
+Mind: after a move, edit the file and run it again; `aos-boot` runs it too.
+Spec: `spec/proc/kernel/link.md#/links.json`
 
 ## ext add kernel
 
