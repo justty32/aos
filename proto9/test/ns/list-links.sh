@@ -51,7 +51,7 @@ look ib f6-hidden-link-inside-a-listed-folder v=MARK-R; end ib
 
 # ---- more than one name: what is placed at a real path holds under every written name of it that is not there as a link inside
 A=$W/un; mkdir -p "$A" "$L/more/sub"; echo RO > "$L/more/ro"; echo MARK-SEC > "$L/more/sub/sec"; echo MARK-K > "$L/more/sub/k"
-ln -sfn "$L/more" "$A/m"; ln -sfn "$R" "$A/up"; ln -sfn / "$A/root"; ln -sfn "$L/more/sub" "$L/more/ln"; ln -sfn loopb "$L/loopa"; ln -sfn loopa "$L/loopb"
+ln -sfn "$L/more" "$A/m"; ln -sfn "$R" "$A/up"; ln -sfn / "$A/root"; ln -sfn "$L/more/sub" "$L/more/ln"; ln -sfn "$L/real/dir" "$L/more/sub/ln2"; ln -sfn loopb "$L/loopa"; ln -sfn loopa "$L/loopb"
 start nm1 "wr a '$A/m/ro'; wr b '$L/more/ro'; wr c '$A/m/new'; rd s '$A/m/sub/sec'; rd k '$A/m/sub/k'" \
   "{\"fs\":{\"ro\":[$SYS,\"$L/more/ro\",\"$L/more/sub/k\"],\"rw\":[\"@O@\",\"$A/m\"],\"hide\":[\"$L/more/sub\"]}}"
 look nm1 names-ro-and-hide-hold-under-an-unseen-link a=no b=no c=ok s=NO k=MARK-K; end nm1
@@ -66,6 +66,19 @@ for how in rw cwd open; do
   look $n "names-instance-guards-hold-by-another-name-$how" p=ok l=no m=no v=no w=no; end $n
 done
 refused rt names-unseen-link-to-root-refused 'link to /' "{\"fs\":{\"ro\":[$SYS,\"$A/root\"],\"hide\":[\"$A\"]}}" "{\"fs\":{}}"
+start nh "rd a '$A/m/sub/ln2/f'; rd s '$A/m/sub/sec'" "{\"fs\":{\"ro\":[$SYS,\"$A/m\",\"$A/m/sub/ln2\"],\"rw\":[\"@O@\"],\"hide\":[\"$L/more/sub\"]}}"
+look nh names-link-in-a-hidden-folder-of-an-unseen-link a=MARK-R s=NO; end nh
+# what is always given (the system folders, the source folder) hides under its link names too
+start ng "rd a /usr/lib/os-release; rd b /lib/os-release; rd up /etc/hostname" "{\"fs\":{\"rw\":[\"@O@\"],\"hide\":[\"/usr/lib/os-release\"]}}"
+look ng names-hide-in-a-system-folder-by-its-link a=NO b=NO "up=$(cat /etc/hostname)"; end ng
+mkdir -p "$L/srcreal"; echo MARK-KEY > "$L/srcreal/key"; ln -sfn "$L/srcreal" "$A/src"
+i=0
+for h in "$L/srcreal/key" "$A/src/key"; do for rest in hidden ro; do
+  i=$((i+1)); SRC=$A/src start ns$i "say up yes; rd a '$A/src/key'; rd b '$L/srcreal/key'" "{\"fs\":{\"rest\":\"$rest\",\"rw\":[\"@O@\"],\"hide\":[\"$h\"]}}"
+  look ns$i "names-hide-in-a-linked-source-folder-$i-$rest" up=yes a=NO b=NO; end ns$i
+done; done
+SD=$(mktemp -d /dev/shm/aos-nslist.XXXXXX) && { echo MARK-SHM > "$SD/sec"; echo MARK-OK > "$SD/ok"
+CWD=$SD start sh "rd s '$SD/sec'; rd k '$SD/ok'" "{\"fs\":{\"rw\":[\"@O@\"],\"hide\":[\"$SD/sec\"]}}"; look sh hide-below-dev-shm s=NO k=MARK-OK; end sh; rm -rf -- "$SD"; }
 start nl "rd a '$A/m/ln/k'; rd b '$L/more/sub/k'" "{\"fs\":{\"ro\":[$SYS,\"$A/m\",\"$A/m/ln\"],\"rw\":[\"@O@\"]}}"
 look nl names-link-inside-an-unseen-link a=MARK-K b=MARK-K; end nl
 start lo "say up yes" "{\"fs\":{\"ro\":[$SYS,\"$L\"],\"rw\":[\"@O@\"],\"hide\":[\"$L/loopa\"]}}"; look lo names-hidden-link-loop-starts up=yes; end lo

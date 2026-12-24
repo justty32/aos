@@ -149,8 +149,15 @@ def place_names(pl, named, inside):
     for d, r in made.items():
         if r == '/':
             raise NsError(f'{d} is a link to /, and the link itself is not seen inside: list "/" instead')
-        if any(d != o and under(d, o) for o in made):
-            continue
+        o = max((o for o in made if o != d and under(d, o)), key=len, default=None)
+        if o:      # what is at o is what is at its real path: does the rest of the name lead to r from there?
+            ro = made[o].rstrip('/')
+            x = inside(ro + d[len(o):])
+            if x == r:
+                continue
+            d = o + x[len(ro):] if under(x, ro) else x      # no: a link on the way is not there
+        if not any(p[0] == r for p in real):      # seen by itself or in a listed folder at r, but not at d
+            pl.put('ro', None if d == r else r, d)
         for dst, kind, src in real:
             if under(dst, r):
                 pl.put(kind, src if src is not None or kind == 'cover' else dst, d + dst[len(r):])

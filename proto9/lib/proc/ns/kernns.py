@@ -167,9 +167,11 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
             raise NsError(why)
     given_ro, links = kernnsneed.needed(m_target)
     given = [rq for _, _, rq, _ in listed]
-    shown = [s for s in given + ([cwd, rcwd, rP] + given_ro if fs is not None else []) if not see.is_tmp(s)]
+    needs = [(p, os.path.realpath(p)) for p in given_ro] if fs is not None else []      # placed at the real path, like all else
+    shown = [s for s in given + ([cwd, rcwd, rP] + [rp for _, rp in needs] if fs is not None else []) if not see.is_tmp(s)]
     hide_covers = [h for h in hidden_real      # never on the private /tmp itself
-                   if os.path.lexists(h) and not os.path.islink(h) and not see.is_tmp(h) and not see.own(h) and (not see.gone(h) or any(see.above(s, h) for s in shown))]
+                   if os.path.lexists(h) and not os.path.islink(h) and not see.is_tmp(h) and
+                   (not (see.gone(h) or see.own(h)) or any(see.above(s, h) and not (s == '/' and see.own(h)) for s in shown))]
     made = {lp for lp, _ in links}      # there inside whatever covers them: as outside, or made again below
     real_shown = [s for s in shown if s != cwd or cwd == rcwd]      # the cwd as written may be a link nobody gives
     for h in hide_covers:
@@ -182,9 +184,9 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
     if fs is not None:      # "What fs always gives": the cwd; what it needs to run, read only
         if rest != 'open' or covered(cwd):
             pl.put('ro' if ro_cwd else 'rw', cfd, rcwd)
-        for p in given_ro:      # not over what the list gives already (it may give it writable)
-            if covered(p) or (see.gone(p) and not seen(p)):
-                pl.put('ro', None, p)
+        for _, rp in needs:      # not over what the list gives already (it may give it writable)
+            if covered(rp) or (see.gone(rp) and not seen(rp)):
+                pl.put('ro', None, rp)
         for lp, content in links:      # the links on the way to the program, as the same links inside
             if covered(lp) or (see.gone_link(lp) and not any(see.above(s, lp) for s in real_shown)):
                 pl.put('link', content, lp)
@@ -199,8 +201,8 @@ def _build(pl, m, origin, k, P, cwd, m_target, env, files):
         pl.put('tmp', tfd, '/tmp')      # the last place at /tmp; what is deeper goes over it
     # "hide" cannot be moved out from under its name; nor P (rest "open" holds nothing back, and pins would split its file systems)
     kernnsplace.pin_ways(pl, hide_covers + ([rP] if rest != 'open' else []), rest)
-    # all is placed at its real path; now the same under each name written: a listed path, the cwd, P as the kernel knows it
-    named = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else []) + [(P, rP)]
+    # all is placed at its real path; now the same under each name written: a listed path, the cwd, P as the kernel knows it, a need
+    named = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else []) + [(P, rP)] + needs
     kernnsplace.place_names(pl, named, lambda q: kernnsplace.inside_name(q, see, hide_covers, real_shown, made))
     kernnsrec.write_record(nfd, P, m)
     argv, extra, env = nsbwrap.command(m, pl.places, cwd, m_target[0], env)
