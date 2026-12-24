@@ -1,7 +1,7 @@
 # attention_plug.py: the attention extension's plug on a running agent: AttentionMixin (the mixin of agent.Agent) and PLUG.
 # "attention" in aos-spec/agent/attention: carried at X's level (X ext add attention), it answers "X attention ..." and
 # X/attention/.sock, keeps its things in X/attention/, and while carried has two notify hooks on the agent (mail_to_user
-# on new_mail, talk_to_user on parked) that pass letters and spoken rounds on to it. Attention (attention_core) is the
+# on new_mail, talk_to_user on parked; conf.json "hooks": "keep" leaves them as set) that pass letters and spoken rounds on to it. Attention (attention_core) is the
 # queue itself (what it needs of the agent is attention_host.Host); AttentionMixin switches it on and off.
 import os
 
@@ -12,6 +12,7 @@ import attention_door as doors
 from attention_help import HELP      # moved to attention_help; the agent's help reaches it as attention_plug.HELP
 from attention_host import Host
 import attention_std as stdlib
+from attention_store import read_json
 from agentbase import HOOK_TIMEOUT, log
 
 HOOKS = (('new_mail', 'mail_to_user'), ('parked', 'talk_to_user'))
@@ -24,15 +25,27 @@ class AttentionMixin:
         with self.cv:
             return NAME in self.extl.get('X', ())
 
+    def attention_keeps_hooks(self):
+        """X/attention/conf.json "hooks": "keep" ("Letters are passed on" in aos-spec/agent/attention/as-attention); default "set"."""
+        c = read_json(os.path.join(self.attn.folder, 'conf.json'), {})
+        v = c.get('hooks', 'set') if isinstance(c, dict) else 'set'
+        if v not in ('set', 'keep') and not getattr(self, 'attn_hooks_said', False):
+            self.attn_hooks_said = True
+            log('attention: conf.json "hooks" is not "set" or "keep": "set" is used')
+        return v == 'keep'
+
     def attention_open(self, first=False):
-        """Make the Attention (once) and put its two hooks on; letters already in the box stay as they came."""
+        """Make the Attention (once) and put its two hooks on; letters already in the box stay as they came. With "hooks":
+        "keep" the hooks of those names stay as they are; only ext add (first) puts on one that is not there."""
         if not self.proc:
             return None
         if getattr(self, 'attn', None) is None or self.attn.closed:
             self.attn = Attention(Host(self))
+        keep = self.attention_keeps_hooks()
         with self.cv:
             for ev, name in HOOKS:
-                self.hooks.setdefault(ev, {})[name] = {'target': aos_path.prog(name), 'blockable': False, 'timeout': HOOK_TIMEOUT}
+                if not keep or first and name not in self.hooks.get(ev, {}):
+                    self.hooks.setdefault(ev, {})[name] = {'target': aos_path.prog(name), 'blockable': False, 'timeout': HOOK_TIMEOUT}
         if first:
             with self.attn.cv:
                 for n in self.attn.host.mail_unread():

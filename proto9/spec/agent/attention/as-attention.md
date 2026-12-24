@@ -23,6 +23,8 @@ One-shot agents cannot carry it (they have no endpoint).
 
 While attention is carried, a notify hook `mail_to_user` is on `new_mail`. Every letter that arrives in X's mailbox becomes one item, so a letter does not get around the queue:
 
+By default every start and `ext add` puts `mail_to_user` and `talk_to_user` (below) on again, so a replaced or removed one comes back and a letter does not get around the queue. With `"hooks": "keep"` in `X/attention/conf.json` the hooks of these two names stay as the agent's hook list has them, and `ext add` puts on only one that is not there; who sets `keep` takes that guarantee on. Any other value counts as `set` and gets one log line.
+
 Every letter that arrives becomes an ask of kind `open`, except a reply to a letter attention sent: its `re` names that letter, and it comes from the one that letter went to. Such a reply becomes a notice: a `notify` of level `normal`, which the user sees and does not answer. Nothing in the title or the text is read, so a question in such a reply is shown as a notice too. A sender who wants an answer calls `attention ask` (or the `user_ask` tool), also to ask further about an answer; to only tell the user something, `attention notify` (or `user_notify`).
 
 - Passing a letter on does not change, move or mark it read. The item names its number, so the user can read the original in the mailbox.

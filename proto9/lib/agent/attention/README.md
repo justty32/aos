@@ -16,7 +16,7 @@ attention 是 X 的擴充（`aos req X ext add attention`），跑在 agent 行�
 | `mail_to_user` | 帶著 attention 時掛在 `new_mail` 上的通知 hook（sh） | 把事件交回 `X attention forward mail` |
 | `talk_to_user` | 同上，掛在 `parked` 上 | 把事件交回 `X attention forward talk` |
 
-兩支 hook 隨 `ext add`／`rm` 掛上、拿掉，不寫在原始碼夾。
+兩支 hook 隨 `ext add`／`rm` 掛上、拿掉，不寫在原始碼夾。`attention/conf.json` 寫 `"hooks": "keep"`，起來時就不把換掉或拿掉的補回去（預設 `set`）。
 
 ## 模組
 
