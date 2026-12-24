@@ -9,7 +9,7 @@ Spec: `spec/agent/attention/readme.md`
 
 ## item
 
-One JSON object: `title` (one line, the conclusion or the question), `text`, `options` (`key`, `text`, `then`), `recommend`, `why`, `steps`, `figures` (ascii), `detail` (a file path). Write it in the user's language, conclusion first.
+One JSON object: `title` (one line, the conclusion or the question), `text`, `options` (`key`, `text`, `then`), `recommend`, `why`, `steps`, `figures` (ascii), `detail` (a file path). Write it in the user's language, conclusion first. `lang-zh` in a rejection means that field is not Chinese; the `fix:` line says what to write. Exit 1 naming `standard.json` and a language: the user's file asks for one it does not know; you cannot fix that, tell its owner.
 Spec: `spec/agent/attention/main.md#/The item`
 
 ## kinds

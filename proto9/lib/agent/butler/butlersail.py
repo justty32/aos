@@ -6,7 +6,7 @@ import subprocess
 
 import aos_path
 import butlerio as io
-from butlerleavestate import PORT_LIMIT, HELD, BUSY, conf, keep, now, stamp, today, words
+from butlerleavestate import PORT_LIMIT, HELD, BUSY, conf, keep, now, stamp, today
 
 
 def sail_port(port, env):
@@ -31,7 +31,7 @@ def tell(butler, user, level, title, text):
     rc, out = io.aos(user, ['attention', 'notify', '--from', butler, '--level', level, '--topic', 'leave'], item)
     if rc == 0:
         return 'attention ' + out.strip().split('\n')[-1]
-    mark = words('mark_high' if level == 'high' else 'mark_note')
+    mark = io.word(butler, 'mark_high' if level == 'high' else 'mark_note')
     body = json.dumps({'title': f'{mark} {title}', 'text': text, 'topic': 'butler'}, ensure_ascii=False).encode()
     rc2, out2 = io.aos(butler, ['agent', 'mail', 'send', '--to', user, '-j'], body)
     return f'letter {out2.strip().split(chr(10))[-1]}' if rc2 == 0 else f'not told (attention: {out.strip()[:120]}; mail: {out2.strip()[:120]})'
@@ -45,17 +45,17 @@ def sail(butler, env=None):
     env = dict(env if env is not None else os.environ)
     env.setdefault('AOS_HOME', os.path.dirname(os.path.dirname(aos_path.AOS_BIN)))
     got = [(p, *sail_port(p, env)) for p in c['ports']]
-    rows = '\n'.join(words('sail_row', port=os.path.basename(p.rstrip('/')), line=line) for p, _, line in got)
+    rows = '\n'.join(io.word(butler, 'sail_row', port=os.path.basename(p.rstrip('/')), line=line) for p, _, line in got)
     kinds = {k for _, k, _ in got}
     if not got:
-        told = tell(butler, c['user'], 'high', words('sail_none_title', time=d['time']), words('sail_none_text'))
+        told = tell(butler, c['user'], 'high', io.word(butler, 'sail_none_title', time=d['time']), io.word(butler, 'sail_none_text'))
     elif kinds <= {'sailed', 'busy'}:      # busy: a trip of that port was under way already, none was added
-        told = tell(butler, c['user'], 'low', words('sail_busy_title' if 'busy' in kinds else 'sail_ok_title', time=d['time'], n=len(got)), rows)
+        told = tell(butler, c['user'], 'low', io.word(butler, 'sail_busy_title' if 'busy' in kinds else 'sail_ok_title', time=d['time'], n=len(got)), rows)
     else:
         held = [os.path.basename(p.rstrip('/')) for p, k, _ in got if k == 'held']
         key = 'sail_held' if held and 'failed' not in kinds else 'sail_bad'
-        how = '\n'.join(words('sail_how', port=os.path.basename(p.rstrip('/')), path=p) for p, k, _ in got if k == 'held')
-        told = tell(butler, c['user'], 'high', words(key + '_title', time=d['time'], ports='、'.join(held)),
+        how = '\n'.join(io.word(butler, 'sail_how', port=os.path.basename(p.rstrip('/')), path=p) for p, k, _ in got if k == 'held')
+        told = tell(butler, c['user'], 'high', io.word(butler, key + '_title', time=d['time'], ports='、'.join(held)),
                     rows + ('\n' + how if how else ''))
     keep(butler, sailed={'at': stamp(now()), 'ports': [{'port': p, 'result': k, 'line': line} for p, k, line in got]})
     io.append_jsonl(os.path.join(butler, 'leave-log.jsonl'), {'at': stamp(now()), 'leave': d['time'], 'told': told,

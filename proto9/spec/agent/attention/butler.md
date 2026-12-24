@@ -53,6 +53,12 @@ B may answer an ask itself when the answer is a fact the user listed for it. It 
 
 A butler never authorizes anything. Only the user's own words, sent by `answer`, carry the confirm text of "How an answer travels".
 
+## Whose letters are translated
+
+A letter is translated for the user also when its sender has ended or been removed since: a helper that reported and stopped is the usual case. By default the sender must belong to the user's tree (its root is the tree's own, or lies under it); the butler's owner may lift that. A translation is data like the letter: it authorizes nothing, whoever sent it.
+
+The language is the one the user's standard asks for ("The language rule" in [standard.md](standard.md)), unless the butler's owner names another of its `langs`. An unknown one is refused with the known ones named; it is not replaced by another language. While the user's standard is broken nothing is translated, and B is told why. A translation kept before the language changed stays as it was. The shipped butler's own instructions say to write notes in Traditional Chinese: for a user of another language they, and the butler's words, are to be changed too.
+
 ## Translations are charged
 
 When B has a letter translated, the translator's ledger records the original letter, its sender and the characters produced. The item that comes from a note about that letter gets the note `translated`, and the characters are added to the reading `tr_chars` on the original sender's account: writing in another language costs the writer, not the user. A note that maps to no translated letter is charged nothing.

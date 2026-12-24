@@ -13,6 +13,7 @@ The standard and the limits are two JSON files in `U/attention/`: `standard.json
 - `standard.json` is laid over the shipped one key by key. An unknown key breaks it.
 - `limits.json` replaces the shipped table whole (aos-spec/impl/std/limit).
 - Both are read at every call: a change takes effect at the next one.
+- A `standard.json` that asks for a language it does not know is broken too (see "The language rule").
 - A broken file blocks everything it governs: `ask`, `notify`, `check`, `record` and `next` exit 1 and say which file and why. `status`, `ls`, `get`, `listen`, `limit ls` still answer.
 
 ## Rejected: bad format
@@ -23,13 +24,13 @@ An item that breaks one of these rules is not taken. The call exits 2 and prints
 |---|---|
 | `json` | stdin is not one JSON object, a key is unknown, a value has the wrong type |
 | `title` | no title, more than one line, wider than the standard allows |
-| `lang-zh` | the standard asks for Chinese and a field is not (see "The language rule") |
+| `lang-<language>` | the standard asks for a language and a field is not in it; `lang-zh` for Chinese (see "The language rule") |
 | `figure` | a figure type that is not known, a TAB, a line wider than the standard allows |
 | `options` | a `decide` without 2 to 4 options each with `key`, `text`, `then`, or without a `recommend` that is one of the keys |
 | `steps` | a `do` without 1 to 5 steps |
 | `detail` | `detail` is not the absolute path of a readable file, or the file is too large |
 
-Which rules there are is fixed in this version: another set needs new code. The node's `standard.json` sets the widths, the largest `detail` file, and the language rule (on or off, and its share). The counts of options and steps are not settable yet. No model is asked, so the same item under the same standard is always judged the same, and `check` tells beforehand.
+Which rules there are is fixed in this version: another set needs new code. The node's `standard.json` sets the widths, the largest `detail` file, and the language rule (which language, which ones it knows, and its share). The counts of options and steps are not settable yet. No model is asked, so the same item under the same standard is always judged the same, and `check` tells beforehand.
 
 ## Costly: note
 
@@ -48,12 +49,29 @@ An item that is well formed but dear to read is taken, and the caller is told wi
 
 ## The language rule
 
-When the standard asks for Chinese (`"lang": {"need": "zh", "share": 0.6}`), each of title, text, why, and every option's text and then is judged by itself:
+When the standard asks for a language (`"lang": {"need": "zh", "share": 0.6}`), each of title, text, why, and every option's text and then is judged by itself:
 
-- Count Chinese characters as one each. Count each run of another language's letters as one word. Do not count: anything inside backticks; a run that holds a digit or one of `_ / . : = $` (a name, a path, a number); punctuation and blanks. Punctuation at either end of a run is not part of it, except one of those characters at its start: `done.` and `Note:` are words, `/p`, `.env` and `$HOME` are names.
-- The field passes when Chinese is at least the share of what was counted. A field with nothing counted passes, but the title must hold at least one Chinese character.
+- Count Chinese characters, kana and hangul as one each. Count each run of other letters as one word; it belongs to the language when more than half of its letters do. Do not count: anything inside backticks; a run that holds a digit or one of `_ / . : = $` (a name, a path, a number); punctuation and blanks. Punctuation at either end of a run is not part of it, except one of those characters at its start: `done.` and `Note:` are words, `/p`, `.env` and `$HOME` are names.
+- The field passes when the language is at least the share of what was counted. A field with nothing counted passes, but the title must hold at least one character or word of the language.
 
 The share is per field so that one Chinese title cannot carry an English body. A shipped standard asks for no language.
+
+The languages that can be asked for are the standard's `langs`, one entry each. Shipped: `zh` only. The node's own file adds more, or replaces an entry whole:
+
+```json
+{"lang": {"need": "ja"}, "langs": {"ja": {"name": "Japanese", "letters": ["HIRAGANA", "KATAKANA", "CJK", "IDEOGRAPHIC"]}}}
+```
+
+| Key | What |
+|---|---|
+| the entry's own | letters, digits, `-` and `_`; it names the rule: `lang-ja` |
+| `name` | what a rejection calls the language |
+| `letters` | which letters are its own: first words of Unicode character names (`LATIN`, `CYRILLIC`, `HANGUL`; `IDEOGRAPHIC` is `々`); `CJK` is the Chinese characters |
+| `write` | optional: how whoever writes or translates is told to write it (`Traditional Chinese as written in Taiwan`); `name` when not given |
+
+- A `need` that `langs` does not have is refused, never ignored: the file is broken, and the message names the known languages. The same goes for an unknown key in `lang`, or a `share` that is not a number from 0 to 1. `null` as `lang` or `need` asks for no language.
+- Only letters are looked at, no meaning: two languages written with the same letters (English and French) are not told apart.
+- `terms` below still means words that are not Chinese characters, whatever `need` is; a standard for another language sets `terms_share` to 1.
 
 ## What a reading counts
 

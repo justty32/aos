@@ -12,7 +12,7 @@ import os
 
 import butlerio as io
 import userstate
-from butlerleavestate import HERE, TIME_RE, TIMER, SAIL_LIMIT, conf, keep, now, stamp, today, words
+from butlerleavestate import HERE, TIME_RE, TIMER, SAIL_LIMIT, conf, keep, now, stamp, today
 from butlersail import sail      # moved to butlersail; leave_sail still reaches it as butlerleave.sail
 
 
@@ -77,7 +77,7 @@ def ask(butler):
         return 0, 'nothing to ask: the user has not said back today'
     if (t - since).total_seconds() < c['ask_after']:
         return 0, f'nothing to ask yet: the user is back for less than {c["ask_after"]} s'
-    item = json.dumps({'title': words('ask_title'), 'text': words('ask_text')}, ensure_ascii=False).encode()
+    item = json.dumps({'title': io.word(butler, 'ask_title'), 'text': io.word(butler, 'ask_text')}, ensure_ascii=False).encode()
     rc, out = io.aos(c['user'], ['attention', 'ask', '--from', butler, '--kind', 'open', '--topic', 'leave'], item)
     if rc != 3:
         return 1, f'leave_ask: error: the ask was not taken (exit {rc}): {out.strip()[:200]}'

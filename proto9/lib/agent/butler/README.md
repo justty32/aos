@@ -26,15 +26,15 @@ aos req $U agent hook new_mail add --name mail_copy -- $AOS_HOME/lib/agent/butle
 
 ## 模組
 
-- `butlerio.py`：共用的小東西：發一個 `aos req`、讀信箱（`mail ls --in -a -j`，看不算讀）、一行一筆的 JSON 檔、夾的鎖、一個根在不在這棵樹裡跑、長路徑印短。
+- `butlerio.py`：共用的小東西：發一個 `aos req`、讀信箱（`mail ls --in -a -j`，看不算讀）、一行一筆的 JSON 檔、夾的鎖、一個根在不在這棵樹裡、長路徑印短、寫給使用者的字。
 - `mailcopy.py`：`mail_copy` 的本體。
 - `butlerwrap.py`：`wrap(text, title_line=False, path=None)`，`mail_wrap` 與替使用者寄答案信的程式共用。
 - `mailtranslate.py`：`mail_translate` 的本體；`translatecheck.py`：不問模型檢查一份譯文。
 - `butlerleave.py`：`leave_set`、`leave_ask` 的本體（`leave_sail` 的 `sail` 由這裡轉出）。
 - `butlersail.py`：`leave_sail` 的本體：每個港口出港一次、經 attention 告訴使用者。
-- `butlerleavestate.py`：下班那三支共用的：今天的 `leave.json`、`leave-conf.json`、字樣。
+- `butlerleavestate.py`：下班那三支共用的：今天的 `leave.json`、`leave-conf.json`。
 - `confirm.txt`：那段固定的字：頭、單獨一行 `---`、尾。英文（收信的是 agent）。回話的不是使用者時用 `confirm-named.txt`、`confirm-unsaid.txt`。
-- `butler-words.json`：程式寫給使用者看的中文字樣（譯本檔第一行、「只譯了開頭」那一行、下班前出港的幾句）；程式裡不寫死。
+- `butler-words.json`：程式寫給使用者看的中文字樣（譯本檔第一行、「只譯了開頭」那一行、下班前出港的幾句）；程式裡不寫死；執事的夾裡放同名的檔，寫了的鍵蓋過這份。
 
 ## 規則
 

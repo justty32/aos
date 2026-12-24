@@ -7,6 +7,7 @@ import re
 import unicodedata
 
 import attention_lang as lang
+from attention_std import lang_entry
 
 KEYS = {'title': str, 'text': str, 'figures': list, 'options': list, 'recommend': str, 'why': str, 'steps': list,
         'detail': str}
@@ -14,9 +15,10 @@ KINDS = ('decide', 'review', 'do', 'open')
 LEVELS = ('low', 'normal', 'high')
 FIGURES = ('ascii',)
 PUNCT_RE = re.compile(r'[\s,.;:!?，。；：！？、…—\-()（）「」『』\[\]【】]')
-LANG_HINT = '(code spans and non-Chinese runs with _ / . : = $ or digits are not counted)'
-FIX = {'lang-zh': 'write title and text in Traditional Chinese, conclusion first; put a bare name in backticks',
-       'figure': 'keep every figure line within the column limit, no TAB', 'options': 'a decide needs 2 to 4 options, '
+LANG_HINT = '(code spans, and names: runs with _ / . : = $ or digits, are not counted)'
+LANG = 'lang-'      # the language rule's name is this and the language: lang-zh
+FIX_LANG = 'write title and text in {}, conclusion first; put a bare name in backticks'
+FIX = {'figure': 'keep every figure line within the column limit, no TAB', 'options': 'a decide needs 2 to 4 options, '
        'each with "key", "text", "then", and "recommend" naming one key', 'steps': 'a do needs 1 to 5 steps',
        'detail': 'give "detail" as the absolute path of a readable file', 'title': 'give one line as "title"',
        'json': 'stdin is one JSON object: title, text, figures, options, recommend, why, steps, detail'}
@@ -82,12 +84,12 @@ def check(doc, typ, kind, std, look=True):
     elif cols(t) > std['title_cols']:
         bad.append(('title', f'"title" is {cols(t)} columns, at most {std["title_cols"]} (a Chinese character is 2)'))
     need = std.get('lang') or {}
-    if need.get('need') == 'zh':
+    entry = lang_entry(std)
+    if entry:
         share = need.get('share', 0.6)
         for name, text, must in lang_fields(doc):
-            if not lang.is_zh(text, share, must):
-                r = lang.zh_ratio(text)
-                bad.append(('lang-zh', f'{name} is {round((r or 0) * 100)}% Chinese, needs {round(share * 100)}% {LANG_HINT}'))
+            if not lang.is_lang(text, entry, share, must):
+                bad.append((LANG + need['need'], f'{name} is {lang.percent(text, entry)}% {entry["name"]}, needs {round(share * 100)}% {LANG_HINT}'))
     for i, f in enumerate(doc.get('figures') or (), 1):
         if f['type'] not in FIGURES:
             bad.append(('figure', f'figure {i}: type "{f["type"]}" is not known here ({", ".join(FIGURES)})'))
@@ -122,13 +124,14 @@ def check(doc, typ, kind, std, look=True):
     return bad
 
 
-def bad_text(bad):
+def bad_text(bad, std):
     """What a rejected caller gets: one line a rule broken, then how to fix the first kinds."""
     rules = []
     for r, _ in bad:
         if r not in rules:
             rules.append(r)
-    return ''.join(f'bad format {r}: {s}\n' for r, s in bad) + 'fix: ' + '; '.join(FIX[r] for r in rules[:2]) + '\n'
+    return ''.join(f'bad format {r}: {s}\n' for r, s in bad) + 'fix: ' + '; '.join(
+        FIX_LANG.format(lang.write_as(lang_entry(std))) if r.startswith(LANG) else FIX[r] for r in rules[:2]) + '\n'
 
 
 def words_of(doc):

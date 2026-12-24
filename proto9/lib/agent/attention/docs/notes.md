@@ -2,7 +2,7 @@ attention 這夾的設定檔、做法與試法（從 README 移來）。
 
 ## 設定檔
 
-- `standard.json`：出廠的標準，不分語言、字樣英文。`standard.zh-hant.json`：給讀繁體中文的人的一份，抄到 `X/attention/standard.json` 用。**給使用者看的中文字樣都在這個檔，程式裡沒有。**
+- `standard.json`：出廠的標準，不分語言、字樣英文。`standard.zh-hant.json`：給讀繁體中文的人的一份，抄到 `X/attention/standard.json` 用。**給使用者看的中文字樣都在這個檔，程式裡沒有。** 認得哪些語言是 `standard.json` 的 `langs`（出廠只有 `zh`），節點自己的檔可以加；要一個不認得的，整份檔算壞的。
 - `limits.json`：出廠的上限表，每列都只記不擋。
 - `hans-only.txt`：只有簡體才用的字。現在是手打的一小份，之後該換成從字元資料庫產生的（連同授權檔）。
 

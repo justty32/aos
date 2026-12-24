@@ -83,7 +83,7 @@ def take(A, typ, argv, stdin, out, mode='real', door=None):
         if mode != 'check':
             A.store.ledger('bad', **{'from': frm, 'origin': origin, 'type': typ, 'rules': sorted({r for r, _ in bad})})
             A.store.add_totals(bad=1)
-        out.write(item.bad_text(bad))
+        out.write(item.bad_text(bad, std))
         return 2
     cost = item.cost(doc)
     notes = item.notes(doc, typ, kind, cost, std)

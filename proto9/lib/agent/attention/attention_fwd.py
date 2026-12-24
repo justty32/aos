@@ -90,7 +90,7 @@ def judged(A, doc, typ, kind):
     cost = item.cost(doc)
     out = {'doc': doc, 'cost': cost, 'notes': [n for n, _ in item.notes(doc, typ, kind, cost, std)]}
     if bad:
-        out.update(fit=False, rules=bad, untranslated='lang-zh' in bad)
+        out.update(fit=False, rules=bad, untranslated=any(r.startswith(item.LANG) for r in bad))
     return out
 
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# mail_translate: the butler's tool program: translate one copied letter into Chinese through the translator (mailtranslate.py).
+# mail_translate: the butler's tool program: translate one copied letter into the user's language through the translator (mailtranslate.py).
 """usage: mail_translate <n>      (n: the number of a copy in the butler's own mailbox; AOS_AGENT_SELF = the butler)
 
 Asks the translator (a resident agent next to the butler, or the root in <butler>/translate.json) for a translation of
 that copy's title and text, checks it without a model, keeps it in <butler>/translated/<original's number>.md and books
 one line on the original's sender in <butler>/translated/ledger.jsonl. No model is asked when n is not a whole number,
-the letter is no copy of the user's node, its sender is not a running proc of this tree, it is Chinese already, or it
-was translated before (the kept one is printed).
+the letter is no copy of the user's node, its sender is not in this tree (unless translate.json says "from": "any"), it is
+in the user's language already, or it was translated before (the kept one is printed).
 Exit 0: stdout line 1 says what was done, the translation follows. 1: not translated, line 1 says why. 2: bad use.
 """
 import os

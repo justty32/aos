@@ -28,11 +28,19 @@ A door takes a request line of up to 64 KiB and up to 256 KiB of stdin, gives a 
 
 ## The shipped standard and limits
 
-`standard.json` in the code folder is language-neutral: `"lang": null`, title 80 columns, figure 76 columns and 40 lines, text 12 lines, a batch of 3 asks, 5 notes and 500 chars, notes kept 3 days, English words. `limits.json` there holds the starting rows with every `then` set to `warn`: nothing is blocked until the node's own table says so.
+`standard.json` in the code folder is language-neutral: `"lang": null`, `"langs"` with `zh` alone, title 80 columns, figure 76 columns and 40 lines, text 12 lines, a batch of 3 asks, 5 notes and 500 chars, notes kept 3 days, English words. `limits.json` there holds the starting rows with every `then` set to `warn`: nothing is blocked until the node's own table says so.
 
 `standard.zh-hant.json` in the same folder is a ready overlay for a reader of Traditional Chinese: it turns on the language rule at 0.6, and gives the marks and every word shown to the user in Chinese. Copy it to `X/attention/standard.json` and edit.
 
 Every string meant for the user is in the standard's `words` and `marks`; only what is said of a wrong call (its usage) is English in the code. What agents read (stdout of the calls, the log, letters the program writes) is English.
+
+## The butler's own files
+
+Optional, in the butler's folder:
+
+- `translate.json`: `translator` (default the proc `translator` next to the butler), `max_chars`, `timeout`, `model` (for the ledger), `user` (whose copies; default the node over the butler), `from` (`tree`, or `any`), `lang` (default what the user's standard needs, else `zh`).
+- `any` lets in letters from outside the tree: only for a translator with no tools, its CLI's included, like `eca-translator`. Not checked.
+- `butler-words.json`: over the shipped (Chinese) one key by key.
 
 ## Simplified characters
 

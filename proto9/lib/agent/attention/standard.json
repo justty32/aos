@@ -1,5 +1,6 @@
 {
  "lang": null,
+ "langs": {"zh": {"name": "Chinese", "write": "Traditional Chinese as written in Taiwan", "letters": ["CJK"]}},
  "hans": "note",
  "title_cols": 80,
  "figure_cols": 76,

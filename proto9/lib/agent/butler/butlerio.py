@@ -1,4 +1,4 @@
-# butlerio.py: what the butler's programs share: one aos request, a JSON-lines file, a folder lock, which procs are in the tree.
+# butlerio.py: what the butler's programs share: one aos request, a JSON-lines file, a folder lock, which roots are in the tree, the user-facing words.
 # Used by mailcopy.py (the user's new_mail hook) and mailtranslate.py (the butler's tool); imports nothing of theirs.
 import contextlib
 import fcntl
@@ -7,9 +7,11 @@ import os
 import subprocess
 
 import aos_path
+from aos_file import read_json
 from aos_time import utc_iso
 
 PROCS = '/kernel/procs/'
+WORDS = 'butler-words.json'      # the shipped one next to this file; the butler's own in its folder, over it key by key
 
 
 def now():
@@ -109,12 +111,23 @@ def short(root):
     return '/'.join(out or p[-2:])
 
 
-def runs_in_tree(root, tree):
-    """Is root a proc of this tree that runs now: its path is under <tree>/kernel/procs/ and its state file says so."""
-    if not isinstance(root, str) or not os.path.normpath(root).startswith(tree + PROCS):
+def in_tree(root, tree):
+    """Is root in this tree: the tree's own root, or a path under <tree>/kernel/procs/. Whether it runs, or is still there, is
+    not asked: one that reported and ended wrote its letter all the same."""
+    if not isinstance(root, str) or not root.startswith('/'):
         return False
-    try:
-        with open(os.path.join(root, 'state'), encoding='utf-8') as fh:
-            return fh.read().split('\n')[0].strip() == 'running'
-    except OSError:
-        return False
+    r = os.path.normpath(root)
+    return r == tree or r.startswith(tree + PROCS)
+
+
+def word(butler, key, **kw):
+    """One string written for the user, its {name} parts filled in: <butler>/butler-words.json when it has the key and its
+    parts fit, else the shipped one; a key in neither gives the key itself."""
+    for folder in (butler, os.path.dirname(os.path.realpath(__file__))):
+        s = read_json(os.path.join(folder, WORDS), {}, dict).get(key)
+        try:
+            if isinstance(s, str):
+                return s.format(**kw)
+        except (KeyError, IndexError, ValueError, AttributeError, TypeError):      # its own text names a part there is not
+            pass
+    return key

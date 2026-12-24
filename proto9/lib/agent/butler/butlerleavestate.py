@@ -27,10 +27,6 @@ def read_json(path, default):
     return _read_json(path, default, dict)
 
 
-def words(key, **kw):
-    return read_json(os.path.join(HERE, 'butler-words.json'), {}).get(key, key).format(**kw)
-
-
 def conf(butler):
     c = read_json(os.path.join(butler, 'leave-conf.json'), {})
     ports = c.get('ports')

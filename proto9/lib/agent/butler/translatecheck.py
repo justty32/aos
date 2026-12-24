@@ -1,11 +1,11 @@
-# translatecheck.py: check a translation against its source without a model: is it Chinese, and are the names kept as they were.
+# translatecheck.py: check a translation against its source without a model: is it in the wanted language, and are the names kept as they were.
 # Pure functions. The same pair gives the same answer each time. "Kept" means found unchanged in the translation: what
 # stood in backticks, paths, and numbers; a translator that rewrites one of them fails the check.
 import re
 
 import attention_lang
 
-NEED = 0.6          # the share of Chinese a translation must have, as "lang-zh" of the attention extension
+NEED = 0.6          # the share of the wanted language a translation must have, as the language rule of the attention extension
 CODE_RE = re.compile(r'`([^`\n]+)`')
 PATH_RE = re.compile(r'(?:[~$\w.\-]+)?/[\w.\-~+@%$]+(?:/[\w.\-~+@%$]*)*')
 NUM_RE = re.compile(r'\d+(?:[.,:]\d+)*')
@@ -38,17 +38,16 @@ def kept(source):
     return out
 
 
-def why_bad(source, translation):
-    """-> None when the translation passes, else one English line saying why not."""
+def why_bad(source, translation, entry):
+    """-> None when the translation passes, else one English line saying why not. entry: the wanted language, one of the
+    attention standard's "langs"."""
     t = (translation or '').strip()
     if not t:
         return 'the translator answered nothing'
     if t == UNTRANSLATABLE:
         return 'the translator said it cannot translate this'
-    zh, other = attention_lang.zh_count(t)
-    if zh == 0 or zh / (zh + other) < NEED:
-        share = 0 if zh + other == 0 else round(100 * zh / (zh + other))
-        return f'the translation is {share}% Chinese, needs {round(100 * NEED)}%'
+    if not attention_lang.is_lang(t, entry, NEED, must_have=True):
+        return f'the translation is {attention_lang.percent(t, entry)}% {entry["name"]}, needs {round(100 * NEED)}%'
     missing = [k for k in kept(source) if k not in t]
     if missing:
         return 'the translation changed or dropped: ' + ', '.join(missing[:8]) + (' ...' if len(missing) > 8 else '')

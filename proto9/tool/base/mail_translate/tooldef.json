@@ -1,6 +1,6 @@
 {
  "name": "mail_translate",
- "description": "Translate one copied letter in your mailbox into Traditional Chinese (by the translator). Give only the copy's number; prints the translation, or one line saying why there is none.",
+ "description": "Translate one copied letter in your mailbox into the user's language (by the translator). Give only the copy's number; prints the translation, or one line saying why there is none.",
  "inputSchema": {
   "type": "object",
   "properties": {
