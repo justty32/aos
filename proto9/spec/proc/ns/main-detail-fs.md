@@ -12,7 +12,8 @@ Path format:
 
 - Recognize absolute paths per "How absolute paths are recognized" in aos-spec/proc. `home/<rest>` is `<rest>` in the home folder. No `..`; do not expand `~` or `$NAME`.
 - A path may be a folder or a single file.
-- A path in `ro` or `rw` must exist; one in `hide` need not.
+- A path in `ro`, `rw` or `hide` must exist. What is not there cannot be covered, and would be seen once somebody outside makes it.
+- `hide` covers what is at the path at start. If somebody outside renames or removes that and puts something new there, the proc sees the new one until its next start: no mount can prevent it. Hide the folder above it instead, or keep it outside what is given.
 - A path in both `ro` and `rw` is writable. If the same file also has it in `hide`, it is hidden, also when listed through a link.
 - Within one file, `hide` `a`, `ro` `a/b`, `hide` `a/b/c`, and `rw` `a/b/c/d` all hold. Deeper means under it by written path or by real path.
 - A hidden folder with a child given back shows only the way to that child.
@@ -43,8 +44,9 @@ The system and implementation determine what "not seen" looks like. All these co
 - The temp folder is `X/ns/tmp`, emptied before each start. On unix, `/tmp` inside points to it. On Windows, `TEMP` and `TMP` point to it.
 - With `rest` `"hidden"` or `"ro"`, a listed or needed path below the temp path is there too. The temp path itself in `ro` or `rw` is refused: list a path below it. So with `"ro"`, what else is in the outside temp folder is not seen.
 - With `rest` `"open"`, give no separate temp folder; use the outside one.
-- Use the cwd given by what starts it for this run. If that is the home folder, the home folder is given and cannot be hidden by `hide`.
-- When a `hide` beats the entry that names the cwd in `ro`, the cwd is still given, read only. X stays writable whatever is listed.
+- Use the cwd given by what starts it for this run. If that is the home folder, the home folder is given; hiding a folder above it does not take it away.
+- When a `hide` of a folder above the cwd beats the entry that names the cwd in `ro`, the cwd is still given, read only. X stays writable whatever is listed.
+- When a `hide` names exactly the cwd (by its written or its real path), it is an empty folder that cannot be listed or written; the proc starts in it. Not so for X and the temp path, which are given.
 - If the target (for example a source folder's `.exec`) is a link, resolve it as running it would, following every link on the way, including links among the folders. Each of those links exists inside as the same link, and the file it ends at is read only. The rest of the folders those links and that file are in is not given.
 - On unix with `rest` `"hidden"`, `/dev` is a private copy with only such entries as `null`, `zero`, `random`, and `tty`; `/proc` is its own, showing only the proc's own processes (as with `"ps": "own"`); `/sys` is absent.
 - A character or block device under `/dev` named by itself in `rw` is given. In `ro` it is refused: a read-only mount does not stop writes to a device.

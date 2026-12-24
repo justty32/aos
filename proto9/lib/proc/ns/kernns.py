@@ -11,6 +11,7 @@ import aos_box
 import aos_path
 import kernfd
 import kernmailguard
+import kernnscwd
 import kernnsneed
 import kernnsplace
 import kernnsrec
@@ -137,6 +138,9 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
     pfd = pl.walk(os.path.dirname(P), [os.path.basename(P)], 'the instance of the proc')
     rP = kernfd.real(pfd)
     hidden = [q for h in (fs or {}).get('hide', []) for q in nslist.place_paths(h)]
+    gone = next((q for q in hidden if not os.path.exists(q)), None)
+    if gone:      # there when the list was read (nslist.check): a cover has to go on something
+        raise NsError(f'"fs"."hide": {gone} went away while starting; start it again')
     hidden_real = [os.path.realpath(h) for h in hidden]
     listed = []      # (kind, the path as written, its real path, fd)
     for kind in ('ro', 'rw'):
@@ -160,35 +164,51 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
     names = lambda kind, es: any(e[0] == kind and (e[1] == cwd or e[2] == rcwd) for e in es)
     # the cwd is writable unless a list names just it in "ro" (also one a hide beat) and none in "rw"
     ro_cwd = fs is not None and names('ro', listed + origin['beaten']) and not names('rw', listed)
+    # "hide" naming just the cwd wins over it: an empty folder there (not the proc's own instance or /tmp, always given)
+    no_cwd = rcwd in hidden_real and rcwd != rP and not see.is_tmp(rcwd)
+    got = kernnscwd.Given(ro_cwd)
+    if fs is not None and not no_cwd:      # the folder of this kernel, or of one above it, in the cwd: only by the list
+        got = kernnscwd.judge(see, os.path.realpath(k.K), rP, rcwd, ro_cwd, hidden_real, listed)
+        ro_cwd = got.ro
     if private:      # "A proc shut in cannot change its own namespace"
-        wr = [rq for k_, _, rq, _ in listed if k_ == 'rw'] + ([] if ro_cwd else [rcwd]) + [rP]
-        why = kernnsplace.widen_why(pl.links, wr, [os.path.realpath(f) for f in files if f != shared_of(k)])
+        wr = [rq for k_, _, rq, _ in listed if k_ == 'rw'] + ([] if ro_cwd or no_cwd else [rcwd]) + [rP]
+        ways = [lp for f in files if f != shared_of(k) for lp, _ in kernnsneed.link_chain(f)[0]]      # a link to a list file is followed anew at each start
+        why = kernnsplace.widen_why(pl.links + ways, wr, [os.path.realpath(f) for f in files if f != shared_of(k)])
         if why:
             raise NsError(why)
     given_ro, links = kernnsneed.needed(m_target)
     given = [rq for _, _, rq, _ in listed]
     needs = [(p, os.path.realpath(p)) for p in given_ro] if fs is not None else []      # placed at the real path, like all else
-    shown = [s for s in given + ([cwd, rcwd, rP] + [rp for _, rp in needs] if fs is not None else []) if not see.is_tmp(s)]
+    shown = [s for s in given + (([] if no_cwd else [cwd, rcwd]) + [rP] + [rp for _, rp in needs] if fs is not None else []) if not see.is_tmp(s)]
     hide_covers = [h for h in hidden_real      # never on the private /tmp itself
                    if os.path.lexists(h) and not os.path.islink(h) and not see.is_tmp(h) and
                    (not (see.gone(h) or see.own(h)) or any(see.above(s, h) and not (s == '/' and see.own(h)) for s in shown))]
+    if no_cwd and rcwd not in hide_covers and rcwd != '/':      # it has to be there to start in
+        hide_covers.append(rcwd)
     made = {lp for lp, _ in links}      # there inside whatever covers them: as outside, or made again below
     real_shown = [s for s in shown if s != cwd or cwd == rcwd]      # the cwd as written may be a link nobody gives
-    for h in hide_covers:
+    if got.top:      # first: a hide, a list's entry or a need at one of these paths goes over it
+        pl.put('cover' if got.base == 'frame' else 'ro', 'list' if got.base == 'frame' else None, got.top)
+        for p, kind, src in got.entries:
+            pl.put(kind, src, p)
+    for h in got.covers:
         pl.put('cover', None, h)
+    for h in hide_covers:
+        pl.put('cover', 'pass' if no_cwd and h == rcwd else None, h)
     for kind, q, rq, fd in listed:
         dev = kind == 'rw' and under(rq, '/dev') and nslist.is_device(rq)
         pl.put('dev' if dev else kind, rq if dev else fd, rq)
     covered = lambda p: any(kernnsplace.under_cover(x, hide_covers, given) for x in (kernnsplace.real_name(p), os.path.realpath(p)))
     seen = lambda p: any(see.above(rq, p) for rq in given)
     if fs is not None:      # "What fs always gives": the cwd; what it needs to run, read only
-        if rest != 'open' or covered(cwd):
+        if not no_cwd and got.top != rcwd and (rest != 'open' or covered(cwd)):
             pl.put('ro' if ro_cwd else 'rw', cfd, rcwd)
         for _, rp in needs:      # not over what the list gives already (it may give it writable)
             if covered(rp) or (see.gone(rp) and not seen(rp)):
                 pl.put('ro', None, rp)
         for lp, content in links:      # the links on the way to the program, as the same links inside
-            if covered(lp) or (see.gone_link(lp) and not any(see.above(s, lp) for s in real_shown)):
+            by = [s for s in real_shown if s != rcwd] if got.masks(lp) else real_shown
+            if covered(lp) or (see.gone_link(lp) and not any(see.above(s, lp) for s in by)):
                 pl.put('link', content, lp)
     pl.put('rw', pfd, rP)      # its own instance, writable, whatever covers it
     nfd = pl.walk(pfd, [NS_DIR], 'the record of the proc', True)
@@ -200,7 +220,7 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
         pl.put('rw', tfd, os.path.join(rP, NS_DIR, TMP))
         pl.put('tmp', tfd, '/tmp')      # the last place at /tmp; what is deeper goes over it
     # "hide" cannot be moved out from under its name; nor P (rest "open" holds nothing back, and pins would split its file systems)
-    kernnsplace.pin_ways(pl, hide_covers + ([rP] if rest != 'open' else []), rest)
+    kernnsplace.pin_ways(pl, hide_covers + got.covers + ([rP] if rest != 'open' or got.top else []), rest)
     # all is placed at its real path; now the same under each name written: a listed path, the cwd, P as the kernel knows it, a need
     named = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else []) + [(P, rP)] + needs
     kernnsplace.place_names(pl, named, lambda q: kernnsplace.inside_name(q, see, hide_covers, real_shown, made))

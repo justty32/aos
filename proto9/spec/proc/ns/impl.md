@@ -28,6 +28,10 @@ On Linux: a pid namespace; `/proc` shows only its own processes.
 
 With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own). Without one, what the proc left running after `setsid` is found by the box's mount namespace and killed when the proc is killed or ends, also when what starts the proc is itself killed with SIGKILL (a small watcher outside the proc's process group does it).
 
+## ipc: shared memory outside files
+
+On Linux: an ipc namespace (bwrap `--unshare-ipc`) for `"own"`. With `"shared"` the proc keeps the namespace of what starts it.
+
 ## mem and cpu: usage limits
 
 On Linux: cgroup v2 with a cgroup delegated to this account (for example a systemd user session). Without one, these limits are unavailable. Past `mem` the system kills the biggest process of the unit; the unit's others go on (the scope is made with `OOMPolicy=continue`: by default systemd stops the whole unit). On systemd 254 and later the scope's command is passed with `--expand-environment=no`, so a `$` in a path is not expanded. On Windows: a job object.

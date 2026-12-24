@@ -70,6 +70,16 @@ def merge_order():
     say('unit-merge-limits-alone-get-no-fs', 'fs' not in m, m)
 
 
+def ipc():
+    hidden, bare, opened = {'fs': {'rest': 'hidden'}}, {'fs': {}}, {'fs': {'rest': 'open'}}
+    for name, lists, want in (('hidden-default-own', [hidden], True), ('fs-alone-default-own', [bare], True), ('open-default-shared', [opened], False),
+                              ('no-fs-default-shared', [{'net': 'off'}], False), ('hidden-shared', [dict(hidden, ipc='shared')], False),
+                              ('another-file-cannot-open', [hidden, {'ipc': 'shared'}], True), ('another-file-cannot-open-2', [{'ipc': 'shared'}, bare], True),
+                              ('own-wins', [dict(opened, ipc='shared'), {'ipc': 'own'}], True), ('shared-beside-limits', [dict(hidden, ipc='shared'), {'mem': '1G'}], False)):
+        m = nslist.merge([(str(i), d) for i, d in enumerate(lists)])[0]
+        say('unit-ipc-' + name, nsbwrap.own_ipc(m) is want, m)
+
+
 def fake(name, body):
     """A program of that name, first on PATH: it fails until W/<name>.works is there."""
     d = os.path.join(W, 'fakebin')
@@ -113,4 +123,5 @@ def probes():
 
 merge_order()
 shell_key()
+ipc()
 probes()

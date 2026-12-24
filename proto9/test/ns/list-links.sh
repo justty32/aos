@@ -81,7 +81,7 @@ SD=$(mktemp -d /dev/shm/aos-nslist.XXXXXX) && { echo MARK-SHM > "$SD/sec"; echo 
 CWD=$SD start sh "rd s '$SD/sec'; rd k '$SD/ok'" "{\"fs\":{\"rw\":[\"@O@\"],\"hide\":[\"$SD/sec\"]}}"; look sh hide-below-dev-shm s=NO k=MARK-OK; end sh; rm -rf -- "$SD"; }
 start nl "rd a '$A/m/ln/k'; rd b '$L/more/sub/k'" "{\"fs\":{\"ro\":[$SYS,\"$A/m\",\"$A/m/ln\"],\"rw\":[\"@O@\"]}}"
 look nl names-link-inside-an-unseen-link a=MARK-K b=MARK-K; end nl
-start lo "say up yes" "{\"fs\":{\"ro\":[$SYS,\"$L\"],\"rw\":[\"@O@\"],\"hide\":[\"$L/loopa\"]}}"; look lo names-hidden-link-loop-starts up=yes; end lo
+refused lo names-hidden-link-loop-refused '"fs"."hide"|does not exist' "{\"fs\":{\"ro\":[$SYS,\"$L\"],\"rw\":[\"@O@\"],\"hide\":[\"$L/loopa\"]}}"
 start sy "say up yes; see cg /sys/fs/cgroup" "{\"fs\":{\"ro\":[\"/\"],\"rw\":[\"@O@\"],\"hide\":[\"/sys/fs/cgroup\"]}}"; look sy root-listed-hide-in-sys-starts up=yes cg=no; end sy
 start rr "say init \"\$(tr '\\0' ',' < /proc/1/cmdline)\"; wr null /dev/null" "{\"fs\":{\"rest\":\"ro\",\"ro\":[\"/\"],\"rw\":[\"@O@\"]},\"ps\":\"own\"}"
 finished rr; R9=$W/o/rr/r

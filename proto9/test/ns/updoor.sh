@@ -53,7 +53,7 @@ json.dump(m, open(name, "w"))' "$W/lists/$1.json" "$2" "$3" "$4" "$MEM"
 }
 run() {   # run NAME LIST-NAME-OR-EMPTY SOURCE [CWD] [KERNEL]: exec SOURCE; sets rc out
   local n=$1 cwd=${4:-$W/cwd/$1} k=${5:-$X}; [ -n "$4" ] || mkdir -p "$cwd"
-  if [ -n "$2" ]; then out=$(aos req "$k" kernel exec --name "$n" --log log --cwd "$cwd" --ns "$W/lists/$2.json" "$3" 2>&1); rc=$?
+  if [ -n "$2" ]; then out=$(aos req "$k" kernel exec --name "$n" --log log --cwd "$cwd" --ns "${LISTS:-$W/lists}/$2.json" "$3" 2>&1); rc=$?
   else out=$(aos req "$k" kernel exec --name "$n" --log log --cwd "$cwd" "$3" 2>&1); rc=$?; fi
 }
 gone() { aos req "${2:-$X}" kernel kill "$1" >/dev/null 2>&1; }
@@ -244,7 +244,7 @@ for n in g-hidden g-ro g-open g-nofs g-xrw; do
   gone "$n"
 done
 
-# 9. paths of the kernel that are listed (or the cwd) are given and really there
+# 9. paths of the kernel that are listed are given and really there
 given() {   # given NAME REST-EXTRA-FS RO-LIST REL WANT [CWD] [KERNEL] [WRITE: ok]
   local n=give-$1
   mk "$n" hidden "$3" "$2"
@@ -266,14 +266,12 @@ given x-kernel "" "[\"$X/kernel\"]" kernel '^dir:.*procs'
 given save "" "[\"$X/agent/save.json\"]" agent/save.json '^file:'
 given door-rw "{\"rw\": [\"$D\"]}" "[]" agent/mail/door '^dir:.*spool' "" "" ok
 given door-ro-rw "{\"rw\": [\"$D\"]}" "[\"$D\"]" agent/mail/door '^dir:.*spool' "" "" ok
-given cwd-x-agent "" "[]" agent '^dir:.*save.json' "$X/agent" "" ok
 given other-instance "" "[\"$X/kernel/procs/sib\"]" kernel/procs/sib '^dir:.*svc.sock'
 given other-instance-sock "" "[\"$X/kernel/procs/sib\"]" kernel/procs/sib/svc.sock '^sock$'
 mkdir -p "$R/agent/mail/door/spool"
 given plain-root "" "[\"$R\"]" "" '^dir:.*kernel' "" "$R"
 given plain-sock "" "[\"$R/.sock\"]" .sock '^sock$' "" "$R"
 given plain-made-door "" "[\"$R/agent/mail/door\"]" agent/mail/door '^dir:spool' "" "$R"
-given plain-cwd-kernel "" "[]" kernel '^dir:.*procs' "$R/kernel" "$R" ok
 rm -rf "$R/agent"
 
 # 10. the link rules and the list file rule hold for kernel paths
@@ -361,4 +359,7 @@ $(aos req "$X" agent mail ls -a 2>&1 | tail -3)"; fi
 else no forged-made "rc=$rc $out
 $(tail -5 "$F/log" 2>/dev/null)"; fi
 gone forge
+
+# 13. the cwd, "hide" of it and of what is not there, "ipc"
+. "$HERE/cwd.sh"
 finish

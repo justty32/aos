@@ -30,6 +30,14 @@ X is a proc's endpoint.
 - The only value is `"own"`.
 - Other processes cannot be listed or signalled; their memory and env cannot be read.
 
+## ipc: shared memory outside files
+
+- It is System V shared memory, semaphores and message queues, and POSIX message queues.
+- The values are `"own"` and `"shared"`. In merging, a list with `rest` `"hidden"` and no `ipc` counts as `"own"`; one without `fs` or with another `rest`, and no `ipc`, does not count.
+- To open it with `rest` `"hidden"`, every list with that `rest` has to say `"shared"`: a list that adds paths cannot open what the shared list closes.
+- An abstract unix socket is closed off only by `"net": "off"`, not by `ipc`.
+- POSIX shared memory is files in `/dev/shm`: `fs` controls it.
+
 ## mem and cpu: usage limits
 
 - `mem`: a positive integer in bytes, or a string containing a number followed by `K`, `M`, or `G`, in multiples of 1024. `"2G"` is 2147483648.

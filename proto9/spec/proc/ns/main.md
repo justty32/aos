@@ -35,6 +35,7 @@ The list is a JSON object. Each key controls one component. Absent keys leave th
 | `"fs"` | Visible and writable paths |
 | `"net"` | Network access |
 | `"ps"` | Visibility of other processes |
+| `"ipc"` | Shared memory outside files |
 | `"mem"`, `"cpu"` | Maximum memory and CPU usage |
 | `"env"` | Environment variables passed down |
 | `"shell"` | What a command of the agent's shell tool gets besides files |
@@ -70,17 +71,17 @@ Example: see only `/data/ref` (read only) and `/data/out` (writable), with no ne
 With `"fs"` present, give these without listing them:
 
 - Its own endpoint X: writable.
-- Its cwd: writable, unless a list names exactly it in `ro` and none in `rw`.
+- Its cwd: writable, unless a list names exactly it in `ro` and none in `rw`. Never the kernel that starts it ("A working folder is no way round the list" in kernel).
 - Its own temp folder: empty at each start.
 - Runtime requirements, read only: the target, its source folder, `$AOS_HOME`, and `sys`.
 
-`hide` cannot hide these, even through a hidden parent path.
+`hide` cannot hide these, even through a hidden parent path, except the cwd when named itself: an empty folder.
 
 ### Paths do not change
 
 Shutting in does not change visible paths. A path points to the same thing inside and outside.
 
-The exception is the private temp folder: the system's usual temp path points to it inside.
+Except the usual temp path: inside, it is the private temp folder.
 
 ### net: network
 
@@ -91,6 +92,10 @@ Requests to visible socks still work.
 ### ps: processes
 
 `"ps": "own"`: see and access only its own process tree: the target and what it starts inside.
+
+### ipc: shared memory outside files
+
+`"ipc": "own"`: none shared with processes outside. `"shared"`: as what starts it. Not written: `"own"` with `rest` `"hidden"`, else `"shared"`.
 
 ### mem and cpu: usage limits
 
@@ -104,13 +109,13 @@ Past `mem`, the system refuses more memory or kills it. At the `cpu` limit, it s
 `"env"` lists names to pass from the env of what starts it. Example: `["PATH", "HOME", "LANG"]`.
 
 - Do not pass unlisted variables to the target.
-- Still pass extra variables supplied specifically for this proc, without listing them.
+- Still pass extra variables supplied for just this proc.
 - `[]`: pass none.
-- For a proc shut in, without `env` in any list, pass only the default names in main-detail ("env: environment variables"), never the whole env.
+- For a proc shut in, without `env` in any list, pass only the default names in main-detail (same heading), never the whole env.
 
 ### shell: the shell tool
 
-`{"net": "on", "sock": ["/x/.sock"]}`: a command run by the shell tool of an agent shut in gets the files its list names, but the network and socks only when named here. Default: neither. See details.
+`{"net": "on", "sock": ["/x/.sock"]}`: a command run by the shell tool of an agent shut in gets the files its list names, but the network and socks only when named here.
 
 ## Rules
 
@@ -123,6 +128,7 @@ Merge lists by combining access and taking stricter limits:
 | `ro`, `rw`, `hide` of `fs` | Combine each list, without the `ro` and `rw` entries another file's `hide` beats |
 | `rest` of `fs` | Take the stricter value: `hidden` is strictest, `open` loosest |
 | `net`, `ps` | Apply if present in any list |
+| `ipc` | `"own"` if any list says or defaults to so |
 | `mem`, `cpu` | Take the smaller value |
 | `env` | Combine names |
 | `shell` | Combine `sock`; `net` is `"off"` if any list says so, or has top-level `net` |
@@ -144,7 +150,7 @@ To set path and network boundaries that no inside list can loosen, shut in what 
 Do not start the proc if any part of the list cannot be applied:
 
 - The list is unreadable, invalid, or has unknown keys or values.
-- A path in `ro` or `rw` is absent.
+- A path in `ro`, `rw` or `hide` is absent.
 - This machine cannot support a listed component.
 
 Return a non-zero exit code. Explain in English on stdout which key in which list failed and why. Never silently leave out any part of the list.

@@ -5,7 +5,7 @@
 # paths").
 import json, os, pwd, re, stat
 
-KEYS = ('fs', 'net', 'ps', 'mem', 'cpu', 'env', 'shell')
+KEYS = ('fs', 'net', 'ps', 'ipc', 'mem', 'cpu', 'env', 'shell')
 FS_KEYS = ('rest', 'ro', 'rw', 'hide')
 SHELL_KEYS = ('net', 'sock')            # what the command of the shell tool gets besides files (nsinner.py)
 RESTS = ('hidden', 'ro', 'open')            # strictest first ("Merging": hidden is strictest, open is loosest)
@@ -72,7 +72,7 @@ def _path_why(p):
 
 def check(lp, d):
     """d: what the list file lp holds (parsed JSON). -> d as a list: NsError when a key or value is not one the spec takes,
-    or a path in ro or rw does not exist. Paths are kept as written, normalized ("/a//b/" -> "/a/b")."""
+    or a path in fs does not exist. Paths are kept as written, normalized ("/a//b/" -> "/a/b")."""
     if not isinstance(d, dict):
         raise NsError(f'{lp}: a list is a JSON object')
     out = {}
@@ -86,6 +86,8 @@ def check(lp, d):
             raise NsError(f'{where}: the only value is "off"')
         elif k == 'ps' and v != 'own':
             raise NsError(f'{where}: the only value is "own"')
+        elif k == 'ipc' and v not in ('own', 'shared'):
+            raise NsError(f'{where}: one of "own", "shared"')
         elif k == 'mem' and mem_bytes(v) is None:
             raise NsError(f'{where}: a positive whole number of bytes, or a string such as "512M" or "2G" (K, M, G)')
         elif k == 'cpu' and not cpu_ok(v):
@@ -149,10 +151,9 @@ def _check_fs(lp, v):
             if why:
                 raise NsError(f'{where}: {json.dumps(p) if isinstance(p, str) else "an item"}: {why}')
             p = p if p in PLACES else os.path.normpath(p)
-            if k != 'hide':
-                for q in place_paths(p):
-                    if not os.path.exists(q):
-                        raise NsError(f'{where}: {q} does not exist (a path in ro or rw must exist)')
+            for q in place_paths(p):      # hide too: nothing can be put over what is not there, and it would be seen once made
+                if not os.path.exists(q):
+                    raise NsError(f'{where}: {q} does not exist (a path in ro, rw or hide must exist)')
             ps.append(p)
         out[k] = list(dict.fromkeys(ps))
     return out
@@ -186,9 +187,11 @@ def _beaten(q, rq, own, others):
 
 def merge(lists):
     """lists: [(list file, list)] -> (the merged list, origin): "Merging" -- ro, rw, hide and env add up, rest takes the
-    strictest, net and ps count if one writes them, mem and cpu the smaller, shell adds up its socks and its net
+    strictest, net and ps count if one writes them, ipc is "own" when one file wants it so (also one of rest hidden
+    that does not write it), mem and cpu the smaller, shell adds up its socks and its net
     is "off" when one says so. A ro or rw entry beaten by a hide (_beaten) is left out unless another
-    file gives the same one unbeaten, so the merged list reads by the rule of one file: the deepest wins, hide wins a tie. origin: ('fs.rw', path) or a top key -> the first list file that wrote it (for the
+    file gives the same one unbeaten, so the merged list reads by the rule of one file: the deepest wins, hide wins a tie.
+    origin: ('fs.rw', path) or a top key -> the first list file that wrote it (for the
     English when it cannot be done); 'judged' -> {path of ro or rw: the real path it was judged by}; 'beaten' ->
     [(kind, path, real path)] of the entries a hide beat."""
     m, origin = {}, {'judged': {}, 'beaten': []}
@@ -218,6 +221,8 @@ def merge(lists):
                     s['net'] = 'off' if 'off' in (v['net'], s.get('net')) else 'on'
                 if 'sock' in v:
                     s['sock'] = list(dict.fromkeys(s.get('sock', []) + v['sock']))
+            elif k == 'ipc':
+                m['ipc'] = 'own' if any(_wants_ipc(x) == 'own' for _, x in lists) else 'shared'
             elif k == 'mem':
                 m['mem'] = min(m.get('mem', v), v, key=mem_bytes)
             elif k == 'cpu':
@@ -229,6 +234,11 @@ def merge(lists):
     if m and set(m) <= {'mem', 'cpu'} and any(d == {} for _, d in lists):      # "{}" shuts in: limits beside it keep that
         m['fs'] = {'rest': 'open'}
     return m, origin
+
+
+def _wants_ipc(d):
+    """What one list file says of ipc: as written, else "own" with rest "hidden" (the default with fs), else None."""
+    return d.get('ipc', 'own' if d.get('fs', {'rest': 'open'}).get('rest', 'hidden') == 'hidden' else None)
 
 
 def _given(p, kind, own, others, origin):

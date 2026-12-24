@@ -67,8 +67,8 @@ def _cgroup_why(m):
             else 'the cgroup given to this account does not have the memory or cpu controller')
 
 
-def _bwrap_why(net, ps):
-    key = ('bwrap', net, ps)
+def _bwrap_why(net, ps, ipc=False):
+    key = ('bwrap', net, ps, ipc)
     if key in _probed:
         return ''
     bw = bwrap_path()
@@ -77,6 +77,7 @@ def _bwrap_why(net, ps):
     a = [bw, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc']
     a += ['--unshare-net'] if net else []
     a += ['--unshare-pid'] if ps else []
+    a += ['--unshare-ipc'] if ipc else []
     why = run_probe(a + [sys.executable, '-c', ''])
     if not why:
         _probed.add(key)
@@ -127,9 +128,9 @@ def what_cannot(m, origin):
     why = limits_cannot(m, origin)
     if why:
         return why
-    why = _bwrap_why('net' in m, own_pids(m))
+    why = _bwrap_why('net' in m, own_pids(m), own_ipc(m))
     if why:
-        k = next((k for k in ('fs', 'net', 'ps') if k in m), '')
+        k = next((k for k in ('fs', 'net', 'ps', 'ipc') if k in m), '')
         return (f'{origin.get(k, "?")}: "{k}": ' if k else 'a proc shut in (its record and mail door are made read only inside): ') + \
             f'this machine cannot do it: {why}'
     return ''
@@ -138,6 +139,11 @@ def what_cannot(m, origin):
 def own_pids(m):
     """True when the box gets a pid namespace: "ps" is written, or rest is "hidden" (whose /proc "is its own")."""
     return 'ps' in m or m.get('fs', {}).get('rest', 'open') == 'hidden'
+
+
+def own_ipc(m):
+    """True when the box gets an ipc namespace: "ipc" as written, else when rest is "hidden"."""
+    return m.get('ipc', 'own' if m.get('fs', {}).get('rest', 'open') == 'hidden' else 'shared') == 'own'
 
 
 def session_ways(places):
@@ -162,9 +168,10 @@ def depth(p):
 def command(m, places, cwd, program, env):
     """-> (the argv that runs program (its file, then its arguments) shut in by the merged list m, the fds it opened for it, the env to start it with);
     env: the target's env; the caller passes and closes the fds of places and the ones returned here.
-    places: [(where inside, kind, src)] -- kind 'ro' or 'rw' (src: an O_PATH fd, bound at that place, or a path), 'tmp'
+    places: [(where inside, kind, src)] -- kind 'ro' or 'rw' (src: an O_PATH fd, bound at that place, a path, or ('try', a path that may be gone by then)), 'tmp'
     (the proc's own temp folder, bound like 'rw'), 'dev' (src: the path of a device, bound so it can be opened), 'link'
-    (src: its content) or 'cover' (src None: the place is not seen; what is placed deeper is still there). Places go deepest
+    (src: its content) or 'cover' (the place is not seen; what is placed deeper is still there; src None, or for a folder 'pass': the
+    proc can start in it, 'list': also list what is placed in it). Places go deepest
     last, so what is deeper wins (of two at one path the later); covers are made read only after everything inside them is
     placed."""
     rest = m.get('fs', {}).get('rest', 'open')
@@ -172,6 +179,7 @@ def command(m, places, cwd, program, env):
     a = [bwrap_path(), '--die-with-parent']
     a += ['--unshare-net'] if 'net' in m else []
     a += ['--unshare-pid'] if ps else []
+    a += ['--unshare-ipc'] if own_ipc(m) else []
     own = ['--dev-bind', '/dev', '/dev'] if rest == 'open' else ['--dev', '/dev']      # else "a copy made for it"
     if ps:      # "only its own"; rest hidden always
         own += ['--proc', '/proc']
@@ -189,8 +197,8 @@ def command(m, places, cwd, program, env):
             extra.append(r)
             a += ['--perms', '0000', '--ro-bind-data', str(r), dst]
         elif kind == 'cover':
-            below = any(d != dst and d.startswith(dst.rstrip('/') + '/') for d, k, _ in places if k != 'cover')
-            a += ['--perms', '0111' if below else '0000', '--tmpfs', dst]      # nothing to list; only the way through
+            below = any(d != dst and d.startswith(dst.rstrip('/') + '/') for d, k, s in places if k != 'cover' or s)
+            a += ['--perms', '0555' if src == 'list' else '0111' if below or src else '0000', '--tmpfs', dst]      # 0111: nothing to list; only the way through
             covers.append(dst)
         elif kind == 'link':      # src: what the link says
             a += ['--symlink', src, dst]
@@ -203,7 +211,8 @@ def command(m, places, cwd, program, env):
             used.add(src)
             a += ['--ro-bind-fd' if kind == 'ro' else '--bind-fd', str(fd), dst]
         else:
-            a += ['--ro-bind' if kind == 'ro' else '--bind', src or dst, dst]
+            may = isinstance(src, tuple)      # ('try', path): left out when it is gone by then
+            a += [('--ro-bind' if kind == 'ro' else '--bind') + ('-try' if may else ''), src[1] if may else src or dst, dst]
         if dst == '/' and kind != 'cover':      # "/" listed brought the machine's: the box's own go over it
             a += own
             a += ['--perms', '0000', '--tmpfs', '/sys', '--remount-ro', '/sys'] if rest == 'hidden' and os.path.isdir('/sys') else []
