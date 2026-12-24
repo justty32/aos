@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # tty.sh: harness ns-tty: a shut-in agent's reply shows control characters and non-UTF-8 bytes as "?" on the caller's terminal, raw to a pipe and when not shut in.
-# No kernel: a fake tree <work>/k/kernel/procs: P shut in (ns/list.json), Q not; F, G the same over .in/.out; M shut in, its .sock mapped into a folder with an
+# First a fake tree <work>/k/kernel/procs: P shut in (ns/list.json), Q not; F, G the same over .in/.out; M shut in, its .sock mapped into a folder with an
 # ESC in its name; <work>/O a folder outside whose .sock links to P's. tty.py serves them and runs aos on ptys and pipes (tty-srv.py).
+# Then a real kernel (tty-kernel.sh) with those folders added, for `kernel procs` hops (tty-hops.py).
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init ns-tty "$1" "$2"
 rm -rf "$W"; mkdir -p "$W"; W=$(realpath "$W")
-PY=
-bye() { [ -n "$PY" ] && kill "$PY" 2>/dev/null; }   # the server is a thread of tty.py: it goes with it
+PY= R=
+bye() {   # the server is a thread of tty.py: it goes with it
+  [ -n "$PY" ] && kill "$PY" 2>/dev/null
+  [ -n "$R" ] && aos-shutdown "$R" >/dev/null 2>&1
+}
 trap bye EXIT
 K=$W/k/kernel/procs; ESC=$(printf 'd\033')
 mkdir -p "$K/P/ns" "$K/F/ns" "$K/M/ns" "$K/M/$ESC" "$K/Q" "$K/G" "$W/O"
@@ -21,8 +25,9 @@ done
 for x in F G; do mkfifo "$K/$x/.in" "$K/$x/.out"; done
 printf '{"mapping": {".sock": "d\\u001b/.sock"}}\n' > "$K/M/meta.json"
 ln -s "$K/P/.sock" "$W/O/.sock"
-python3 -B "$HERE/tty.py" "$H" "$W" & PY=$!
+. "$HERE/tty-kernel.sh"
+python3 -B "$HERE/tty.py" "$H" "$W" "$R" $BOXED & PY=$!
 wait "$PY"; rc=$?; PY=
-if read -r pass fail < "$W/count"; then :; else pass=0; fail=1; fi
+if read -r p f < "$W/count"; then pass=$((pass+p)); fail=$((fail+f)); else fail=$((fail+1)); fi
 [ "$rc" = 0 ] || { fail=$((fail+1)); echo "FAIL tty.py-ran (exit $rc)"; }
 finish

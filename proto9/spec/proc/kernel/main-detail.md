@@ -73,6 +73,8 @@ To get only part at a time, or details for each proc, use `-c`, `-p`, `-j`; see 
 
 The kernel replaces the proc's end frame with its own (see "Exit codes and frames" in aos-spec/base/req).
 
+The kernel passes the bytes on as they come, also from a proc shut in. Showing them safely on a terminal is up to the caller (see "Send and receive" in aos-spec/base/cmd).
+
 ## An exec-started instance lives here
 
 The underlying storage location is up to the implementation; the spec does not fix it. For example, it may live directly in this folder; with FUSE, it may also map directly to `/proc/<PID>`.

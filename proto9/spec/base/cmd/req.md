@@ -29,7 +29,7 @@ For X shut in (see "Words that need the caller's side" in call.md), look from X'
 
 - Write the first line per "Two ways to send a request" in aos-spec/base/req, then send stdin.
 - Split the arriving reply into frames (see "Exit codes and frames" in aos-spec/base/req). Print `o` data to stdout and `e` data to stderr immediately. Use N from the end frame as the exit code.
-- From an X that is shut in, on a stream that is a terminal, what is not printable text is shown as `?`. Piped or redirected output, and an X not shut in, are unchanged. See "Send and receive" in details.
+- From an X that is shut in, or a kernel X that passes the request on to a proc that is, on a stream that is a terminal, what is not printable text is shown as `?`. Any other reply, and piped or redirected output, are unchanged. See "Send and receive" in details.
 
 ### When aos req fails
 
@@ -83,6 +83,7 @@ Choose before sending or running anything. Never choose again.
   - A character split between two pieces of the reply is still one character.
   - It holds for stdout, stderr, and `aos`'s own line about a failed request; for `aos req`, `aos call`, and attached programs that pass words on as a request.
   - X counts as shut in also when X is outside but the place that takes its requests leads inside.
+  - When X is a kernel and the words ask it to pass the request on (`kernel procs <proc id> <words>`, or `procs <proc id> <words>` to `X/kernel`; see "procs" in aos-spec/proc/kernel), the proc's instance `X/kernel/procs/<proc id>` is looked at the same way, and so on down through every `kernel procs`: the reply counts as shut in when any of them is, or when the instance cannot be seen from here.
   - It is judged from the caller: a caller inside the same instance is not covered.
 
 ### When aos req fails

@@ -7,7 +7,7 @@ import aos_mt
 from aos_plain import Plain, plain
 from aos_sock import NotOk, addr_once, connect, is_sock, unix_addr  # noqa: F401 (addr_once, unix_addr: for the servers that import them here)
 
-from aos_wire import NO_TRAILER, Unframe, argv_line, no_trailer_text
+from aos_wire import NO_TRAILER, Unframe, argv_line, no_trailer_text, root_of
 
 
 def is_fifo(p):
@@ -45,14 +45,39 @@ def find(x):
     return None
 
 
-def shut_in(x, t):
-    """Is the reply to a request to X the word of an agent shut in a namespace ("Send and receive" in aos-spec/base/cmd/req)?
-    t: find(x). True when X, or the place t that will answer (a link or a meta "mapping" can lead from an X outside to one
-    inside), is in a shut-in instance as seen by this caller (aos_box.place), or when that cannot be told."""
-    paths = [x]
+def _roots(x, t):
+    """The folders that may be the root of what answers at t = find(x): X, and where the sock (or .in/.out) lies, by its name and by its real path
+    (X can be a sock, or a link to one)."""
+    out = [x]
     if t is not None:
-        paths += [t[1]] if t[0] == 'sock' else [t[1] + 'in', t[1] + 'out']
-    return any(aos_box.place(p) is not None for p in paths)
+        at = t[1] if t[0] == 'sock' else t[1] + 'in'
+        cut = 0 if t[0] == 'sock' else 2      # 'N/.in' -> 'N/.'
+        out += [root_of(p[:len(p) - cut]) for p in (at, os.path.realpath(at))]
+    return list(dict.fromkeys(out))
+
+
+def _passed_on(argv):
+    """argv sent to a kernel (X, or its aspect folder X/kernel) -> (the proc's folder below the endpoint, the words that proc gets) when the kernel
+    passes the request on ("procs" in aos-spec/proc/kernel), else None. An instance lies where the words say: X/kernel/procs/<id>."""
+    n = 2 if argv[:2] == ['kernel', 'procs'] else 1 if argv[:1] == ['procs'] else 0
+    if not n or len(argv) <= n or '/' in argv[n] or argv[n] in ('', '.', '..'):      # no proc id: the kernel passes nothing on
+        return None
+    return os.path.join(*argv[:n + 1]), argv[n + 1:]
+
+
+def shut_in(x, t, argv=()):
+    """Is the reply to the request argv to X the word of an agent shut in a namespace ("Send and receive" in aos-spec/base/cmd/req)?
+    t: find(x). True when X, or the place t that will answer (a link or a meta "mapping" can lead from an X outside to one
+    inside), is in a shut-in instance as seen by this caller (aos_box.place), or when that cannot be told. When argv has a
+    kernel pass the request on to a proc of its own, also when that proc is, and so on down."""
+    at = [] if t is None else [t[1]] if t[0] == 'sock' else [t[1] + 'in', t[1] + 'out']
+    if any(aos_box.place(p) is not None for p in [x] + at):
+        return True
+    to = _passed_on(list(argv))
+    if to is None:
+        return False
+    procs = {os.path.realpath(p): p for p in (os.path.join(r, to[0]) for r in _roots(x, t)) if os.path.lexists(p)}      # one of each
+    return not procs or any(shut_in(p, find(p), to[1]) for p in procs.values())      # none: not to be seen from here, so it cannot be told
 
 
 def _no_target(x):
@@ -246,12 +271,12 @@ def print_reply(x, argv, note=None):
     """The one way a reply is streamed to this process's own stdin, stdout and stderr: stream's request and exit code, the
     data of o frames to stdout, of e frames to stderr, each flushed at once; a stream whose reader is gone
     (BrokenPipeError) gets no more. note: as for stream.
-    "Send and receive" in aos-spec/base/cmd/req: the bytes of a shut-in X are chosen by an agent that is not trusted and a
-    terminal obeys them, so on a stream that is a terminal they are shown through a Plain of its own, and note's s (it can
+    "Send and receive" in aos-spec/base/cmd/req: the bytes of a shut-in X (or proc a kernel X passes argv on to, shut_in) are chosen by
+    an agent that is not trusted and a terminal obeys them, so on a stream that is a terminal they are shown through a Plain of its own, and note's s (it can
     hold a path name chosen inside) through plain. Otherwise nothing is changed. X is found once: what is looked at is what
     is connected to."""
     t = find(x)
-    box = shut_in(x, t)
+    box = shut_in(x, t, argv)
     closed, ends = {None}, []      # None: a stream this process was started without (2>&-)
 
     def put(f, b):

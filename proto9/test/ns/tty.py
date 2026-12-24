@@ -1,4 +1,4 @@
-"""tty.py: the cases of ns-tty (argv: home, work): exact bytes for wire splits, o and e frames, terminals and pipes, shut in or not; tty-ways.py has the other ways."""
+"""tty.py: the cases of ns-tty (argv: home, work, kernel, boxed): bytes for splits, o and e, terminals and pipes; more in tty-ways.py and tty-hops.py (kernels)."""
 import os, sys
 HERE = os.path.dirname(os.path.realpath(__file__))
 if sys.path and os.path.realpath(sys.path[0] or '.') == HERE:
@@ -127,5 +127,7 @@ for tag, fr, at in (('o', o, 0), ('e', e, 1)):
     ok('shut-stream-%s-bytes' % tag, got[1 + at] == b'first?\nsecond\n', 'got %r' % (got,))
 
 runpy.run_path(HERE + '/tty-ways.py', init_globals=globals())
+if sys.argv[3]:      # empty: tty-kernel.sh could not boot
+    runpy.run_path(HERE + '/tty-hops.py', init_globals=globals())
 with open(W + '/count', 'w') as fh:
     fh.write('%d %d\n' % tuple(count))
