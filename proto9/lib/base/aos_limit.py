@@ -72,6 +72,7 @@ class LimitTable:
     NO_LIMIT = 'there is no limit {i} (the table has {n})'
     NOT_OBJ = None                 # a row that is no JSON object: this text, else NO_LIMIT
     RUN_ONE = 'the max of running is at least 1'
+    READS_MAX = False              # True: own_max may take a <max> that is no number, so set_max reads the row before refusing one
 
     def __init__(self, folder):
         self.path = os.path.join(folder, NAME)
@@ -79,6 +80,10 @@ class LimitTable:
 
     def row_why(self, row):
         raise NotImplementedError
+
+    def own_max(self, row, value):
+        """A row whose <max> (limit set's word value) is read its own way -> (the new "max", how to show it, why not or ''); None: a number."""
+        return None
 
     def raw(self):
         """-> the parsed file (None when there is none); Broken when it cannot be read or is not JSON."""
@@ -134,27 +139,37 @@ class LimitTable:
             return 2, f'limit set: <number> is a limit\'s number from limit ls (1, 2, ...), not "{number}"'
         i = int(number)
         mx = to_num(value)
-        if mx is None or mx < 0:
-            return 2, f'limit set: <max> is a number, 0 or more, not "{value}"'
+        bad = (2, f'limit set: <max> is a number, 0 or more, not "{value}"') if mx is None or mx < 0 else None
+        if bad and not self.READS_MAX:
+            return bad
         with self.lock:
             try:
                 doc = self.raw()
             except Broken as e:
-                return 1, f'limit set: {e}; nothing changed'
+                return bad or (1, f'limit set: {e}; nothing changed')
             n = len(doc) if isinstance(doc, list) else 0
             if not 1 <= i <= n or not (isinstance(doc[i - 1], dict) or self.NOT_OBJ):
-                return 1, 'limit set: ' + self.NO_LIMIT.format(i=i, n=n) + '; nothing changed'
+                return bad or (1, 'limit set: ' + self.NO_LIMIT.format(i=i, n=n) + '; nothing changed')
             row = doc[i - 1]
             if not isinstance(row, dict):
-                return 1, 'limit set: ' + self.NOT_OBJ.format(i=i) + '; nothing changed'
-            if row.get('cost') == 'running' and mx < 1:
-                return 2, f'limit set: {self.RUN_ONE}; nothing changed'
+                return bad or (1, 'limit set: ' + self.NOT_OBJ.format(i=i) + '; nothing changed')
+            own = self.own_max(row, value)
+            if own:
+                mx, shown, why = own
+                if why:
+                    return 2, f'limit set: {why}; nothing changed'
+            elif bad:
+                return bad
+            else:
+                shown = fmt(mx)
+                if row.get('cost') == 'running' and mx < 1:
+                    return 2, f'limit set: {self.RUN_ONE}; nothing changed'
             old, row['max'] = row.get('max'), mx
             try:
                 write_atomic(self.path, '[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False) for r in doc) + '\n]\n')
             except OSError as e:
                 return 1, f'limit set: cannot write {self.path} ({e.strerror or e}); nothing changed'
-        s = f'limit {i} max {fmt(mx)} (was {json.dumps(old)})\n'
+        s = f'limit {i} max {shown} (was {json.dumps(old)})\n'
         try:
             self.table()
         except Broken as e:

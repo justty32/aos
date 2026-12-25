@@ -9,6 +9,7 @@
 # not now, 125 K unreachable for 30 s, blocked or dropped (K's 5), a bad call, or another failure of its own; 126, 127
 # the command cannot be run / is not there. SIGTERM and SIGHUP go on to the CLI, and SIGINT, SIGQUIT sent by a process
 # (from the terminal the CLI has its own already); eca-run then ends as the CLI does. X/eca/slot: ecakslotfile.
+# The scope holds the CLI to the memory limit of K's table; running without it is said once in X's log: ecakmem.
 import os, signal, sys, threading, time
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
@@ -20,6 +21,7 @@ import aos_path  # noqa: E402,F401
 from ecakbase import CANNOT_RUN, CLI_RE, HOWS, NOT_FOUND, RUN_FAILED, from_ok  # noqa: E402
 from ecakhold import Hold  # noqa: E402
 from ecakslotfile import SlotFile  # noqa: E402
+import ecakmem as M  # noqa: E402
 import ecakspawn as S  # noqa: E402
 
 USAGE = 'usage: aos-eca-run [--eca-kernel <K>] [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>'
@@ -111,13 +113,15 @@ def main(argv):
         say(h.fail[1])
         return h.fail[0]
     sf.write('held', h.number, h.since, h.key)
+    limit, written = M.mem_limit(K, cli, how, x if from_ok(x) else None)
     try:
-        pid, scope = S.start(path, cmd, f'aos-eca-{h.number}-{os.getpid()}')
+        pid, scope, why = S.start(path, cmd, f'aos-eca-{h.number}-{os.getpid()}', limit, sf.x)
     except OSError as e:
         sf.remove()
         say(f'{path}: cannot be run ({e.strerror or e})')
         return CANNOT_RUN
     threading.Thread(target=h.keep, args=(scope,), daemon=True).start()
+    M.note(sf.x, written, why)
     rc = wait_child(pid)
     sf.remove()
     return rc

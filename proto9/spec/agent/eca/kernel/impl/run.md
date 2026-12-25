@@ -52,14 +52,15 @@ When K ends the connection with 0, another connection adopted the slot: eca-run 
 eca-run starts the CLI in a systemd scope of its own:
 
 ```
-systemd-run --user --scope --quiet --collect [--expand-environment=no] --slice=aos-eca.slice --unit=aos-eca-<number>-<pid of eca-run> -- …
+systemd-run --user --scope --quiet --collect [--expand-environment=no] --slice=aos-eca.slice --unit=aos-eca-<number>-<pid of eca-run> -p MemoryMax=<bytes> -p MemorySwapMax=0 -p OOMPolicy=continue -- …
 ```
 
+- The three `-p` are the CLI's memory limit (see "The memory limit of a CLI" in the branch [mem.md](mem.md)); with `null` there, they are left out.
 - On systemd 254 and later, eca-run adds `--expand-environment=no`, so a `$` in the CLI's arguments reaches the CLI unchanged; older systemd-run has no such option and never expands in a scope.
 - A small sh between systemd-run and the CLI tells eca-run that the CLI is in the scope, and gives the CLI back the real stderr: systemd-run's own words go nowhere.
 - Without `XDG_RUNTIME_DIR` in the env, eca-run gives systemd-run `/run/user/<uid>`; the CLI does not get it.
-- No scope when there is no `systemd-run`, when systemd-run fails or says nothing within 10 seconds, for a Windows program (its file starts with `MZ`), or when eca-run already sits under a `mem` or `cpu` cap of its own list: a cgroup cap that a scope under `aos-eca.slice` would leave, or a cgroup it cannot look at. The CLI then starts without one, and the slot is not measured.
-- Under such a cap a screen's tmux server cannot ask systemd for a scope either, so its pane stays under the cap. The CLI gets `DBUS_SESSION_BUS_ADDRESS` as it was.
+- No scope when there is no `systemd-run`, when systemd-run fails or says nothing within 10 seconds, for a Windows program (its file starts with `MZ`), or when the CLI stays under a cap that is there already (see "Under a mem or cpu cap" in the branch [mem.md](mem.md)). The CLI then starts without one, and the slot is not measured.
+- When systemd-run fails with the three `-p`, eca-run tries once more without them.
 
 ## X/eca/slot
 

@@ -24,7 +24,8 @@ eca-kernel 與 eca-run 的模組：每支一句話，與它們怎麼疊。
 
 - `ecakhold.py`：拿名額（連不上重試 30 秒）、拿著、K 斷了就每 3 秒 `take --again`。
 - `ecakconn.py`：對 K 的一條連線：送字、讀到 `slot` 那行或結尾、之後開著。
-- `ecakspawn.py`：起 CLI：在 PATH 找、能放 scope 就放、不能就直接起。
+- `ecakspawn.py`：起 CLI：在 PATH 找、能放 scope 就放（帶記憶體上限）、不能就直接起。
+- `ecakmem.py`：這個 CLI 的記憶體上限是多少（上限表的 `kill` 列，沒有就 8G）、頭上已有上限時怎麼辦、設不成時 `X/log` 的一行。
 - `ecakslotfile.py`：`X/eca/slot` 與等太久時 `X/log` 的一行。
 
 ## 兩邊共用

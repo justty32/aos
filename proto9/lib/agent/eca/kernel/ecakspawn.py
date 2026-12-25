@@ -4,13 +4,15 @@
 # or writes them). systemd-run's own words go nowhere: a small sh between it and the CLI says "in the scope" on fd 3
 # and gives the CLI back the real stderr (fd 4); no word on fd 3 = no scope (no user manager here): the CLI is started
 # without one and the slot is not measured. A Windows program (its file starts with "MZ") runs outside Linux: no scope.
-# Under a memory or cpu cap (aos_cgcap) there is no scope either: it would take the CLI out from under the cap.
+# The scope gets the CLI's memory limit (ecakmem; MemoryMax, no swap, OOMPolicy=continue); when systemd-run fails with it, a scope without.
+# Under a memory or cpu cap (aos_cgcap) there is mostly no scope: it would take the CLI out from under the cap (when there is one: ecakmem.plan).
 import os, select, shutil, signal
 
-from aos_cgcap import capped
+from aos_cgcap import caps
 from aos_sdrun import no_expand
 from ecakbase import CANNOT_RUN, NOT_FOUND
 from ecakmeasure import CGROUP
+import ecakmem as M
 
 SLICE = 'aos-eca.slice'
 SCOPE_WAIT = 10        # ours: seconds systemd-run may take to make the scope; longer: killed, the CLI runs without one
@@ -41,12 +43,43 @@ def spawn(path, argv, env, fa=()):
     return os.posix_spawn(path, argv, env, file_actions=list(fa), setsigmask=set(), setsigdef=DEFAULT)
 
 
-def start(path, argv, unit):
-    """Start the CLI (argv[0] its name) as a child -> (pid, its scope's cgroup folder or None). OSError when it cannot
-    be started at all."""
+def start(path, argv, unit, limit=None, x=None):
+    """Start the CLI (argv[0] its name) as a child -> (pid, its scope's cgroup folder or None, why it runs without its
+    memory limit: a sentence, '' when nothing is missing, None when that cannot be told any more). limit: bytes, or None
+    for no limit; x: AOS_AGENT_SELF. OSError when it cannot be started at all."""
+    def plain(why):
+        return spawn(path, argv, os.environ), None, why if limit else ''
+
+    if windows(path):
+        return plain('it is a Windows program, which runs outside Linux')
+    place, cpus, why = M.plan(caps(), x, limit)
+    if place == 'stay':      # it stays where the cap is; no scope line, not measured
+        return plain(why)
     sd = shutil.which('systemd-run')
-    if sd is None or windows(path) or capped():      # capped: it stays where the cap is; no scope line, not measured
-        return spawn(path, argv, os.environ), None
+    if sd is None:
+        return plain('there is no systemd-run on the PATH to make a scope with')
+    props = []
+    if limit:
+        props = ['-p', f'MemoryMax={limit}', '-p', 'MemorySwapMax=0', '-p', 'OOMPolicy=continue']
+    if cpus:      # out of a cap of the agent's own list: its cpu cap goes along
+        props += ['-p', f'CPUQuota={max(1, round(cpus * 100))}%']
+    pid, scope, hung = scoped(sd, path, argv, unit, props)
+    if pid:
+        if not limit or M.in_force(scope):
+            return pid, scope, ''
+        ended = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)      # gone already: its scope may be too
+        return pid, scope, None if ended else 'its scope has no memory limit (no memory controller for this account)'
+    if hung:
+        return plain('systemd-run did not answer, so it has no scope')
+    if props and place == 'free':      # out of a cap (move) a scope without the limit would hold nothing: it stays
+        pid, scope, hung = scoped(sd, path, argv, unit, [])
+        if pid:
+            return pid, scope, 'systemd-run could not make a scope with the limit' if limit else ''
+    return plain('systemd-run could not make a scope here')
+
+
+def scoped(sd, path, argv, unit, props):
+    """One try of systemd-run -> (pid, its scope's cgroup folder or None, False), or (None, None, did it hang)."""
     env, keep = dict(os.environ), 'keep'
     if not env.get('XDG_RUNTIME_DIR'):      # systemd-run --user finds the user's bus there (as nsbwrap.runtime_env)
         env['XDG_RUNTIME_DIR'], keep = f'/run/user/{os.getuid()}', 'unset'
@@ -54,22 +87,22 @@ def start(path, argv, unit):
     fa = [(os.POSIX_SPAWN_DUP2, w, 3), (os.POSIX_SPAWN_DUP2, 2, 4), (os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)]
     try:
         pid = spawn(sd, [sd, '--user', '--scope', '--quiet', '--collect', *no_expand(sd), f'--slice={SLICE}', f'--unit={unit}',
-                         '--', '/bin/sh', '-c', SH, 'sh', keep, path] + argv[1:], env, fa)
+                         *props, '--', '/bin/sh', '-c', SH, 'sh', keep, path] + argv[1:], env, fa)
     except OSError:
         os.close(r)
         os.close(w)
-        return spawn(path, argv, os.environ), None
+        return None, None, False
     os.close(w)
     try:
         said = os.read(r, 1) if select.select([r], [], [], SCOPE_WAIT)[0] else None
     finally:
         os.close(r)
     if said == b'x':
-        return pid, cgroup_of(pid, unit)
+        return pid, cgroup_of(pid, unit), False
     if said is None:      # systemd-run hangs: the CLI has not started (it starts after the word)
         os.kill(pid, signal.SIGKILL)
     os.waitpid(pid, 0)
-    return spawn(path, argv, os.environ), None
+    return None, None, said is None
 
 
 def cgroup_of(pid, unit):

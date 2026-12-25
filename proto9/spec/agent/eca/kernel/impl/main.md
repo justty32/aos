@@ -1,4 +1,4 @@
-This file is the main part of the standard eca kernel's implementation file: its source folder, files, the key and the scope line, stopping, limits, readings, judging, measuring, no hard limit, the ledger, and what it does not do; details are at the end.
+This file is the main part of the standard eca kernel's implementation file: its source folder, files, the key and the scope line, stopping, limits, readings, judging, measuring, the ledger, and what it does not do; details are at the end.
 
 # kernel: implementation (limits, measuring, ledger)
 
@@ -34,7 +34,7 @@ K waits at most 3 seconds for its `take` and `adopt` calls to answer, then stops
 
 The standard eca kernel provides limits under its `eca-kernel` domain: `K eca-kernel limit ls`, with the file `K/eca-kernel/limits.json`.
 
-- Without this file, there are no limits: every `take` is given at once; slots are still measured and booked.
+- Without this file, every `take` is given at once; slots are still measured and booked, and each CLI still has its memory limit of 8G (see the branch [mem.md](mem.md)).
 - `K eca-kernel limit set <number> <max>` changes one limit's `"max"` (see "limit" in aos-spec/impl/std/limit); it takes `--from` like the buttons of the branch queue. The waiting callers are judged again at once.
 - A limit on `running` has a `max` of at least 1: a table with less there is broken, and `limit set` refuses it with 2.
 - The limit in the first line of `eca-kernel queue` is the smallest `max` of the `running` limits for everyone together (`"who": "all"`, no `"cli"`, no `"how"`, not `warn`). Each other such limit with `"cli"` or `"how"` adds a part `<cli> <how> <held>/<max>`. A broken table adds the part `limit table broken`, last.
@@ -47,7 +47,7 @@ The standard eca kernel provides limits under its `eca-kernel` domain: `K eca-ke
 | `mem` | held | Memory of the measured slots held, in bytes, from the last reading |
 | `cpu` | held | Cores the measured slots held used over the last reading |
 
-- `"per"` is only `"now"`. `running` takes `wait`, `refuse`, `warn`; `mem` and `cpu` take only `wait` and `warn`, and `"who"` only `"all"`.
+- `"per"` is only `"now"`. `running` takes `wait`, `refuse`, `warn`; `mem` and `cpu` take only `wait` and `warn`, and `"who"` only `"all"`. One more `"then"`, `"kill"`, only on `mem`, is not judged: see the branch [mem.md](mem.md).
 - Two more keys: `"cli"` counts only that kind; `"how"` (`turn` or `screen`) only turns or only screens.
 
 ## When the eca kernel judges
@@ -67,11 +67,7 @@ eca-run puts each CLI in a systemd scope of its own, under `aos-eca.slice`, and 
 - K reads `memory.current`, `memory.peak`, and `usage_usec` of `cpu.stat` there: when the scope line comes, then every 10 seconds on one clock for all slots, and once more when the slot ends, only if the scope is still there; it seldom is, since a scope ends with its CLI. So the last seconds of a CLI are not counted, and a CLI shorter than 10 seconds shows little more than its first reading.
 - An orphan's `cgroup.procs` is looked at every second; when it is empty, the slot is returned.
 - `mem` and `cpu` add up K's own slots, not the whole slice: another eca kernel on the computer may use the same slice.
-- K only reads there. It never writes into a cgroup or signals a process.
-
-## No hard limit
-
-No CPU or memory limit is set on `aos-eca.slice` or on a scope. No CLI is slowed or killed for its cpu or memory: limits on `mem` and `cpu` only make new callers wait, or write a log line.
+- K only reads there. It never writes into a cgroup or signals a process. The memory limit of each scope is set by eca-run (see the branch [mem.md](mem.md)).
 
 ## The ledger
 

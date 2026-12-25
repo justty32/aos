@@ -40,7 +40,7 @@ On Linux, a start whose list only limits use makes no bwrap and needs none: only
 
 ## Only narrower
 
-On Linux with a systemd user session, an inside proc that can reach the session gets a cgroup beside the outer one, not under it. Outer `mem` and `cpu` limits therefore do not count it. Without session access, it cannot apply `mem` or `cpu` at all. To preserve the outer limit, hide the session (`/run/user/<uid>`).
+On Linux with a systemd user session, an inside proc that can reach the session gets a cgroup beside the outer one, not under it. Outer `mem` and `cpu` limits therefore do not count it. The CLI of an eca is such a proc when its list has only `mem` and `cpu` and allows more memory than the CLI's own limit; it takes the smaller `mem` and the same `cpu` with it (see "Under a mem or cpu cap" in aos-spec/agent/eca/kernel/impl/mem). Without session access, it cannot apply `mem` or `cpu` at all. To preserve the outer limit, hide the session (`/run/user/<uid>`).
 
 ## The Windows implementation
 

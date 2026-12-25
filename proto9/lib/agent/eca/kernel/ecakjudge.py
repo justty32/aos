@@ -45,7 +45,7 @@ def judge(rows, e, held):
     order, is named; else the first waiting one; else pass."""
     hit, waits, texts, warns = None, [], [], {}
     for i, row in enumerate(rows, 1):
-        if not applies(row, e):
+        if row['then'] == 'kill' or not applies(row, e):      # kill: the memory of a CLI's scope (ecakmem), no caller's matter
             continue
         used = reading(row, e, held)
         if used <= row['max']:

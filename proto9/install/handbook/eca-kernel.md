@@ -18,7 +18,7 @@ Spec: `spec/agent/eca/kernel/main.md#/Which eca kernel is asked`
 
 ## left alone
 
-K never starts, slows or kills a CLI, and takes no slot back from an idle screen: a slot comes back only when its CLI ends.
+K never starts, slows or kills a CLI (the system may, past its memory limit), and takes no slot back from an idle screen: a slot comes back only when its CLI ends.
 Spec: `spec/agent/eca/kernel/main.md#/What the eca kernel leaves alone`
 
 # req
@@ -53,7 +53,11 @@ Spec: `spec/agent/eca/kernel/queue.md#/move_to`
 - Set limit 1's max to 3, and judge the waiting again at once:
   `aos req K eca-kernel limit set 1 3 --from "$AOS_AGENT_SELF"`
 
-Mind: limits on memory and cpu only make new CLIs wait or write a log line; nothing running is slowed or killed. `spec/agent/eca/kernel/impl/main.md#/No hard limit`
+- Let the CLI of one agent use 16G of memory instead of 8G: one more limit in `K/eca-kernel/limits.json` (a JSON array), from its next CLI on; `null` for no limit:
+  `{"cost": "mem", "who": "X", "per": "now", "max": "16G", "then": "kill"}`
+
+Mind: each CLI and all it starts may use 8G; past it the system kills the biggest program there, seldom the CLI. An open screen keeps the limit it was opened with. `spec/agent/eca/kernel/impl/mem.md#/The memory limit of a CLI`
+Mind: the other limits on memory and cpu only make new CLIs wait or write a log line. `spec/agent/eca/kernel/impl/main.md#/Readings of the eca kernel`
 Spec: `spec/agent/eca/kernel/impl/main.md#/eca-kernel limit`
 
 # works
