@@ -10,3 +10,4 @@
 - [waiting-goes-to-progress](waiting-goes-to-progress/memory.md)：在等誰決定記在哪
 - [mail-to-arcagi](mail-to-arcagi/memory.md)：「寄信給 arcagi」＝寄給 arcagi 的 claude-main
 - [ask-pick-first](ask-pick-first/memory.md)：家機窗口派工前先問 pick，沒照做或做壞就記一行（試到 01-01）
+- [us-peak-hours](us-peak-hours/memory.md)：晚上九點後是美國高峰、額度兩倍，不開工，只記想法、回饋、查舊紀錄
