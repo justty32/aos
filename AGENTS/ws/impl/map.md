@@ -3,34 +3,34 @@ Code map of proto9/lib, proto9/tool, proto9/src for the impl workstation (genera
 
 ## proto9/lib/ — 照規範做的程式：夾照規範的領域擺，規範 `spec/<路徑>` 的程式在 `lib/<同一個路徑>`。
 files: README.md 3.6K
-- proto9/lib/agent/ — 29 files, 255.0K — 跑著的 agent 本身：原始碼夾的 `.exec`、Agent 類別與它的各部分；擴充與子領域的程式在底下各夾。
+- proto9/lib/agent/ — 29 files, 257.7K — 跑著的 agent 本身：原始碼夾的 `.exec`、Agent 類別與它的各部分；擴充與子領域的程式在底下各夾。
 - proto9/lib/agent/aos-mcp/ — 2 files, 14.9K — 把一隻跑著的 agent 的工具當成 MCP server 給外面的 CLI 用。
 - proto9/lib/agent/attention/ — 27 files, 205.5K — attention 擴充的程式：在使用者前面排一條隊（收一筆、照標準退或記、算花多少、排順序、一批一批給、把答案送回去），與使用者打…
 - proto9/lib/agent/butler/ — 23 files, 64.2K — 執事（butler）這一側不叫模型的程式：把寄給使用者的信抄一份給執事的 hook、使用者寄信時頭尾那段固定的字、叫翻譯員翻一封信的工…
 - proto9/lib/agent/compact/ — 4 files, 28.5K — 擴充 compact：`agent compact` 本身，與兩支出廠不掛的自動 compact hook。
 - proto9/lib/agent/docs/ — 2 files, 5.1K
-- proto9/lib/agent/eca/ — 107 files, 748.6K — eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex、pi、agy），與它的畫面（tmux）。
+- proto9/lib/agent/eca/ — 107 files, 751.1K — eca 的程式：把一隻 agent 的 llm 換成一個 CLI（Claude Code、codex、pi、agy），與它的畫面（tmux）。
 - proto9/lib/agent/fork/ — 2 files, 20.1K
-- proto9/lib/agent/goal/ — 4 files, 17.2K — 擴充 goal：agent 的目標，與 `goal set` 掛上的 hook 和工具。
+- proto9/lib/agent/goal/ — 4 files, 17.3K — 擴充 goal：agent 的目標，與 `goal set` 掛上的 hook 和工具。
 - proto9/lib/agent/image/ — 1 files, 13.2K
-- proto9/lib/agent/mail/ — 12 files, 115.8K — agent 的信：信箱、收件口（mail door）、交信程式與新信通知的 hook。
+- proto9/lib/agent/mail/ — 12 files, 116.1K — agent 的信：信箱、收件口（mail door）、交信程式與新信通知的 hook。
 - proto9/lib/agent/timer/ — 9 files, 53.6K — agent 的 timer：跟著 agent 起的 timer proc，與 agent 跟它講話的那半。
 - proto9/lib/agent/wca/ — 7 files, 40.8K — wca：拿一個網頁聊天（webchat proc W）當模型的 agent，它的 llm 轉接與 agent 這邊的那半。
-- proto9/lib/base/ — 24 files, 129.3K — `base/`：各夾共用的 Python 模組，一檔一件事；`aos_path` 讓入口找得到它們。
+- proto9/lib/base/ — 26 files, 133.8K — `base/`：各夾共用的 Python 模組，一檔一件事；`aos_path` 讓入口找得到它們。
 - proto9/lib/base/cmd/ — 12 files, 48.8K — `aos` 指令：路徑上的七個基礎操作、發請求、`call`、`which`、`help`，與不帶參數時的互動模式。
-- proto9/lib/base/ext/ — 4 files, 17.9K
+- proto9/lib/base/ext/ — 4 files, 19.1K
 - proto9/lib/base/req/ — 10 files, 75.4K — 發請求與接請求兩邊共用的程式：線上的格式、連 sock、起程式收輸出、「之後才跑的程式」，還有 `layout-check`。
 - proto9/lib/base/spec/ — 2 files, 4.2K
 - proto9/lib/llm/ — 16 files, 118.9K — 出廠的幾支 llm：直接對 OpenAI 格式端點的兩支、測試用的假模型、人來當的 llm 與它的桌子。
-- proto9/lib/llm/kernel/ — 27 files, 202.7K — llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真的模型；可以自己是一隻 proc，也可以讓別的程式（agent）帶在自己這一級。
-- proto9/lib/proc/ — 3 files, 20.7K
+- proto9/lib/llm/kernel/ — 27 files, 203.8K — llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真的模型；可以自己是一隻 proc，也可以讓別的程式（agent）帶在自己這一級。
+- proto9/lib/proc/ — 3 files, 21.8K
 - proto9/lib/proc/hook/ — 1 files, 18.4K
-- proto9/lib/proc/kernel/ — 22 files, 195.4K — kernel：起、停、列 proc 的那支程式與它的模組，還有起停最上層 kernel 的 `aos-boot`、`aos-shutdown`。
-- proto9/lib/proc/ns/ — 12 files, 98.9K — kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、在 Linux 上照做。
+- proto9/lib/proc/kernel/ — 24 files, 215.0K — kernel：起、停、列 proc 的那支程式與它的模組，還有起停最上層 kernel 的 `aos-boot`、`aos-shutdown`。
+- proto9/lib/proc/ns/ — 12 files, 100.1K — kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、在 Linux 上照做。
 - proto9/lib/proc/ping/ — 2 files, 13.2K — `aos-ping`：把清單上的 proc 各問一次，不回的寄信給指定的 agent，回了再寄一封；不起也不殺任何東西。
 - proto9/lib/proc/top/ — 7 files, 81.3K
 - proto9/lib/proc/watch/ — 3 files, 41.4K
-- proto9/lib/webchat/ — 8 files, 69.1K — webchat proc：把一個網頁聊天分頁做成一個叫得動的 proc；頁面那半的腳本不在這個 repo（MaiGPT 的在 aos-comp-wsl 那個 repo 的…
+- proto9/lib/webchat/ — 8 files, 69.2K — webchat proc：把一個網頁聊天分頁做成一個叫得動的 proc；頁面那半的腳本不在這個 repo（MaiGPT 的在 aos-comp-wsl 那個 repo 的…
 ## proto9/tool/ — proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔）加讀宣告、照宣告呼叫兩支（每支照…
 files: README.md 1.8K
 - proto9/tool/base/index_view/ — 2 files, 1.8K
@@ -53,7 +53,7 @@ files: README.md 1.8K
 - proto9/tool/docs/ — 6 files, 16.4K
 - proto9/tool/lib/aos_tool/ — 17 files, 105.8K
 - proto9/tool/lib/aostool/ — 1 files, 311B
-- proto9/tool/llm/ — 4 files, 31.4K — `llm-setup` 一行架好 `llm-proxy` 這個物件（一隻 agent，同時是 llm kernel）；這夾另有它系統提示的草稿；不裝，從 repo 直接跑。
+- proto9/tool/llm/ — 4 files, 30.1K — `llm-setup` 一行架好 `llm-proxy` 這個物件（一隻 agent，同時是 llm kernel）；這夾另有它系統提示的草稿；不裝，從 repo 直接跑。
 - proto9/tool/llm/docs/ — 2 files, 6.2K
 - proto9/tool/lualib/ — 59 files, 284.7K — 用 lua 表寫一個 aos 資料夾、再真的寫出來的小 lib：`aos.lua`（加兩個放在它旁邊的零件檔，純 lua，lua 5.1、5.4、5.5、luajit…
 - proto9/tool/p9ft/ — 14 files, 116.1K — p9ft：把一個 aos kernel 底下的 proc 掛成一棵唯讀的資料夾樹（FUSE），用 `cd`、`ls` 逛；這份是怎麼用、看到的是什麼、卡住怎麼收。
