@@ -47,10 +47,11 @@ class Plan:
 
 
 def pin_ways(pl, hide_covers, rest):
-    """Make each folder on the way to a covered hidden path a mount point inside (bound onto itself, writable) when the proc
-    could otherwise rename or remove it: it could move the cover along with the folder, and the next start would not find
-    the hidden path by its name. Also for the instance of the proc (a folder above it renamed, one of its own making put
-    there, would be read and run from outside as an instance not shut in). Call it after every other place is put."""
+    """Make each folder on the way to one of the paths in hide_covers a mount point inside (bound onto itself, writable) when
+    the proc could otherwise rename or remove it: it could move what is mounted there along with the folder, and the next start
+    would not find the path by its name. The paths: the hidden ones, the ones given read only (listed, the cwd, a need), and
+    the instance of the proc (a folder above it renamed, one of its own making put there, would be read and run from outside
+    as an instance not shut in). Call it after every other place is put."""
     for h in hide_covers:
         parts = os.path.realpath(h).split('/')[1:-1]
         for i in range(1, len(parts) + 1):
@@ -58,7 +59,7 @@ def pin_ways(pl, hide_covers, rest):
             if any(d == a for d, _k, _s in pl.places) or not os.path.isdir(a) or os.path.islink(a):
                 continue
             if _writable_inside(pl.places, os.path.dirname(a), rest):
-                pl.put('rw', pl.open(a, 'a folder on the way to a hidden path or the instance', True), a)
+                pl.put('rw', pl.open(a, 'a folder on the way to a hidden or read-only path or the instance', True), a)
 
 
 def _writable_inside(places, d, rest):

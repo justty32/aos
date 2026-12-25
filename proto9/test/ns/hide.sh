@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hide.sh: harness ns-hide: `hide` holds under every name (links), and a proc shut in cannot rename a folder on the way to a hidden path or its instance.
+# hide.sh: harness ns-hide: `hide` holds under every name (links), and a proc shut in cannot rename a folder on the way to a hidden or read-only path or its instance.
 # Boots a kernel of its own at <work>/r; each program writes its results as files in a folder the list lets it write, then sleeps.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -126,4 +126,50 @@ ln -s "$R" "$W/lk8"; O=$W/out/h8; mkdir -p "$O"
 started=$(run h8 "{\"fs\":{\"rest\":\"open\",\"hide\":[\"$W/lk8\"]}}" "$(see ls "$W/lk8/.sock" lj "$W/lk8/kernel/ns.json" rs "$R/.sock" rj "$R/kernel/ns.json")")
 look h8 hide-by-link-blocks-the-kernel ls=no lj=no rs=no rj=no own=ok
 rm -f "$R/kernel/ns.json"
+
+# 9-10. "ro" below something writable (an rw folder; the cwd): no folder on the way to it is renamed, so it holds after a restart
+for n in h9 h10; do
+  O=$W/out/$n; D=$W/$n.d; mkdir -p "$O" "$D/a/b"; echo original > "$D/a/b/ref"
+  rw="\"$O\",\"$D\""; cwd=; what=rw; [ $n = h10 ] && { rw="\"$O\""; cwd=$D; what=cwd; }
+  started=$(run $n "{\"fs\":{$FS,\"rw\":[$rw],\"ro\":[\"$D/a/b\"]}}" "
+if mv '$D/a' '$D/x' 2>/dev/null; then echo mv=done >> '$O/r'; mkdir -p '$D/a/b'; touch '$D/a/b/ref'; else echo mv=fails >> '$O/r'; fi
+if (echo changed > '$D/a/b/ref') 2>/dev/null; then echo w\$n=done >> '$O/r'; else echo w\$n=fails >> '$O/r'; fi" "$cwd")
+  if waitfor "$O/done1"; then
+    out=$(again $n)
+    if waitfor "$O/done2"; then
+      ok ro-below-$what-holds-after-restart $(grep -qx mv=fails "$O/r" && ! grep -q '=done' "$O/r" && grep -qx w2=fails "$O/r" \
+        && [ "$(val "$D/a/b/ref")" = original ] && [ ! -e "$D/x" ] && echo 1 || echo 0) "$(val "$O/r"; ls "$D"; val "$D/a/b/ref")"
+    else ok ro-below-$what-holds-after-restart 0 "$out"; fi
+  else ok ro-below-$what-holds-after-restart 0 "$(val "$R/kernel/procs/$n/$n.log"; echo "$started")"; fi
+  aos req "$R" kernel kill $n >/dev/null 2>&1
+done
+
+# 11. the source folder in a writable cwd: its .exec is read only, no folder above it is renamed
+O=$W/out/h11; C=$W/c11; mkdir -p "$O" "$C/s/src"; echo "{\"fs\":{$FS,\"rw\":[\"$O\"]}}" > "$W/h11.json"
+printf '#!/usr/bin/env bash\nif mv %q %q 2>/dev/null; then echo mv=done; else echo mv=fails; fi >> %q\ntouch %q\nexec sleep 300\n' \
+  "$C/s" "$C/t" "$O/r" "$O/done1" > "$C/s/src/.exec"
+chmod +x "$C/s/src/.exec"
+started=$(aos req "$R" kernel exec --name h11 --log h11.log --ns "$W/h11.json" --cwd "$C" "$C/s/src" 2>&1)
+look h11 source-folder-in-cwd-not-moved mv=fails
+ok source-folder-still-there $([ -f "$C/s/src/.exec" ] && [ ! -e "$C/t" ] && echo 1 || echo 0) "$(ls "$C")"
+
+# 12. a git tree rw and the cwd, two folders deep in it ro: work beside them goes on, the folders above them stay
+O=$W/out/h12; T=$W/t12; mkdir -p "$O" "$T/wf/source" "$T/thinking/user"
+echo s > "$T/wf/source/s"; echo u > "$T/thinking/user/u"; GIT_CONFIG_GLOBAL=/dev/null git -C "$T" init -q
+body="export GIT_CONFIG_GLOBAL=/dev/null
+t() { local k=\$1; shift; if \"\$@\" >/dev/null 2>&1; then echo \$k=ok; else echo \$k=fails; fi >> '$O/r'; }
+ren() { python3 -I -c 'import os, sys; os.rename(sys.argv[1], sys.argv[2])' \"\$@\"; }
+cd '$T'
+t create eval 'echo 1 > wf/a && echo 1 > x && echo 1 > thinking/n && mkdir wf/dir x.d'
+t edit eval 'echo 2 >> wf/a && echo 2 >> x && echo 2 >> thinking/n'
+t renfile eval 'ren wf/a wf/b && ren x y && ren thinking/n thinking/m'
+t rendir eval 'ren wf/dir wf/dir2 && ren x.d y.d'
+t across mv wf/b thinking/b
+t add git add -A
+t commit git -c user.name=t -c user.email=t@example.invalid commit -q -m t
+t mvwf mv wf wf2
+t mvth mv thinking th2
+t src eval 'echo no > wf/source/new'"
+started=$(run h12 "{\"fs\":{\"rest\":\"ro\",\"rw\":[\"$T\",\"$O\"],\"ro\":[\"$T/wf/source\",\"$T/thinking/user\"]}}" "$body" "$T")
+look h12 tree-with-ro-folders-still-works create=ok edit=ok renfile=ok rendir=ok across=ok add=ok commit=ok mvwf=fails mvth=fails src=fails
 finish

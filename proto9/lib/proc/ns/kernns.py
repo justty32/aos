@@ -197,12 +197,14 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
         pl.put('dev' if dev else kind, rq if dev else fd, rq)
     covered = lambda p: any(kernnsplace.under_cover(x, hide_covers, given) for x in (kernnsplace.real_name(p), os.path.realpath(p)))
     seen = lambda p: any(see.above(rq, p) for rq in given)
+    ran = []      # the real paths of the needs given read only
     if fs is not None:      # "What fs always gives": the cwd; what it needs to run, read only
         if not no_cwd and got.top != rcwd and (rest != 'open' or covered(cwd)):
             pl.put('ro' if ro_cwd else 'rw', cfd, rcwd)
         for _, rp in needs:      # not over what the list gives already (it may give it writable)
             if covered(rp) or (see.gone(rp) and not seen(rp)):
                 pl.put('ro', None, rp)
+                ran.append(rp)
         for lp, content in links:      # the links on the way to the program, as the same links inside
             by = [s for s in real_shown if s != rcwd] if got.masks(lp) else real_shown
             if covered(lp) or (see.gone_link(lp) and not any(see.above(s, lp) for s in by)):
@@ -216,8 +218,10 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
         tfd = pl.keep(kernnsrec.fresh_tmp(nfd, os.path.join(P, NS_DIR)))
         pl.put('rw', tfd, os.path.join(rP, NS_DIR, TMP))
         pl.put('tmp', tfd, '/tmp')      # the last place at /tmp; what is deeper goes over it
-    # "hide" cannot be moved out from under its name; nor P (rest "open" holds nothing back, and pins would split its file systems)
-    kernnsplace.pin_ways(pl, hide_covers + got.covers + ([rP] if rest != 'open' or got.top else []), rest)
+    # "hide" and what is read only cannot be moved out from under their names; nor P (not pinned when rest "open" holds nothing back:
+    # pins would split its file systems)
+    read_only = [rq for k_, _, rq, _ in listed if k_ == 'ro'] + ([rcwd] if ro_cwd and not no_cwd else []) + ran
+    kernnsplace.pin_ways(pl, hide_covers + got.covers + read_only + ([rP] if rest != 'open' or got.top else []), rest)
     # all is placed at its real path; now the same under each name written: a listed path, the cwd, P as the kernel knows it, a need
     named = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else []) + [(P, rP)] + needs
     kernnsplace.place_names(pl, named, lambda q: kernnsplace.inside_name(q, see, hide_covers, real_shown, made))

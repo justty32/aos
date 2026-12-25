@@ -17,7 +17,8 @@ Path format:
 - A path in both `ro` and `rw` is writable. If the same file also has it in `hide`, it is hidden, also when listed through a link.
 - Within one file, `hide` `a`, `ro` `a/b`, `hide` `a/b/c`, and `rw` `a/b/c/d` all hold. Deeper means under it by written path or by real path.
 - A hidden folder with a child given back shows only the way to that child.
-- The proc cannot rename or remove a hidden folder, or a folder on the way to one, so a hidden path cannot be moved out from under its name.
+- The proc cannot rename or remove a hidden folder, or a folder on the way to one, so a hidden path cannot be moved out from under its name. The same for a path in `ro` (and the cwd or a needed path given read only) below something writable. Each such folder on the way is its own mount inside: a rename or hard link from one of them to another folder fails with `EXDEV` (`mv` copies instead); renames within one folder work.
+- A single file listed by itself goes stale when it is replaced outside (a rename puts another file at the name): list its folder instead.
 - For a link, give access to its target. Both the written path and real path exist inside, and what the list says of anything below holds under both. A link to `/` that is not itself seen inside is refused.
 - Giving `/a/b/c` makes `/a` and `/a/b` visible inside, containing only the path to `c`.
 
