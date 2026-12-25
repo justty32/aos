@@ -21,6 +21,7 @@ from ecaa2aset import (HOOK, HOOK_EVENTS, SESSION_ONLY, SESSION_SETTINGS, SETTIN
 STOPPED = 'stopped'            # X/eca/a2a/stopped: a person's Escape stopped the turn on a round's words ({"ids", "at"}; ecaa2aesc.stopped)
 BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>, "prompt"?}; read by mail_gate)
 BUSY_MAX_S = 3 * 3600          # an older busy mark is a CLI that died or hung in a turn (the number mail_gate uses)
+PERSON = 'person'              # X/eca/a2a/person: the last turn aos did not start ({"prompt": its prompt_id}, none of its words; note_starter)
 COMPACTING = 'compacting'      # X/eca/a2a/compacting: the screen's CLI is compacting ({"at"}; put at PreCompact: mark_compacting)
 
 
@@ -44,7 +45,7 @@ def reset(root):
     """eca open: what an earlier screen left (its socket, its marks, its receipts) does not count; an answer it gave does
     (keep_answered)."""
     d = a2a_dir(root)
-    gone = [os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(d, COMPACTING), os.path.join(root, 'eca', BUSY)]
+    gone = [os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(d, COMPACTING), os.path.join(d, PERSON), os.path.join(root, 'eca', BUSY)]
     try:
         keep_answered(root)
     except OSError:      # the old socket must not be kept: both go whole
@@ -78,6 +79,25 @@ def mark_busy(root, on, prompt=None, only=None):
             return True
         os.makedirs(os.path.dirname(f), exist_ok=True)
         write_json(f, dict({'at': round(time.time(), 3)}, **({'prompt': prompt} if prompt else {})), ensure_ascii=True)
+
+
+
+def note_starter(root, pid, mine):
+    """The UserPromptSubmit hook, before the busy mark is put: a prompt with the prompt_id pid came, one of our envelopes
+    (mine) or not. A prompt that joins a running turn has that turn's prompt_id (seen with 2.1.358), so the first one says who
+    started it: one not ours, of a turn we did not start (the busy mark has our turn's id), is kept in X/eca/a2a/person. -> for
+    one of ours: whether it joined such a turn."""
+    f = os.path.join(a2a_dir(root), PERSON)
+    if mine:
+        try:
+            with open(f) as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            return False
+        return isinstance(d, dict) and bool(pid) and d.get('prompt') == pid
+    if pid and busy_prompt(root) != pid:
+        write_json(f, {'prompt': pid}, ensure_ascii=True)
+    return False
 
 
 

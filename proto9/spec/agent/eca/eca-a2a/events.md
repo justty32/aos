@@ -13,7 +13,7 @@ This file is the "event file" branch of the eca-a2a extension: the lines in `X/e
 | Line | When it is written | Who reads it |
 |---|---|---|
 | `start` | Whenever the CLI starts a conversation (at start, after `/clear`, after compact) | The CLI adapter, to find the inbox |
-| `prompt` | The CLI has taken in a message put in by the CLI adapter | The round waiting for the receipt; the agent, for a round that stopped waiting |
+| `prompt` | The CLI has taken in a message put in by the CLI adapter; the line says so when it went into a turn a person started, without the person's words | The round waiting for the receipt; the agent, for a round that stopped waiting |
 | `stop` | The CLI has finished a turn, and a CLI adapter round is waiting, or the turn took in a message of `X/eca/a2a/put` | The round waiting for the answer, the next one with that message, or the agent, for a round that stopped waiting |
 | `interrupt` | The CLI's turn was stopped (one Escape: no turn end comes), and a CLI adapter round is waiting | The round waiting for the answer: when it is the turn that took the round's messages in, the round is dropped (see the branch [interrupt.md](interrupt.md)) |
 | `fail` | The CLI's own error ended the turn (no `stop` comes), on the same terms as `stop`; it holds the CLI's reason | The round waiting for the answer, the next one with that message, or the agent, for a round that stopped waiting: see "The CLI ends the turn with an error" in [interrupt.md](interrupt.md) |

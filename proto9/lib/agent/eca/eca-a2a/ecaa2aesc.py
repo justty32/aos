@@ -5,7 +5,8 @@
 # end came after it, the screen is open and a turn runs (X/eca/busy), it sends one Escape with tmux send-keys (never two:
 # a second one clears a draft or opens the rewind menu; never Ctrl-C or a signal: the CLI exits). Words the CLI has
 # not taken in yet (queued behind another turn, or not yet picked up) get none (an Escape would stop another turn, if
-# any): the CLI may still answer them. dropped() does the same for messages whose round had stopped waiting for them and
+# any): the CLI may still answer them. Words taken into
+# a turn a person started get none either: that is the person's work. dropped() does the same for messages whose round had stopped waiting for them and
 # is then cancelled, or was cancelled before eca-llm wrote its waiting mark. The waiting mark is taken away either way; the busy mark goes at the CLI's
 # Interrupt hook (eca-a2a-hook). stopped() reads the other way a round ends there: a person's Escape on its turn, said by
 # eca-llm in X/eca/a2a/stopped (ecaa2arun). "A cancelled round stops its turn" and "A person stops the turn" in
@@ -42,6 +43,12 @@ def our_turn(root, ids):
     return state
 
 
+def persons(root, acks):
+    """Was the last of the messages acks to be taken in taken into a turn that aos did not start (its receipt has "person")?"""
+    mine = [e for e in A.rows(os.path.join(root, 'eca', 'a2a', A.EVENTS)) if e.get('ev') == 'prompt' and e.get('ack') in acks]
+    return bool(mine) and mine[-1].get('person') is True
+
+
 def drop(f):
     try:
         os.remove(f)
@@ -51,6 +58,10 @@ def drop(f):
 
 NOT_TAKEN = ('its words were put into the screen, but the CLI had not taken them in yet: not interrupted; the '
              'CLI may still answer them')
+
+
+PERSONS = ('its words were already taken into a turn a person started in the screen: that turn goes on, not interrupted; the '
+           'CLI may still act on them')
 
 
 def forget(root, ids):
@@ -99,6 +110,8 @@ def interrupt(root, send=True, cancelled=True, rids=()):
         went = {e['ack'] for e in A.put_list(root)
                 if e['ack'] in ids and (cancelled or our_turn(root, {e['ack']}) == 'running')}
         said = stop_turn(root, ids)
+        if said == PERSONS and not cancelled:      # that turn still has them: not put in twice
+            went = set()
         A.put_change(root, drop=lambda e: e['ack'] in went)
         return said
     except OSError as e:
@@ -109,12 +122,14 @@ def interrupt(root, send=True, cancelled=True, rids=()):
 
 def stop_turn(root, acks, others=()):
     """One Escape to the turn that took the messages acks in, when it still runs (not when it took one of others in
-    too) -> the English line, '' when there was nothing to stop."""
+    too, nor when a person started that turn: PERSONS) -> the English line, '' when there was nothing to stop."""
     state = our_turn(root, acks)
     if state is None:
         return NOT_TAKEN
     if state == 'ended' or not A.is_busy(root) or any(our_turn(root, {a}) == 'running' for a in others):
         return ''
+    if persons(root, acks):
+        return PERSONS
     try:
         rc = S.escape(root)
     except (OSError, subprocess.TimeoutExpired) as e:

@@ -64,6 +64,7 @@ The agent, which already looks once a second whether the screen is still there w
 
 - The agent sends the key, after the cancelled or timed-out call is over: eca-llm is killed with its whole group and cannot. It uses `tmux send-keys … Escape` on the screen's own server (`ecaa2aesc.py`).
 - What it reads: `X/eca/a2a/waiting`, which eca-llm leaves behind when killed and which holds the receipt ids of its messages (`{"ids"}`), the event file, and `X/eca/busy`. It removes `waiting` in every case, also when the agent is stopping or the screen is gone.
+- Whose turn it is: a message that joins a running turn has that turn's `prompt_id` at `UserPromptSubmit`. The hook keeps the `prompt_id` of the last turn that aos did not start in `X/eca/a2a/person` (never the words); the `prompt` line of a message with that id gets `"person": true`. eca open removes the file.
 - Claude Code runs its `Interrupt` hook on that Escape, not `Stop`; the hook carries the turn's `prompt_id`, the same as at that turn's `UserPromptSubmit`. The `prompt` and `interrupt` lines and `X/eca/busy` keep it.
 
 ## A person stops the turn

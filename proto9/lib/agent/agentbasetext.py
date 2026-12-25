@@ -25,8 +25,9 @@ def screen_way(reason):
             said = 'The round goes on by itself once the CLI in the screen takes the words in; ' + said[0].lower() + said[1:]
         return said
     if 'the round goes on by itself once' in reason:      # ecalib.LATE_MARK
-        return ('The round goes on by itself once the CLI in the screen has taken the words in, or goes along with the next message '
-                'said to the agent (one answer for all of them); do not send it again.')
+        when = 'that turn in the screen has ended' if 'once that turn has ended' in reason else 'the CLI in the screen has taken the words in'
+        return (f'The round goes on by itself once {when}, or goes along with the next message said to the agent '
+                '(one answer for all of them); do not send it again.')
     return ''
 
 

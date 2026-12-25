@@ -1,6 +1,7 @@
 """yieldscreen.py: the screen half of yield-stub.py: the fake CLI in the eca's tmux pane, with its hooks, inbox socket and a person's keys."""
 # A person's lines, /exit, Escape, the menu /model; with <work>/trust/<name> the trust-this-folder question comes first;
-# each line of <work>/fail/<name>, the JSON fields of a StopFailure (null: none), ends one turn by an error.
+# each line of <work>/fail/<name>, the JSON fields of a StopFailure (null: none), ends one turn by an error;
+# with <work>/join/<name> what is typed or put in while a turn runs joins that turn (one prompt_id), as Claude Code does at its next step.
 import json, os, select, socket, subprocess, time, tty, uuid
 
 
@@ -56,6 +57,14 @@ class Screen:
                 secs = int(fh.read())
         self.turn = (time.time() + secs, pid, texts)
         self.say(f'turn begins ({secs} s)')
+
+    def join(self):
+        """The queued messages go into the running turn."""
+        texts, _ = self.queue.pop(0)
+        for t in texts:
+            log('PROMPT screen', ME, json.dumps(t, ensure_ascii=False))
+            self.hook('UserPromptSubmit', prompt=t, prompt_id=self.turn[1])
+        self.turn[2].extend(texts)
 
     def failing(self):
         """The hook fields of this turn's error, when the next line of <work>/fail/<name> has some (each line is used once)."""
@@ -139,6 +148,8 @@ class Screen:
             while True:
                 if self.turn is None and self.queue and self.state == 'idle':
                     self.begin()
+                if self.turn and self.queue and os.path.exists(f'{W}/join/{NAME}'):
+                    self.join()
                 if self.turn and self.state == 'idle' and time.time() >= self.turn[0]:
                     self.end()
                 for f in select.select([0] if self.state == 'menu' else [0, self.srv], [], [], 0.1)[0]:

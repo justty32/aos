@@ -4,7 +4,8 @@
 # switches the conversation in the screen" in aos-spec/agent/eca/claude/session: a /clear in the screen starts another
 # id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox
 # socket (CLAUDE_CODE_MESSAGING_SOCKET; '' when its name says it is another Claude Code's, inherited); UserPromptSubmit
-# a receipt when the prompt is one of our envelopes (no line for any other prompt), Stop the turn's last answer while
+# a receipt when the prompt is one of our envelopes ("person": true when it joined a turn aos did not start; no line for any
+# other prompt), Stop the turn's last answer while
 # an eca-llm round waits for it (X/eca/a2a/waiting) or it took in words a stopped round comes back for (X/eca/a2a/put); no line otherwise, StopFailure (the CLI's own
 # error ended the turn) a fail line with the CLI's reason, Interrupt (one Escape stopped a turn) an
 # interrupt line on the same terms, with the turn's prompt_id (as the prompt line has it: a person's Escape on the turn
@@ -127,9 +128,15 @@ def main(argv):
             row['foreign_socket'] = True     # not kept: not this CLI's (its path is not written)
     elif ev == 'UserPromptSubmit':
         prompt, pid = p.get('prompt'), p.get('prompt_id')
+        ack, joined = A.ack_id(prompt), False
+        if not only:
+            try:
+                joined = A.note_starter(argv[0], pid if isinstance(pid, str) else None, ack is not None)
+            except OSError:
+                pass
         if not (isinstance(prompt, str) and prompt.lstrip().startswith('/')):
             mark(A, argv[0], True, pid if isinstance(pid, str) else None)
-        row.update(ev='prompt', ack=A.ack_id(prompt), prompt_id=pid if isinstance(pid, str) else None)
+        row.update(ev='prompt', ack=ack, prompt_id=pid if isinstance(pid, str) else None, **({'person': True} if joined else {}))
     elif ev == 'Interrupt':          # one Escape ended the turn: no Stop comes (ecaa2aesc.py); a waiting round ends on it
         # the busy mark (and eca_stop) only when the mark is this turn's: a queued prompt may start the next turn, and
         # mark it, just before this hook runs (no prompt_id on either side: the mark is left alone); checked and taken

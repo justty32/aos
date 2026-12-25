@@ -214,7 +214,11 @@ class ScreenMixin:
                                         rids=r['ids'])
             if said:
                 log(f'eca: round {" ".join(r["ids"])} {why} while {said}')
-            if why == 'timed out' and {e.get('id') for e in ecaa2aesc.A.put_list(self.proc)} & set(r['ids']) and self.screen_up():
+            acks = {e['ack'] for e in ecaa2aesc.A.put_list(self.proc) if e.get('id') in r['ids']} if why == 'timed out' else ()
+            if acks and said == ecaa2aesc.PERSONS:      # not at once again for the same turn (screen_came): when it has ended
+                self.screen_went = (tuple(r['ids']), (tuple(sorted(acks)), 'taken'))
+                r['why_more'] = f'; a turn a person started in the screen has its words, {E.LATE_MARK} that turn has ended'
+            elif acks and self.screen_up():
                 r['why_more'] = f'; the CLI in the screen still has words of it, {E.LATE_MARK} it has taken them in'
         return False
 

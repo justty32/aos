@@ -25,7 +25,7 @@ Once the screen is gone, only what is answered still counts: the next CLI has it
 
 ## The round goes on when the CLI takes its words in
 
-A round that stopped waiting goes on by itself, as with `X agent ctl retry`, once the CLI has taken in all of its messages that were put in: it waits for their answer, or takes the one already there. Nobody has to speak to the agent.
+A round that stopped waiting goes on by itself, as with `X agent ctl retry`, once the CLI has taken in all of its messages that were put in: it waits for their answer, or takes the one already there.
 
 - This holds whatever made it stop waiting: delivery failed, the time limit, or the agent was killed (then from its next start).
 - It goes on once: if it stops again without anything new from the CLI, it waits as any stopped round does.
@@ -39,12 +39,11 @@ How soon the agent sees it is up to the implementation.
 
 ## The CLI ends the turn with an error
 
-The CLI may end the turn that took in a message of the round with an error of its own instead of an answer: the API failed or is overloaded, a usage limit was reached, the model does not exist. The round then ends at once as a failed llm call; it does not wait for the time limit or for its other messages.
+When the CLI's own error (the API failed, a usage limit) ends the very turn that took in a message of the round, the round ends at once as a failed llm call, without waiting for its other messages.
 
 - The reason (status, `ask`) gives the CLI's own reason on one line. A usage limit is called a usage limit, with the time it resets when the CLI says it.
-- Nothing is put in again by itself, also not when the screen is gone: the CLI may have done part of the work. The messages wait as after any failed llm call; the next message or `ctl retry` sends them again ("Not put in twice").
+- Nothing is put in again by itself, also not when the screen is gone: the CLI may have done part of the work. The next message or `ctl retry` sends the messages again.
 - A round that had already stopped waiting does not go on; its reason becomes this one.
-- An error that ends another turn (a person's, with the round's messages queued behind it, or a later one) does not count.
 
 ## The CLI has not started yet
 
@@ -54,7 +53,8 @@ A round may stop only because the CLI has told no inbox yet: it stands on a ques
 
 When a round whose messages were put into the screen is cancelled (`X agent ctl cancel`, also one that had stopped waiting) or hits its time limit, the agent stops the CLI's turn that took them in, so the CLI does not go on with work the agent has dropped:
 
-- Only when the CLI took the messages in (their receipt was seen), no turn end and no other message's receipt came after that, the screen is open, and the CLI is running a turn. When a message that is not dropped was taken into the same turn, let it run. Else send the CLI one stop key (Claude Code: one Escape). Never two (a second one may clear what a person typed or open another menu), and never end the CLI.
+- Only when the CLI took the messages in (their receipt was seen), no turn end and no other message's receipt came after that, the screen is open, and the CLI is running a turn that a person did not start. When a message that is not dropped was taken into the same turn, let it run. Else send the CLI one stop key (Claude Code: one Escape). Never two (a second one may clear what a person typed or open another menu), and never end the CLI.
+- When the messages were taken into a turn a person started, send nothing: a person's turn goes on. One English line in X's log says that the words may still be acted on. A cancelled round gets no answer that comes later; one that hit its time limit goes on by itself when that turn has ended. A turn the round's messages started is stopped, also when a person looks on.
 - If the CLI has not taken the messages in yet (they are queued behind another turn, a person's, or not yet picked up), send nothing: the key would not stop their turn, only another one if any. The CLI may still answer them later; one English line in X's log says so.
 - When the agent is stopping, send nothing: the screen closes with it (see "When eca is stopped" in aos-spec/agent/eca).
 - Either way the round no longer waits. The rest follows "ctl cancel" and "When the limit is hit" as for any round: a timed-out round goes again with the reminder; what of it is put in then: see "Not put in twice".
