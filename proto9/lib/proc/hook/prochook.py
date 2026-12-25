@@ -86,7 +86,7 @@ class HookMixin:
             self.log(f'{fn.__name__} failed ({type(e).__name__})')
 
     def h_hook(self, argv, out):
-        rows = [('ls [-a]', 'list the hooks (-a: of every event, empty ones too)')] + \
+        rows = [('ls [-a]', 'each event and how many hooks it has; -a every hook')] + \
             [(ev, f'the hooks run on {ev}') for ev in self.hevents] + [L.HELP_ROW]
         if not argv:
             raise L.unknown_word('', rows, f'{self.hdomain} hook')
