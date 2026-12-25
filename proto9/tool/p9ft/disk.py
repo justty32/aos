@@ -12,6 +12,9 @@ Fits (user paragraph 354: registration first, then the folder, nothing called):
     not registered (no X/meta.json, not readable, not a JSON object, not listed): by the folder --
         kernel: X/kernel/procs is a folder ("Instances are in X/kernel/procs" in aos-spec/proc/kernel: X/kernel/procs/<id> is each proc's runtime body)
         any other name N: X/N is a folder ("Each domain says where it accepts requests" in aos-spec/base/req: a domain's calls live in X/<domain>/).
+    a plain folder for tidying ("folder" registered: aos-spec/other/folder), and what is right in one: registered only. Its
+        subfolders are its children, whatever their names (a child named agent makes no agent of it), and a bare mailbox in
+        it (just agent/mail/..., no program) is no agent; a thing that ever ran has its register.
 
 Aspect folders (aspects(); draft thinking/2026-12/18/ext-facet-1218, 06; "What an aspect folder is" in
 aos-spec/base/ext/aspect, as aos's aos_aspect.py): the names N in the "ext" list of X/meta.json when that object has the
@@ -92,11 +95,15 @@ class Disk:
         """Is there anything (a link too) named name in the real folder rx?"""
         return os.path.lexists(os.path.join(rx, name))
 
-    def procs(self, rx):
+    def is_folder(self, rx):
+        """Is the node at rx a plain folder for tidying (aos-spec/other/folder)? Only when registered as one."""
+        return self.registered(rx, 'folder')
+
+    def procs(self, rx, plain=False):
         """[(id, real path)] of the procs under the kernel at rx (sorted by id): the folders in rx/kernel/procs, links
-        followed. Left out: names starting with "." or "@", anything that is not a folder (a plain file, a link to
-        nothing), and a link leading into our own mount (logged once)."""
-        d = self.real('kernel/procs', rx)
+        followed; plain (rx is_folder()): the folders right in rx. Left out: names starting with "." or "@", anything
+        that is not a folder (a plain file, a link to nothing), and a link leading into our own mount (logged once)."""
+        d = rx if plain else self.real('kernel/procs', rx)
         if d is None:
             return []
         try:
@@ -163,12 +170,16 @@ class Disk:
             out[n] = tuple(m for m in ASPECT_LINKS if os.path.lexists(os.path.join(r, m)))
         return out
 
-    def fits(self, rx, spec_name):
-        if self.registered(rx, spec_name):
+    def fits(self, rx, spec_name, in_folder=False):
+        """in_folder: the node at rx is right in a plain folder (is_folder())."""
+        ext = self.ext_list(rx)
+        if spec_name in ext:
             return True
+        if in_folder or 'folder' in ext:
+            return False
         return self.isdir(rx, 'kernel/procs' if spec_name == 'kernel' else spec_name)
 
-    def keep(self, rx, rule):
+    def keep(self, rx, rule, in_folder=False):
         """rule = (have, nohave): fits every one in have and none in nohave."""
         have, nohave = rule
-        return all(self.fits(rx, i) for i in have) and not any(self.fits(rx, i) for i in nohave)
+        return all(self.fits(rx, i, in_folder) for i in have) and not any(self.fits(rx, i, in_folder) for i in nohave)

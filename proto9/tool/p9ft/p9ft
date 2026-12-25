@@ -20,6 +20,8 @@ USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P
   Fits interface N (any name: agent, kernel, eca, webchat, ..), nothing called: registered first -- N is in the
   "ext" list of X/meta.json (the register, "The list in the instance" in aos-spec/base/ext); else by the folder -- kernel: X/kernel/procs is a folder,
   any other N: X/N is a folder. A name no proc fits is logged as a warning (probably a typo).
+  A node with "folder" in that list is a plain folder for tidying (aos-spec/other/folder), no proc: its child nodes are
+  the folders right in it. It, and what is right in it, fits only what its own list says.
   At the top of the tree (of each top folder): @srv, when K/kernel/srv is a folder: the
   fixed links, as links @real -> K/kernel/srv and NAME -> K/kernel/srv/NAME.
   A proc left out does not show; the procs under it are lifted up to its place (one whose name is taken there

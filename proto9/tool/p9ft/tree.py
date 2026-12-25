@@ -6,6 +6,8 @@ With flat (mounted with just one view P) the mount point itself is P's root node
 folders are @-NAME at the top of it (@-NAME is there for any view or rule NAME; only the views other than P are listed).
 A proc that is not kept is left out and the procs under it (it may be a kernel) are lifted up to its place ("hoist").
 How a proc fits an interface: disk.py (its registration first, then its folders; nothing is called).
+A node registered as "folder" (aos-spec/other/folder: a plain folder for tidying, no program) has the folders right in it as
+its child nodes, not X/kernel/procs; all else here holds for it too.
 Under one node: the kept procs right under it keep their names; a lifted one whose name is taken there becomes
 NAME@P (P: the proc it was lifted out of; NAME@P2, NAME@P3 .. when that is taken too). A place already shown higher up
 on the way here (a link back up: `kernel add` can make one) is not shown again, and one real place shows once per folder.
@@ -96,12 +98,13 @@ class Tree:
         """[(name, lifted out of, path, real path, places passed)] of the nodes under the node at rx: first the kept
         procs right under it, then (depth first, by name) the ones lifted up out of the procs left out."""
         here, hidden = [], []
-        for n, crx in self.disk.procs(rx):
+        plain = self.disk.is_folder(rx)
+        for n, crx in self.disk.procs(rx, plain):
             if crx in anc or crx in seen:      # a link back up (would go round forever) / shown already in this folder
                 continue
             seen.add(crx)
-            cj = joined + '/kernel/procs/' + n
-            (here if self.disk.keep(crx, rule) else hidden).append((n, cj, crx))
+            cj = joined + ('/' if plain else '/kernel/procs/') + n
+            (here if self.disk.keep(crx, rule, plain) else hidden).append((n, cj, crx))
         out = [(n, None, cj, crx, frozenset()) for n, cj, crx in here]
         if depth < MAXDEPTH:
             for n, cj, crx in hidden:
@@ -282,14 +285,16 @@ class Tree:
 
     def missing(self, names):
         """The names (interfaces) no proc anywhere under the root fits (for a warning: a typo shows nothing)."""
-        left, seen, todo = set(names), {self.rroot}, [(self.rroot, 0)]
+        # seen: with how it was reached; a place linked into a plain folder may fit less there than under its kernel
+        left, seen, todo = set(names), {(self.rroot, False), (self.rroot, True)}, [(self.rroot, 0)]
         while todo and left:
             rx, depth = todo.pop()
-            for _, crx in self.disk.procs(rx):
-                if crx in seen:
+            plain = self.disk.is_folder(rx)
+            for _, crx in self.disk.procs(rx, plain):
+                if (crx, plain) in seen:
                     continue
-                seen.add(crx)
-                left -= {i for i in left if self.disk.fits(crx, i)}
+                seen.add((crx, plain))
+                left -= {i for i in left if self.disk.fits(crx, i, plain)}
                 if depth < 64:
                     todo.append((crx, depth + 1))
         return sorted(left)

@@ -9,6 +9,8 @@
   a mount point (e.g. aos-mount --view agent ~/aos/run/root ~/aos/mnt-agent: a name of your own, none is made up).
   In it each proc is a folder (its child procs in it, flat: root-normal/aaa/bbb), with @state (a copy of its state
   file), .sock (its socket) and @real (the real place: what you write under @real is really written).
+  A folder in kernel/procs/ whose meta.json is {"ext": ["folder"]} is a plain folder for tidying, no proc: it shows with
+  the folders right in it (root-normal/mailboxes/arcagi).
   <root>         a kernel root: a folder with kernel/ in it (a real folder, not a link). It need not be running; a
                  stopped one shows no @state.
   <mount point>  an empty folder, or not there yet (made; the folder above it must be there). Without it
