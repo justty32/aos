@@ -193,7 +193,8 @@ class GoalMixin:
         if not self.has_ext('goal'): raise L.UsageError(self.ext_missing('goal'))      # not in the ext list ("Extensions at the agent level" in aos-spec/agent/ext)
         if not argv:
             with self.cv:
-                out.write(self.goal_text())
+                text = self.goal_text()
+            out.write(text)      # after the lock: a reader may stall
             return 0
         sub, rest = argv[0], argv[1:]
         if sub == 'set':

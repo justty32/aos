@@ -160,7 +160,8 @@ class CallsMixin:
                 raise L.UsageError(f'agent {sub} takes no arguments (nothing done)')
             node = self.user_node_line()      # aos-spec/proc/kernel/user.md; it reads a file, so not under the lock
             with self.cv:
-                out.write(self.state_text + userstate.status_line(self.proc) + node)     # "user-state" in aos-spec/agent/attention
+                text = self.state_text + userstate.status_line(self.proc) + node     # "user-state" in aos-spec/agent/attention
+            out.write(text)      # after the lock: a reader may stall
             return 0
         if sub == 'history':
             return self.h_history(rest, stdin, out)
@@ -182,7 +183,8 @@ class CallsMixin:
             if not rest:
                 with self.cv:
                     words = next((w for w in call(self, self.PLUGS, 'llm_shown', self.llm) if w), self.llm)      # eca: the values of its --env hidden
-                    out.write(aos_later.text(words) + '\n' if words else '\n')     # unreplaced ("Words with $")
+                    text = aos_later.text(words) + '\n' if words else '\n'     # unreplaced ("Words with $")
+                out.write(text)
                 return 0
             if rest[0] == 'timeout':        # "llm timeout" in aos-spec/agent/timeout: how long one llm call may take
                 return self.h_llm_timeout(rest[1:], out)

@@ -174,7 +174,8 @@ class HookMixin:
             p.add_argument('-l', '--long', action='store_true')      # every hook, its time limit too ("hook" in aos-spec/agent)
             a = p.parse_args(argv[1:])
             with self.cv:
-                out.write(hook_lines(self.hooks, a.all, long=a.long))
+                text = hook_lines(self.hooks, a.all, long=a.long)
+            out.write(text)      # after the lock: a reader may stall
             return 0
         ev, rest = argv[0], argv[1:]
         bad = check_event(ev)
@@ -188,7 +189,8 @@ class HookMixin:
             if rest and not long:
                 raise L.UsageError(f'usage: agent hook {ev} ls [-l]')
             with self.cv:
-                out.write(hook_lines(self.hooks, event=ev, long=long))
+                text = hook_lines(self.hooks, event=ev, long=long)
+            out.write(text)
             return 0
         if sub == 'add':      # add [-b] [-t S] [--name N] [--] <target> [argv...] ("Registered by a request" in aos-spec/base/req)
             p = L.AP(f'agent hook {ev} add', usage=f'agent hook {ev} add [-b] [-t S] [--name N] [--] <target> [argv...]')

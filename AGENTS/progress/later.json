@@ -192,5 +192,16 @@
     "what": [
       "12-25 16:15 換版因 agent 留下的一支 nvidia-smi 沒換成：樹停了才退 1。"
     ]
+  },
+  "lock-while-writing": {
+    "title": "還有兩處拿著鎖寫回覆：讀的人停住會卡住別人",
+    "status": "open",
+    "since": "2026-12-25",
+    "what": [
+      "kernel、llm hook、agent hook ls／goal／status／llm、webchat ls 已由線 ls-lock-1225 改成放開鎖才寫；這兩處沒改。",
+      "agentfollow.py 的 src merge：一邊合併一邊寫（先寫清單，再逐項寫失敗），攢到最後才寫的話，中途出錯就看不到做到哪；鎖是 src merge 自己的，只擋另一個 src merge，但讀的人停住時合併也停在半路。",
+      "attention_core.py 的 call：每個字都整個在 cv 裡做，寫的地方散在 attention_calls、attention_user、attention_door 各處，不能一處一處挪，要從 call 的外層改。"
+    ],
+    "next": "attention 可以照走門的呼叫（attention_door.py 的 Buf：先收著，放開鎖才送）；動手前先看 listen 等待中、出錯時已寫的字怎麼送。"
   }
 }

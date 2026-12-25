@@ -208,6 +208,7 @@ class SessionMixin:
     # ----- ls, forget, rm ("ls", "rm", "forget" in spec webchat/main; busy = sending or being answered) -----
     def c_ls(self, argv, out):
         got, _ = parse_flags(argv, ('-j',), words=False)
+        rows = []      # written after the lock: a reader may stall
         with self.cv:
             busy = self.busy_sessions()
             for sid, s in self.sess['sessions'].items():
@@ -215,9 +216,10 @@ class SessionMixin:
                        'last': ts(s['last']) if s['last'] else '-', 'from': s['from'], 'stage': s.get('stage'),
                        'used': s.get('used', 0)}
                 if got.get('j'):
-                    out.write(json.dumps(dict(row, model=s.get('model'), effort=s.get('effort')), ensure_ascii=False) + '\n')
+                    rows.append(json.dumps(dict(row, model=s.get('model'), effort=s.get('effort')), ensure_ascii=False) + '\n')
                 else:
-                    out.write('\t'.join(str(v) if v is not None else '-' for v in row.values()) + '\n')
+                    rows.append('\t'.join(str(v) if v is not None else '-' for v in row.values()) + '\n')
+        out.write(''.join(rows))
         return 0
 
     def c_forget(self, argv, out):
