@@ -8,8 +8,10 @@ scratch run <env> -- <cmd...>   run cmd in the clean env: only the listed names 
           variables are not listed; agents get the env of `up`, so name what they need in SCRATCH_KEEP at `up`
 scratch track <env> <pid>...    record pids (alive and under <env>) so down will stop them
 scratch status <env>            show the state and which recorded pids are alive
-scratch down <env> [--rm]       aos-shutdown, stop recorded pids, compare pgrep before/after; --rm removes <env> only if ok
-Exit: 0 ok, 1 down found problems, 2 bad usage.
+scratch down <env> [--rm]       aos-shutdown, stop recorded pids; --rm removes <env> if both went well (no process left under it) and
+          no process holds it (cwd, root, exe, open file) and nothing is mounted in it. A live process (pgrep before/after)
+          that ended is only a warning: exit 0, no effect on the removal.
+Exit: 0 ok (warnings included), 1 down found problems, 2 bad usage.
 """
 import datetime
 import json
@@ -134,6 +136,18 @@ def kill(pid, sig, env):
         pass
 
 
+def in_use(env, wait=2.0):
+    """Problem lines for what still holds env or is mounted in it; a holder may be a passing command, so look again for a while."""
+    end = time.time() + wait
+    while True:
+        held, mounted = holders(env), mounts_under(env)
+        if not (held or mounted) or time.time() >= end:
+            break
+        time.sleep(0.2)
+    return (["in use, not removed: pid %d (%s): %s" % (p, cmdline(p)[:60], what) for p, what in sorted(held.items())]
+            + ["mounted, not removed: %s" % m for m in mounted])
+
+
 def cmd_down(args):
     rm = "--rm" in args
     args = [a for a in args if a != "--rm"]
@@ -156,21 +170,31 @@ def cmd_down(args):
         kill(p, signal.SIGKILL, env)
     time.sleep(0.3)
     after = pgrep()
-    open(env + "/pgrep-after.txt", "w").write(after)
+    with open(env + "/pgrep-after.txt", "w") as f:
+        f.write(after)
     after_pids = {l.split(" ", 1)[0] for l in after.splitlines()}
-    for l in open(env + "/pgrep-before.txt").read().splitlines():
+    with open(env + "/pgrep-before.txt") as f:
+        before = f.read().splitlines()
+    for l in before:
         pid = l.split(" ", 1)[0]
         if SCR + "/" not in l and pid not in after_pids and pid.isdigit() and int(pid) != os.getpid():
-            problems.append("live process gone: " + l[:150])
+            print("down: warning: live process gone: " + l[:100])
     left = procs_under(env)
     if left:
         problems.append("processes still under env (not killed): %s" % left)
+    if rm and not problems:
+        problems = in_use(env)
+        if not problems:
+            r = subprocess.run(["rm", "-rf", "--one-file-system", env], capture_output=True, text=True, errors="replace")
+            if r.returncode:
+                problems.append("rm exit %d: %s" % (r.returncode, r.stderr.strip()[:200]))
     if problems:
         print("\n".join("down: " + p for p in problems))
+        if rm:
+            print("kept %s" % env)
         sys.exit(1)
     print("down: ok")
     if rm:
-        subprocess.run(["rm", "-rf", env], check=True)
         print("removed %s" % env)
 
 

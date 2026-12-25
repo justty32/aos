@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Unit tests for the clean env of wf/tools/scratch (only listed names reach a scratch tree); they need no running aos.
+# Unit tests for wf/tools/scratch: the clean env (only listed names reach a scratch tree) and what `down` removes; they need no running aos.
 import contextlib, io, json, os, shutil, subprocess, sys, tempfile, unittest
 from unittest import mock
 sys.dont_write_bytecode = True
@@ -90,6 +90,118 @@ class T(unittest.TestCase):
             shutil.rmtree(d)
             if made and not os.listdir(parent):
                 os.rmdir(parent)
+
+
+@contextlib.contextmanager
+def made_env():
+    """A scratch env without a tree (no root, no pids), removed at the end if still there."""
+    parent = os.path.join(S.SCR, "test-scratch-env")
+    made = not os.path.isdir(parent)
+    os.makedirs(parent, exist_ok=True)
+    d = tempfile.mkdtemp(prefix="t-scratch-down-", dir=parent)
+    try:
+        with open(os.path.join(d, "scratch.json"), "w") as f:
+            json.dump({"root": None, "pids": []}, f)
+        before(d, "")
+        yield d
+    finally:
+        if os.path.isdir(d):
+            shutil.rmtree(d)
+        if made and os.path.isdir(parent) and not os.listdir(parent):
+            os.rmdir(parent)
+
+
+def before(d, text):
+    with open(os.path.join(d, "pgrep-before.txt"), "w") as f:
+        f.write(text)
+
+
+def gone_line():
+    """A pgrep line of a live process that cannot exist: its pid is above pid_max."""
+    with open("/proc/sys/kernel/pid_max") as f:
+        pid = int(f.read()) + 1000
+    return "%d python3 %s/aos/run/x %s" % (pid, S.HOME, "a" * 300)
+
+
+@contextlib.contextmanager
+def child(**kw):
+    p = subprocess.Popen(["sleep", "60"], env={"PATH": os.environ["PATH"]}, **kw)
+    try:
+        yield p
+    finally:
+        p.kill()
+        p.wait()
+
+
+def down(d, *more, cwd="/"):
+    e = {"HOME": S.HOME, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
+    cmd = [sys.executable, "-B", os.path.join(HERE, "scratch"), "down", d] + list(more)
+    r = subprocess.run(cmd, env=e, cwd=cwd, capture_output=True, text=True, timeout=60)
+    return r.returncode, r.stdout.splitlines(), r.stderr
+
+
+class Down(unittest.TestCase):
+    def test_gone_live_process_is_a_warning(self):
+        line = gone_line()
+        warning = "down: warning: live process gone: " + line[:100]
+        for more in (["--rm"], []):
+            with made_env() as d:
+                before(d, line + "\n")
+                code, out, err = down(d, *more)
+                self.assertEqual((code, out), (0, [warning, "down: ok"] + (["removed " + d] if more else [])), err)
+                self.assertEqual(os.path.isdir(d), not more)
+
+    def test_child_with_cwd_in_env_and_gone_live_process(self):
+        line = gone_line()
+        with made_env() as d, child(cwd=d) as p:
+            before(d, line + "\n")
+            code, out, err = down(d, "--rm")
+            self.assertEqual((code, out), (1, ["down: warning: live process gone: " + line[:100],
+                                               "down: processes still under env (not killed): [%d]" % p.pid, "kept " + d]), err)
+            self.assertTrue(os.path.isdir(d))
+            self.assertIsNone(p.poll())
+
+    def test_child_with_open_file_in_env(self):
+        for deleted in (False, True):
+            with made_env() as d:
+                path = os.path.join(d, "held")
+                with open(path, "w"):
+                    pass
+                with open(path) as f, child(stdin=f, cwd="/") as p:
+                    if deleted:
+                        os.unlink(path)
+                    code, out, err = down(d, "--rm")
+                    what = path + (" (deleted)" if deleted else "")
+                    # this test still has the file open in f too, so it is named as well
+                    self.assertIn("down: in use, not removed: pid %d (sleep 60): open file %s" % (p.pid, what), out, err)
+                    self.assertEqual((code, out[-1]), (1, "kept " + d), err)
+                    self.assertNotIn("down: ok", out)
+                    self.assertTrue(os.path.isdir(d))
+
+    def test_own_cwd_in_env(self):
+        with made_env() as d:
+            code, out, err = down(d, "--rm", cwd=d)
+            self.assertEqual((code, len(out), out[-1]), (1, 2, "kept " + d), err)
+            self.assertRegex(out[0], r"^down: in use, not removed: pid \d+ \(.{1,60}\): cwd$")
+            self.assertTrue(os.path.isdir(d))
+
+    def test_rm_failure(self):
+        with made_env() as d:
+            locked = os.path.join(d, "locked")
+            os.makedirs(os.path.join(locked, "inner"))
+            os.chmod(locked, 0o500)
+            try:
+                code, out, err = down(d, "--rm")
+                self.assertEqual((code, len(out), out[-1], err), (1, 2, "kept " + d, ""))
+                self.assertTrue(out[0].startswith("down: rm exit 1: "), out[0])
+            finally:
+                os.chmod(locked, 0o700)
+
+    def test_mounts_under(self):
+        text = "".join("%d 1 0:1 / %s rw shared:1 - tmpfs none rw\n" % (n, p) for n, p in enumerate(
+            ["/", "/s/an\\040env", "/s/an\\040env/mnt/a\\040b", "/s/an\\040env-2", "/s/an\\040env-2/mnt", "/s"]))
+        self.assertEqual(S.mounts_under("/s/an env", text), ["/s/an env", "/s/an env/mnt/a b"])
+        self.assertEqual(S.mounts_under("/nonexistent/env"), [])
 
 
 if __name__ == "__main__":

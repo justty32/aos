@@ -129,6 +129,51 @@ def procs_under(env, wait=1.5):
     return cand
 
 
+def holders(env):
+    """pid -> what of every process (this one and its ancestors too) that holds env: cwd, root, exe or an open file under it."""
+    def held(link):
+        try:
+            path = os.readlink(link)
+        except OSError:  # another user's process, or one that ended
+            return None
+        real = path[:-len(" (deleted)")] if path.endswith(" (deleted)") else path
+        # the text test first: under() resolves the path, and other processes' paths (a hung mount, say) are not to be touched
+        return path if (real == env or real.startswith(env + "/")) and under(real, env) else None
+
+    out = {}
+    for pid in (int(d) for d in os.listdir("/proc") if d.isdigit()):
+        base = "/proc/%d/" % pid
+        what = next((n for n in ("cwd", "root", "exe") if held(base + n)), None)
+        if not what:
+            try:
+                fds = os.listdir(base + "fd")
+            except OSError:
+                continue
+            path = next(filter(None, (held(base + "fd/" + fd) for fd in fds)), None)
+            what = path and "open file " + path
+        if what:
+            out[pid] = what
+    return out
+
+
+def mounts_under(env, text=None):
+    """Mount points at or under env, from the text of /proc/self/mountinfo (field 5, its octal escapes decoded)."""
+    if text is None:
+        with open("/proc/self/mountinfo", errors="surrogateescape") as f:
+            text = f.read()
+    points = (re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), l.split(" ")[4]) for l in text.splitlines())
+    return [p for p in points if p == env or p.startswith(env + "/")]
+
+
+def cmdline(pid):
+    """The command line of pid on one line; empty if it cannot be read."""
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            return " ".join(f.read().decode(errors="replace").replace("\0", " ").split())
+    except OSError:
+        return ""
+
+
 def pgrep():
     r = subprocess.run(["pgrep", "-u", USER, "-af", HOME + "/aos/"], capture_output=True, text=True)
     return r.stdout
