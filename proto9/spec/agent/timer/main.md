@@ -56,7 +56,7 @@ If the agent is gone (for example after `kill -9`), timer makes no more calls an
 
 ### timer add
 
-`add` runs `<target> [argv...]` once each time it is due (exec); this string is written per "Programs to run later" in aos-spec/base/req. Save add's stdin and pass it unchanged as stdin on each run. Exit code 0 means added.
+`add` runs `<target> [argv...]` once each time it is due (exec); this string is written per "Programs to run later" in aos-spec/base/req. Save add's stdin and pass it unchanged as stdin on each run (see details). Exit code 0 means added.
 
 - `--every D`: call every D, first after D. `--after D`: call once after D. `--at T`: call once at T; with `--every D`, call every D starting at T.
 - A run that takes longer than `-t` allows is killed and counts as a failure.

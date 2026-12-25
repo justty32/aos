@@ -28,7 +28,9 @@ A sock is a file where the accepting side waits for connections; each connection
 - If N is a file, N itself is the sock.
 - If N is a folder, first check whether `"mapping"` in N's meta has `".sock"` (meta and `"mapping"`: see "File names and lookup" in aos-spec/base). If what it points to is a sock, use that; if it points nowhere, or to something that is not a sock, use `N/.sock`.
 
-After connecting, write argv on the first line (separated by spaces), then stdin. Read the reply from the same connection.
+After connecting, write argv on the first line (separated by spaces), then stdin. To end the input, close the writing half of the connection and keep the reading half. Read the reply from the same connection.
+
+An input that did not end this way is not a whole input: a request that needs all of its stdin is not carried out when the caller goes away first (see "The end of the input" in details).
 
 ### Separate write and read
 

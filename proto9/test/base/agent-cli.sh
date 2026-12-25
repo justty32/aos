@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# agent-cli.sh: harness agent-cli: a refused ext add leaves nothing behind, ask -t nan|inf takes nothing in, mail send never exits 124-127, tools <action> -- help.
+# agent-cli.sh: harness agent-cli: a refused ext add leaves nothing behind, ask -t nan|inf takes nothing in, mail send never exits 124-127, tools <action> -- help, a request's stdin (f).
 # Boots a root of its own at <work>/r with one agent from src/fsm-text on the fake llm.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -55,4 +55,11 @@ chk tools-add-help '^help$' "$(aos req "$X" agent tools add --name help -- "$H/s
 chk tools-get-dashdash-help-rc '^0$' "$(aos req "$X" agent tools get -- help >/dev/null 2>&1; echo $?)"
 chk tools-rm-dashdash-help-rc '^0$' "$(aos req "$X" agent tools rm -- help >/dev/null 2>&1; echo $?)"
 chk tools-rm-dashdash-help-gone '^0$' "$(aos req "$X" agent tools ls 2>&1 | grep -c '^help')"
+
+# (f) stdin: the wait for its end is said; a caller gone or a stop before the end does nothing ("The end of the input" in aos-spec/base/req)
+out=$(python3 "$HERE/agent-cli-stdin.py" "$X" "$R" 2>"$W/stdin.err"); rc=$?
+chk stdin-helper-ran '^0$' "$rc"
+while read -r n v; do chk "stdin-$n" '^yes$' "$v"; done <<<"$out"
+sed 's/^/  | /' "$W/stdin.err"
+chk stdin-closed '^running$' "$(aos req "$R" state 2>&1 <&-)"      # started without a stdin: as an empty one
 finish

@@ -237,17 +237,24 @@ def _stream(t, x, argv, in_file, write, note, write_err):
         except OSError:
             pass      # it closed on us: what it sent (or nothing: not whole, 125) is read below
 
-        def pump():
+        def pump():      # "The end of the input" in aos-spec/base/req, "whoever forwards a request"
+            how = socket.SHUT_WR
             try:
                 while in_file is not None:
-                    b = _read1(in_file)
+                    try:
+                        b = _read1(in_file)
+                    except ConnectionResetError:      # whoever we pass this on for is gone (aos_serve): the next one is to see that too, not an end
+                        how = socket.SHUT_RDWR
+                        break
                     if not b:
+                        if getattr(getattr(in_file, 'raw', None), 'stopping', False):      # we stop: no end of the caller's input, so none is
+                            return      # passed on; the next one sees us gone, or stops itself and says so
                         break
                     c.sendall(b)
             except (OSError, ValueError):
                 pass
             try:
-                c.shutdown(socket.SHUT_WR)
+                c.shutdown(how)
             except OSError:
                 pass
         threading.Thread(target=pump, daemon=True).start()
@@ -277,7 +284,7 @@ def print_reply(x, argv, note=None):
     is connected to."""
     t = find(x)
     box = shut_in(x, t, argv)
-    closed, ends = {None}, []      # None: a stream this process was started without (2>&-)
+    closed, ends = {None}, []      # None: a stream this process was started without (2>&-; <&- is an empty stdin)
 
     def put(f, b):
         if f in closed:
@@ -305,7 +312,7 @@ def print_reply(x, argv, note=None):
         note(plain(s) if box and sys.stderr and sys.stderr.isatty() else s, first)
     if sys.stdout:
         sys.stdout.flush()
-    rc = _stream(t, x, argv, sys.stdin.buffer, shower(sys.stdout), None if note is None else said, shower(sys.stderr))
+    rc = _stream(t, x, argv, sys.stdin and sys.stdin.buffer, shower(sys.stdout), None if note is None else said, shower(sys.stderr))
     end()
     return rc
 

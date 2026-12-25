@@ -1,8 +1,8 @@
 # aos_serve.py: the server side of a .sock -- read the first line, run the handler, send its output back in frames.
 # The first line ("The first line" in aos-spec/base/req; at most so long, within so long: SockLimits); o and e frames and
 # the closing frame x ("Exit codes and frames" in aos-spec/base/req); accept goes on when fds or memory run out; stop
-# listening, end the calls in flight and wait for them.
-import errno, io, os, socket, struct, threading, time
+# listening, end the calls in flight and wait for them. A caller gone, or a stop, before the whole input came: not taken for an end of it.
+import errno, io, os, select, socket, struct, threading, time
 
 import aos_path
 from aos_args import UsageError
@@ -78,6 +78,8 @@ ACCEPT_PAUSE = 0.1     # accept failing for want of fds or memory: wait 0.1 s, t
 ACCEPT_LATER = (errno.EMFILE, errno.ENFILE, errno.ENOBUFS, errno.ENOMEM, errno.ECONNABORTED)
 OLD_CALL = 1.0         # with SockLimits.idle: a call still sending after 1 s may lose its place to a new one
 NOTE_EVERY = 60        # a server's own trouble (no fds, too many callers) said in the log at most once in 60 s
+STDIN_NOTE = 3         # a handler waiting for the whole input, and nothing of it after 3 s: said once on the caller's stderr
+POLLRDHUP = getattr(select, 'POLLRDHUP', 0x2000)     # the other end shut its writing half (Linux; Python names it from 3.13 on)
 
 
 class SockLimits:
@@ -95,13 +97,32 @@ class TooSlow(Exception):
     """The caller did not send its request within the time it has (SockLimits.wait, SockLimits.idle), or lost its place: why."""
 
 
+class CallerGone(ConnectionResetError):
+    """The connection was closed whole before the end of the input was read: the caller is gone (a proper end is a shut writing half only). An OSError on
+    purpose: handlers that stream already catch it."""
+
+
+class CutOff(Exception):
+    """The proc stops before the whole input came."""
+
+
+def _polled(sock, events, ms=0):
+    """What poll says of sock within ms (0 = nothing)."""
+    p = select.poll()
+    p.register(sock, events)
+    return sum(e for _, e in p.poll(ms))
+
+
 class _Raw(io.RawIOBase):
     """The connection as the handler's stdin, read as it comes (never more than asked for): until self.end (a
     time.monotonic(), None = no limit) and at most self.left bytes (None = no limit; then it reads as ended). idle: seconds
-    it may send nothing (None = no limit). over: its end was read. cut: it lost its place (serve), so its end is no end."""
+    it may send nothing (None = no limit). over: its end was read. cut: it lost its place (serve), so its end is no end.
+    A connection closed whole is no end either: CallerGone. head: the length of the first line (None until it is read); out: the reply's Out.
+    stopping: the proc stopping is what ends the input (stop_serving_all): readline and read1 see an end, a read of all of it raises CutOff."""
     def __init__(self, c):
         self._sock, self.end, self.left, self.got = c, None, None, 0
         self.idle, self.over, self.cut, self.since = None, False, False, time.monotonic()
+        self.head, self.out, self.stopping = None, None, False
 
     def readable(self):
         return True
@@ -110,6 +131,8 @@ class _Raw(io.RawIOBase):
         return self._sock.fileno()
 
     def readinto(self, b):
+        if self.over:      # its end was read: it stays an end, also when the caller has closed since
+            return 0
         if self.left is not None:
             if self.left <= 0:
                 return 0
@@ -125,13 +148,26 @@ class _Raw(io.RawIOBase):
             if self.idle is not None and time.monotonic() < self.end:
                 raise TooSlow(f'nothing came for {self.idle:g} s') from None
             raise TooSlow from None
+        except ConnectionResetError:
+            raise CallerGone from None
         if self.cut:
             raise TooSlow('other callers were waiting')
+        if n == 0 and _polled(self._sock, select.POLLHUP | select.POLLERR) & select.POLLHUP:
+            raise CallerGone      # both halves gone: closed, not "that was all"
         self.over = n == 0
         self.got += n
         if self.left is not None:
             self.left -= n
         return n
+
+    def readall(self):
+        """All of the input: a handler's read() with no size comes here, line and read1 readers do not. Says so when nothing of it comes."""
+        if self.end is None and self.got == self.head and not self.over and not _polled(self._sock, select.POLLIN, STDIN_NOTE * 1000):
+            self.out.err.write(f'note: this request takes stdin and waits for its end; nothing has come for {STDIN_NOTE} s (for no input: < /dev/null)\n')
+        b = super().readall()
+        if self.stopping:
+            raise CutOff
+        return b
 
 
 class _Every:
@@ -156,7 +192,7 @@ class Server:
         self.path, self.sock = path, sock
         self.cv = threading.Condition()
         self.busy = 0
-        self.conns = set()      # the connections being answered
+        self.conns = {}         # the connections being answered: connection -> its _Raw
         self.sending = {}       # with SockLimits.idle: connection -> its _Raw
 
 
@@ -168,7 +204,8 @@ def serve(path, handler, name='', limits=None):
     """Serve path as a unix socket: first line = argv (read_argv_line: split on white space, a piece starting with " is a
     JSON string, "The first line" in aos-spec/base/req), the rest = stdin; handler(argv, stdin, out) -> exit code, sent back as
     the closing frame "x N" after the reply's o and e frames (Out; "Exit codes and frames" in aos-spec/base/req). A first line that is not well formed is not
-    run: exit 2 (BAD_LINE_RC). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text, in o
+    run: exit 2 (BAD_LINE_RC). stdin ends where the caller shut its writing half; a caller gone instead, or a proc stopping before a read() of all of it is
+    through, makes that read raise (CallerGone: exit 2, logged; CutOff: exit 1). A usage error is exit 2, a bug of ours exit 1 (all with an English "error: " text, in o
     frames).
     limits (SockLimits; default: the first line only): a first line too long or too slow is cut off, exit 2, not run;
     over limits.conns calls at once, a new one is closed at once (SockLimits.idle: or an old one still sending is). Accept failing for want of fds or memory (EMFILE,
@@ -203,19 +240,20 @@ def serve(path, handler, name='', limits=None):
                 _peer.pid = struct.unpack('3i', c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize('3i')))[0] or None
             except (OSError, struct.error):
                 _peer.pid = None
-            raw = _Raw(c)
+            raw = srv.conns[c]
             if lim.idle:
                 raw.idle = lim.idle()
                 with srv.cv:
                     srv.sending[c] = raw
             f = io.BufferedReader(raw, 65536)
-            out = Out(c)
+            out = raw.out = Out(c)
             argv = []
             try:
                 raw.end = time.monotonic() + lim.wait
                 line = f.readline(lim.line_max + 1)      # read as it comes, counted: never more than line_max + 1
                 if not line:      # closed without a word (one looking whether it answers): nothing to run, nobody to tell
                     return
+                raw.head = len(line)
                 if len(line) > lim.line_max and not line.endswith(b'\n'):      # not a quoting matter: no hint about it
                     raise _TooLong(f'the first line is longer than {lim.line_max} bytes (the call is cut off here). '
                                    'Nothing was done')
@@ -230,6 +268,13 @@ def serve(path, handler, name='', limits=None):
                 why = f'did not come whole: {e}' if e.args else f'did not come within {lim.wait:g} s'
                 out.write(err_text(f'the request {why} (the call is cut off here)'))
                 rc = 2
+            except CallerGone:      # nobody left to tell; a first line that never came whole (argv empty): not worth a line in the log
+                if argv:
+                    logline(name or 'proc', f'the caller of "{" ".join(argv[:2])}" went away before the end of its input: dropped')
+                rc = 2
+            except CutOff:
+                out.write(err_text('stopping before the whole input came: nothing done'))
+                rc = 1
             except LineError as e:      # not well formed -> not run, not 0, English on stdout
                 out.write(err_text(str(e)) if isinstance(e, _TooLong) else bad_line_text(str(e)))
                 rc = BAD_LINE_RC
@@ -251,7 +296,7 @@ def serve(path, handler, name='', limits=None):
             c.close()
             with srv.cv:
                 srv.busy -= 1
-                srv.conns.discard(c)
+                srv.conns.pop(c, None)
                 srv.sending.pop(c, None)
                 srv.cv.notify_all()
 
@@ -272,7 +317,7 @@ def serve(path, handler, name='', limits=None):
                 else:
                     full = False
                     srv.busy += 1
-                    srv.conns.add(c)
+                    srv.conns[c] = _Raw(c)
             if full:      # too many at once: this one is closed unread
                 c.close()
                 crowd.say(name, f'{path}: {lim.conns} calls at once already; closed a new one unread')
@@ -283,7 +328,7 @@ def serve(path, handler, name='', limits=None):
                 c.close()
                 with srv.cv:
                     srv.busy -= 1
-                    srv.conns.discard(c)
+                    srv.conns.pop(c, None)
                     srv.cv.notify_all()
                 trouble.say(name, f'{path}: cannot start a thread for a call now; closed it')
     threading.Thread(target=loop, daemon=True).start()
@@ -312,7 +357,7 @@ def stop_serving(srv, path=None, wait=0):
 def stop_serving_all(srvs, wait=0):
     """Stop taking connections on all of them; end the input of the calls still being answered (a chat waiting for its
     next line sees the end of its stdin and finishes: a stopping proc finishes its calls in flight, "Answer pending calls before
-    stopping" in aos-spec/proc);
+    stopping" in aos-spec/proc), while a read of all of an input not through yet raises CutOff (_Raw.stopping);
     then wait at most `wait` s, for all of them together, for those replies (their trailers) to go out."""
     for srv in srvs:
         try:
@@ -325,7 +370,9 @@ def stop_serving_all(srvs, wait=0):
         except OSError:
             pass
         with srv.cv:
-            for c in list(srv.conns):
+            for c, raw in list(srv.conns.items()):
+                if not raw.over and not _polled(c, POLLRDHUP):      # a caller that had shut its writing half already: its input is whole
+                    raw.stopping = True
                 try:
                     c.shutdown(socket.SHUT_RD)
                 except OSError:

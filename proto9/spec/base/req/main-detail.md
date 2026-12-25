@@ -44,6 +44,19 @@ The accepting side:
 
 Only double quotes are recognized; this does not mimic the shell: single quotes and `$` are ordinary characters.
 
+### The end of the input
+
+This is about a sock. A request whose words need no stdin does not wait for the end of the input.
+
+- The writing half closed, the reading half still open: the input has ended.
+- The whole connection closed before the accepting side read the end of the input (the caller was killed, for example): the input was cut off. The accepting side does not carry out a request that needs all of its stdin. It cannot tell this from a caller that ended its input and left at once, so a caller that wants the request done stays until the end frame.
+- The accepting side stops before the end of the input: also cut off. It does not carry out such a request, and replies with a non-zero exit code.
+- A request that takes its input piece by piece (for example one message a line) keeps the pieces that came whole.
+- Whoever forwards a request passes this on: its caller gone before the end of the input, it closes its own connection whole, not just the writing half. When the forwarder itself stops, it does not end the input either.
+- On a pointer file's connection the two kinds of closing may look the same to the accepting side; it then takes both as the end.
+
+While a request that needs all of its stdin has got none of it, the accepting side should say so once after a few seconds, in an `e` frame: one line in English, that it waits for the end of stdin and how to give none. It goes on waiting: a slow input is not an empty one.
+
 ### Forwarding argv
 
 Whoever forwards argv passes on arguments identical to those received: forward the line unchanged, or rewrite it per "The first line".

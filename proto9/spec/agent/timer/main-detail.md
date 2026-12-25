@@ -10,6 +10,7 @@ This file contains the details of the timer spec; each section uses the correspo
 - T: `09:00` (the next 09:00), or `2026-12-08T09:00`, `2026-12-08T09:00:00+08:00` (ISO 8601, no spaces). Without a time zone, use local time.
 - If a one-time timer's T has already passed, return a non-zero exit code and explain in English on stdout. With `--every`, schedule the next run on the schedule grid.
 - `<target>` must be an absolute path (recognized per "How absolute paths are recognized" in aos-spec/proc), or a replaced word per "Words with $" in aos-spec/base/req. `add` does not check whether the target exists.
+- `add` waits for the end of its stdin, and adds nothing when the caller goes away first (see "The end of the input" in aos-spec/base/req). For no stdin, give an empty one (`< /dev/null`).
 - To send a request, use a program that sends it as the target (example in "It cannot wake itself").
 
 ## Timers from the source

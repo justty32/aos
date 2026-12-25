@@ -12,7 +12,7 @@ TIMER_ROWS = [
          ('--after D', 'once, D from now'),
          ('--at T', 'once at T (09:00, or ISO 8601 with no blanks); with --every D, every D from T on'),
          ('-- <target> [argv...]', 'what is run: an absolute path or a $AOS_X word, then its arguments'),
-         ('stdin', 'kept and given to each run')]),
+         ('stdin', 'read to its end, kept and given to each run (none: < /dev/null)')]),
     ('rm <name>', "take a timer out (one of the source's stays out at later starts)"),
     ('ls [-j]', 'the timers, one a line')]
 USAGE = {row[0].split()[0]: row[0] for row in TIMER_ROWS}      # word -> its usage line, in the order written
