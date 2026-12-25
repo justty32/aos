@@ -16,7 +16,8 @@ Run the command `<argv...>` as a CLI of kind `<cli>`, holding a slot of K while 
 
 - Without `--eca-kernel`, nothing is asked or counted, and there is no `X/eca/slot`: eca-run only starts the CLI under its memory limit (see the branch [mem.md](mem.md)) and passes on signals and the exit code. The number in the scope's name is then 0.
 - It first looks the command up on PATH; for one not found or not runnable it asks K nothing (127, 126).
-- With `--eca-kernel` it asks `take <cli> --how <how>`, with `--from X` when X is set, has no blanks, and is at most 256 characters (K refuses a longer name), and `--nowait` when given. With `--adopt` it asks `adopt <number> <key>` instead.
+- With `--eca-kernel` it asks `take <cli> --how <how>`, with `--from X` when X is set, and `--nowait` when given. With `--adopt` it asks `adopt <number> <key>` instead.
+- An X that K would refuse as a name (see "take" in the details of aos-spec/agent/eca/kernel) is left out, so that the CLI still runs. This is said: one line of eca-run, and for a screen one line in X's log. K then shows `-`, and a limit on that name does not hold.
 - Once the slot is given, it starts the CLI as its child, sends K the scope line, and waits for the CLI to end. stdin, stdout, stderr, and the terminal are the CLI's as they are: eca-run never reads or writes them.
 - Its own words are on stderr, starting with `eca-run: `.
 

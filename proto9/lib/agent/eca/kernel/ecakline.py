@@ -6,7 +6,7 @@ import time
 
 from aos_args import UsageError
 import aos_lib as L
-from ecakbase import BLOCKED, INT_RE, NOT_NOW, OK, clean, number, parse, say
+from ecakbase import BLOCKED, INT_RE, NOT_NOW, OK, number, parse, say
 from ecakhelp import LIMIT_HELP
 from ecakjudge import counted
 from ecaklimit import Broken, fmt
@@ -45,7 +45,7 @@ class LineMixin:
                 secs = int(now - (e['got'] if e['got'] is not None else e['t']))
                 m = e['mem'] if e['measured'] and e['mem'] is not None else '-'
                 c = round(e['usage'] / 1e6, 1) if e['measured'] and e['usage'] is not None else '-'
-                s += f'{e["n"]}\t{e["state"]}\t{secs}\t{e["cli"]}\t{e["how"]}\t{clean(e["frm"])}\t{m}\t{c}\n'
+                s += f'{e["n"]}\t{e["state"]}\t{secs}\t{e["cli"]}\t{e["how"]}\t{e["frm"]}\t{m}\t{c}\n'
         return s
 
     def h_drop(self, argv, out):
@@ -58,14 +58,14 @@ class LineMixin:
             e, why = self.find(n, 'drop')
             if e is not None and e['state'] != 'waiting':
                 why = (f'drop: slot {n} is {e["state"]}, not waiting: the eca kernel never stops a CLI; stop it at its '
-                       f'agent X ({clean(e["frm"])}): X agent ctl cancel, or X eca close for a screen; nothing done')
+                       f'agent X ({e["frm"]}): X agent ctl cancel, or X eca close for a screen; nothing done')
                 e = None
             if e is not None:
                 e['end'] = (BLOCKED, self.fail_text(f'dropped by {o["--from"]}' + (f': {reason}' if reason else '')))
                 self.cv.notify_all()
         if e is None:
             return say(out, NOT_NOW, self.fail_text(why))
-        self.log(f'drop by {o["--from"]}: take {n} (waiting; from {clean(e["frm"])}, cli {e["cli"]}): {reason or "-"}')
+        self.log(f'drop by {o["--from"]}: take {n} (waiting; from {e["frm"]}, cli {e["cli"]}): {reason or "-"}')
         out.write(f'dropped {n} (it was waiting); its caller gets 5\n')
         return OK
 

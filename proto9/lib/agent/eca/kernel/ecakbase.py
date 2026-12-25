@@ -4,7 +4,7 @@
 # aos-spec/agent/eca/kernel; those of eca-run: 75 and 125 in "eca-run exit codes" in aos-spec/agent/eca/kernel/impl/run.
 import re, time
 
-from aos_args import UsageError
+from aos_args import CALLER_RULE, UsageError, caller_why
 from aos_time import utc_iso
 
 DOMAIN = 'eca-kernel'          # the domain word: K/eca-kernel/, "K eca-kernel ..."
@@ -14,7 +14,6 @@ CANNOT_RUN, NOT_FOUND = 126, 127            # eca-run: the command cannot be run
 TICK = 1.0                     # ours: seconds between two looks at the orphans and at stopping
 READ_EVERY = 10.0              # seconds between two readings of the scopes ("Measuring" in aos-spec/agent/eca/kernel/impl)
 STOP_WAIT = 3.0                # ours: at ctl stop, how long K waits for the take handlers to close their connections
-FROM_MAX = 256                 # --from: at most so many characters, as the llm kernel's
 CLI_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}\Z')      # <cli>: one lowercase word of letters, digits and "-"
 HOWS = ('turn', 'screen')      # --how: a turn off screen (the default), or a screen
 INT_RE = re.compile(r'^-?\d+$')
@@ -37,14 +36,10 @@ def utc_day(t):
     return time.strftime('%Y-%m-%d', time.gmtime(t))
 
 
-def clean(s):
-    """A name as one field of a queue row or a log line: white space becomes "?"."""
-    return ''.join('?' if c.isspace() else c for c in s)
-
-
-def from_ok(x):
-    """Whether x can ride as --from: 1 to FROM_MAX characters, no white space (else the caller gives no --from; K shows "-")."""
-    return bool(x) and len(x) <= FROM_MAX and not any(c.isspace() for c in x)
+def unnamed(x):
+    """'' when the root x can ride as --from, else what its side says: it asks K without a name (K shows "-")."""
+    why = caller_why(x)
+    return why and f'this agent\'s root cannot be given to the eca kernel as --from ({CALLER_RULE}: {why}): asked without a name'
 
 
 def parse(argv, what, flags):
@@ -73,8 +68,9 @@ def parse(argv, what, flags):
         words.append(a)
         i += 1
     frm = got.get('--from', '-')
-    if not from_ok(frm):
-        raise UsageError(f'{DOMAIN} {what}: --from is a name of 1 to {FROM_MAX} characters, no blanks (nothing done)')
+    why = caller_why(frm)
+    if why:
+        raise UsageError(f'{DOMAIN} {what}: --from is {CALLER_RULE}: {why} (nothing done)')
     got['--from'] = frm
     return words, got
 

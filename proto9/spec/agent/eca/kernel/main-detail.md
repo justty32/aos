@@ -25,7 +25,7 @@ A stale `K/eca-kernel/status` left after a forced kill such as SIGKILL is not ha
 ## take
 
 - `<cli>`: 1 to 64 characters, lowercase letters, digits, and `-`, not starting with `-`.
-- `--from <name>`: 1 to 256 characters, with no spaces or TABs.
+- `--from <name>`: as the name in "llm call --from" in the details of aos-spec/llm/kernel (1 to 3840 bytes of UTF-8, with no TAB, newline, or other control character; a space may be in it). The refusal names the limit and the length it got.
 - A flag may come anywhere among the words, as `--how screen` or `--how=screen`; after `--` every argument is a word.
 - The key is one word without blanks, new for each slot given; only the slot line shows it.
 - The call is wrong (2): not exactly one `<cli>`, a `<cli>` not of that form, `--how` other than `turn` or `screen`, an unknown flag, a flag without its value, a `--from` not of that form. Nothing is queued.

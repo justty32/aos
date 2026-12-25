@@ -19,7 +19,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
 sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
-from ecakbase import CANNOT_RUN, CLI_RE, HOWS, NOT_FOUND, RUN_FAILED, from_ok  # noqa: E402
+from ecakbase import CANNOT_RUN, CLI_RE, HOWS, NOT_FOUND, RUN_FAILED, unnamed  # noqa: E402
 from ecakhold import Hold  # noqa: E402
 from ecakslotfile import SlotFile  # noqa: E402
 import ecakmem as M  # noqa: E402
@@ -84,14 +84,18 @@ def main(argv):
         return bad[0]
     signal.pthread_sigmask(signal.SIG_BLOCK, ENDS | {signal.SIGCHLD})      # before any thread: they are waited for here
     x = os.environ.get('AOS_AGENT_SELF', '')
+    name = x or None
     h = sf = None
     if K:
+        if name and unnamed(name):
+            say(unnamed(name))
+            name = None
         sf = SlotFile(cli, how, K)
-        h = Hold(K, cli, how, x if from_ok(x) else None, adopt, sf)
+        h = Hold(K, cli, how, name, adopt, sf)
         rc = first(h, sf, nowait)
         if rc is not None:
             return rc
-    limit, written = M.mem_limit(K, cli, how, x if from_ok(x) else None)
+    limit, written = M.mem_limit(K, cli, how, name)
     x = x if x.startswith('/') and os.path.isdir(x) else None
     try:
         pid, scope, why = S.start(path, cmd, f'aos-eca-{h.number if h else 0}-{os.getpid()}', limit, x)

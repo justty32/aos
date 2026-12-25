@@ -14,7 +14,8 @@ import time
 
 import aos_req
 from aos_kill import proc_alive
-from ecakbase import DOMAIN, from_ok
+from agentbase import log
+from ecakbase import DOMAIN, unnamed
 from ecakconn import Conn, Unreachable
 from ecallmslot import RUN
 
@@ -113,7 +114,10 @@ class SlotMixin:
         if not K:
             return None
         c = Timed(K, end, lambda: self.stopping)
-        frm = ['--from', self.proc] if from_ok(self.proc) else []
+        why = unnamed(self.proc)
+        if why:
+            log(f'eca: warning: {why}')
+        frm = [] if why else ['--from', self.proc]
         try:
             got = c.ask(['take', cli, '--how', 'screen'] + frm + (['--nowait'] if wait is None else []))
         except Unreachable as e:

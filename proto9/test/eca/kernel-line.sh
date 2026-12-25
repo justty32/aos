@@ -31,6 +31,7 @@ echo '[{"cost": "running", "cli": "pi", "who": "all", "per": "now", "max": 1, "t
 queue() { aos req "$K" eca-kernel queue 2>&1; }
 LLM=$H/lib/agent/eca/eca-llm
 REQ='{"round":[{"text":"hi"}]}'
+TAB=$(printf '\t')
 waitfor() {   # waitfor SECONDS CMD...: poll every 0.1 s until CMD succeeds
   local n=$(($1*10)); shift; for i in $(seq "$n"); do "$@" && return 0; sleep 0.1; done; return 1
 }
@@ -70,4 +71,28 @@ rm -f "$W/pi-called"
 echo "$REQ" | "$LLM" pi --eca-kernel relative/path >/dev/null 2>"$W/e4"; rc=$?
 chk bad-rc '^2$' "$rc"
 chk bad-no-stub '^none$' "$([ -e "$W/pi-called" ] && echo called || echo none)"
+
+# 5. the name an agent gives: its root, however long, and with a space; what cannot be a name is said, not dropped in silence
+rm -f "$W/pi-called"
+take() { timeout 5 aos req "$K" eca-kernel take pi --nowait --from "$1" 2>&1; }
+last_from() { tail -n 1 "$L" | python3 -I -c 'import json,sys; print(json.loads(sys.stdin.read())["from"])'; }
+as() { AOS_AGENT_SELF=$1 aos-eca-run --eca-kernel "$K" pi -- true 2>&1; }
+FAR=/$(printf 'far%.0s/' $(seq 100))end
+out=$(as "$FAR"); chk long-name-quiet '^0$' "${#out}"
+waitfor 5 sh -c "tail -n 1 '$L' | grep -q far/end"; chk long-name-ledger "^$FAR\$" "$(last_from)"
+out=$(as "/a b/c"); chk space-name-quiet '^0$' "${#out}"
+waitfor 5 sh -c "tail -n 1 '$L' | grep -q 'a b'"; chk space-name-ledger '^/a b/c$' "$(last_from)"
+aos req "$K" eca-kernel take pi --from "/a b/c" > "$W/held" 2>&1 & HP=$!
+waitfor 5 grep -q '^slot ' "$W/held"
+chk space-name-queue '^/a b/c$' "$(queue | sed -n 2p | cut -f6)"
+chk space-name-fields '^8$' "$(queue | sed -n 2p | awk -F '\t' '{print NF}')"
+kill "$HP" 2>/dev/null; wait "$HP" 2>/dev/null
+waitfor 10 sh -c "aos req '$K' eca-kernel queue | head -1 | grep -q 'running 0'"
+out=$(take "$(printf '%03841d' 0)"); rc=$?
+chk too-long-rc '^2$' "$rc"
+chk too-long-says 'a name of 1 to 3840 bytes .*: this one is 3841 bytes' "$out"
+out=$(take "a${TAB}b"); chk tab-says 'this one has a TAB at character 2' "$out"
+out=$(as "$(printf '%03841d' 0)"); rc=$?
+chk unnamed-runs '^0$' "$rc"
+chk unnamed-said '^eca-run: .*asked without a name$' "$out"
 finish
