@@ -233,9 +233,18 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
         tfd = pl.keep(kernnsrec.fresh_tmp(nfd, os.path.join(P, NS_DIR)))
         pl.put('rw', tfd, os.path.join(rP, NS_DIR, TMP))
         pl.put('tmp', tfd, '/tmp')      # the last place at /tmp; what is deeper goes over it
+    held = []      # not refused then, but no --ns list file of this proc is writable inside: it would decide the next start by it
+    if not private:
+        seen_anyway = given + ([] if no_cwd else [rcwd]) + [rP]
+        for f in files:
+            rf = os.path.realpath(f)      # a link on the way is not held
+            if f == shared_of(k) or got.masks(rf) or kernnsplace.under_cover(rf, hide_covers + got.covers, seen_anyway):
+                continue      # not seen there: placing it would show it
+            pl.put('ro', pl.open(rf, f'the list file {f}'), rf)
+            held.append(rf)
     # "hide" and what is read only cannot be moved out from under their names; nor P (not pinned when rest "open" holds nothing back:
     # pins would split its file systems)
-    read_only = [rq for k_, _, rq, _ in listed if k_ == 'ro'] + ([rcwd] if ro_cwd and not no_cwd else []) + ran
+    read_only = [rq for k_, _, rq, _ in listed if k_ == 'ro'] + ([rcwd] if ro_cwd and not no_cwd else []) + ran + held
     kernnsplace.pin_ways(pl, hide_covers + got.covers + read_only + ([rP] if rest != 'open' or got.top else []), rest)
     # all is placed at its real path; now the same under each name written: a listed path, the cwd, P as the kernel knows it, a need
     named = [(q, rq) for _, q, rq, _ in listed] + ([(cwd, rcwd)] if fs is not None else []) + [(P, rP)] + needs

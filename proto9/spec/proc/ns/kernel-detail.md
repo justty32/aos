@@ -32,6 +32,7 @@ X is the kernel's endpoint, and P is the instance of a proc under it (`X/kernel/
 - A door listed `rw` lets the proc put its own sock there and take others' letters.
 - Refuse a path inside a proc instance under this kernel if it passes through a link: the proc itself can change its instance's contents.
 - Refuse the same for a listed path, the cwd or a `--ns` list file that passes through a link lying under any path this proc may write (its `rw` paths, its cwd, its instance). Other links keep being followed ("For a link, give access to its target" in main-detail-fs).
+- With `rest` `"open"` or no `fs` none of this is refused for a `--ns` list file. The file it leads to is read only inside; a link on the way to it, or the `--ns` path itself being a link, is not held. Neither is a list file that somebody outside replaces by renaming another over it while the proc runs: the new one is writable where its folder is, until the next start.
 - Inside, `P/ns/list.json` and the name `P/ns` cannot be changed or moved away, nor, unless `rest` is `"open"`, a folder above P (in its own `/tmp`: only its view changes).
 
 ## A working folder is no way round the list

@@ -14,7 +14,7 @@ kernel, `exec`, `start`, `wake`, `add`, `ls -j`, proc id, instance, `AOS_KERNEL`
 - A path in the target's arguments is not given: the list must name it.
 - `--ns` stays with this proc: `start`, `wake`, and waking when the kernel restarts all keep it. `set` can change them (aos-spec/proc/kernel).
 - The kernel records the paths and rereads the files before each start. Changes to a list file take effect at the next start.
-- A list file under a path this proc is given writable (a writable cwd too) is refused at `exec` and at each start: the proc could rewrite its own list.
+- A list file under a path this proc is given writable (a writable cwd too) is refused at `exec` and at each start: the proc could rewrite its own list. With `rest` `"open"` or no `fs` it is not refused: each `--ns` file the proc sees (not the shared list) is read only inside, and the folders on the way to it are held, as in "fs: which paths can be seen" of main-detail-fs.
 
 Without `--ns` or a shared list, the proc is not shut in. Lists that only limit use shut nothing in: none of the refusals here on paths apply.
 
