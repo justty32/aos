@@ -84,8 +84,11 @@ class Host:
             g = next((g for g in self.a.parked if set(g['ids']) & set(ids)), None)
             if g is not None:
                 return [{k: e[k] for k in ('text', 'from') if k in e} for e in (g['entries'].get(i) for i in ids) if e]
+        key = '+'.join(ids)
+        if not humandesk.is_key(key):      # an item kept from before "forward talk" checked them
+            return []
         try:
-            with open(os.path.join(self.desk, 'pending', '+'.join(ids) + '.json'), encoding='utf-8') as fh:
+            with open(os.path.join(self.desk, 'pending', key + '.json'), encoding='utf-8') as fh:
                 return [r for r in json.load(fh).get('round') or [] if isinstance(r, dict)]
         except (OSError, ValueError):
             return []
@@ -98,10 +101,7 @@ class Host:
     def talk_forget(self, ids):
         """Take away an answer left on the desk for this round."""
         for key in {'+'.join(ids), '+'.join(self.talk_live(ids) or ids)}:
-            try:
-                os.unlink(os.path.join(self.desk, 'answer', key))
-            except FileNotFoundError:
-                pass
+            humandesk.forget(self.desk, key)
 
     def talk_answer(self, ids, text):
         live = self.talk_live(ids)

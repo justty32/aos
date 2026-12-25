@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# p-attention-hooks.sh checks "Letters are passed on" in aos-spec/agent/attention/as-attention: conf.json "hooks": "keep".
+# p-attention-hooks.sh checks "Letters are passed on" in aos-spec/agent/attention/as-attention: conf.json "hooks": "keep"; and "Spoken rounds are passed on":
+# a message id in an event that is no file name of the desk is refused.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init attention-hooks "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/work"; W=$(realpath "$W")
@@ -54,4 +55,27 @@ echo '{"hooks": "never"}' >"$X/attention/conf.json"
 again
 eq wrong-is-default 'new_mail=shipped parked=shipped ' "$(hooks)"
 eq wrong-said-once 1 "$(grep -c 'conf.json "hooks" is not' "$X/log.txt")"
+
+# "forward talk" takes an event from any caller: its ids name files on the desk
+mkdir -p "$X/human-desk/pending" "$X/human-desk/answer"
+round() { printf '{"round": [{"from": "/a", "text": "%s"}]}\n' "$1"; }
+round SECRET-OUTSIDE >"$X/outside.json"; round on-the-desk >"$X/human-desk/pending/m900.json"
+talk() { printf '%s' "$1" | timeout 10 aos req "$X" attention forward talk 2>&1; echo "rc=$?"; }
+bad() {   # bad NAME EVENT: exit 2, one line, no item
+  local got; got=$(talk "$2")
+  case $got in 'error: attention forward talk: stdin must be a JSON object, its "ids" a list, each a name of 1 to 64 '*'; nothing taken'$'\n''rc=2') got=refused;; esac
+  eq "$1" refused "$got"
+}
+items() { aos req "$X" attention ls --state all 2>&1; }
+bad talk-up-id '{"ids": ["../../outside"]}'
+bad talk-second-id '{"ids": ["m900", "../../outside"]}'
+bad talk-plus-id '{"ids": ["m900+m901"]}'
+bad talk-number-id '{"ids": [900]}'
+bad talk-ids-word '{"ids": "m900"}'
+bad talk-ids-number '{"ids": 5}'
+bad talk-not-object '[1]'
+eq talk-no-item '' "$(items)"
+eq talk-good-id 'rc=0' "$(talk '{"ids": ["m900"]}')"
+case $(items) in *on-the-desk*) got=yes;; *) got=$(items);; esac
+eq talk-good-item yes "$got"
 finish

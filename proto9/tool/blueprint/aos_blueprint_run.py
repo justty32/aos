@@ -46,7 +46,10 @@ def kernel_ls(home, k):
             o = json.loads(line)
         except json.JSONDecodeError:
             return None, f'{k}: kernel ls -j printed a line that is not JSON: {line}'
-        procs[o['id']] = o
+        i = o.get('id') if isinstance(o, dict) else None
+        if not isinstance(i, str) or i in ('', '.', '..') or '/' in i or not i.isprintable():      # the reply may be anyone's: an id is one folder
+            return None, f'{k}: kernel ls -j named a proc whose id is not one plain folder name: {json.dumps(i)[:200]}'
+        procs[i] = o
     return procs, ''
 
 

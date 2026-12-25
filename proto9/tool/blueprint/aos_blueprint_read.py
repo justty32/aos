@@ -29,10 +29,15 @@ DOLLAR_RE = re.compile(r'\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?', re.S)      # a word 
 def read(root, home):
     """-> (lines of the blueprint text, list of why for the parts that could not be read)."""
     missing = []
-    body = _level(root, home, 1, missing)
+    body = [_one_line(t) if t.lstrip().startswith('#') else t for t in _level(root, home, 1, missing)]
     head = [f'"""Read back from {root} by aos-blueprint read; env values come from the shell that builds it."""',
             'from aos_blueprint import blueprint, proc', '', 'blueprint({']
     return head + body + ['})'], missing
+
+
+def _one_line(comment):
+    """A comment holds words of the tree as they are (a target, a reason): a line end in one would make the rest code."""
+    return ''.join(c if c.isprintable() else repr(c)[1:-1] for c in comment)
 
 
 def _level(k, home, depth, missing):

@@ -31,7 +31,7 @@ def find(desk, sub, end, mid):
         names = os.listdir(os.path.join(desk, sub))
     except OSError:
         return None
-    keys = sorted(n[:len(n) - len(end)] for n in names if n.endswith(end) and (end or '.' not in n))
+    keys = sorted(n[:len(n) - len(end)] for n in names if n.endswith(end) and (end or not n.endswith(('.json', '.json.cancelled'))))
     return next((k for k in keys if mid in k.split('+')), None)
 
 
@@ -43,6 +43,15 @@ def answered(desk, key):
     """True when the llm has taken an answer of round key. That is no proof the agent took it in: of a round parked now
     (cut off during its rerun) it says nothing, so ask only about a round that is not parked."""
     return is_key(key) and os.path.isfile(os.path.join(desk, 'done', key))
+
+
+def forget(desk, key):
+    """Take away an answer of round key that no llm has taken. A key that is no name on the desk has none."""
+    if is_key(key) and len(key) <= KEY_MAX:
+        try:
+            os.unlink(os.path.join(desk, 'answer', key))
+        except FileNotFoundError:
+            pass
 
 
 def on_desk(desk, mid):
@@ -95,10 +104,7 @@ def drop(desk, ids, cancel, others=()):
             os.replace(os.path.join(desk, 'pending', key + '.json'), os.path.join(done, key + '.json.cancelled'))
         except FileNotFoundError:      # gone meanwhile
             pass
-        try:
-            os.unlink(os.path.join(desk, 'answer', key))      # an answer not taken yet goes with its round
-        except FileNotFoundError:
-            pass
+        forget(desk, key)      # an answer not taken yet goes with its round
     return 0, ''
 
 

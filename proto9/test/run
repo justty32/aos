@@ -18,6 +18,7 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('eca-guard', 'eca/guard.sh'), ('eca-usage-mask', 'eca/usage-mask.sh'), ('eca-usage-panel', 'eca/usage-panel.sh'),
              ('ns-widen', 'ns/widen.sh'), ('ns-proc', 'ns/proc.sh'), ('ns-hide', 'ns/hide.sh'), ('ns-outside', 'ns/outside.sh'),
              ('blueprint-link', 'base/blueprint-link.sh'), ('blueprint-cli', 'base/blueprint-cli.sh'), ('blueprint-tree', 'base/blueprint-tree.sh'),
+             ('blueprint-ids', 'base/blueprint-ids.sh'),
              ('peer-link', 'base/peer-link.sh'), ('peer-setup-kernel', 'base/peer-setup-kernel.sh'),
              ('peer-served', 'base/peer-served.sh'),
              ('webchat-http', 'base/webchat-http.sh'),

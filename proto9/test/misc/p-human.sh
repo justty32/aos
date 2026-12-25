@@ -97,6 +97,22 @@ echo 'fine' > "$D/answer/m1"
 out=$(hl park '{"round": [{"id": "m1", "text": "x"}]}'); rc=$?
 chk good-id-answered '^0 \{"text": "fine"\}$' "$rc $out"
 
+# the desk itself: an answer of an id with a dot is found in done/, an entry there is no answer; forget stays on the desk
+D=$W/desk2/in; mkdir -p "$D/done" "$D/answer"
+touch "$D/done/a.b+c" "$D/done/e.json" "$D/done/x.json.cancelled" "$D/answer/m1" "$W/desk2/victim"
+got=$(python3 -B -I - "$H/lib/llm" "$D" <<'PY' 2>&1
+import sys
+sys.path.insert(0, sys.argv[1])
+import humandesk as d
+desk = sys.argv[2]
+print(*(d.find(desk, 'done', '', i) for i in ('a.b', 'c', 'e', 'e.json', 'x')))
+for key in ('m1', '../../victim', 'm' * 60 + '+m' * 100, 'gone'):
+    d.forget(desk, key)
+PY
+)
+chk done-dotted '^a\.b\+c a\.b\+c None None None$' "$got"
+chk forget-only-the-desk '^victim $' "$(cd "$W/desk2" && find in/answer victim -type f | tr '\n' ' ')"
+
 # back to ack: the fixed line again
 me mode ack >/dev/null 2>&1 || die mode-ack "me mode ack failed"
 out=$(aos req "$HP" agent ask -t 10 --from "$BP" again 2>&1); rc=$?

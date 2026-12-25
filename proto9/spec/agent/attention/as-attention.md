@@ -39,6 +39,8 @@ While attention is carried, a notify hook `talk_to_user` is on `parked`. When so
 
 A round answered on the desk directly ends its item as answered; a round cancelled on the desk or with `agent ctl cancel` ends its item as `dropped`. An item does not end while its round has no outcome yet, whether it is parked, put back by retry or running. When the round of an answered item is found parked (the node ended before it ran with the answer), the stored answer is delivered once more; if that fails, or it is found parked again, the item goes back in the queue. A `parked` event for a round that already has its item changes nothing.
 
+The hook hands the event to `X attention forward talk`, which any caller of `X` can send too. Message ids name files on the human desk, so an event that is not an object, or whose `ids` are not a list of ids the desk takes (`human-llm` in aos-spec/llm/impl), is exit code 2 with one line; nothing is read and no item is made.
+
 **Import, once.** After `ext add attention`, and on a node that carried attention before it kept this record, the rounds already parked and on the desk are brought in once, after the agent is up.
 
 **One round, one item.** The event and the import follow the same rules. A round with exactly the messages of one seen before is skipped. A round whose messages all belong to open or answered items adds nothing. A round that shares a message with an open item and has a new one extends that item, which is queued again. Any other round is a new item. A stored answer is delivered again only to a round with no message the item did not have.

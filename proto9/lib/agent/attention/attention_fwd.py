@@ -213,7 +213,9 @@ def talk(A, stdin, out):
         ev = json.loads(stdin.read().decode('utf-8', 'replace') or '{}')
     except ValueError:
         raise L.UsageError('attention forward talk: stdin is not the parked event (JSON)')
-    ids = [str(i) for i in ev.get('ids') or []]
+    ids = (ev.get('ids') or []) if isinstance(ev, dict) else None
+    if not isinstance(ids, list) or not all(humandesk.is_id(i) for i in ids):      # before they reach any path: the desk's files are named by them
+        raise L.UsageError(f'attention forward talk: stdin must be a JSON object, its "ids" a list, each {humandesk.ID_RULE}; nothing taken')
     if ids:
         take_round(A, ids)
     return 0
