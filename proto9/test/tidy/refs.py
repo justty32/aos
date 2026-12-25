@@ -21,7 +21,7 @@ def make(t):
     os.symlink('../procs/sol', f'{r}/kernel/srv/role')
     os.symlink(old, f'{procs}/alias')
     put(f'{r}/kernel/registry.json', {
-        'a': {'target': f'{t}/src', 'cwd': old + '/work', 'env': {'MY_PEER': old + '/SEKRIT', 'OTHER': '/SEKRIT'}},
+        'a': {'target': f'{t}/src', 'cwd': old + '/work', 'args': ['status', old], 'env': {'MY_PEER': old + '/SEKRIT', 'OTHER': '/SEKRIT'}},
         'sol2': {'target': '/nowhere', 'cwd': None}})
     put(f'{t}/src/agent/llm', f'run {old}\n')
     put(f'{a}/agent/save.json', {

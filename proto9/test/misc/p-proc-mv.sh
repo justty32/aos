@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # p-proc-mv.sh checks `kernel rm --mv <folder> <id>`: off the list, the instance moved there; one that was shut in stays refused to outside callers (ns/kept).
 # One root at <work>/r; the probe leaves a file and a program under its instance. The shut-in part needs bwrap.
+# The last case (a no-record proc inside another's shut-in box, refused) needs no bwrap: the box is told by its files.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init proc-mv "$1" "$2"
 W=$(realpath -m -- "$W") || exit 1
@@ -100,4 +101,34 @@ PY
   new m; call kill m
   refused into-shut-instance m 1 'is in an instance shut in a namespace' rm --mv "$KD/s/inside" m
 fi
+
+# a proc with no record of its own, sitting inside another proc's shut-in box: moving it out is refused, nothing changed
+# (spec main-detail "rm --mv": "P has no record itself but is in a shut-in instance"). c_mv is called directly, no bwrap.
+C1=$W/c1; BOX=$C1/root/kernel/procs/outer
+mkdir -p "$BOX/ns" "$BOX/kernel/procs/sub" "$C1/dest"
+printf '%s' '{"fs":{"rest":"hidden","ro":["sys"]}}' >"$BOX/ns/list.json"
+c1=$(python3 - "$H" "$BOX/kernel/procs" "$C1/dest/out" <<'PY'
+import os, sys, threading
+H, pdir, dest = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.path[:0] = [H + '/lib/base', H + '/lib/base/req', H + '/lib/proc/kernel']
+import aos_box, kernmv
+class Out:
+    def __init__(self): self.buf = ''
+    def write(self, s): self.buf += s
+class K:
+    K = 't'
+    def __init__(self, p):
+        self.pdir = p; self.lock = threading.RLock()
+        self.procs = {'sub': {'kind': 'exec', 'status': 'stopped'}}
+    def fail(self, out, msg, rc=1): out.write(msg); return rc
+    def save(self): pass
+    def log(self, m): pass
+k = K(pdir); out = Out(); old = os.path.join(pdir, 'sub')
+rc = kernmv.c_mv(k, 'sub', dest, out)
+said = 'said' if 'keep that whole instance instead' in out.buf else 'no'
+same = 'same' if (os.path.isdir(old) and not os.path.lexists(dest) and 'sub' in k.procs) else 'changed'
+print(f'{rc} {said} {same}')
+PY
+)
+eq boxed-no-record-refused '1 said same' "$c1"
 finish
