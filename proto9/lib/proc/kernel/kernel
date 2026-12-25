@@ -104,7 +104,8 @@ for step in (lambda: top.set_state('stopping'),
              lambda: k.shutdown([top_srv, ext_srv])):     # stop_serving takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
     try:
         step()
-    except OSError as e:      # a full disk: its procs are put to sleep all the same, the list on disk is the old one
-        k.log(f'stopping, but a file of its own cannot be written ({e})')
+    except Exception as e:      # a full disk (OSError), or a bug: its procs are put to sleep all the same, the list on disk may be the old one
+        k.log(f'stopping, but a file of its own cannot be written ({e})' if isinstance(e, OSError)
+              else f'BUG while stopping: {type(e).__name__}: {e}')
 top.drop_state()
 kernold.drop_root(LOCK)      # K/kernel/pid emptied (never removed); the lock goes when this process ends

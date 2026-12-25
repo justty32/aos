@@ -289,6 +289,9 @@ def serve(path, handler, name='', limits=None):
             out.finish(rc)
         finally:
             _peer.pid = None
+            with srv.cv:      # out of conns before it is closed: who holds cv sees only connections not closed yet
+                srv.conns.pop(c, None)
+                srv.sending.pop(c, None)
             try:
                 c.shutdown(socket.SHUT_RDWR)
             except OSError:
@@ -296,8 +299,6 @@ def serve(path, handler, name='', limits=None):
             c.close()
             with srv.cv:
                 srv.busy -= 1
-                srv.conns.pop(c, None)
-                srv.sending.pop(c, None)
                 srv.cv.notify_all()
 
     def loop():
@@ -325,10 +326,11 @@ def serve(path, handler, name='', limits=None):
             try:
                 threading.Thread(target=one, args=(c,), daemon=True).start()
             except RuntimeError:      # no thread to be had now: this call is closed, the server goes on
+                with srv.cv:      # out of conns before it is closed, as in one()
+                    srv.conns.pop(c, None)
                 c.close()
                 with srv.cv:
                     srv.busy -= 1
-                    srv.conns.pop(c, None)
                     srv.cv.notify_all()
                 trouble.say(name, f'{path}: cannot start a thread for a call now; closed it')
     threading.Thread(target=loop, daemon=True).start()
@@ -371,8 +373,11 @@ def stop_serving_all(srvs, wait=0):
             pass
         with srv.cv:
             for c, raw in list(srv.conns.items()):
-                if not raw.over and not _polled(c, POLLRDHUP):      # a caller that had shut its writing half already: its input is whole
-                    raw.stopping = True
+                try:      # one bad connection must not keep the rest from being stopped
+                    if not raw.over and not _polled(c, POLLRDHUP):      # a caller that had shut its writing half already: its input is whole
+                        raw.stopping = True
+                except (OSError, ValueError):
+                    pass
                 try:
                     c.shutdown(socket.SHUT_RD)
                 except OSError:

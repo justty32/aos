@@ -194,7 +194,13 @@ def handle(A, name, argv, stdin, out):
     if any('\ud800' <= c <= '\udfff' for x in words for c in x):
         out.write(L.err_text('a word holds half a character (a lone surrogate); nothing taken'))
         return 2
-    data = stdin.read() if w in ('ask', 'notify', 'check') and stdin is not None else b''
+    try:
+        data = stdin.read() if w in ('ask', 'notify', 'check') and stdin is not None else b''
+    except L.CutOff:
+        if not (A.closed or name not in A.doors):      # the door is still there: the node is stopping
+            raise
+        out.write(L.err_text('this door is closed; nothing done'))      # taken off (door rm, ext rm) while the input was coming
+        return 2
     if len(data) > BODY_MAX:
         out.write(L.err_text(f'the input is larger than {BODY_MAX} bytes; nothing taken'))
         return 2
