@@ -9,8 +9,9 @@
 # Either way, an eca-llm whose call would go without AOS_AGENT_SELF (looked at as the call goes out) is not called:
 # compact fails, the history stays (agenttools.llm_selfless).
 # --who (not in help; compact_auto asks it): prints who would compact now (cli, agent, none), does nothing.
-import copy, json, os, threading, time
+import json, os, threading, time
 
+import aos_json
 import aos_lib as L
 import agent_plug
 import aos_time
@@ -251,7 +252,7 @@ class CompactMixin:
             if end < 2:
                 return 0, 'nothing to compact'      # no event; it goes on ("compact resumes")
             snap = list(h[:end])
-            seg = copy.deepcopy(snap)
+            seg = aos_json.copy(snap)
             system = effective_system(self)
             ev = self.compact_ev
         if why:      # no llm set, or it cannot be called
@@ -304,13 +305,16 @@ class CompactMixin:
             return 1, f'the llm exited 3 (taken, no answer yet), so there is no summary: {L.one_line(out, 300)}'
         reply_ = None
         if rc == 0:
+            bad = 'is not {"text", "calls"} JSON'
             try:
-                reply_ = json.loads(out)
+                reply_ = aos_json.loads(out, around=3)      # a call's "args" are 3 levels down
+            except aos_json.TooDeep as e:
+                bad = f'is {e}'
             except ValueError:
                 pass
             if not isinstance(reply_, dict) or not isinstance(reply_.get('text', ''), str) \
                     or not isinstance(reply_.get('calls') or [], list):
-                reply_, out = None, f'llm reply is not {{"text", "calls"}} JSON: {out.strip()[:200]}'
+                reply_, out = None, f'llm reply {bad}: {out.strip()[:200]}'
         if reply_ is None:
             reason = ns.get('why') or out.strip() or f'exit {rc}'
             self.fire('llm_failed', {'exit': None, 'reason': reason, 'compact': True} if 'why' in ns else

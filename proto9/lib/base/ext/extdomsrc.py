@@ -1,7 +1,8 @@
 # extdomsrc.py: one level's ext list as written in a source folder (read_ext: its .aosm "meta", then meta.json), with warnings.
 # "What to write in the source folder" in aos-spec/base/ext.
-import json, os
+import os
 
+import aos_json
 from aos_mt import aosm_meta
 from extdomreg import names_of
 
@@ -20,7 +21,7 @@ def read_ext(d, level):
     a = os.path.join(d, '.aosm')
     try:
         with open(a, encoding='utf-8') as fh:
-            m = json.load(fh)
+            m = aos_json.load(fh)
     except FileNotFoundError:
         m = {}
     except (OSError, ValueError) as e:
@@ -35,7 +36,7 @@ def read_ext(d, level):
         return [], ws
     try:
         with open(p, encoding='utf-8') as fh:
-            doc = json.load(fh)
+            doc = aos_json.load(fh)
     except (OSError, ValueError) as e:
         return [], ws + [f'{p}: cannot read it as JSON ({e}); nothing in the {level} ext list']
     if not isinstance(doc, dict):

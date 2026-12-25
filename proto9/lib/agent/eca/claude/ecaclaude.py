@@ -12,11 +12,11 @@
 # Blocked, the CLI is not started); the skills of S/eca/claude/skills/ as the plugin X/eca/claude/plugin/ (skills.md);
 # and ecaclaudehook.py on SessionStart, Stop, StopFailure, PostCompact (the three events, hook.md). Nothing of the user's
 # own settings is written ("The user's own settings are left alone").
-import json
 import os
 import shlex
 import shutil
 
+import aos_json
 from ecaclaudebase import (AOS, COMPACT, EMIT_S, HOOK, HOOK_EVENTS, KNOWN, LEVEL, NAME, PLUGIN, PLUGIN_ENV,    # noqa: F401
                            PLUGIN_NAME, Blocked, cdir, drop, emit, now, path, read_json, source_of, warn, write_json)
 # moved to ecaclaudebase; callers still reach them as ecaclaude.<name>
@@ -31,7 +31,7 @@ def source_hooks(S):
         return {}
     try:
         with open(p, encoding='utf-8') as fh:
-            d = json.load(fh)
+            d = aos_json.load(fh)
     except (OSError, ValueError) as e:
         raise Blocked(f'{p}: cannot read it as JSON ({e}); the CLI was not started (its hooks could not be attached)')
     if not isinstance(d, dict) or not all(isinstance(v, list) for v in d.values()):

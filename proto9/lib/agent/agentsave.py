@@ -147,7 +147,7 @@ class SaveMixin:
                 d = no_lone_surrogate(json.load(fh), fh.name)      # one kept from before: U+FFFD, so the agent starts
         except FileNotFoundError:
             return False      # nothing kept
-        except (OSError, ValueError) as e:      # "Carrying on after a new install" in aos-spec/proc/updatable: not "nothing kept", never written over
+        except (OSError, ValueError, RecursionError) as e:      # "Carrying on after a new install" in aos-spec/proc/updatable: not "nothing kept", never written over
             raise Unreadable(f'{p}: cannot be read ({e}); fix or remove it and start again') from None
         if not isinstance(d, dict):
             raise Unreadable(f'{p}: not a JSON object; fix or remove it and start again')

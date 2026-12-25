@@ -4,6 +4,7 @@
 import json, os, tempfile, threading, time
 
 import aos_lib as L
+import aos_json
 import aos_later
 import agent_plug
 from agentbase import SELF_ENV, TOOL_FAILED, TOOL_TIMEOUT, log, reply
@@ -151,7 +152,7 @@ class ToolsMixin:
         if not path:
             return 1, f'tools call: no tool named "{name}" (agent tools ls lists them); the tool did not run', False
         try:
-            args = json.loads(data) if data.strip() else {}
+            args = aos_json.loads(data) if data.strip() else {}
         except ValueError as e:
             return 1, f'tools call: the arguments on stdin are not JSON ({e}); the tool did not run', False
         if not isinstance(args, dict):

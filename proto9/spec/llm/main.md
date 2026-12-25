@@ -58,7 +58,7 @@ A message is `{"role": "user|assistant|tool", "text": "..."}`:
 
 ## stdout
 
-One reply `{"text": "...", "calls": [...]}`. A reply without `calls` is the final answer.
+One reply `{"text": "...", "calls": [...]}`. A reply without `calls` is the final answer. A call's `args` are nested at most 100 deep; the caller may take a deeper reply for a failed call.
 
 One call returns one complete reply; there is no streaming.
 

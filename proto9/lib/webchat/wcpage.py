@@ -7,6 +7,7 @@
 # notsent|bad|sent|gone|human; a conv of aos-no-id is no id), /script/log, /status; whether the tab is online and why not.
 import http.server, json, secrets, select, socket, threading, time, urllib.parse
 
+import aos_json
 from wcbase import ts, CODES, MAX_BODY, MAX_QUIET, MAX_WAIT, NOID, ONLINE_GRACE
 
 CONN_MAX = 32       # connections served at once (ours; the tab uses a few)
@@ -243,7 +244,7 @@ def make_handler(w):
                 raise ValueError('negative Content-Length')
             if n > MAX_BODY:
                 raise ValueError(f'body over {MAX_BODY} bytes')
-            obj = json.loads((self.rfile.read(n) if n else b'{}').decode('utf-8'))
+            obj = aos_json.loads((self.rfile.read(n) if n else b'{}').decode('utf-8'))
             if not isinstance(obj, dict):
                 raise ValueError('body is not a JSON object')
             return obj

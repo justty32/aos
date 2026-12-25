@@ -1,8 +1,9 @@
 # extdomreg.py: the register of one level's ext list: the meta.json the running thing keeps (read, merge, write) and the four keys in it.
 # "The list in the instance", "The list is a record" in aos-spec/base/ext. Knows nothing of ExtList or of source folders.
-import json, os
+import os
 
 from aos_file import write_json      # others call extdom.write_json (re-exported there)
+import aos_json
 
 
 # ----- the running thing's own copy, the register ("The list in the instance", "The list is a record" in aos-spec/base/ext): one
@@ -31,7 +32,7 @@ def read_meta(p):
     """-> (the doc, or None: not there or written wrong; warnings: one when written wrong)."""
     try:
         with open(p, encoding='utf-8') as fh:
-            d = json.load(fh)
+            d = aos_json.load(fh)
     except FileNotFoundError:
         return None, []
     except (OSError, ValueError) as e:

@@ -4,6 +4,7 @@
 import json, os
 
 import aos_lib as L
+import aos_json
 import aos_later
 from agentbase import HOOK_TIMEOUT, check_event, check_hook_event
 from extdom import read_ext
@@ -130,7 +131,7 @@ def hook_settings(path):
     if not os.path.isfile(path):
         raise ValueError('not a file')
     with open(path, encoding='utf-8') as fh:
-        v = json.load(fh)
+        v = aos_json.load(fh)
     if not isinstance(v, dict):
         raise ValueError('not a JSON object')
     bad = sorted(set(v) - {'timeout', 'argv'})

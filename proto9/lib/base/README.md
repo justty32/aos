@@ -20,6 +20,7 @@
 | `aos_sdrun` | 給 `systemd-run` 的字，讓指令參數裡的 `$` 原樣傳下去（254 起才給）；不 import aos 的東西 |
 | `aos_time` | aos 寫的 UTC 時間：2026-12-07T14:46:38Z |
 | `aos_file` | 寫整個檔：同夾暫存檔再改名；JSON 照這樣讀寫 |
+| `aos_json` | 讀外面來的 JSON：巢狀超過 100 層就不收（`loads`、`load`）；`copy` 抄一份 JSON 值；不 import aos 的東西 |
 | `aos_pic` | 一個檔是不是能送的圖：看開頭幾個位元組認 png、jpeg、gif、webp，讀寬高，大小與像素上限；`load` 對開起來的那個檔檢查並讀出，不解碼；不 import aos 的東西 |
 | `aos_limit` | eca、llm 兩個 kernel 共用的上限表：`limits.json` 的讀、檢查、`ls`、`set`，`num` |
 | `aos_stat` | 成本型別的運算：add、sub、merge、compare、scalar、convert、diff |

@@ -61,7 +61,7 @@ For model calls, use the id in calls.
 
 ### A before_tool -b hook can change arguments
 
-"Anything else" means: not a JSON object, keys other than `"args"`, or `"args"` not an object.
+"Anything else" means: not a JSON object, arguments nested more than 100 deep, keys other than `"args"`, or `"args"` not an object.
 
 Then the agent prints one English warning line on its own stderr (which goes into `X/log` per "Where the content comes from" in the log of aos-spec/proc) without telling the model. For example:
 

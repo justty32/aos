@@ -3,7 +3,10 @@
 # images goes only through the media function given, oaimedia.contents(); without one it raises MediaError), to_tools,
 # from_reply. Used by llm/openai-text, llm/openai-image (both through oaicli), llm/openai-image-gen (walk) and llm-kernel (a
 # model with "openai" in its record).
-import json, re
+import json, os, re, sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'base'))      # human-llm has no aos_path
+import aos_json
 
 NAME_RE = re.compile(r'^[A-Za-z0-9_-]{1,64}$')       # what OpenAI takes as a function name
 
@@ -158,7 +161,7 @@ def args_of(raw):
         return raw
     if isinstance(raw, str) or raw is None:
         try:
-            parsed = json.loads(raw or "{}")      # none or empty: no arguments
+            parsed = aos_json.loads(raw or "{}")      # none or empty: no arguments
         except (TypeError, ValueError, RecursionError):
             pass
         else:

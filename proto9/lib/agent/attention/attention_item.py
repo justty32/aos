@@ -6,6 +6,7 @@ import os
 import re
 import unicodedata
 
+import aos_json
 import attention_lang as lang
 from attention_std import lang_entry
 
@@ -32,7 +33,7 @@ def cols(s):
 def read(raw):
     """stdin of a call -> (doc, None) or (None, why): one JSON object."""
     try:
-        doc = json.loads(raw.decode('utf-8') if isinstance(raw, bytes) else raw)
+        doc = aos_json.loads(raw.decode('utf-8') if isinstance(raw, bytes) else raw)
     except (ValueError, UnicodeDecodeError) as e:
         return None, f'stdin is not JSON ({e})'
     if not isinstance(doc, dict):

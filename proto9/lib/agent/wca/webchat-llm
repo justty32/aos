@@ -109,7 +109,7 @@ def main(argv):
         if n:      # 5: needs a person or cannot fit ("Do not drop images silently" in aos-spec/llm/media: not sent at all)
             return fail(5, f'webchat does not accept images ({n}): this llm takes only text, nothing was sent')
         T.check(req)
-    except (ValueError, UnicodeDecodeError) as e:
+    except (ValueError, UnicodeDecodeError, RecursionError) as e:
         return fail(2, f'bad stdin: {e}')
     once = not os.environ.get('AOS_AGENT_SELF') or 'round' not in req
     rc, res = (answer_once if once else answer_session)(req, args, budget)

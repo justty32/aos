@@ -89,6 +89,14 @@ Use English for all output: messages, usage, logs, and text written to files.
 
 Validate external argv, stdin, and files once at entry, before changing anything. Refused calls change nothing and say so. Internal code trusts validated input.
 
+### JSON from outside is at most 100 deep
+
+Refuse JSON that comes from outside aos when it is nested more than 100 levels (each object and array is one), at the entry, in the place's own way for JSON it cannot read, with the words `nested more than 100 deep`. Outside means: stdin of a call, a letter, an llm's reply, a tool's description, what a hook prints, files of the source and settings, a web request. Python: `aos_json.loads` in `lib/base`.
+
+- Why: a parser may read 100000 levels, but written back with an indent such a value grows with the square of its depth (40 KB becomes 400 MB), and code that walks it by recursion fails.
+- What aos wraps around an accepted value does not count: arguments 100 deep are taken from a reply, where they are 3 levels down.
+- Do not check again what aos itself wrote: the event a hook gets, the request an llm gets, what an instance keeps. A kept file that is deeper, from before this rule, is read as it is; one that cannot be read at all follows "Carrying on after a new install" in aos-spec/proc/updatable.
+
 ### Expected failures are not crashes
 
 Bad arguments, missing files, and refused paths produce explanations and exit codes. Reserve stack traces and aborts for program bugs.

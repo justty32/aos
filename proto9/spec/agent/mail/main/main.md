@@ -45,7 +45,7 @@ Exit codes of the sender: 0 received (a running R numbered it; a stopped R has i
 
 `put`: receive one letter. The door's `.sock` accepts only `put`; for anything else it returns a non-zero exit code and explains in English on stdout. Anyone who puts a letter into a door by hand must still meet "Sender and recipient" (`put` does not check).
 
-- Check that the letter parses as a JSON object, has the required keys, and follows "Letters" for `"title"` and `"topic"`. Otherwise, reject it with a non-zero exit code and an English explanation on stdout. For finer points, see details. The sender runs the same check first, so a bad letter is never put into a spool.
+- Check that the letter parses as a JSON object, is at most 100 deep, has the required keys, and follows "Letters" for `"title"` and `"topic"`. Otherwise, reject it with a non-zero exit code and an English explanation on stdout. For finer points, see details. The sender runs the same check first, so a bad letter is never put into a spool.
 - On acceptance, assign a number, put the letter in the mailbox, and send `new_mail`. Return exit code 0 with empty stdout.
 
 ## When R is running or stopped

@@ -10,6 +10,7 @@ This file contains the details of the mail spec; each section uses the correspon
 - If present, `"topic"` must be a string: one nonempty line of at most 80 characters, without TAB or other control characters.
 - `"from"`, `"to"` and, if present, `"reply_to"` must be strings without TAB, line breaks or other control characters.
 - Do not check other keys' formats or compare `"to"`. Keys not named in "Letters" are kept as they are.
+- The whole letter is nested at most 100 deep, each object and array counting one ("JSON from outside is at most 100 deep" in aos-spec/impl). This is checked for a letter found in a spool too.
 
 ## When R is running or stopped
 

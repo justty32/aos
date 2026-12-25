@@ -4,6 +4,7 @@
 # normalised definition as "source" in list.json: the same definition again leaves the timer alone (grid, next, last).
 import json, math, os
 
+import aos_json
 import aos_lib as L
 import aos_later
 from timerclock import log
@@ -86,7 +87,7 @@ def apply_source(T, S):
     folder = os.path.dirname(path)
     try:
         with open(path, encoding='utf-8') as fh:
-            data = json.load(fh)
+            data = aos_json.load(fh)
         if not isinstance(data, dict):
             raise ValueError('not a JSON object')
     except FileNotFoundError:

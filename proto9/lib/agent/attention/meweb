@@ -16,6 +16,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
 sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402
+import aos_json  # noqa: E402
 import aos_lib as L  # noqa: E402
 import proclib as P  # noqa: E402
 import userstate  # noqa: E402
@@ -372,7 +373,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             raw = self.rfile.read(size)
             if len(raw) != size:
                 raise ValueError('incomplete body')
-            body = json.loads(raw.decode('utf-8'), parse_constant=reject_constant)
+            body = aos_json.loads(raw.decode('utf-8'), parse_constant=reject_constant)
         except TimeoutError:
             raise ApiError(H.REQUEST_TIMEOUT, 'request body timed out', ok=False, out='') from None
         except (OSError, ValueError, RecursionError):

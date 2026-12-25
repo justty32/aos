@@ -3,6 +3,7 @@
 # letter check and the spool it shares with X/agent/mail/.exec are in mailspool.py.
 import json, re
 
+import aos_json
 import aos_lib as L
 from mailput import deliver, root_why
 from mailspool import (MAIL_MAX, check_letter, field, field_key, letter_bytes, plain, shown, title_ctl_why, too_big_why,
@@ -252,7 +253,7 @@ class MailMixin:
             if a.title:
                 raise L.UsageError('agent mail send -j: the title goes in the JSON on stdin, not in argv')
             try:
-                extra = json.loads(data)
+                extra = aos_json.loads(data)
             except ValueError as e:
                 return self.mail_reply(out, 1, f'mail send -j: stdin is not JSON ({e}); nothing sent')
             if not isinstance(extra, dict):

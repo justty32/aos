@@ -40,7 +40,7 @@ On `ctl stop`, follow "Answer pending calls before stopping" in aos-spec/proc: a
 
 - 0: the tool ran and returned 0. Return its stdout unchanged, with nothing added.
 - 4: the tool ran but failed (returned non-zero, timed out, or was killed midway). Return what it already printed on stdout. If agent killed it, add an English explanation on a new line afterward. Some work may already be done; whether to send again depends on the tool.
-- Other non-zero: the tool did not run (no such tool, arguments not a JSON object, failed checks, or a hook block). Explain the reason in English on stdout. For a block, name the hook followed by its reason. The call can be sent again.
+- Other non-zero: the tool did not run (no such tool, arguments not a JSON object or nested more than 100 deep, failed checks, or a hook block). Explain the reason in English on stdout. For a block, name the hook followed by its reason. The call can be sent again.
 
 Where agent returns failed-check or block reasons to the model as a tool result, an outside call returns them to the caller instead, with the exit code defined here.
 

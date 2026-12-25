@@ -4,6 +4,7 @@ import os
 import stat as _stat
 
 import aos_box
+import aos_json
 
 OPS = ('stat', 'read', 'write', 'create', 'remove', 'wstat', 'exec')
 NAMES = {'read': ('ls', 'read')}
@@ -34,7 +35,7 @@ def json_file(p):
         b = fh.read(META_MAX + 1)
     if len(b) > META_MAX:
         raise ValueError('bigger than %d bytes' % META_MAX)
-    return json.loads(b.decode('utf-8'))
+    return aos_json.loads(b.decode('utf-8'))
 
 
 HOME = '$AOS_HOME/'
@@ -458,7 +459,7 @@ def place_stub(where, prog, strict=False):
         cur = None
         if raw is not None:
             try:
-                cur = json.loads(raw.decode('utf-8'))
+                cur = aos_json.loads(raw.decode('utf-8'))
             except ValueError:
                 cur = None
             if not isinstance(cur, dict):

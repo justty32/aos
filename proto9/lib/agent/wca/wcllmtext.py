@@ -8,6 +8,7 @@
 import json
 import re
 
+import aos_json
 from oailib import shape_why
 from wcbase import chars
 
@@ -209,7 +210,7 @@ def read_calls(text, tools, n0=1):
     if not m and tools:
         b = BARE.search(text)
         try:
-            lst = json.loads(b.group(1)) if b else None
+            lst = aos_json.loads(b.group(1)) if b else None
         except ValueError:
             lst = None
         calls = _calls(lst, n0, {str(t['name']) for t in tools})
@@ -218,7 +219,7 @@ def read_calls(text, tools, n0=1):
     if not m:
         return text, [], None
     try:
-        calls = _calls(json.loads(m.group(1)), n0)
+        calls = _calls(aos_json.loads(m.group(1)), n0)
         why = 'not a list of {"name", "args"}'
     except ValueError as e:
         calls, why = None, f'not JSON ({e})'

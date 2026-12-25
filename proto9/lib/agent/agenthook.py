@@ -4,6 +4,7 @@
 import json, math, os, threading, time
 
 import aos_lib as L
+import aos_json
 import aos_later
 from agentbase import HOOK_ENV, HOOK_TIMEOUT, check_emit, check_event, check_hook_event, log, reply
 from agent_state import RoundProcs
@@ -145,7 +146,7 @@ class HookMixin:
             if not out.strip():
                 continue
             try:
-                v = json.loads(out)
+                v = aos_json.loads(out, around=1)      # "args" is one level down
             except ValueError:
                 v = None
             if isinstance(v, dict) and list(v) == ['args'] and isinstance(v['args'], dict):

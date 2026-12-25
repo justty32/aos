@@ -7,8 +7,12 @@
 import json
 import os
 import re
+import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(HERE)), 'base'))      # imported with this folder alone on the path too
+import aos_json  # noqa: E402
+
 SHIPPED = os.path.join(HERE, 'standard.json')
 NAME = 'standard.json'
 LANG_RE = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,31}')      # a key of "langs": it stands in the rule's name, lang-<key>
@@ -22,7 +26,7 @@ def read_json(path, what):
     """-> the JSON value of path; Broken with the file and the reason when it cannot be read."""
     try:
         with open(path, encoding='utf-8') as fh:
-            return json.load(fh)
+            return aos_json.load(fh)
     except (OSError, ValueError) as e:
         raise Broken(f'{path}: cannot read {what} as JSON ({e}); fix it: nothing it governs is taken until then') from e
 

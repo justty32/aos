@@ -8,6 +8,7 @@
 import http.client, json, os, re, socket, stat, sys, threading, urllib.parse
 
 import aos_args
+import aos_json
 import llmhelp
 import oailib as O
 import oaimask
@@ -183,7 +184,7 @@ def http_check(got, key, where, what='a chat completions reply'):
     if status != 200:
         raise Failed(f'HTTP {status} from {where}: {detail(raw, key, 500)}', heard=True, kind=f'HTTP {int(status)}')
     try:
-        return json.loads(raw)
+        return aos_json.loads(raw)
     except (ValueError, RecursionError):      # too deeply nested to read is no reply either
         raise Failed(f'not {what} from {where}: {detail(raw, key, 300)}')
 
@@ -288,7 +289,7 @@ def read_format(path):
     """The JSON object in the file given with --response-format. Raises Failed (2)."""
     try:
         with open(path, encoding='utf-8') as fh:
-            v = json.load(fh)
+            v = aos_json.load(fh)
     except (OSError, ValueError, RecursionError) as e:
         raise Failed(f'the file given with --response-format cannot be read as JSON ({type(e).__name__}: {e}); nothing was sent', 2)
     if not isinstance(v, dict):
@@ -356,7 +357,7 @@ def start(prog, images=None, flags=(), rows=()):
         die(e.text, e.rc)
     try:
         req = json.load(sys.stdin)
-    except (ValueError, UnicodeDecodeError) as e:
+    except (ValueError, UnicodeDecodeError, RecursionError) as e:
         die(f'stdin is not JSON: {e}', 2)
     if not isinstance(req, dict):
         die('stdin must be {"system", "history": [message, ...], "tools"}', 2)

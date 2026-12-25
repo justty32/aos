@@ -4,6 +4,7 @@
 import fnmatch, json, os, sys
 
 import aos_file
+import aos_json
 from aos_time import utc_iso
 from mailgatefree import req, whole
 
@@ -138,7 +139,7 @@ def load_rules(agent, st):
             problem = 'rules file %s cannot be read (%s); telling every letter as "hold"' % (p, e.strerror or e)
         else:
             try:
-                res = check_rules(json.loads(raw))
+                res = check_rules(aos_json.loads(raw))
             except ValueError as e:      # json.JSONDecodeError is a ValueError
                 problem = 'rules file %s is not right (%s); telling every letter as "hold"' % (p, e)
     if problem and problem != st['complaint']:

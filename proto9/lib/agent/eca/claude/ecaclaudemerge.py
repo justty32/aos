@@ -5,6 +5,7 @@
 import json
 import os
 
+import aos_json
 import ecaclaudebase as C
 import ecaopts as O
 
@@ -14,7 +15,6 @@ TEXT = (lambda v: isinstance(v, str), 'a string')
 FLAG = (lambda v: isinstance(v, bool), 'true or false')
 TEXTS = (lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v), 'a list of strings')
 BIG = (1 << 53) - 1      # above it a whole number is not exact to Claude Code (JavaScript's MAX_SAFE_INTEGER)
-DEEP = 100      # levels of nesting taken: the settings are written indented, so a deep file would grow with its square
 MODES = ('default', 'acceptEdits', 'plan', 'bypassPermissions', 'dontAsk')
 KNOWN = {'model': (lambda v: isinstance(v, str) and v != '', 'a non-empty string'),
          '$schema': TEXT, 'language': TEXT, 'outputStyle': TEXT,
@@ -28,14 +28,6 @@ OBJECT = 'an object'
 def quoted(name):
     """A name from the file as a message may hold it."""
     return repr(name)[:60]
-
-
-def too_deep(v):
-    """True when v is nested more than DEEP levels; no recursion."""
-    level = [v] if isinstance(v, (dict, list)) else []
-    for _ in range(DEEP):
-        level = [x for c in level for x in (c.values() if isinstance(c, dict) else c) if isinstance(x, (dict, list))]
-    return bool(level)
 
 
 def check(d, no):
@@ -101,9 +93,7 @@ def read(path, blocking, root='', who=''):
         if not os.path.isfile(path):
             no('cannot read it: it is not a file that is there')
         with open(path, encoding='utf-8') as fh:
-            d = json.load(fh)
-        if too_deep(d):
-            no(f'cannot read it as JSON (nested more than {DEEP} deep)')
+            d = aos_json.load(fh)      # at most 100 deep: the settings are written indented, so a deep file would grow with its square
         json.dumps(d, allow_nan=False)      # NaN or Infinity written back would be no JSON to Claude Code
     except (OSError, ValueError, RecursionError) as e:
         no(f'cannot read it as JSON ({e})')

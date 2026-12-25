@@ -1,6 +1,7 @@
 # aos_data.py: reading what a source folder and a tool hold -- the find-a-file rule and role JSON (agent source), a small JSON Schema subset (validate), tooldef reading (read_tooldef, TOOL_NAME).
 import json, os, re, subprocess
 
+import aos_json
 import aos_path
 from aos_caller import run_capture
 from aos_mt import runnable
@@ -37,7 +38,7 @@ def read_named(d, name):
         raw = fh.read()
     if p.endswith('.json'):
         try:
-            v = json.loads(raw)
+            v = aos_json.loads(raw)
         except ValueError:
             return p, raw, None
         if is_entry(v):
@@ -121,7 +122,7 @@ def read_tooldef(target, timeout=10, argv=()):
             raise ValueError(f'{target}: folder has no exec metatable (cannot be run)')
         try:
             with open(os.path.join(target, 'tooldef.json'), encoding='utf-8') as fh:
-                td = json.load(fh)
+                td = aos_json.load(fh)
         except (OSError, ValueError) as e:
             raise ValueError(f'{target}/tooldef.json: {e}')
     else:
@@ -132,7 +133,7 @@ def read_tooldef(target, timeout=10, argv=()):
         if rc != 0:
             raise ValueError(f'`{cmd}` exited {rc}: {out.strip()[:200]}')
         try:
-            td = json.loads(out)
+            td = aos_json.loads(out)
         except ValueError as e:
             raise ValueError(f'`{cmd}` did not print JSON: {e}')
     if not isinstance(td, dict) or not isinstance(td.get('name'), str) or not td['name'] \

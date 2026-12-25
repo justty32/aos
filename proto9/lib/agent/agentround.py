@@ -4,6 +4,7 @@
 # The llm's time limit is in agenttimeout.py. Around the model call the plugs have their say (PLUG 'at': llm_begin, llm_end, llm_after, reply, reply_failed, round_end).
 import copy, json, threading, time
 
+import aos_json
 import aos_lib as L
 import agent_plug
 from agentbase import LLM_PARKED, TOOL_TIMEOUT, effective_system, log, short_reason
@@ -158,7 +159,7 @@ class RoundMixin:
                     e = r['entries'].get(i) or {}
                     rnd.append({'id': i, 'text': e.get('text', ''), **({'from': e['from']} if e.get('from') else {}),
                                 **({'media': e['media']} if e.get('media') else {})})
-                req = {'system': effective_system(self), 'history': copy.deepcopy(self.history), 'tools': tools, 'round': rnd}
+                req = {'system': effective_system(self), 'history': aos_json.copy(self.history), 'tools': tools, 'round': rnd}
                 if self.proc:
                     req['agent'] = self.proc      # "Calling the llm" in aos-spec/agent/main/llm: who calls (as "agent" in the event JSON)
                 if r.get('cut') or r.get('yielded'):
@@ -201,14 +202,17 @@ class RoundMixin:
                 return self.finish(r, 1, out, park=True)
             reply = None
             if rc == 0:
+                bad = 'is not {"text", "calls"} JSON'
                 try:
-                    reply = json.loads(out)
+                    reply = aos_json.loads(out, around=3)      # a call's "args" are 3 levels down
+                except aos_json.TooDeep as e:
+                    bad = f'is {e}'
                 except ValueError:
                     pass
                 # "Extra keys in the llm reply" in aos-spec/agent: keys the agent does not know are left alone (not an error)
                 if not isinstance(reply, dict) or not any(k in reply for k in ('text', 'calls', 'media')) or not isinstance(reply.get('text', ''), str) \
                         or not isinstance(reply.get('calls') or [], list):
-                    reply, out = None, f'llm reply is not {{"text", "calls"}} JSON: {out.strip()[:200]}'
+                    reply, out = None, f'llm reply {bad}: {out.strip()[:200]}'
             if reply is None:
                 reason = ns.get('why') or out.strip() or f'exit {rc}'
                 with self.cv:

@@ -2,6 +2,8 @@
 # "limits.json", "A broken table lets nothing through", "limit" in aos-spec/impl/std/limit. A kernel subclasses LimitTable and gives row_why (its own readings and keys) and its few wordings.
 import decimal, json, math, os, tempfile, threading
 
+import aos_json
+
 NAME = 'limits.json'
 KEYS = ('cost', 'who', 'per', 'max', 'then')
 
@@ -95,7 +97,7 @@ class LimitTable:
         except OSError as e:
             raise Broken(f'{self.path}: cannot read it ({e.strerror or e})')
         try:
-            return json.loads(text, parse_constant=lambda c: float('nan'))
+            return aos_json.loads(text, parse_constant=lambda c: float('nan'))
         except (ValueError, RecursionError) as e:
             raise Broken(f'{self.path}: not JSON ({e})')
 

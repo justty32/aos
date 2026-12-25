@@ -21,6 +21,7 @@ A folder X must have an exec metatable that can be found. A file that is not an 
 
 - name contains 1 to 64 characters, using only English letters, digits, `_`, and `-`; it need not match the folder name.
 - description may be an empty string.
+- The whole description is nested at most 100 deep; a deeper one is no description.
 
 ## Calling
 

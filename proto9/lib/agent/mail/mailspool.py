@@ -9,6 +9,8 @@
 import errno, json, os, stat, time, unicodedata
 from collections import namedtuple
 
+import aos_json
+
 MUST = ('id', 'from', 'to', 'title')                                  # "Letters" in aos-spec/agent/mail
 TOPIC_MAX = 80        # "Letters" in aos-spec/agent/mail: "topic" is one line, not empty, at most 80 characters
 PUT_ROW = ('put', 'deliver one letter, a JSON object on stdin, to this mailbox')     # "help" in aos-spec/base/call
@@ -138,11 +140,11 @@ def check_letter(raw, new=True):
         except UnicodeDecodeError:
             return None, 'not UTF-8 text'
     try:
-        d = json.loads(raw)
+        d = aos_json.loads(raw)
+    except aos_json.TooDeep as e:      # any sender may write into the spool
+        return None, str(e)
     except ValueError as e:
         return None, f'not JSON ({e})'
-    except RecursionError:      # nested too deep (a sender may write anything into the spool): not a letter
-        return None, 'not JSON (nested too deep)'
     if not isinstance(d, dict):
         return None, 'not a JSON object'
     miss = [k for k in MUST if k not in d]

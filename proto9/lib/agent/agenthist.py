@@ -1,7 +1,8 @@
 # agenthist.py: agent history ls|append|rm|set|summarize ("history" in aos-spec/agent) and agent clear ("clear" in aos-spec/agent): a
 # mixin of agent.Agent. On an eca, rm, set and summarize are refused at the door ("history rm, set and summarize are refused" in aos-spec/agent/eca).
-import copy, json
+import json
 
+import aos_json
 import aos_lib as L
 import agent_plug
 from agentbase import count_error, parse_range, pull_range, reply
@@ -41,7 +42,7 @@ class HistMixin:
             if a.n is not None and a.n < 0:
                 raise count_error(str(a.n))
             with self.cv:
-                h = copy.deepcopy(self.history)
+                h = aos_json.copy(self.history)
             if spec:      # a range wins over -a and -n
                 idx = parse_range(spec, len(h))
             elif a.all:

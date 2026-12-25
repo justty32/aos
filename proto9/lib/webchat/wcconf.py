@@ -8,6 +8,7 @@
 import json, os
 
 from aos_file import own_token as own_token_at
+import aos_json
 from wcbase import CONF_DEFAULT, FEATURES
 
 
@@ -30,7 +31,7 @@ def load(S):
     d, warns = dict(CONF_DEFAULT), []
     try:
         with open(p, encoding='utf-8') as fh:
-            got = json.load(fh)
+            got = aos_json.load(fh)
     except FileNotFoundError:
         warns.append(f'{p} is not there; all settings are the defaults')
         got = {}
