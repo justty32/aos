@@ -22,7 +22,12 @@ def check_agent(page, path, where, src):
         lines = out.rstrip("\n").splitlines() or ["(empty)"]
         if lines[0] not in ("idle", "busy"):  # paused、stopping 也列出來
             page.problems.append("%s: state %s" % (where, lines[0]))
-        page.problems += ["%s: status says: %s" % (where, l.strip()) for l in lines[1:] if l.strip()]
+        for l in lines[1:]:
+            node = W.user_node(l)
+            if node:
+                page.user_nodes.setdefault(node, []).append(where)
+            elif l.strip():
+                page.problems.append("%s: status says: %s" % (where, l.strip()))
     out = ask(page, path, where, "agent", "llm")
     if out and out.strip():
         # 相對路徑只會來自原始碼夾的 agent/llm 檔，從那個檔所在的夾算
@@ -101,11 +106,13 @@ def report(root, urls):
     lines.append("kernels %d, procs %d (running %d), agents %d, targets checked %d"
                  % (page.kernels, page.procs, page.running, page.agents, page.targets))
     lines.append(installed_line())
+    nodes = W.check_user_nodes(page)
     for u in urls:
         s, ok = url_line(u)
         lines.append(s)
         if not ok:
             page.problems.append(s)
+    lines += nodes
     lines.append("problems: %d" % len(page.problems))
     lines += ["- " + p for p in page.problems]
     lines.append("unknown: %d" % len(page.unknown))

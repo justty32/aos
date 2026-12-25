@@ -11,6 +11,7 @@ NAME_RE = re.compile(r"^\$([A-Za-z_][A-Za-z0-9_]*)(/.*)?$")
 TIMEOUT = 10  # 一個請求最多等幾秒
 BUDGET = 60  # 全部請求加起來最多幾秒；用完的寫 unknown、頁照印（鐘的上限 120／180 秒，repo-check 等它 100 秒）
 START = time.monotonic()
+USER_NODE_RE = re.compile(r"^user-node (/.*) \((AOS_USER_KERNEL|nearest kernel/procs/user)\)$")
 
 
 def aos(root, *words):
@@ -89,11 +90,36 @@ def check_target(words, base=None):
     return "ok", ""
 
 
+def user_node(line):
+    """status 那行 user-node（aos-spec/agent/attention）：回 (path, how)，不是這個樣子回 None。"""
+    m = USER_NODE_RE.match(line.strip())
+    return (m.group(1), m.group(2)) if m else None
+
+
+def check_user_nodes(page):
+    """每個不同的 user node 路徑只問一次 attention status；回頁上那幾行，問題與問不到記進 page。"""
+    lines, asked = ["user nodes: %d" % len(page.user_nodes)], {}
+    for (path, how), who in page.user_nodes.items():
+        if path not in asked:
+            named = [w for (p, _), ws in page.user_nodes.items() if p == path for w in ws]
+            rc, out = aos(path, "attention", "status") if os.path.isdir(path) else (127, "not found")
+            asked[path] = "attention answers" if rc == 0 else "reachable, takes no attention calls"
+            if rc in (125, 126, 127):
+                asked[path] = "NOT reachable"
+                page.problems.append("user node %s: %s (named by %s, %d agents)" % (path, out, named[0], len(named)))
+            elif rc is None:
+                asked[path] = "unknown"
+                page.unknown.append("user node %s: %s (named by %s, %d agents)" % (path, out, named[0], len(named)))
+        lines.append("- %s (%s): %d agents, %s" % (path, how, len(who), asked[path]))
+    return lines
+
+
 class Page:
     def __init__(self):
         self.problems, self.unknown = [], []
         self.kernels = self.procs = self.agents = self.running = 0
         self.targets = 0
+        self.user_nodes = {}  # (path, how) -> 指到它的 agent（where）
 
     def target(self, where, what, words, base=None):
         self.targets += 1
