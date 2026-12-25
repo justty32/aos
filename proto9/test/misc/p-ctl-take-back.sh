@@ -44,7 +44,7 @@ A ctl pause >/dev/null
 g=$(A say golf); h=$(A say hotel)
 A ctl cancel "$g" >/dev/null
 aos req "$X" ctl stop >/dev/null 2>&1
-for i in $(seq 100); do [ -e "$X/agent/status" ] || break; sleep 0.1; done
+wait_stopped "$R" g
 aos req "$R" kernel start g >"$W/again" 2>&1
 for i in $(seq 100); do A status >/dev/null 2>&1 && break; sleep 0.1; done
 t restart-still-cancelled 1 'error: cancelled' '' A listen "$g"

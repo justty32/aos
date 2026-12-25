@@ -21,4 +21,13 @@ t() {
     printf '  want rc=%s\n%s\n  ---\n%s\n  got rc=%s\n%s\n  ---\n%s\n' "$rc" "$out" "$err" "$got_rc" "$got_out" "$got_err" | sed 's/^/  | /'
   fi
 }
+# wait_stopped ROOT ID: until the kernel at ROOT lists its proc ID as stopped, at most 30 s. After "ctl stop" the proc's sock and
+# state go a moment before that, and "kernel start" is refused until then ("ID is running").
+wait_stopped() {
+  local end=$((SECONDS+30))
+  until timeout 10 aos req "$1" kernel ls -l 2>/dev/null </dev/null | cut -f1,2 | grep -Fxq -- "$2"$'\t'stopped; do
+    [ "$SECONDS" -lt "$end" ] || { echo "$NAME: $2 is not stopped after 30 s" >&2; return 1; }
+    sleep 0.1
+  done
+}
 finish() { echo "$NAME: $pass pass, $fail fail"; [ "$fail" = 0 ]; }

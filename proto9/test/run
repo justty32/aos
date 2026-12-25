@@ -33,7 +33,8 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('aos-refs', 'tidy/refs.sh'), ('aos-mv', 'tidy/mv.sh')]
 NEEDS_BWRAP = ('ns-exec-link', 'ns-sock', 'ns-updoor', 'ns-nest-ro', 'ns-widen', 'ns-proc', 'ns-hide', 'ns-outside', 'ns-shell', 'ns-env-default', 'ns-list')      # all of it is exec --ns
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')
-TIMEOUT = 1800
+TIMEOUT = 1800      # seconds for one harness
+LONGER = {'audit-misc': 5400}      # over 100 parts one after another: about 25 minutes on a quiet machine
 
 
 def die(msg):
@@ -54,11 +55,11 @@ def clean_env(home):
     return env
 
 
-def run_one(cmd, env, log):
+def run_one(cmd, env, log, limit):
     with open(log, 'w') as f:
         p = subprocess.Popen(cmd, env=env, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
         try:
-            rc = p.wait(TIMEOUT)
+            rc = p.wait(limit)
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             os.killpg(p.pid, signal.SIGTERM)
             p.wait()
@@ -101,7 +102,7 @@ def main():
         subprocess.run(['rm', '-rf', w], check=True)
         cmd = [os.path.join(HERE, '' if '/' in script else 'decl', script)]
         cmd += [home, w]
-        rc, lines = run_one(cmd, env, w + '.log')
+        rc, lines = run_one(cmd, env, w + '.log', LONGER.get(name, TIMEOUT))
         m = next((COUNT.match(l) for l in reversed(lines) if COUNT.match(l)), None)
         for l in lines:
             if a.verbose or l.startswith(('FAIL ', 'SLOW ')):

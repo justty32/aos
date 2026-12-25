@@ -26,7 +26,7 @@ t no-check 0 1 '' eval 'A goal set -t 5 y | grep -c "needs --check"'
 # longer than the old 20 s, asked by the tool goal_done (which waited 30 s): kept over a restart
 A goal set --check "$W/check 32" -t 40 x >/dev/null
 aos req "$X" ctl stop </dev/null >/dev/null 2>&1
-for i in $(seq 100); do [ -e "$X/agent/status" ] || break; sleep 0.1; done
+wait_stopped "$R" g
 aos req "$R" kernel start g >"$W/again" 2>&1; up
 t kept 0 'check timeout: 40' '' eval 'A goal | grep "^check timeout"'
 t tool-waits 0 'goal marked done' '' eval 'A goal | grep -q "^check timeout: 40" && AOS_AGENT_SELF=$X timeout 90 "$H/lib/agent/goal/goal_done"'

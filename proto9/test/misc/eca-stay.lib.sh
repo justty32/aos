@@ -147,7 +147,7 @@ start() {   # start LOG [kernel exec flags]: an eca -> P, its folder; N, its nam
   for i in $(seq 100); do A status >/dev/null && break; sleep 0.1; done
   for i in $(seq 100); do [ -e "$P/eca/agent-proc.json" ] && break; sleep 0.1; done
 }
-stop() { aos req "$P" ctl stop </dev/null >/dev/null 2>&1; local i; for i in $(seq 100); do A status >/dev/null || break; sleep 0.1; done; }
+stop() { aos req "$P" ctl stop </dev/null >/dev/null 2>&1; wait_stopped "$R" "$N"; }
 A() { aos req "$P" agent "$@" </dev/null 2>&1; }
 E() { aos req "$P" eca "$@" </dev/null 2>&1; echo "rc=$?"; }
 AR() { A "$@"; echo "rc=$?"; }

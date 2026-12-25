@@ -20,6 +20,7 @@ proto9/test/run <home> [--work <dir>] [--only NAME...] [--verbose]
 Each harness prints `PASS name` / `FAIL name` lines (a failure then has indented `want`/`got` or `diff` lines) and a last line
 `<harness>: P pass, F fail`. The runner prints only FAIL and `SLOW` lines and each count line, then
 `test: P pass, F fail, S skipped` (S = harnesses skipped: without bwrap, the `ns-*` ones, each named on a `SKIP` line). Exit 0 all pass, 1 any fail, 2 usage. No count line = one fail.
+A harness still running after 30 minutes (`audit-misc`: 90) is ended, and its count is lost.
 
 ## Harnesses in `decl/`
 
