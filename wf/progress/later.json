@@ -161,5 +161,20 @@
     "see": [
       "[aos-outcomes](progress/later.json)"
     ]
+  },
+  "ns-live-change": {
+    "title": "namespace 名單可以在跑的途中改，不必重起",
+    "status": "open",
+    "since": "2026-12-25",
+    "what": [
+      "他 12-25：「記一筆，之後要做那種可以途中修改namespace的(太麻煩就算了)」",
+      "緣起：arcagi 要多給一個唯讀的 ~/repo/aos，只好 sleep、wake 整個 kernel，底下五隻一起停，他開著的畫面也被關掉。",
+      "想到的兩條路，都還沒試：(1) 從外面進到那個箱子的 user 與 mount namespace（同帳號、ns-run 還在時應該進得去），把新的路徑掛進去或卸掉；(2) 起動時就給一個固定的 FUSE 夾，之後外面決定裡面看得到什麼。",
+      "要先答的：收回權限時，裡面已經開著的檔還讀得到；名單檔與實際狀況要一致（重起後一樣）；裡面再關一層的箱子跟不跟著變；改 net、mem、cpu 各是另一回事（mem、cpu 改 scope 的上限就行，不用重起）。"
+    ],
+    "next": "先只做「加一個唯讀路徑」的小試作，量麻不麻煩；太麻煩就算了（他說的）。",
+    "see": [
+      "[ns 規範](../../proto9/spec/proc/ns/main.md)"
+    ]
   }
 }
