@@ -1,0 +1,77 @@
+#!/bin/sh
+# test: run test.lua on every Lua found against a fake-model llm kernel and fsm agents it starts under KERNEL_ROOT (default $ROOT) and removes.
+# usage: test [KERNEL_ROOT]; needs AOS_HOME and aos on PATH. Only the fake model is used.
+here=$(cd "$(dirname "$0")" && pwd)
+R=${1:-$ROOT}
+[ -n "$R" ] && [ -n "$AOS_HOME" ] && command -v aos >/dev/null || { echo 'usage: test [KERNEL_ROOT] (needs AOS_HOME and aos on PATH)' >&2; exit 2; }
+T=$(mktemp -d) || exit 1
+P=lua$$
+LONG=$P-long-$(printf 'y%.0s' $(seq 1 64))
+LONG=$(printf %.64s "$LONG")
+names="$P-k $P-a $LONG $P-off"
+cleanup() {
+	for n in $names; do timeout 30 aos req "$R" kernel rm --kill "$n" </dev/null >/dev/null 2>&1; done
+	rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+mkdir -p "$T/k/llm" "$T/a" "$T/script" "$T/fake"
+echo '{"mapping":{".exec":"$AOS_HOME/lib/llm/kernel/llm-kernel"}}' >"$T/k/meta.json"
+echo '{"models":[{"name":"fake","llm":["$AOS_HOME/lib/llm/fake-llm"]}]}' >"$T/k/llm/conf.json"
+cp -r "$AOS_HOME/src/fsm-text/." "$T/a/"
+echo '$AOS_HOME/lib/llm/fake-llm' >"$T/a/agent/llm"
+# a script folder for aos.open: prints its words one per line; the word "fail" ends with 1
+echo "{\"mapping\":{\".exec\":\"$T/script/run\"}}" >"$T/script/meta.json"
+printf '%s\n' '#!/bin/sh' '[ "$1" = fail ] && { echo "told to fail"; echo "and on stderr" >&2; exit 1; }' 'printf "[%s]\n" "$@"' >"$T/script/run"
+# a stand-in aos that cuts its reply short
+printf '%s\n' '#!/bin/sh' 'printf "{\"text\": \"half an ans"' 'echo "aos: the reply was cut off" >&2' 'exit 125' >"$T/fake/aos"
+chmod +x "$T/script/run" "$T/fake/aos"
+
+start() { timeout 30 aos req "$R" kernel exec --name "$1" --log log "$2" </dev/null >"$T/start.out" 2>&1 || { cat "$T/start.out"; exit 1; }; }
+start "$P-k" "$T/k"
+for n in "$P-a" "$LONG" "$P-off"; do start "$n" "$T/a"; done
+procs=$R/kernel/procs
+i=0
+until timeout 5 aos req "$procs/$P-k" llm status </dev/null >/dev/null 2>&1 && timeout 5 aos req "$procs/$P-a" help </dev/null >/dev/null 2>&1 &&
+	timeout 5 aos req "$procs/$LONG" help </dev/null >/dev/null 2>&1 && timeout 5 aos req "$procs/$P-off" help </dev/null >/dev/null 2>&1; do
+	i=$((i + 1))
+	[ $i -lt 50 ] || { echo 'the llm kernel and agents did not answer within 10 s' >&2; exit 1; }
+	sleep 0.2
+done
+timeout 20 aos req "$procs/$P-off" ctl stop </dev/null >/dev/null || exit 1
+sleep 1
+
+export AOS_LLM_KERNEL="$procs/$P-k" T_AGENT="$procs/$P-a" T_LONG="$procs/$LONG" T_OFF="$procs/$P-off" T_SCRIPT="$T/script"
+status=0
+found=
+for lua in lua5.1 lua5.4 lua luajit; do
+	command -v $lua >/dev/null || continue
+	found=1
+	n=0
+	bad=0
+	: >"$T/out"
+	for mode in main cut; do
+		path=$PATH
+		[ $mode = cut ] && path=$T/fake:$PATH
+		PATH=$path timeout 90 $lua "$here/test.lua" $mode >"$T/one" 2>&1 || bad=1
+		cat "$T/one" >>"$T/out"
+	done
+	# the relative require, and an error nobody catches: its text on stderr, exit 1
+	printf '%s\n' 'package.path = "trial/?.lua"' 'local aos = require "client"' 'aos.llm("hi", {model = "nope"})' >"$T/prog.lua"
+	(cd "$here/.." && timeout 30 $lua "$T/prog.lua") >"$T/stdout" 2>"$T/stderr"
+	code=$?
+	if [ $lua = lua5.1 ] || { [ $lua = lua ] && lua -v 2>&1 | grep -q '^Lua 5\.1'; }; then
+		want='error object is not a string'
+	else
+		want='llm nope: bad call (exit 2): llm kernel .*unknown model "nope"'
+	fi
+	[ $code = 1 ] && [ ! -s "$T/stdout" ] && grep -q "$want" "$T/stderr" || { echo "FAIL uncaught error: exit $code: $(cat "$T/stdout" "$T/stderr")" >>"$T/out"; bad=1; }
+	if [ $bad = 0 ]; then echo "ok   $lua: $(grep '^passed' "$T/out" | tr '\n' ' ')uncaught: $(cat "$T/stderr" | head -c 120)"; else
+		echo "FAIL $lua"
+		sed 's/^/  /' "$T/out"
+		status=1
+	fi
+done
+[ -n "$found" ] || { echo 'no Lua found'; exit 1; }
+exit $status

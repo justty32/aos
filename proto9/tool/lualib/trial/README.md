@@ -33,3 +33,30 @@ Not the same, measured at the end of `check`: the path (a script folder is calle
 ## Lua objects (`obj.lua`)
 
 An object is `function(dir) return {help = "word\tsentence\n...", word = function() ... end} end`. The words and their order come from `help`; what a word returns is printed; `error("text", 0)` is exit 1. Words take no arguments and no stdin yet. One call runs at a time; a caller that sends nothing blocks nobody.
+
+## Agents and models as functions (`client.lua`, step 2)
+
+`local aos = require "client"`; it runs the `aos` command, so it needs `aos` on PATH and nothing else.
+
+- `aos.llm(text [, opts])` -> the answer. The model is `aos.model` or `opts.model` (no default), the llm kernel `$AOS_LLM_KERNEL` or `aos.llm_kernel`; `opts.system` too.
+- `aos.agent(path):ask(text [, opts])` -> the answer; `:listen(id)` -> the answer to a message already taken.
+- `aos.open(path):call(word, ...)` -> stdout of `aos call path word ...`.
+- `opts.ok(answer)` -> true, or false and a reason; it asks again, with the reason, at most `opts.tries` times (3). `opts.timeout` in seconds, else `aos.timeout` (600).
+- `aos.max_calls` (50) calls to models and agents in one run; `aos.calls` counts them. `call` is not counted.
+- `aos.run(words, input, secs)` -> stdout, stderr, exit code: the one place that runs `aos`; a host may put its own there.
+
+A failure is always an error, never nil: a table with `kind`, `code` (the exit code), `text`, `what`, sometimes `id` or `answer`; `tostring` gives one line, `aos.is_error(e)` tells it from others.
+
+| kind | exit code | what it means |
+|---|---|---|
+| `bad call` | 2 or none | change the call |
+| `taken` | 3 | the agent has the message (`e.id`): never asked again. The model failing behind the agent comes back like this too; `e.text` says which |
+| `blocked` | 5 | a limit or a hook refused it |
+| `timeout` | 124 | over the time limit |
+| `cut` | 125 | half a reply |
+| `not running` | 126, 127 | nothing answers there |
+| `failed` | any other | the model or program failed, or the reply is unreadable (code 0) |
+| `not ok` | none | `ok` accepted none; `e.answer` is the last one |
+| `limit` | none | over `max_calls`, nothing sent |
+
+Uncaught, 5.4, 5.5 and LuaJIT print that line and exit 1; 5.1 prints only `(error object is not a string)`, also exit 1.
