@@ -23,7 +23,7 @@ serve() {   # serve MNT ROOT VIEW: p9ft in the background (not through aos-mount
   disown "$pid"      # no "Killed" line from the shell when the test ends it
   PIDS[$m]=$pid
   for ((i = 0; i < 200; i++)); do
-    if grep -q ' mounted ' "$log" && mounted "$m"; then
+    if grep -qs ' mounted ' "$log" && mounted "$m"; then
       PIDS[$m]="$pid $(cat "/proc/$pid/task/$pid/children" 2>/dev/null)"
       return 0
     fi

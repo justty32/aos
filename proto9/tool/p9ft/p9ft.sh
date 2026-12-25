@@ -14,7 +14,10 @@ TAB=$'\t' NL=$'\n' BS=\\
 TABLED=${MNT//"$BS"/"${BS}134"}; TABLED=${TABLED// /"${BS}040"}; TABLED=${TABLED//"$TAB"/"${BS}011"}; TABLED=${TABLED//"$NL"/"${BS}012"}
 QMNT=$(printf '%q' "$MNT")      # the mount point as a line to copy needs it (quoted when it has a blank)
 mounted() { grep -qF " $TABLED fuse.p9ft " /proc/self/mounts; }
-alive() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2> /dev/null; }
+alive() {      # the pid in the file is our p9ft still, not a stranger that got its number: the last word of its command line is $MNT
+  local a=()
+  [ -f "$PIDF" ] && mapfile -d '' -t a 2> /dev/null < "/proc/$(cat "$PIDF")/cmdline" && [ ${#a[@]} -gt 0 ] && [ "${a[-1]}" = "$MNT" ]
+}
 # p9ft killed with its watchdog: Transport endpoint is not connected. A time out (124, 137) is a p9ft not answering, not stale.
 stale() { mounted || return 1; timeout -k 1 5 stat "$MNT" > /dev/null 2>&1; case $? in 0|124|137) return 1 ;; esac; }
 left() { echo "error: $MNT is a mount left behind by a p9ft that was killed; take it away first: fusermount3 -u $QMNT"; }

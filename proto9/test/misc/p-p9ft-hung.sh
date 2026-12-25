@@ -28,7 +28,7 @@ serve() {   # serve MNT ROOT VIEW: p9ft in the background (not through aos-mount
   disown "$pid"      # no "Killed" line from the shell when the test ends it
   PIDS[$m]=$pid
   for ((i = 0; i < 200; i++)); do
-    if grep -q ' mounted ' "$log" && mounted "$m"; then
+    if grep -qs ' mounted ' "$log" && mounted "$m"; then
       PIDS[$m]="$pid $(cat "/proc/$pid/task/$pid/children" 2>/dev/null)"
       return 0
     fi
@@ -61,10 +61,12 @@ sig() {   # sig SIGNAL MNT...: to the noted pids only, each looked at again just
 }
 SERVED=0
 cleanup() {
-  local m
+  local m p
   sig CONT "${MNTS[@]}"
   sig KILL "${MNTS[@]}"
-  if [ ${#SLEEPS[@]} -gt 0 ]; then kill "${SLEEPS[@]}" 2>/dev/null; fi
+  for p in "${SLEEPS[@]}"; do      # only when it is ours still: started here, with HOME=$W
+    if tr '\0' '\n' 2>/dev/null <"/proc/$p/environ" | grep -qxF -- "HOME=$W"; then kill "$p" 2>/dev/null; fi
+  done
   sleep 0.2
   for m in "${MNTS[@]}"; do
     if mounted "$m"; then fusermount3 -u -z "$m" 2>/dev/null; fi

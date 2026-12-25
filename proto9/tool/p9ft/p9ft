@@ -166,7 +166,8 @@ def main(argv):
     flat = views[0][0] if len(views) == 1 else None      # one view: the mount point is its tree (no top folders)
     t = tree.Tree(root, views, mnt, have, nohave, ttl, log, flat, srv='kernel/srv')     # before mounting: realpath(mnt) after it would wait on ourselves
     t.warn_missing(list(dict.fromkeys(have + nohave + [i for _, i in views if i])))
-    wd, wd_pipe = fuselow.watchdog(mnt)
+    at = mntinfo.place(mnt)     # before mounting, as t above
+    wd, wd_pipe = fuselow.watchdog(at)
     try:
         fd = fuselow.mount(mnt)
     except OSError as e:
@@ -174,6 +175,13 @@ def main(argv):
         os.close(wd_pipe)
         os.waitpid(wd, 0)
         return 1
+    num = mntinfo.conn(at)      # this mount's own number: the path alone may later be a newer p9ft's
+    if num is not None:
+        fuselow.set_comm(f'p9ft:{num}')
+        try:
+            os.write(wd_pipe, b'%d\n' % num)
+        except OSError:
+            pass
     done = threading.Event()
     state = {'gone': None}
 
@@ -181,7 +189,10 @@ def main(argv):
         """Off the serving thread: fusermount3 may look at the mount, and only the serving thread can answer that.
         The control socket goes first: a lazy unmount below ends the process without reaching the finally."""
         ctl.stop(cs, ctl.path_for(mnt))
-        state['gone'] = fuselow.unmount(mnt)
+        if num is None or mntinfo.conn(at) == num:
+            state['gone'] = fuselow.unmount(at)
+        else:                          # ours is off the path already (--lazy): what is there now is not ours
+            state['gone'] = True
         if not done.wait(3):           # lazily detached and something still holds it: end anyway (the fd closes)
             log(f'unmounted {mnt} (lazy: something was still in it)')
             os._exit(0)
@@ -192,7 +203,7 @@ def main(argv):
             threading.Thread(target=unmounter, daemon=True).start()
 
     try:
-        cs = ctl.serve(ctl.path_for(mnt), t, log)
+        cs = ctl.serve(ctl.path_for(mnt), t, log, conn=num, at=at)
     except OSError as e:
         log(f'warning: no control socket ({e}); view / unview will not work')
         cs = None

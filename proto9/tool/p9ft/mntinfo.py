@@ -189,8 +189,8 @@ def unix_addr(path, op):
             continue
 
 
-def p9ft_pids(mnt):
-    """[(pid, argv)] of the p9ft processes serving mnt (the server and its watchdog share one command line)."""
+def _fitting(mnt):
+    """[(pid, argv)] of the p9ft processes whose command line ends with mnt (a server and its watchdog share one)."""
     out = []
     for n in (x for x in os.listdir('/proc') if x.isdigit()):
         try:
@@ -203,6 +203,63 @@ def p9ft_pids(mnt):
     return sorted(out)
 
 
+def _proc(pid, name):
+    """The text of /proc/<pid>/<name>, '' when it cannot be read."""
+    try:
+        with open(f'/proc/{pid}/{name}', encoding='utf-8', errors='replace') as fh:
+            return fh.read()
+    except OSError:
+        return ''
+
+
+def _number(pid):
+    """The connection number the process serves, or None: from its comm ("p9ft:<n>", "p9ft-w:<n>"); else (an older
+    p9ft) from the fdinfo of its /dev/fuse fd, which newer kernels fill in."""
+    m = re.match(r'p9ft(?:-w)?:(\d+)$', _proc(pid, 'comm').strip())
+    if m:
+        return int(m[1])
+    try:
+        fds = os.listdir(f'/proc/{pid}/fd')
+    except OSError:
+        return None
+    for f in fds:
+        try:
+            if os.readlink(f'/proc/{pid}/fd/{f}') != '/dev/fuse':
+                continue
+        except OSError:
+            continue
+        m = re.search(r'^fuse_connection:\s*(\d+)', _proc(pid, f'fdinfo/{f}'), re.M)
+        if m:
+            return int(m[1])
+    return None
+
+
+def servers(mnt, n):
+    """[(pid, argv)] of the p9ft processes of the mount with connection number n on mnt: a p9ft unmounted lazily lives on
+    with the same command line as a newer one, the number tells them apart. Those whose number cannot be told count only
+    when none has n. n None: all of them."""
+    ps = _fitting(mnt)
+    if n is None:
+        return ps
+    num = {p: _number(p) for p, _ in ps}
+    for p, _ in ps:
+        if num[p] is None:      # an older watchdog: its parent is the server
+            m = re.search(r'^PPid:\s*(\d+)', _proc(p, 'status'), re.M)
+            if m and num.get(int(m[1])) == n:
+                num[p] = n
+    return [x for x in ps if num[x[0]] == n] or [x for x in ps if num[x[0]] is None]
+
+
+def older(mnt):
+    """The pids of the p9ft processes for mnt that run older code (their comm does not start with "p9ft")."""
+    out = []
+    for p, _ in _fitting(mnt):
+        c = _proc(p, 'comm')
+        if c and not c.startswith('p9ft'):
+            out.append(p)
+    return out
+
+
 def mounted(mnt, wait=5):
     """-> None (no p9ft mount on mnt), ('stale', None), ('hung', the root it serves or None) when it did not answer within
     wait s, or ('up', the root or None when not found). mnt: as the mount table writes it (place())."""
@@ -212,6 +269,7 @@ def mounted(mnt, wait=5):
         there = False
     if not there:
         return None
+    n = conn(mnt)
 
     def look():
         os.stat(mnt)
@@ -221,11 +279,11 @@ def mounted(mnt, wait=5):
     if got == f'\0{errno.ENOTCONN}':
         return ('stale', None)
     state = 'hung' if got is None else 'up'
-    for _, a in p9ft_pids(mnt):
-        if '--root' in a[:-1]:
-            return (state, os.path.realpath(a[a.index('--root') + 1]))
-    if state == 'up':                      # not started by us (or its command line is not readable): ask the mount
+    if state == 'up':                      # the mount itself says which tree it is; no @real among top folders
         got = ask(lambda: os.path.realpath(os.readlink(os.path.join(mnt, '@real'))), wait)
         if got and not got.startswith('\0'):
             return (state, got)
+    for _, a in servers(mnt, n):
+        if '--root' in a[:-1]:
+            return (state, os.path.realpath(a[a.index('--root') + 1]))
     return (state, None)

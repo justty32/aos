@@ -52,26 +52,59 @@ def mount(mnt, fsname='p9ft'):
     return fds[0]
 
 
-def is_mounted(mnt):
+def set_comm(name):
+    """What /proc/<pid>/comm says of us (15 characters at most): "p9ft:<n>" the server, "p9ft-w:<n>" its watchdog."""
     try:
-        return any(m == mnt and t == 'fuse.p9ft' for m, t in mntinfo.table())
+        with open('/proc/self/comm', 'w') as fh:
+            fh.write(name)
     except OSError:
-        return False
+        pass
+
+
+def stale(mnt, n):
+    """Is the mount seen on mnt a left-over of our dead server? n: its connection number, None when never told. A number
+    may be given again to a newer mount once ours is gone: a live one answers, so it is left alone. Asked again for at
+    most 1 s: the pipe may close just before /dev/fuse does."""
+    def look():
+        os.stat(mnt)
+        return ''
+
+    end = time.monotonic() + 1
+    while True:
+        now = mntinfo.conn(mnt)
+        if now is None or n is not None and now != n:
+            return False
+        if mntinfo.ask(look, 1) == f'\0{errno.ENOTCONN}':
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.02)
 
 
 def watchdog(mnt):
     """Fork, before mounting (so the child never holds the /dev/fuse fd), a child that waits for us to end however we end
-    (kill -9 too: the pipe's write end closes) and then takes the mount away if it is still there. Returns (pid, w): close w and wait for pid when done.
+    (kill -9 too: the pipe's write end closes) and then takes our mount away if it is still there, never a newer one on
+    the same path. mnt: as the mount table writes it (mntinfo.place()). Returns (pid, w): once mounted write "<connection
+    number>\n" to w; close w and wait for pid when done.
     (fusermount3's own auto_unmount did not unmount after kill -9 here, fusermount3 3.14 on WSL.)"""
     r, w = os.pipe()
+    set_comm('p9ft')                    # marks a p9ft of this code, also before (or without) a number
     pid = os.fork()
     if pid == 0:
         try:
             os.close(w)
             os.setsid()                 # a Ctrl-C at the terminal reaches the server only; the server tells us by ending
-            while os.read(r, 1):
-                pass
-            if is_mounted(mnt):
+            set_comm('p9ft-w')
+            buf, n = b'', None
+            while True:
+                b = os.read(r, 64)
+                if not b:
+                    break
+                buf += b
+                if n is None and b'\n' in buf:
+                    n = int(buf.split(b'\n')[0])
+                    set_comm(f'p9ft-w:{n}')
+            if stale(mnt, n):
                 unmount(mnt)
         finally:
             os._exit(0)

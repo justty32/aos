@@ -137,6 +137,19 @@ def drop_ctl(mnt):
         pass
 
 
+def drop_left_ctl(mnt):
+    """After --lazy with its p9ft still there: take <mnt>.ctl away although it listens. What it served is gone from mnt,
+    and the next mount there needs the name. Only a socket, only when nothing is mounted on mnt."""
+    c = mnt + '.ctl'
+    if any(m == mnt for m, _ in table()):
+        return
+    try:
+        if stat.S_ISSOCK(os.lstat(c).st_mode):
+            os.unlink(c)
+    except OSError:
+        pass
+
+
 def main(argv):
     lazy, rest, opts = False, [], True
     for a in argv:
@@ -178,7 +191,7 @@ def main(argv):
     except OSError as e:
         die(f'cannot open {up}: {e.strerror or e}', 2)
     here = any(m == mnt and t == 'fuse.p9ft' for m, t in table())      # again: another aos-unmount may have been first
-    pids = mntinfo.p9ft_pids(mnt) if here else []
+    pids = mntinfo.servers(mnt, mntinfo.conn(mnt)) if here else []      # the number: before unmounting
     st = None
     if here:      # plain with its p9ft there: not looked at (-u needs no answer from it); else: is it stale, hung?
         st = ('up', None) if pids and not lazy else mntinfo.mounted(mnt)
@@ -212,6 +225,7 @@ def main(argv):
         die(f'{mnt} is unmounted, but it does not answer and its connection could not be ended; its p9ft is left '
             f'(pid {left}, not killed)', 1)
     if lazy and hs and st[0] == 'up':      # a killed or hung one is ended already: on to the notes below
+        drop_left_ctl(mnt)
         note(f'note: {mnt} is unmounted; its p9ft ends when these leave it: {shown(hs)}')
         return 0
     end = time.time() + WAIT

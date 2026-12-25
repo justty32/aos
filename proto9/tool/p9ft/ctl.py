@@ -1,7 +1,8 @@
 # ctl.py: the control socket of a running p9ft (<mountpoint>.ctl, next to the mount point, never inside the read-only tree): list, set and remove top folders while mounted.
 """Server: serve(path, tree, log) runs a thread answering one request per connection. Client: call(path,
 argv) -> (rc, text). A request is one JSON line ["view", "a=x,b"] / ["unview", "a"] / ["view"]; the reply one JSON
-line {"rc": n, "out": "..."}. rc: 0 done, 1 refused (nothing changed), 2 bad words (nothing changed)."""
+line {"rc": n, "out": "...", "conn": the server's FUSE connection number or null}. rc: 0 done, 1 refused (nothing
+changed), 2 bad words (nothing changed)."""
 import json, os, socket, threading
 
 import mntinfo
@@ -64,11 +65,16 @@ def handle(argv, t):
     return 0, describe(t)
 
 
-def serve(path, t, log):
-    """Bind path. A socket nobody listens on is replaced; one that answers, or may have a listener, is left alone: OSError."""
+_bound = {}      # socket -> (st_dev, st_ino) of the file it bound
+
+
+def serve(path, t, log, conn=None, at=None):
+    """Bind path. A socket nobody listens on is replaced; one that answers, or may have a listener, is left alone: OSError.
+    conn: this server's connection number, told in every reply; at: the mount point as the mount table writes it. A p9ft
+    that answers with a number not now mounted on at was unmounted lazily: its path is taken over."""
     if os.path.lexists(path):
         try:
-            call(path, ['view'])
+            theirs = _reply(path, ['view']).get('conn')
         except (ConnectionRefusedError, FileNotFoundError):      # the only two that mean nobody listens
             if os.path.lexists(path):
                 os.unlink(path)
@@ -76,10 +82,15 @@ def serve(path, t, log):
             raise OSError(f'{path} did not answer ({e}): a busy p9ft may be there, so the socket is left alone; '
                           f'mount again when it is free') from e
         else:
-            raise OSError(f'{path} answers already: another p9ft runs on this mount point')
+            if theirs is None or at is None or theirs == mntinfo.conn(at):      # no number: an older p9ft
+                raise OSError(f'{path} answers already: another p9ft runs on this mount point')
+            if os.path.lexists(path):
+                os.unlink(path)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     mntinfo.unix_addr(path, s.bind)
     os.chmod(path, 0o600)
+    made = os.lstat(path)
+    _bound[s] = (made.st_dev, made.st_ino)
     s.listen(4)
 
     def loop():
@@ -108,7 +119,7 @@ def serve(path, t, log):
                 except Exception as e:      # a bad request must not stop the server
                     rc, out = 2, f'error: bad request: {type(e).__name__}: {e}\n'
                 try:
-                    c.sendall(json.dumps({'rc': rc, 'out': out}).encode() + b'\n')
+                    c.sendall(json.dumps({'rc': rc, 'out': out, 'conn': conn}).encode() + b'\n')
                 except OSError:
                     pass
 
@@ -117,17 +128,28 @@ def serve(path, t, log):
 
 
 def stop(s, path):
-    """Close the control socket and take its file away (called once at the start of the shutdown and again at the end)."""
-    if s is not None:
-        s.close()
+    """Close the control socket and take its file away, only when it is still the very file s bound (called once at the
+    start of the shutdown and again at the end: the second time there is nothing left to do)."""
+    if s is None:
+        return
+    mine = _bound.pop(s, None)
     try:
-        os.unlink(path)
+        now = os.lstat(path)        # before close(): while s is open its inode cannot be given to another file
+        if (now.st_dev, now.st_ino) == mine:
+            os.unlink(path)
     except OSError:
         pass
+    s.close()
 
 
 def call(path, argv):
     """Send argv to the p9ft at path; (rc, text). OSError when it cannot be reached or does not answer, ValueError when the reply is not whole."""
+    r = _reply(path, argv)
+    return r['rc'], r['out']
+
+
+def _reply(path, argv):
+    """The whole reply of call(), a dict."""
     c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     c.settimeout(10)
     with c:
@@ -139,5 +161,4 @@ def call(path, argv):
             if not b:
                 break
             buf += b
-    r = json.loads(buf.decode())
-    return r['rc'], r['out']
+    return json.loads(buf.decode())

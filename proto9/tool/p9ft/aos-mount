@@ -159,6 +159,21 @@ def already(mnt, rroot, spec, ctl, dflt=None, now=None):
     sys.exit(0)
 
 
+def no_older(mnt):
+    """Nothing is mounted on mnt. A p9ft of an older version still serving what was unmounted lazily from it would, when
+    it ends, take a new mount on the same path away too: give it 2 s to end, else exit 1 (nothing is ever killed)."""
+    end = time.time() + 2
+    while True:
+        pids = older(mnt)
+        if not pids:
+            return
+        if time.time() >= end:
+            die(f'a p9ft of an older version (pid {pids[0]}) still serves what was unmounted from {mnt} with --lazy; '
+                f'when it ends it would take the new mount away too; leave the folders of the old mount first '
+                f'(cd out of them), or give another mount point', 1)
+        time.sleep(0.05)
+
+
 def relay(lines, word):
     """The p9ft lines with "<word>: " in them, without p9ft's "p9ft: HH:MM:SS " in front."""
     out = []
@@ -254,8 +269,8 @@ def main(argv):
     if not os.path.isfile(P9FT):
         die(f'no p9ft next to this {PROG} ({P9FT}): not part of an install; use $AOS_HOME/bin/{PROG}', 2)
     sys.path.insert(0, os.path.dirname(P9FT))
-    global mounted, default_root
-    from mntinfo import default_root, mounted  # shared with aos-unmount
+    global mounted, default_root, older
+    from mntinfo import default_root, mounted, older  # shared with aos-unmount
     if not rest:
         rest = defaults()
     import ctl
@@ -294,6 +309,7 @@ def main(argv):
     now = mounted(mnt)
     if now:
         already(mnt, rroot, spec, ctl, dflt, now)
+    no_older(mnt)
     if os.path.lexists(mnt):
         if os.path.islink(mnt) or not os.path.isdir(mnt):
             die(f'the mount point {mnt} is not a folder', 2)
