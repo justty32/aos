@@ -203,5 +203,19 @@
       "attention_core.py 的 call：每個字都整個在 cv 裡做，寫的地方散在 attention_calls、attention_user、attention_door 各處，不能一處一處挪，要從 call 的外層改。"
     ],
     "next": "attention 可以照走門的呼叫（attention_door.py 的 Buf：先收著，放開鎖才送）；動手前先看 listen 等待中、出錯時已寫的字怎麼送。"
+  },
+  "projects-wishes-1225": {
+    "title": "遊戲專案的 agent 用了一天後想要的東西（mecha-battle、abiotic）",
+    "status": "open",
+    "since": "2026-12-25",
+    "what": [
+      "兩邊都要：全機共用的重活排隊（建置、Blender、跑遊戲），使用者在玩遊戲時讓路；eca kernel 只數 CLI，不管這些。",
+      "信與規矩：信能標「已取代」、一個指令列出現在有效的規矩；信能標「處理完」；通知寫「還有內文 N 行」；沒回信提醒寄的人；「這件事做完就替我寄這封」。",
+      "多線：一張「哪個檔、誰在改、到幾點」的表，一個指令查得到；各專案共用派工心得。",
+      "每個 agent 做過的步驟用同一種格式記，跨多隻加總；abiotic 的 agent-trace.py 可當起點。",
+      "壓縮後信件工具要重新載入，一天二十幾次：看能不能常駐。",
+      "已有的不算：額度用完通知寄話的人（49ad5aaa0，等換版）；重開後又報舊信見 mail-old-again。"
+    ],
+    "next": "他還沒說要做；先問重活排隊。"
   }
 }
