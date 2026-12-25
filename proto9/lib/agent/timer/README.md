@@ -13,6 +13,7 @@ agent 的 timer：跟著 agent 起的 timer proc，與 agent 跟它講話的那�
 - `agenttimer.py`：agent 這邊（`TimerLink`）：起 `timerproc`、轉交 `agent timer …`、它結束了再起。
 - `timercmds.py`：timer proc 裡 `add`、`rm`、`ls` 的做法、用錯時印的 usage（`timerusage.py` 的表）、時間的印法。
 - `timerclock.py`：timer proc 的鐘：哪些 timer 到點、叫它們（`due`、`call`）、log 行與失敗時的 `timer_failed`。
+- `timerlist.py`: reads the kept `list.json` and says why it cannot be used; the agent (which then does not start) and the timer proc both use it. It never writes.
 - `timersrc.py`: applies the timers in `S/agent/timer/timers.json` (S: the agent's source folder) to the list, by name.
 - `timerwhen.py`：`add` 的 D（多久）與 T（時刻）怎麼讀。
 - `timerusage.py`：timer 的字寫成純表：每個字的 usage、一句話、各參數的說明；agent 的 help 列（`agenthelpagent.py`）與 timer proc 用錯時印的 usage 都從它來。

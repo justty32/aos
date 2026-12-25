@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 import aos_file
 import aos_lib as L
+import timerlist
 from timerclock import TimerClock, log
 from timercmds import TimerCmds
 from timersrc import apply_source
@@ -42,7 +43,7 @@ class Timers(TimerCmds, TimerClock):
     def __init__(self, X):
         self.X = X
         self.dir = os.path.join(X, 'agent', 'timer')
-        self.path = os.path.join(self.dir, 'list.json')
+        self.path = timerlist.path(X)
         self.cv = threading.Condition(threading.RLock())
         self.out_lock = threading.Lock()
         self.save_lock = threading.Lock()     # one writer of list.json at a time: they share the temp file
@@ -58,21 +59,13 @@ class Timers(TimerCmds, TimerClock):
     # ----- kept ("timer is carried on" in aos-spec/agent/timer) -----
     def load(self):
         os.makedirs(self.dir, exist_ok=True)
-        try:
-            with open(self.path, encoding='utf-8') as fh:
-                d = json.load(fh)
-            if not isinstance(d, dict):
-                raise ValueError('not a JSON object')
-        except FileNotFoundError:
+        d = timerlist.read(self.path)      # ValueError (it cannot be read) and HomeUnset go out to main: neither is "no timers"
+        if d is None:
             return
-        except (OSError, ValueError) as e:
-            log(f'could not read {self.path} ({e}); going on with no timers')
-            return
-        self.n = int(d.get('n') or 0)
-        self.removed = {x for x in d.get('removed') or [] if isinstance(x, str)}
-        for t in d.get('timers') or []:
-            if isinstance(t, dict) and t.get('name'):
-                self.timers[t['name']] = kept_paths(t, L.home_unfold)      # HomeUnset goes out to main: nothing is read as "no timers"
+        self.n = d.get('n', 0)
+        self.removed = set(d.get('removed', []))
+        for t in d['timers']:
+            self.timers[t['name']] = kept_paths(t, L.home_unfold)
 
     def save(self):
         with self.save_lock:     # two calls ending at once (both saving) once lost the temp file to each other's rename
@@ -97,8 +90,9 @@ def main():
     T = Timers(sys.argv[1])
     try:
         T.load()
-    except (OSError, L.HomeUnset) as e:      # HomeUnset: list.json holds $AOS_HOME/... and AOS_HOME is not set; the file is not touched
+    except (OSError, ValueError, L.HomeUnset) as e:      # HomeUnset: list.json holds $AOS_HOME/... and AOS_HOME is not set; the file is not touched
         log(f'cannot start: {e}')
+        T.send({'warn': f'timer: cannot start: {e}'})
         return 1
     try:
         warns = apply_source(T, sys.argv[2] if len(sys.argv) == 3 else '')

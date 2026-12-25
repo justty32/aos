@@ -10,6 +10,11 @@ Nothing in this file is required by the spec: another implementation may run tim
 
 The list is kept in `X/agent/timer/list.json`. Each timer there also records whether its last run could not be called; `ls -j` shows it as `"cannot_call"`.
 
+## timer is carried on
+
+- The agent reads the list once before it comes up, only to see that it can be read. The timer proc reads it again when it starts and is the only one that writes it.
+- When the file goes bad while the agent runs and the timer proc is started again, the timer proc exits without writing it, and the reason, with the file's name, is a warning in status (see "When the timer proc crashes").
+
 ## The timer proc
 
 The agent starts its own proc, `$AOS_HOME/lib/agent/timer/timerproc X S` (S, its source folder), to run timer. It is a child of the agent in a session of its own. The agent talks to it on its stdin and stdout, one JSON object a line, and forwards each `X agent timer …` request to it, putting its own end frame on the answer.

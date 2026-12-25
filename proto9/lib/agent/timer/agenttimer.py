@@ -1,8 +1,10 @@
 # agenttimer.py: the agent's side of its timer proc (aos-spec/agent/timer): TimerLink starts ./timerproc, talks to it in JSON lines, starts it again when it ends, hands "agent timer ..." to it.
-import base64, json, subprocess, sys, threading, time
+import base64, json, os, subprocess, sys, threading, time
 
 import aos_lib as L
-from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, log, reply
+import timerlist
+from agentbase import TIMERPROC, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, drop_files, log, reply
+from agentsave import Unreadable
 from timerusage import TIMER_ROW, TIMER_ROWS
 
 
@@ -147,8 +149,16 @@ class TimerMixin:
     """agent timer, handed to the timer proc: a mixin of agent.Agent"""
 
     def timer_init(self):
-        """Agent.__init__ (PLUG 'at' init): "Hooking up to agent" in aos-spec/agent/timer: the TimerLink of a running agent (run() sets it)."""
+        """Agent.__init__ (PLUG 'at' init): "Hooking up to agent" in aos-spec/agent/timer: the TimerLink of a running agent (run() sets it).
+        A list that is there and cannot be read: Unreadable, the agent does not start and the file is left as it is
+        ("Carrying on after a new install" in aos-spec/proc/updatable), as with save.json. A one-shot (no proc) has no list."""
         self.timer = None
+        if self.proc is not None:
+            try:
+                timerlist.read(timerlist.path(self.proc))
+            except ValueError as e:
+                drop_files(os.path.join(self.proc, 'state'), os.path.join(self.proc, 'agent', 'status'))      # as run does for save.json
+                raise Unreadable(str(e)) from None
 
     def timer_cwd(self, c):
         """cwd set (PLUG 'at' cwd_set): "Due" in aos-spec/agent/timer: a target it runs itself runs in the agent's cwd now."""

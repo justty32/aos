@@ -15,6 +15,10 @@ This file contains the details of the timer spec; each section uses the correspo
 - `add` waits for the end of its stdin, and adds nothing when the caller goes away first (see "The end of the input" in aos-spec/base/req). For no stdin, give an empty one (`< /dev/null`).
 - To send a request, use a program that sends it as the target (example in "It cannot wake itself").
 
+## timer is carried on
+
+A kept list that is there but cannot be read (cut short, empty, not JSON, or a timer in it without what `ls` and the clock need) is handled per "Carrying on after a new install" in aos-spec/proc/updatable: the agent does not start, says in one line which file and why, and leaves the file as it was. No file means no timers were kept.
+
 ## Timers from the source
 
 The file is a JSON object. Each key is a timer's name (the rules of `--name` in `add`); each value is a JSON object:
