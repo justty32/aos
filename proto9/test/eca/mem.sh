@@ -39,7 +39,7 @@ def why(r):
 for n, r in [('text', row(mx='8G')), ('number', row(mx=1000000)), ('null', row(mx=None)), ('cli-how', row(cli='claude', how='screen')),
              ('name', row(who='/x/kernel/procs/a', mx='16G'))]:
     check(f'row-good-{n}', lambda: why(r), '')
-for n, r in [('who-all', row(who='all')), ('cost-running', row(cost='running', mx=1)), ('cost-cpu', row(cost='cpu', mx=1)),
+for n, r in [('who-all-cli', row(who='all', cli='claude')), ('cost-running', row(cost='running', mx=1)), ('cost-cpu', row(cost='cpu', mx=1)),
              ('max-lots', row(mx='lots')), ('max-0', row(mx=0)), ('per-day', row(per='day')),
              ('wait-text', row(who='all', mx='8G', then='wait')), ('wait-null', row(who='all', mx=None, then='wait'))]:
     check(f'row-bad-{n}', lambda: bool(why(r)), True)
@@ -84,7 +84,9 @@ pick('how-fits', [row(how='screen')], M128, how='screen')
 pick('how-other', [row(how='screen')], G8)
 pick('beside-wait-row', [row('all', 1000, then='wait'), row()], M128)
 pick('broken-json', 'not json', G8)
-pick('broken-row', [row(), row(who='all')], G8)
+pick('broken-row', [row(), row(per='day')], G8)
+pick('beside-total-row', [row('all', '64M'), row()], M128)
+pick('only-total-row', [row('all', '64M')], G8)
 
 def setmax(n, value):
     from ecaklimit import Limits
@@ -147,6 +149,8 @@ check('caps-plan-more-around', place((16 * g, 1.0, 2), own), ('stay', None, True
 check('caps-plan-tree', place((16 * g, None, 1), f'{W}/nolist'), ('stay', None, True))
 check('caps-plan-box', place((16 * g, None, 1), box), ('stay', None, True))
 check('caps-plan-unseen', place('unseen', own), ('stay', None, True))
+check('caps-plan-total-own-smaller', lambda: ecakmem.plan((4 * g, 1.0, 1), own, 4 * g, True)[:2], ('move', 1.0))
+check('caps-plan-total-more-around', lambda: ecakmem.plan((4 * g, None, 2), own, 4 * g, True)[0], 'stay')
 check('caps-plan-no-limit', place((16 * g, None, 1), own, None), ('stay', None, False))
 PY
 )

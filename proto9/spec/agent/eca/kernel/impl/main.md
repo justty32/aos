@@ -47,7 +47,7 @@ The standard eca kernel provides limits under its `eca-kernel` domain: `K eca-ke
 | `mem` | held | Memory of the measured slots held, in bytes, from the last reading |
 | `cpu` | held | Cores the measured slots held used over the last reading |
 
-- `"per"` is only `"now"`. `running` takes `wait`, `refuse`, `warn`; `mem` and `cpu` take only `wait` and `warn`, and `"who"` only `"all"`. One more `"then"`, `"kill"`, only on `mem`, is not judged: see the branch [mem.md](mem.md).
+- `"per"` is only `"now"`. `running` takes `wait`, `refuse`, `warn`; `mem` and `cpu` take only `wait` and `warn`, and `"who"` only `"all"`. One more `"then"`, `"kill"`, only on `mem`, is not judged: see the branches [mem.md](mem.md) and, for all together, [total.md](total.md).
 - Two more keys: `"cli"` counts only that kind; `"how"` (`turn` or `screen`) only turns or only screens.
 
 ## When the eca kernel judges
@@ -67,7 +67,7 @@ eca-run puts each CLI in a systemd scope of its own, under `aos-eca.slice`, and 
 - K reads `memory.current`, `memory.peak`, and `usage_usec` of `cpu.stat` there: when the scope line comes, then every 10 seconds on one clock for all slots, and once more when the slot ends, only if the scope is still there; it seldom is, since a scope ends with its CLI. So the last seconds of a CLI are not counted, and a CLI shorter than 10 seconds shows little more than its first reading.
 - An orphan's `cgroup.procs` is looked at every second; when it is empty, the slot is returned.
 - `mem` and `cpu` add up K's own slots, not the whole slice: another eca kernel on the computer may use the same slice.
-- K only reads there. It never writes into a cgroup or signals a process. The memory limit of each scope is set by eca-run (see the branch [mem.md](mem.md)).
+- K only reads there, and signals no process. The memory limit of each scope is set by eca-run (see the branch [mem.md](mem.md)). Only for a limit on all ecas together does K ask systemd for something: that limit on its own slice (see [total.md](total.md)).
 
 ## The ledger
 

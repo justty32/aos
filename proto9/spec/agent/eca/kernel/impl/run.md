@@ -56,6 +56,7 @@ eca-run starts the CLI in a systemd scope of its own:
 systemd-run --user --scope --quiet --collect [--expand-environment=no] --slice=aos-eca.slice --unit=aos-eca-<number>-<pid of eca-run> -p MemoryMax=<bytes> -p MemorySwapMax=0 -p OOMPolicy=continue -- …
 ```
 
+- While all ecas of K together have a memory limit, the slice is K's own (see the branch [total.md](total.md)).
 - The three `-p` are the CLI's memory limit (see "The memory limit of a CLI" in the branch [mem.md](mem.md)); with `null` there, they are left out.
 - On systemd 254 and later, eca-run adds `--expand-environment=no`, so a `$` in the CLI's arguments reaches the CLI unchanged; older systemd-run has no such option and never expands in a scope.
 - A small sh between systemd-run and the CLI tells eca-run that the CLI is in the scope, and gives the CLI back the real stderr: systemd-run's own words go nowhere.

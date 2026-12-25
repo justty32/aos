@@ -14,6 +14,7 @@ from ecaklimit import Limits
 from ecakline import LineMixin
 from ecakmeasure import MeasureMixin
 from ecaktake import TakeMixin
+from ecaktotal import Total
 from ecakturn import TurnMixin
 
 
@@ -30,6 +31,7 @@ class EcaPart(DomMixin, TakeMixin, TurnMixin, LineMixin, MeasureMixin, LedgerMix
         self.ledger_lock = threading.Lock()      # taken alone, never with self.cv held
         self.q, self.n, self.stopping = [], 0, False
         self.limits = Limits(self.dir)
+        self.total = Total(root, self.limits, self.log)
         self.status_text = None
         self.end = threading.Event()
 
@@ -45,6 +47,7 @@ class EcaPart(DomMixin, TakeMixin, TurnMixin, LineMixin, MeasureMixin, LedgerMix
         threading.Thread(target=self.tick_loop, daemon=True).start()
 
     def tick_loop(self):
+        self.total.sync()      # what the last K left on the slice may not be what the table says now
         while not self.end.wait(TICK):
             if self.carrier_stopping() and not self.stopping:
                 self.stop()
@@ -88,6 +91,7 @@ class EcaPart(DomMixin, TakeMixin, TurnMixin, LineMixin, MeasureMixin, LedgerMix
                 self.read_last(e)
                 self.book(e, None)
         self.end.set()
+        self.total.close()
         try:
             os.unlink(os.path.join(self.dir, 'status'))
         except OSError:

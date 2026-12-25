@@ -56,6 +56,10 @@ Spec: `spec/agent/eca/kernel/queue.md#/move_to`
 - Let the CLI of one agent use 16G of memory instead of 8G: one more limit in `K/eca-kernel/limits.json` (a JSON array), from its next CLI on; `null` for no limit:
   `{"cost": "mem", "who": "X", "per": "now", "max": "16G", "then": "kill"}`
 
+- Keep all ecas of K together under 40G too (off by default): one more limit in the same file, for the CLIs started from then on; `limit set` changes it at once, `null` takes it off:
+  `{"cost": "mem", "who": "all", "per": "now", "max": "40G", "then": "kill"}`
+
+Mind: at that limit the system kills the biggest program of any eca, also one within its own 8G; `queue` shows `all ecas mem <now>/<max>`. `spec/agent/eca/kernel/impl/total.md#/The limit on all ecas together`
 Mind: each CLI and all it starts may use 8G; past it the system kills the biggest program there, seldom the CLI; killed twice within an hour, the eca is told so in its conversation. An open screen keeps the limit it was opened with. An eca whose line names no K has the 8G too; its own `"mem"` in a list at its start (`--ns`) is what raises it. `spec/agent/eca/kernel/impl/mem.md#/The memory limit of a CLI`
 Mind: the other limits on memory and cpu only make new CLIs wait or write a log line. `spec/agent/eca/kernel/impl/main.md#/Readings of the eca kernel`
 Spec: `spec/agent/eca/kernel/impl/main.md#/eca-kernel limit`

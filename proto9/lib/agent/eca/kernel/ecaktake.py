@@ -26,6 +26,7 @@ class TakeMixin:
             raise UsageError('usage: eca-kernel take <cli> [--nowait] [--again] [--how turn|screen] [--from <name>]; '
                              '<cli> is one lowercase word (claude, codex, pi, agy) (nothing done)')
         me = object()
+        self.total.sync()      # before the slot is given: eca-run then finds the slice as the table says
         with self.cv:
             self.n += 1
             e = entry(self.n, words[0], how, o['--from'], me)

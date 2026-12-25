@@ -2,7 +2,8 @@
 # "Telling the agent" in aos-spec/agent/eca/kernel/impl/mem. eca-run is outside the limit, so it lives on when the CLI is the one killed. It waits with
 # inotify on memory.events of the limit's cgroup: the CLI's scope, or the cgroup of the agent's own "mem". X/eca/mem-kills (one JSON line, 0600, changed
 # under its own flock): {"limit": as written, "kernel": K or null, "kills": [[unix time, how many], ...] of one hour (those of one minute together),
-# "told_at": unix time or 0}. X/eca/mem-tell is there while there is something to tell: the hook runs no Python without it (hooks()).
+# "told_at": unix time or 0}; kills because all ecas together reached their limit (ecaktotal) have that limit as a third item, and "of" is
+# then the eca kernel whose limit it is. X/eca/mem-tell is there while there is something to tell: the hook runs no Python without it (hooks()).
 import ctypes, fcntl, json, os, shlex, signal, struct, threading, time
 
 import aos_path
@@ -29,11 +30,23 @@ def counts(folder):
         return None
 
 
-class Watch:
-    """The kills in the cgroup folder from now on (fresh: since it was made), each put into X's file."""
+def hits(folder):
+    """How often the limit of folder itself was reached (memory.events.local: not those of the cgroups below it); 0 when it cannot be read."""
+    try:
+        with open(os.path.join(folder, 'memory.events.local')) as fh:
+            return int(dict(line.split() for line in fh)['oom'])
+    except (OSError, ValueError, KeyError):
+        return 0
 
-    def __init__(self, folder, x, limit, K, fresh):
+
+class Watch:
+    """The kills in the cgroup folder from now on (fresh: since it was made), each put into X's file. total: None, or in the
+    slice of all ecas together a function -> (its limit as written, K)."""
+
+    def __init__(self, folder, x, limit, K, fresh, total=None):
         self.folder, self.x, self.limit, self.K, self.lock = folder, x, limit, K, threading.Lock()
+        self.total, self.by_total = total, ''      # by_total: that limit, when the last kill counted here was for it
+        self.hits, self.hit_at = hits(os.path.dirname(folder)), 0.0      # of the slice's own limit, and when it was last reached
         self.seen = (0, 0) if fresh else counts(folder) or (0, 0)
         self.hit = None      # when a kill was last counted here
         self.above = counts(os.path.dirname(folder))      # of the slice: it counts the kills of its scopes too, and outlives them
@@ -47,12 +60,24 @@ class Watch:
                     break
             if now:
                 self.above = above
-            # oom_kill counts every kill by the system; only with a new "oom" was it this limit (else the whole computer was out of memory)
+            n = hits(os.path.dirname(self.folder)) if self.total else 0
+            if n > self.hits:
+                self.hits, self.hit_at = n, time.time()
+            # oom_kill counts every kill by the system; only with a new "oom" was it this limit, else that of the slice when it was
+            # reached just now (it counts that before it kills), else the whole computer was out of memory
             if now and now[1] > self.seen[1]:
-                if now[0] > self.seen[0]:
+                own = now[0] > self.seen[0]
+                if own or self.of_total():
                     self.hit = time.time()
-                    record(self.x, now[1] - self.seen[1], self.limit, self.K)
+                    self.put(now[1] - self.seen[1], own)
                 self.seen = now
+
+    def of_total(self):
+        return bool(self.total) and time.time() - self.hit_at <= JUST
+
+    def put(self, n, own):
+        self.by_total, of = ('', '') if own else self.total()
+        record(self.x, n, self.limit, self.K, self.by_total, of)
 
     def end(self, rc):
         """The CLI ended with rc -> True when it was itself killed for memory. As the last of its scope, the scope may be gone
@@ -62,15 +87,18 @@ class Watch:
             return False
         above = counts(os.path.dirname(self.folder))
         if counts(self.folder) is None and above and self.above and above[1] > self.above[1]:
-            record(self.x, 1, self.limit, self.K)
+            self.put(1, not self.of_total())
             return True
         return self.hit is not None and time.time() - self.hit <= JUST
 
     def wait(self):
         libc = ctypes.CDLL(None)
         fd = libc.inotify_init1(IN_CLOEXEC)
-        if fd < 0 or libc.inotify_add_watch(fd, os.fsencode(os.path.join(self.folder, 'memory.events')), IN_MODIFY) < 0:
+        wd = libc.inotify_add_watch(fd, os.fsencode(os.path.join(self.folder, 'memory.events')), IN_MODIFY) if fd >= 0 else -1
+        if wd < 0:
             return
+        if self.total:      # when the slice's limit is reached, to tell its kills from those of a computer out of memory
+            libc.inotify_add_watch(fd, os.fsencode(os.path.join(os.path.dirname(self.folder), 'memory.events.local')), IN_MODIFY)
         while True:
             self.look()
             try:
@@ -78,18 +106,18 @@ class Watch:
             except OSError:
                 return
             while at < len(data):
-                _, mask, _, more = struct.unpack_from('iIII', data, at)
-                if mask & IN_IGNORED:      # the cgroup is gone
+                w, mask, _, more = struct.unpack_from('iIII', data, at)
+                if w == wd and mask & IN_IGNORED:      # the cgroup is gone
                     return
                 at += 16 + more
 
 
-def watch(x, scope, limit, written, K):
-    """The Watch of the limit X's CLI was started under -- its scope's, else the "mem" of X's own list -- or None."""
-    if not x or (scope and not limit):
+def watch(x, scope, limit, written, K, total=None):
+    """The Watch of the limit X's CLI was started under -- its scope's (and total, see Watch), else the "mem" of X's own list -- or None."""
+    if not x or (scope and not limit and not total):
         return None
     if scope:
-        return Watch(scope, x, written, K, True)
+        return Watch(scope, x, 'none' if written is None else written, K, True, total)
     from ecakmem import own_cap
     folder, mx = own_cap(x)
     return Watch(folder, x, mx, '', False) if folder else None
@@ -107,7 +135,8 @@ class Kept:
         try:
             d = json.loads(os.pread(self.fd, 65536, 0))
             self.d = {'limit': str(d['limit']), 'kernel': d['kernel'], 'told_at': float(d['told_at']),
-                      'kills': [[float(t), int(n)] for t, n in d['kills']]}
+                      'kills': [[float(k[0]), int(k[1]), *map(str, k[2:3])] for k in d['kills']],
+                      **({'of': str(d['of'])} if d.get('of') else {})}
         except (ValueError, TypeError, KeyError):      # new, or spoiled: begun anew
             self.d = {'limit': '', 'kernel': None, 'told_at': 0, 'kills': []}
         return self.d
@@ -121,23 +150,26 @@ class Kept:
             os.close(self.fd)
 
 
-def record(x, n, limit, K):
-    """n more kills now, under the limit as written; the first of a minute is one line in X's log."""
+def record(x, n, limit, K, total='', of=''):
+    """n more kills now, under the limit as written, or (total) for that of all ecas of the kernel of together; the first of a minute is one line in X's log."""
     now = time.time()
     try:
         os.makedirs(os.path.join(x, 'eca'), exist_ok=True)
         with Kept(x) as d:
-            kills = [k for k in d['kills'] if 0 <= now - k[0] <= WINDOW]
-            new = not kills or now - kills[-1][0] > TOGETHER
+            kills = [k for k in d['kills'] if -1 <= now - k[0] <= WINDOW]      # -1: the time is kept rounded, maybe up
+            by = [total] if total else []
+            entry = next((k for k in kills if k[2:] == by and now - k[0] <= TOGETHER), None)
+            new = entry is None
             if new:
-                kills.append([round(now, 3), 0])
-            kills[-1][1] += n
-            d.update(limit=limit, kernel=K or None, kills=kills)
-            total = sum(k[1] for k in kills)
-            if total >= REPEATED:
+                kills.append(entry := [round(now, 3), 0, *by])
+            entry[1] += n
+            d.update(limit=limit, kernel=K or None, kills=kills, **({'of': of} if of else {}))
+            every = sum(k[1] for k in kills)
+            if every >= REPEATED:
                 os.close(os.open(os.path.join(x, 'eca', MARK), os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600))
         if new:
-            append_log(x, f'{iso(now)} eca-run: a program of the CLI was killed for memory: its limit is {limit} ({total} within an hour)\n')
+            why = f'all ecas together reached their limit of {total}' if total else f'its limit is {limit}'
+            append_log(x, f'{iso(now)} eca-run: a program of the CLI was killed for memory: {why} ({every} within an hour)\n')
     except OSError:
         pass      # it only tells; the CLI runs all the same
 
@@ -161,7 +193,17 @@ def tell(x):
 
 
 def message(x, d):
-    n, since = sum(k[1] for k in d['kills']), time.strftime('%Y-%m-%d %H:%M', time.localtime(d['kills'][0][0]))
+    n, all_n = sum(k[1] for k in d['kills']), sum(k[1] for k in d['kills'] if k[2:])
+    since = time.strftime('%Y-%m-%d %H:%M', time.localtime(d['kills'][0][0]))
+    if all_n:
+        total, table = [k[2] for k in d['kills'] if k[2:]][-1], f'{d.get("of", "")}/eca-kernel/limits.json'
+    if all_n and all_n == n:
+        return (f'[aos] Programs you started (or your CLI itself) were killed {n} times since {since} because all ecas together had used up '
+                f'their memory. This was a limit, not a bug and not a person, and not your own limit: all ecas of the eca kernel may use {total} '
+                'together, and past that the system kills the biggest program among them, whoever started it. Use less memory, split the work '
+                'into smaller parts, or run it again when the other ecas do less. If it cannot be done with less, ask the person or agent you '
+                f'work for to raise the limit for all: "max" in the line with "who": "all" and "then": "kill" in {table}, in force at once.')
+    more = f' {all_n} of these kills were not for your own limit: all ecas together had reached theirs of {total}.' if all_n else ''
     if d['kernel']:
         row = json.dumps({'cost': 'mem', 'who': x, 'per': 'now', 'max': '<size>', 'then': 'kill'})
         how = f'the line {row} in {d["kernel"]}/eca-kernel/limits.json, in force from your next CLI start'
@@ -170,7 +212,7 @@ def message(x, d):
     return (f'[aos] Programs you started (or your CLI itself) were killed {n} times since {since} because they used too much memory. '
             f'This was the memory limit, not a bug and not a person: your CLI and everything it starts may use {d["limit"]} together, and past '
             'that the system kills the biggest program. Use less memory, or split the work into smaller parts and run fewer at once. '
-            f'If it cannot be done with less, ask the person or agent you work for to give you a higher limit: {how}.')
+            f'If it cannot be done with less, ask the person or agent you work for to give you a higher limit: {how}.{more}')
 
 
 def hooks(root):

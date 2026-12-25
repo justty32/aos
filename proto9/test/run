@@ -29,7 +29,7 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('eca-yield-quiet', 'eca/yield-quiet.sh'),
              ('listen-next', 'base/listen-next.sh'), ('ns-shell', 'ns/shell.sh'), ('ns-env-default', 'ns/env-default.sh'),
              ('ns-list', 'ns/list.sh'), ('ns-limits', 'ns/limits.sh'), ('eca-cap', 'eca/cap.sh'), ('eca-mem', 'eca/mem.sh'),
-             ('eca-mem-notice', 'eca/mem-notice.sh'),
+             ('eca-mem-notice', 'eca/mem-notice.sh'), ('eca-total', 'eca/total.sh'),
              ('aos-refs', 'tidy/refs.sh'), ('aos-mv', 'tidy/mv.sh')]
 NEEDS_BWRAP = ('ns-exec-link', 'ns-sock', 'ns-updoor', 'ns-nest-ro', 'ns-widen', 'ns-proc', 'ns-hide', 'ns-outside', 'ns-shell', 'ns-env-default', 'ns-list')      # all of it is exec --ns
 COUNT = re.compile(r'^(\S+): (\d+) pass, (\d+) fail$')

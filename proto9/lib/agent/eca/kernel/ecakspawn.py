@@ -5,6 +5,7 @@
 # and gives the CLI back the real stderr (fd 4); no word on fd 3 = no scope (no user manager here): the CLI is started
 # without one and the slot is not measured. A Windows program (its file starts with "MZ") runs outside Linux: no scope.
 # The scope gets the CLI's memory limit (ecakmem; MemoryMax, no swap, OOMPolicy=continue); when systemd-run fails with it, a scope without.
+# With a limit on all ecas of K together the scope is made in K's own slice (ecaktotal) instead of aos-eca.slice.
 # Under a memory or cpu cap (aos_cgcap) there is mostly no scope: it would take the CLI out from under the cap (when there is one: ecakmem.plan).
 import os, select, shutil, signal
 
@@ -43,16 +44,16 @@ def spawn(path, argv, env, fa=()):
     return os.posix_spawn(path, argv, env, file_actions=list(fa), setsigmask=set(), setsigdef=DEFAULT)
 
 
-def start(path, argv, unit, limit=None, x=None):
+def start(path, argv, unit, limit=None, x=None, own=None):
     """Start the CLI (argv[0] its name) as a child -> (pid, its scope's cgroup folder or None, why it runs without its
     memory limit: a sentence, '' when nothing is missing, None when that cannot be told any more). limit: bytes, or None
-    for no limit; x: AOS_AGENT_SELF. OSError when it cannot be started at all."""
+    for no limit; x: AOS_AGENT_SELF; own: K's own slice while all its ecas together have a limit, else None. OSError when it cannot be started at all."""
     def plain(why):
-        return spawn(path, argv, os.environ), None, why if limit else ''
+        return spawn(path, argv, os.environ), None, why if limit or own else ''
 
     if windows(path):
         return plain('it is a Windows program, which runs outside Linux')
-    place, cpus, why = M.plan(caps(), x, limit)
+    place, cpus, why = M.plan(caps(), x, limit, bool(own))
     if place == 'stay':      # it stays where the cap is; no scope line, not measured
         return plain(why)
     sd = shutil.which('systemd-run')
@@ -63,7 +64,7 @@ def start(path, argv, unit, limit=None, x=None):
         props = ['-p', f'MemoryMax={limit}', '-p', 'MemorySwapMax=0', '-p', 'OOMPolicy=continue']
     if cpus:      # out of a cap of the agent's own list: its cpu cap goes along
         props += ['-p', f'CPUQuota={max(1, round(cpus * 100))}%']
-    pid, scope, hung = scoped(sd, path, argv, unit, props)
+    pid, scope, hung = scoped(sd, path, argv, unit, props, own or SLICE)
     if pid:
         if not limit or M.in_force(scope):
             return pid, scope, ''
@@ -72,21 +73,21 @@ def start(path, argv, unit, limit=None, x=None):
     if hung:
         return plain('systemd-run did not answer, so it has no scope')
     if props and place == 'free':      # out of a cap (move) a scope without the limit would hold nothing: it stays
-        pid, scope, hung = scoped(sd, path, argv, unit, [])
+        pid, scope, hung = scoped(sd, path, argv, unit, [], own or SLICE)
         if pid:
             return pid, scope, 'systemd-run could not make a scope with the limit' if limit else ''
     return plain('systemd-run could not make a scope here')
 
 
-def scoped(sd, path, argv, unit, props):
-    """One try of systemd-run -> (pid, its scope's cgroup folder or None, False), or (None, None, did it hang)."""
+def scoped(sd, path, argv, unit, props, slc):
+    """One try of systemd-run in the slice slc -> (pid, its scope's cgroup folder or None, False), or (None, None, did it hang)."""
     env, keep = dict(os.environ), 'keep'
     if not env.get('XDG_RUNTIME_DIR'):      # systemd-run --user finds the user's bus there (as nsbwrap.runtime_env)
         env['XDG_RUNTIME_DIR'], keep = f'/run/user/{os.getuid()}', 'unset'
     r, w = os.pipe()
     fa = [(os.POSIX_SPAWN_DUP2, w, 3), (os.POSIX_SPAWN_DUP2, 2, 4), (os.POSIX_SPAWN_OPEN, 2, os.devnull, os.O_WRONLY, 0)]
     try:
-        pid = spawn(sd, [sd, '--user', '--scope', '--quiet', '--collect', *no_expand(sd), f'--slice={SLICE}', f'--unit={unit}',
+        pid = spawn(sd, [sd, '--user', '--scope', '--quiet', '--collect', *no_expand(sd), f'--slice={slc}', f'--unit={unit}',
                          *props, '--', '/bin/sh', '-c', SH, 'sh', keep, path] + argv[1:], env, fa)
     except OSError:
         os.close(r)

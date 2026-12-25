@@ -24,8 +24,9 @@ class LineMixin:
 
     def queue_text(self):
         """First line: running N[/max] waiting M; <kind> held/max for each running limit of one kind or how; mem
-        bytes; cpu cores (- when nothing is measured). Then one slot a line: number, held|orphan|waiting, seconds (held
+        bytes; cpu cores (- when nothing is measured); the limit on all ecas together while there is one (ecaktotal). Then one slot a line: number, held|orphan|waiting, seconds (held
         since given, waiting since it came), cli, how, from, memory bytes, cpu seconds (- when not measured)."""
+        self.total.sync()      # a file just changed by hand is shown as it holds now
         rows, now = self.limits.snapshot(), time.time()
         with self.cv:
             held, wait = self.held(), self.waiting()
@@ -39,6 +40,8 @@ class LineMixin:
                     head.append(f'{" ".join(r[k] for k in ("cli", "how") if k in r)} {n}/{fmt(r["max"])}')
             mem, cpu = _total(held, 'mem'), _total(held, 'cpu')
             head += [f'mem {"-" if mem is None else mem}', f'cpu {"-" if cpu is None else round(cpu, 1)}']
+            part = self.total.head([x['scope'] for x in held])
+            head += [part] if part else []
             head += [] if ok else ['limit table broken']
             s = '; '.join(head) + '\n'
             for e in held + wait:
@@ -114,7 +117,8 @@ class LineMixin:
         if rc:
             return say(out, rc, self.fail_text(text.strip()))
         self.log(f'limit set by {o["--from"]}: {text.splitlines()[0]}')
+        why = self.total.sync()
         with self.cv:
             self.dispatch()      # the waiting are judged again on the new table ("Judging" in the limit spec)
-        out.write(text)
+        out.write(text + (why + '\n' if why else ''))
         return OK

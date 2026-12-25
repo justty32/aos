@@ -26,6 +26,7 @@ eca-kernel 與 eca-run 的模組：每支一句話，與它們怎麼疊。
 - `ecakconn.py`：對 K 的一條連線：送字、讀到 `slot` 那行或結尾、之後開著。
 - `ecakspawn.py`：起 CLI：在 PATH 找、能放 scope 就放（帶記憶體上限）、不能就直接起。
 - `ecakmem.py`：這個 CLI 的記憶體上限是多少（上限表的 `kill` 列，沒有就 8G）、頭上已有上限時怎麼辦、設不成時 `X/log` 的一行。
+- `ecaktotal.py`（K 也用）：所有 eca 合起來的記憶體上限（選用）：K 自己的那個 slice 叫什麼、現在上限多少；K 那邊讓它跟 `limits.json` 一致，eca-run 那邊問 CLI 的 scope 要放哪個 slice。
 - `ecakmemkill.py`：上限底下被殺了幾次（eca-run 用 inotify 等 scope 的 `memory.events`）、記在 `X/eca/mem-kills`、常發生時要對 agent 說的那段話；次數與間隔的數字都在檔頭。
 - `eca-mem-hook`：Claude Code 的 hook（一輪開始、工具做完），`X/eca/mem-tell` 在才跑，把那段話放進對話。
 - `ecakslotfile.py`：`X/eca/slot` 與等太久時 `X/log` 的一行。

@@ -15,7 +15,7 @@ A limit in `limits.json` with `"then": "kill"` sets it:
 | Key | Value |
 |---|---|
 | `"cost"`, `"per"` | `"mem"`, `"now"` |
-| `"who"` | `"each"`: every caller, each its own; or one name (as given with `--from`): only that one |
+| `"who"` | `"each"`: every caller, each its own; or one name (as given with `--from`): only that one. `"all"` is another limit, on all ecas together: see the branch [total.md](total.md) |
 | `"max"` | A size as `mem` in aos-spec/proc/ns (`"8G"`, or a number of bytes), or `null`: no limit |
 | `"cli"`, `"how"` | Optional, as in the other limits |
 
@@ -27,7 +27,7 @@ A limit in `limits.json` with `"then": "kill"` sets it:
 
 With no eca kernel in the eca's llm line there is no `limits.json`: the limit is the `mem` of the agent's own list (aos-spec/proc/ns) when it has one, else 8G. To raise it there, start the agent with a larger `mem`.
 
-Nothing slows a CLI for its cpu, unless its agent's own list has `cpu`; no limit is set on `aos-eca.slice` itself.
+Nothing slows a CLI for its cpu, unless its agent's own list has `cpu`; no limit is set on `aos-eca.slice` itself. All ecas of K together have a memory limit only when `limits.json` sets one (see the branch [total.md](total.md)).
 
 ## Telling the agent
 
@@ -46,7 +46,7 @@ When the CLI itself is killed in a round off screen, the round fails, and `ask` 
 
 ## Under a mem or cpu cap
 
-A cap here is a cgroup limit on memory or cpu at or above eca-run that a scope under `aos-eca.slice` would leave, for example from the agent's own `mem` and `cpu` (aos-spec/proc/ns). The CLI must not get more than either allows:
+A cap here is a cgroup limit on memory or cpu at or above eca-run that a scope under `aos-eca.slice` would leave, for example from the agent's own `mem` and `cpu` (aos-spec/proc/ns). The CLI must not get more than either allows (while all ecas together have a limit, the first row differs: see [total.md](total.md)):
 
 | The cap | The CLI |
 |---|---|

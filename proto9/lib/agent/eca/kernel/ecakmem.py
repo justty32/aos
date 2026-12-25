@@ -64,11 +64,21 @@ def own_cap(x):
     return (folder, str(mx)) if mine else (None, '')
 
 
-def plan(cap, x, limit):
-    """cap: aos_cgcap.caps(). -> (place, cpus, why): 'free' (no cap: a scope of its own), 'move' (a scope out of the cap,
+def smaller_own(x, limit, written, K):
+    """While all ecas of K together have a limit, X's CLI leaves the cap of X's own list for a scope of its own (plan):
+    -> (limit, written, K), or that list's "mem" and '' when it is the smaller."""
+    folder, mx = own_cap(x)
+    return (size(mx), mx, '') if folder and (limit is None or size(mx) < limit) else (limit, written, K)
+
+
+def plan(cap, x, limit, total=False):
+    """cap: aos_cgcap.caps(); total: all ecas of the kernel together have a limit (ecaktotal), so a CLI leaves a cap of
+    its agent's own list also when that one is the smaller (limit is then that "mem"). -> (place, cpus, why): 'free' (no cap: a scope of its own), 'move' (a scope out of the cap,
     with the cpu cap cpus along) or 'stay' (no scope; why: the sentence of the note, '' when nothing is missing)."""
     if cap is None:
         return 'free', None, ''
+    if total and cap != 'unseen' and cap[2] == 1 and limits_only(own_list(x)):
+        return 'move', cap[1], ''
     if limit is None:
         return 'stay', None, ''
     if cap == 'unseen':
@@ -92,17 +102,20 @@ def in_force(scope):
         return False
 
 
-def note(x, written, why):
-    """why the CLI of X runs without its limit (written): logged unless it was the last said. '': the limit is in force
-    (or there is none), the mark goes. None: cannot be told, nothing done. No X: nothing."""
+def note(x, written, why, total=''):
+    """why the CLI of X runs without its limit (written), total: that of all ecas together when it runs outside it; logged
+    unless it was the last said. '' both: in force (or there is none), the mark goes. why None: cannot be told, nothing
+    done. No X: nothing."""
     if not x or why is None:
         return
     path = os.path.join(x, 'eca', 'mem-note')
+    every = f'outside the memory limit of {total} for all ecas together'
     try:
-        if not why:
+        if not why and not total:
             os.unlink(path)
             return
-        text = f'the CLI runs without its memory limit of {written}: {why}.'
+        text = (f'the CLI runs without its memory limit of {written}{" and " + every if total else ""}: {why}.' if why and written is not None
+                else f'the CLI runs {every}: {why or "it stays under a cap that is there already"}.')
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
             with os.fdopen(fd, 'rb') as fh:

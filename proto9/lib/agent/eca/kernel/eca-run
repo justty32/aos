@@ -10,6 +10,7 @@
 # the command cannot be run / is not there. SIGTERM and SIGHUP go on to the CLI, and SIGINT, SIGQUIT sent by a process
 # (from the terminal the CLI has its own already); eca-run then ends as the CLI does. X/eca/slot: ecakslotfile.
 # The scope holds the CLI to the memory limit of K's table; running without it is said once in X's log: ecakmem.
+# While all ecas of K together have a limit too, the scope is made in K's own slice, which has it: ecaktotal.
 # Kills in that limit are counted for the agent, and one of the CLI itself is said on stderr: ecakmemkill.
 import os, signal, sys, threading, time
 
@@ -25,6 +26,7 @@ from ecakslotfile import SlotFile  # noqa: E402
 import ecakmem as M  # noqa: E402
 import ecakmemkill as MK  # noqa: E402
 import ecakspawn as S  # noqa: E402
+import ecaktotal as T  # noqa: E402
 
 USAGE = 'usage: aos-eca-run [--eca-kernel <K>] [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>'
 ENDS = {signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT}
@@ -97,19 +99,24 @@ def main(argv):
             return rc
     limit, written = M.mem_limit(K, cli, how, name)
     x = x if x.startswith('/') and os.path.isdir(x) else None
+    asks = K      # whose table to change for a higher limit of this CLI; '': the agent's own list
+    own = T.slice_of(K) if K and T.in_force(K) is not None else None      # K saw to it before it gave the slot
+    if own:
+        limit, written, asks = M.smaller_own(x, limit, written, K)
     try:
-        pid, scope, why = S.start(path, cmd, f'aos-eca-{h.number if h else 0}-{os.getpid()}', limit, x)
+        pid, scope, why = S.start(path, cmd, f'aos-eca-{h.number if h else 0}-{os.getpid()}', limit, x, own)
     except OSError as e:
         say(f'{path}: cannot be run ({e.strerror or e})')
         return CANNOT_RUN
     else:
         if h:
             threading.Thread(target=h.keep, args=(scope,), daemon=True).start()
-        M.note(x, written, why)
-        watch = MK.watch(x, scope, limit, written, K)
+        M.note(x, written, why, T.written(K) if own and scope is None else '')
+        watch = MK.watch(x, scope, limit, written, asks, (lambda: (T.written(K), K)) if own and scope else None)
         rc = wait_child(pid)
         if watch and watch.end(rc):
-            say(f'{MEM_KILLED}the limit is {watch.limit} for {cli} and everything it starts together')      # eca-llm gives it as the reason (ecallmrun.ended)
+            say(MEM_KILLED + (f'all ecas together reached their limit of {watch.by_total} (not {cli}\'s own limit); {cli} was the biggest program'
+                              if watch.by_total else f'the limit is {watch.limit} for {cli} and everything it starts together'))      # eca-llm gives it as the reason (ecallmrun.ended)
         return rc
     finally:
         if sf:

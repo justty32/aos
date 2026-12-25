@@ -49,9 +49,7 @@ def _levels(proc_file, root, uid):
     if not os.path.isdir(os.path.join(root, own)):
         return False, [os.path.join(root, own)]
     parts = own.split('/') if own else []
-    service = f'user@{uid}.service'
-    above = parts[:parts.index(service) + 1] if service in parts else ['user.slice', f'user-{uid}.slice', service]
-    target = '/'.join(above + [SLICE_UNDER]) + '/'
+    target = _eca_slice(parts, uid) + '/'
     folders = []
     while parts:
         rel = '/'.join(parts)
@@ -59,6 +57,23 @@ def _levels(proc_file, root, uid):
             folders.append(os.path.join(root, rel))
         parts.pop()
     return True, folders
+
+
+def _eca_slice(parts, uid):
+    """aos-eca.slice below the cgroup mount, for a process whose own cgroup is parts."""
+    service = f'user@{uid}.service'
+    above = parts[:parts.index(service) + 1] if service in parts else ['user.slice', f'user-{uid}.slice', service]
+    return '/'.join(above + [SLICE_UNDER])
+
+
+def eca_slice():
+    """The folder of aos-eca.slice of this account, there or not."""
+    try:
+        with open('/proc/self/cgroup') as fh:
+            own = next((line[3:].strip('\n').strip('/') for line in fh if line.startswith('0::')), '')
+    except (OSError, ValueError):
+        own = ''
+    return os.path.join(CGROUP, _eca_slice(own.split('/'), os.getuid()))
 
 
 def _is_capped(folder):

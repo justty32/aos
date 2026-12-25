@@ -106,6 +106,7 @@ class MeasureMixin:
         with self.cv:
             xs = [(x, x['scope']) for x in self.q if x['state'] != 'waiting' and x['scope']]
         got = [(x, read(p)) for x, p in xs]
+        self.total.sync()
         with self.cv:
             for x, r in got:
                 if r is not None:
