@@ -25,6 +25,7 @@ IDLE_S = 1.0               # after a turn ends, seconds without a new one before
                            # or a person's question starts the next turn within a moment of the Stop hook)
 STOPPED_RC = 4             # answer(): a person stopped our turn (run() returns 1 and leaves the stopped mark)
 STOPPED_WHY = 'a person stopped the turn that took the words in (Escape in the screen): no answer'
+FAILED = 'the CLI in the screen {} (it may have done part of the work: the words do not go in again by themselves)'      # {}: the fail line's "why"
 YOUNG_S = 10.0             # a screen younger than this has not yet had time to say its inbox: waited for
 
 
@@ -81,11 +82,14 @@ def came(root, items, up):
     """For the agent: has the CLI taken in all of the noted words of items, so their stopped round can go on ("The round goes
     on when the CLI takes its words in" in aos-spec/agent/eca/eca-a2a/interrupt)? -> (their receipt ids sorted, 'taken' or
     'ended'), else None. 'ended': each one's turn has ended; 'taken' (only when up, the screen open): the others' turn runs
-    now. One taken in with no end while nothing runs is the CLI's own error: None, it is not put in again by itself."""
+    now. One whose turn the CLI's own error ended: None, the round does not go on, nothing is put in again by itself; so
+    too one taken in with no end while nothing runs."""
     acks = set(noted(root, items).values())
     if not acks:
         return None
     done, running, _ = A.fates(A.rows(os.path.join(A.a2a_dir(root), A.EVENTS)), acks)
+    if 'fail' in done.values():
+        return None
     if set(done) >= acks:
         return tuple(sorted(acks)), 'ended'
     if up and running and set(done) | running >= acks and A.is_busy(root):
@@ -93,22 +97,31 @@ def came(root, items, up):
     return None
 
 
+def failed(root, items):
+    """For the agent: the reason (FAILED) when the CLI's own error ended the turn that took in one of items; else ''."""
+    acks = set(noted(root, items).values())
+    why = [e.get('why') for e in A.ours(A.rows(os.path.join(A.a2a_dir(root), A.EVENTS)), acks) if e.get('ev') == 'fail'] if acks else []
+    return FAILED.format(why[-1]) if why else ''
+
+
 def settled(root, items):
-    """For eca-llm: the items whose turn has ended -> (their indexes, the answers in order, whether a person stopped all of
+    """For eca-llm: the items whose turn has ended, not by the CLI's own error (those are asked again) -> (their indexes, the answers in order, whether a person stopped all of
     those turns)."""
     had = noted(root, items)
     if not had:
         return set(), [], False
     done, _, answers = A.fates(A.rows(os.path.join(A.a2a_dir(root), A.EVENTS)), set(had.values()))
-    at = {n for n, a in had.items() if a in done}
+    at = {n for n, a in had.items() if done.get(a, 'fail') != 'fail'}
     return at, answers, bool(at) and all(done[had[n]] == 'interrupt' for n in at)
 
 
 def earlier(root, tail, evs, items):
     """What an earlier try of this round put in ("Not put in twice" in aos-spec/agent/eca/eca-a2a) -> ({item index: receipt
-    id}, the events that tell what became of them). One whose turn ended with no answer (the CLI's own error: no stop
-    line) is not in it: it goes in again."""
+    id}, the events that tell what became of them). One whose turn ended with no answer (the CLI's own error: a fail
+    line, or no end line and nothing runs) is not in it: it goes in again."""
     had = noted(root, items)
+    done = A.fates(evs, set(had.values()))[0]
+    had = {n: a for n, a in had.items() if done.get(a) != 'fail'}
     old = A.ours(evs, set(had.values()))
     if old and old[-1].get('ev') == 'prompt' and not A.is_busy(root):      # taken in, no end seen, nothing runs
         time.sleep(IDLE_S)      # the Stop hook takes the busy mark off a moment before it writes its line
@@ -126,7 +139,7 @@ def run(root, items, wait, screen_alive, rids=()):
     """Put the sentences items (each {"text", "from"?, "id"?, "sha"?}) into the screen ("Putting into the screen" in eca-a2a) and
     wait for the answer. One with an id (the agent's; "sha": last_sha of its text) that an earlier try put in already is not
     put in again (earlier). -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went,
-    or a person stopped the turn). screen_alive() says whether the eca's screen is still there; rids: the ids of the
+    or a person stopped the turn, or the CLI's own error ended it: FAILED). screen_alive() says whether the eca's screen is still there; rids: the ids of the
     round's sentences ("round"), written into the stopped mark when a person stops the turn (none: no mark). The waiting
     mark holds the receipt ids ({"ids"}): an agent that cancels the round reads them (ecaa2aesc.py)."""
     tail = A.Tail(root)
@@ -202,8 +215,11 @@ def answer(root, tail, ids, wait, screen_alive, old=()):
             ours.add(e.get('prompt_id') or '')
         elif e['ev'] == 'stop':
             turns.append(str(e.get('text') or ''))
+        elif e['ev'] == 'fail':
+            return 1, FAILED.format(e.get('why'))
+    running = started      # the turn that took our words in last has not ended
     if old and old[-1]['ev'] != 'prompt':
-        started = False
+        started = running = False
         if acked == want and turns:
             return 0, joined(turns)
         if acked == want:
@@ -218,7 +234,7 @@ def answer(root, tail, ids, wait, screen_alive, old=()):
                 a = e.get('ack')
                 if a in want:
                     acked.add(a)
-                    started = True
+                    started = running = True
                     if e.get('prompt_id'):
                         ours.add(e['prompt_id'])
             elif ev == 'interrupt' and started:      # an Escape stopped a turn
@@ -228,7 +244,14 @@ def answer(root, tail, ids, wait, screen_alive, old=()):
                 if done:          # a later turn (a person's, joined within IDLE_S) was stopped: ours were answered
                     ended = time.time()
                 # else another turn's (a person's, ours queued behind it) or one without a prompt_id: not ours
+            elif ev == 'fail' and started:       # the CLI's own error ended a turn: no stop line comes for it
+                if done:          # a later turn (a person's): ours were answered
+                    ended = time.time()
+                elif running and (not e.get('prompt_id') or e['prompt_id'] in ours or not ours):
+                    return 1, FAILED.format(e.get('why'))
+                # else another turn's (a person's, ours queued behind it)
             elif ev == 'stop' and started:
+                running = False
                 turns.append(str(e.get('text') or ''))      # turns before the last receipt are joined as well
                 if acked == want:
                     ended, done = time.time(), True

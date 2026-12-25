@@ -21,7 +21,7 @@ import ecascreen as S
 
 def our_turn(root, ids):
     """Of the events read now: None when none of ids was taken in; 'running' when one was and its turn has not ended
-    (no stop line, no interrupt line of its prompt_id, no other envelope's turn after it); else 'ended'. When the
+    (no stop line, no interrupt or fail line of its prompt_id, no other envelope's turn after it); else 'ended'. When the
     prompt line or the interrupt line has no prompt_id, any interrupt line after our receipt ends it (no Escape then)."""
     t = A.Tail(root)
     try:
@@ -36,7 +36,7 @@ def our_turn(root, ids):
             state = 'ended'
         elif state == 'running' and e.get('ev') == 'stop':
             state = 'ended'
-        elif state == 'running' and e.get('ev') == 'interrupt' and (not pid or not e.get('prompt_id')
+        elif state == 'running' and e.get('ev') in ('interrupt', 'fail') and (not pid or not e.get('prompt_id')
                                                                      or e.get('prompt_id') == pid):
             state = 'ended'
     return state

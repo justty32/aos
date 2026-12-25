@@ -4,6 +4,7 @@
 import contextlib
 import json
 import os
+import re
 import time
 
 from aos_file import write_json
@@ -14,6 +15,9 @@ LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook wr
 # the busy mark or takes off one turn's (ecaa2a.mark_busy); never written
 LOCK_S = 2.0                   # how long the hook waits for it; then it writes all the same
 WAITING = 'waiting'            # X/eca/a2a/waiting: an eca-llm round waits for the screen's answer (run); then a stop line is kept
+FAIL_MAX = 300                 # characters of the CLI's own error text kept in a fail line
+USAGE_LIMIT = re.compile(r"\bhit your\b|\bresets\b", re.I)      # the CLI's error text says a usage limit (its type rate_limit does not:
+# "Server is temporarily limiting requests (not your usage limit)" has the same)
 PUT = 'put'                    # X/eca/a2a/put: the messages in the CLI's inbox whose answer the agent has not got yet (put_list)
 
 
@@ -73,7 +77,7 @@ def rows(f):
 
 def ours(evs, acks):
     """Of the events evs, the lines that tell what became of the messages acks: their receipts, and after a receipt the
-    first end of a turn (a stop, or an interrupt that is not another turn's): that turn is the one that took them in."""
+    first end of a turn (a stop, or an interrupt or a fail that is not another turn's): that turn is the one that took them in."""
     out, turn = [], None      # turn: the prompt_ids of the turn taking them in now; None: none runs
     for e in evs:
         if e.get('carried') and any(dict(x, carried=True) == e for x in out):      # read before the file started anew too
@@ -81,7 +85,7 @@ def ours(evs, acks):
         ev, pid = e.get('ev'), e.get('prompt_id')
         if ev == 'prompt' and e.get('ack') in acks:
             turn = (turn or set()) | {pid}
-        elif turn is not None and (ev == 'stop' or ev == 'interrupt' and (not pid or pid in turn or None in turn)):
+        elif turn is not None and (ev == 'stop' or ev in ('interrupt', 'fail') and (not pid or pid in turn or None in turn)):
             turn = None
         else:
             continue
@@ -91,7 +95,7 @@ def ours(evs, acks):
 
 
 def fates(evs, acks):
-    """What became of the messages acks by the events evs -> ({ack: 'stop' or 'interrupt'} for those whose turn ended, the set
+    """What became of the messages acks by the events evs -> ({ack: 'stop', 'interrupt' or 'fail'} for those whose turn ended, the set
     of those taken in whose turn has no end line yet, [the answers of the stop lines, in order]). One end line ends all
     that were taken in since the last one."""
     done, running, answers = {}, set(), []
@@ -107,13 +111,18 @@ def fates(evs, acks):
 
 
 
-def put_failed(root):
-    """A turn ended by the CLI's own error (StopFailure; no line is written): the messages it had taken in have no answer to
-    come, so they leave X/eca/a2a/put. Else the end of a person's next turn would count as theirs (ours)."""
-    acks = {e['ack'] for e in put_list(root)}
-    dead = fates(rows(os.path.join(root, 'eca', 'a2a', EVENTS)), acks)[1] if acks else ()
-    if dead:
-        put_change(root, drop=lambda e: e['ack'] in dead)
+def fail_why(p):
+    """The one line that says how the CLI's own error ended the turn, from the StopFailure hook's JSON p: its "error" (the type),
+    "last_assistant_message" (the error as the screen shows it), "error_details". Claude Code has no field for the time a
+    usage limit resets: it is in that text ("You've hit your session limit · resets 3:45pm")."""
+    kind, said, more = (' '.join(''.join(c if c.isprintable() else ' ' for c in v).split()) if isinstance(v, str) else ''
+                        for v in (p.get('error'), p.get('last_assistant_message'), p.get('error_details')))
+    if not said or 'reset' in more.lower() and 'reset' not in said.lower():
+        said = f'{said} ({more})' if said and more else said or more
+    if len(said) > FAIL_MAX:
+        said = said[:FAIL_MAX] + '...'
+    how = 'at a usage limit' if USAGE_LIMIT.search(said) else f'with an error ({kind or "unknown"})'
+    return f'ended the turn {how}' + (f': {said}' if said else '')
 
 
 
@@ -142,13 +151,13 @@ def keep_answered(root):
 
 def wanted(root, row):
     """Is this line of the hook read by anyone ("Hooks write only what is read" in aos-spec/agent/eca/events): a start always (the inbox), a
-    prompt when it is the receipt of one of our envelopes, a stop or an interrupt while an eca-llm round waits for it (WAITING)
+    prompt when it is the receipt of one of our envelopes, a stop, an interrupt or a fail while an eca-llm round waits for it (WAITING)
     or when it ends the turn that took in a message of a round that stopped waiting (PUT). Whether a turn runs is not read
     from here (is_busy)."""
     ev = row.get('ev')
     if ev == 'prompt':
         return row.get('ack') is not None
-    if ev in ('stop', 'interrupt'):
+    if ev in ('stop', 'interrupt', 'fail'):
         if os.path.lexists(os.path.join(root, 'eca', 'a2a', WAITING)):
             return True
         acks = {e['ack'] for e in put_list(root)}

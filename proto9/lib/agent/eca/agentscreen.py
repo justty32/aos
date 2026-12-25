@@ -12,7 +12,7 @@ import time
 import aos_kill as K
 import ecalib as E
 import ecascreen as S
-from agentbase import log, reply
+from agentbase import log, reply, short_reason
 
 SCREEN_POLL = 1.0      # seconds: how often a stopped round's watcher looks at the screen and at what its CLI took in
 
@@ -147,6 +147,28 @@ class ScreenMixin:
         self.screen_went = (ids, key)
         return True
 
+    def screen_failed(self):
+        """(self.cv not held) Did the CLI's own error end the turn that took in words of the stopped round (ecaa2arun.failed)?
+        True then, and the round's reason in the status is that error: it waits as any failed round, also once the screen is
+        gone ("The CLI ends the turn with an error" in aos-spec/agent/eca/eca-a2a/interrupt)."""
+        ids, items, noted = self.screen_words()
+        if not noted:
+            return False
+        import ecaa2arun as R
+        why = R.failed(self.proc, items)
+        if not why:
+            return False
+        with self.cv:
+            st = self.stalled
+            new = st and tuple(st['ids']) == ids and why not in (st.get('reason') or '')
+            if new:
+                st['reason'] = short_reason(f'llm failed: {why}')
+        if new:
+            log(f'eca: round {" ".join(ids)}: {why}')
+            self.update_state()
+            self.save()
+        return True
+
     def retry_screen_blocked(self, why):
         """The screen is gone (or its CLI has just started): what it stopped runs again (as agent ctl retry); a round stopped
         for another reason waits, unless the CLI had answered all it put there."""
@@ -192,6 +214,8 @@ class ScreenMixin:
                                         rids=r['ids'])
             if said:
                 log(f'eca: round {" ".join(r["ids"])} {why} while {said}')
+            if why == 'timed out' and {e.get('id') for e in ecaa2aesc.A.put_list(self.proc)} & set(r['ids']) and self.screen_up():
+                r['why_more'] = f'; the CLI in the screen still has words of it, {E.LATE_MARK} it has taken them in'
         return False
 
     def screen_dropped(self, ids):
@@ -254,6 +278,8 @@ class ScreenMixin:
                             return
                         blocked = self.screen_blocked()
                     if not blocked and not self.screen_words()[2]:
+                        return
+                    if self.screen_failed():
                         return
                     if not self.screen_up():
                         self.retry_screen_blocked('gone (not by eca close)')

@@ -39,13 +39,22 @@ A busy spell pauses the count of T; it does not start it again. A command a pers
 
 ## Not put in twice
 
-`X/eca/a2a/put` holds one entry a message put in and not answered to the agent yet: `[{"id": the message's id, "sha": a hash of its last line, "ack": its receipt id}]`. eca-llm writes it just before the inbox gets the messages; a later round knows its own by `id` and `sha`. The agent takes a round's entries out before the model call after its answer, and at once when they are cancelled. eca open keeps only the entries whose turn has ended. The `StopFailure` hook takes out those whose turn it ends.
+`X/eca/a2a/put` holds one entry a message put in and not answered to the agent yet: `[{"id": the message's id, "sha": a hash of its last line, "ack": its receipt id}]`. eca-llm writes it just before the inbox gets the messages; a later round knows its own by `id` and `sha`. The agent takes a round's entries out before the model call after its answer, and at once when they are cancelled. eca open keeps only the entries whose turn has ended. Entries whose turn an error ended stay until their messages are put in again, answered, or cancelled, so that the round does not go on for the others alone.
 
 eca-llm looks for them before anything else, with the screen open or not: when all of the round's messages have their answer, it prints that and starts nothing; with no screen, it hands the CLI only the others.
 
 ## The round goes on when the CLI takes its words in
 
 While a stopped round has messages in `X/eca/a2a/put`, the agent looks once a second at the event file for their receipts. It runs the round again when all are there and each one's turn runs or has ended: once at the receipts, and once more at the end of their turn if the round stopped again meanwhile. X's log gets one line.
+
+## The CLI ends the turn with an error
+
+Claude Code runs the hook `StopFailure` instead of `Stop`. It carries `error` (a type: `rate_limit`, `server_error`, `model_not_found`, ...), `last_assistant_message` (the error as the screen shows it), sometimes `error_details`, and the turn's `prompt_id`; a message that joined a running turn has the `prompt_id` of that turn.
+
+- The hook writes the `fail` line: `{"why": the reason, "prompt_id"}`. The reason is the shown text on one line, at most 300 characters, with the type before it, or the details when there is no text.
+- There is no field for the time a usage limit resets; it is in the text (`You've hit your session limit · resets 3:45pm`). A text with "hit your" or "resets" is called a usage limit. The type alone is not enough: a short throttle that is not the plan's limit is `rate_limit` too.
+- For a round that has stopped waiting, the agent's look once a second finds the line, changes the reason, and writes it to X's log.
+- After a usage limit Claude Code may wait in the screen and go on with the task by itself at the reset. That answer stays in the screen; the round does not get it.
 
 ## The CLI has not started yet
 

@@ -5,7 +5,8 @@
 # id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox
 # socket (CLAUDE_CODE_MESSAGING_SOCKET; '' when its name says it is another Claude Code's, inherited); UserPromptSubmit
 # a receipt when the prompt is one of our envelopes (no line for any other prompt), Stop the turn's last answer while
-# an eca-llm round waits for it (X/eca/a2a/waiting) or it took in words a stopped round comes back for (X/eca/a2a/put); no line otherwise, Interrupt (one Escape stopped a turn) an
+# an eca-llm round waits for it (X/eca/a2a/waiting) or it took in words a stopped round comes back for (X/eca/a2a/put); no line otherwise, StopFailure (the CLI's own
+# error ended the turn) a fail line with the CLI's reason, Interrupt (one Escape stopped a turn) an
 # interrupt line on the same terms, with the turn's prompt_id (as the prompt line has it: a person's Escape on the turn
 # that took the round's words in ends that round, ecaa2arun); one JSON line each into
 # X/eca/a2a/events.jsonl, which starts anew at every SessionStart and at its size limit (ecaa2a.put_event; "Hooks
@@ -139,23 +140,20 @@ def main(argv):
     elif ev in ('Stop', 'StopFailure'):
         mark(A, argv[0], False)      # before the stop line: eca-llm's round ends on it, and the agent is free then
         text = p.get('last_assistant_message')
-        row.update(ev='stop', text=text if isinstance(text, str) else '')
+        if ev == 'Stop':
+            row.update(ev='stop', text=text if isinstance(text, str) else '')
+        else:      # no answer: the words the turn took in have failed, with the CLI's own reason
+            pid = p.get('prompt_id')
+            row.update(ev='fail', why=A.fail_why(p), prompt_id=pid if isinstance(pid, str) else None)
     else:
         return
     if only:
-        return
-    if ev == 'StopFailure':          # no answer: eca-a2a's events are left as before; the words it took in may go in again
-        try:
-            A.put_failed(argv[0])
-        except OSError:
-            pass
-        emit_stop(A, argv[0], ev)
         return
     try:
         if A.wanted(argv[0], row):   # only a line someone reads is written (ecaa2a.wanted, put_event)
             A.put_event(argv[0], row)
     finally:
-        if ev == 'Stop' or ev == 'Interrupt' and ended:
+        if ev in ('Stop', 'StopFailure') or ev == 'Interrupt' and ended:
             emit_stop(A, argv[0], ev)
 
 

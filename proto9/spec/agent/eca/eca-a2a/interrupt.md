@@ -1,4 +1,4 @@
-This file is the "stopping the turn" branch of the eca-a2a extension: the CLI's turn in the screen when the round that put messages in is cancelled or times out, and when a person stops it; what a round finds of an earlier try, and when a round that stopped waiting goes on; and a round that came before the CLI had started.
+This file is the "stopping the turn" branch of the eca-a2a extension: the CLI's turn in the screen when the round that put messages in is cancelled or times out, and when a person stops it; what a round finds of an earlier try, and when a round that stopped waiting goes on; a turn the CLI's own error ends; and a round that came before the CLI had started.
 
 # eca-a2a: stopping the turn
 
@@ -29,12 +29,22 @@ A round that stopped waiting goes on by itself, as with `X agent ctl retry`, onc
 
 - This holds whatever made it stop waiting: delivery failed, the time limit, or the agent was killed (then from its next start).
 - It goes on once: if it stops again without anything new from the CLI, it waits as any stopped round does.
-- If the CLI ended the turn without an answer (its own error), the round does not go on by itself; it waits as before.
+- If the CLI's own error ended the turn of one of the messages, the round does not go on by itself (see "The CLI ends the turn with an error").
+- While a round waits for this, its reason (status, `ask`) says that it goes on by itself, also when the time limit stopped it.
 - A paused agent takes the answer after `ctl resume`. A round dropped by `ctl cancel` does not come back.
 - A round that gave way to a person and could not be put in goes on the same way, if all of its messages were put in: its hold ends (see "When the hold ends" in aos-spec/agent/eca).
 - If the screen is gone by then, "When the screen is gone" in aos-spec/agent/eca holds, also for a round that stopped for the time limit or because the agent was killed, when all that was put in is answered.
 
 How soon the agent sees it is up to the implementation.
+
+## The CLI ends the turn with an error
+
+The CLI may end the turn that took in a message of the round with an error of its own instead of an answer: the API failed or is overloaded, a usage limit was reached, the model does not exist. The round then ends at once as a failed llm call; it does not wait for the time limit or for its other messages.
+
+- The reason (status, `ask`) gives the CLI's own reason on one line. A usage limit is called a usage limit, with the time it resets when the CLI says it.
+- Nothing is put in again by itself, also not when the screen is gone: the CLI may have done part of the work. The messages wait as after any failed llm call; the next message or `ctl retry` sends them again ("Not put in twice").
+- A round that had already stopped waiting does not go on; its reason becomes this one.
+- An error that ends another turn (a person's, with the round's messages queued behind it, or a later one) does not count.
 
 ## The CLI has not started yet
 

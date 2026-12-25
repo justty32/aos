@@ -100,6 +100,19 @@ elif CASE == 'failed-person':      # ... also when a person's turn ended after t
     later(2, lambda: turn(1, 'p2', last_assistant_message='ans again'))
     rc, text, _ = run(('m1', 'one'))
     check('goes-again', (rc, text) == (0, 'ans again') and len(got) == 2, (rc, text, got))
+elif CASE == 'failed-why':      # the round that waits ends at once with the CLI's reason; what stays queued behind does not bring it back
+    later(3, lambda: turn(1, 'p2', 'StopFailure', error='rate_limit', error_details='429', last_assistant_message="You've hit your weekly limit · resets Mon 12:00am"))
+    rc, text, _ = run(('m2', 'two'), ('m3', 'three'))
+    check('reason', rc == 1 and "at a usage limit: You've hit your weekly limit · resets Mon 12:00am" in text, (rc, text))
+    turn(2, 'p3', last_assistant_message='ans three')
+    items = [{'text': t, 'id': i, 'sha': R.last_sha(t)} for i, t in (('m2', 'two'), ('m3', 'three'))]
+    check('stays', R.came(X, items, True) is None, R.came(X, items, True))
+    later(4, lambda: turn(3, 'p4', last_assistant_message='ans two'))
+    rc, text, _ = run(('m2', 'two'), ('m3', 'three'))
+    check('retry', (rc, text) == (0, 'ans three\n\nans two') and len(got) == 4, (rc, text, got))
+    later(5, lambda: turn(4, 'p5', 'StopFailure', error='rate_limit', last_assistant_message='API Error: Server is temporarily limiting requests (not your usage limit)'))
+    rc, text, _ = run(('m5', 'five'))
+    check('no-limit', rc == 1 and 'with an error (rate_limit): API Error: Server' in text and 'at a usage' not in text, (rc, text))
 elif CASE == 'reopened':      # its answer outlives eca open, a message without one does not; no old inbox is kept
     turn(0, 'p1', last_assistant_message='ans one')
     run(('m2', 'two'))
@@ -123,7 +136,7 @@ elif CASE == 'refused':      # the inbox does not take it: nothing is remembered
     left = open(os.path.join(X, 'eca', 'a2a', 'put')).read()
     check('forgotten', rc == 1 and 'cannot write' in text and '"m2"' not in left and '"m1"' in left, (rc, text, left))
 PY
-for c in answered joined stopped stopped-new failed failed-person reopened other refused; do
+for c in answered joined stopped stopped-new failed failed-person failed-why reopened other refused; do
   timeout 40 python3 -I "$W/t.py" "$H" "$W" "$c" > "$W/$c.out" 2> "$W/$c.err" || { fail=$((fail+1)); echo "FAIL $c-ran"; tail -3 "$W/$c.err" | sed 's/^/  | /'; }
   while IFS=$'\t' read -r r n d; do
     if [ "$r" = ok ]; then pass=$((pass+1)); echo "PASS $c-$n"; else fail=$((fail+1)); echo "FAIL $c-$n"; echo "  | $d" | cut -c1-600; fi

@@ -21,6 +21,7 @@ SELF_ENV = 'AOS_AGENT_SELF'
 # every English line eca-llm prints when the screen stops the llm path has this in it; a round stopped with it is retried
 # when the screen goes ("When the screen is gone" in aos-spec/agent/eca/main-screen; agentscreen.py)
 SCREEN_MARK = 'the eca screen'
+LATE_MARK = 'the round goes on by itself once'      # in the reason of a round cut at the time limit whose words are in the CLI's inbox (agentbasetext.screen_way)
 INBOX_MARK = 'by itself once that CLI has started'      # in the reason of a round only that kept out of the screen (agentscreen)
 
 

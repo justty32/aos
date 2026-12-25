@@ -195,7 +195,7 @@ class RoundMixin:
                 # round stops as a failed llm call does and its words go again with the reminder (CUT_NOTE)
                 log(f'llm timed out after {limit:g} s (round {" ".join(r["ids"])}): killed')
                 self.fire('llm_failed', {'exit': rc, 'reason': out.strip(), 'sec': sec, 'timeout': limit})
-                return self.finish(r, 1, f'llm failed: {out.strip()} (killed, with all it started)', stall=True, cut=limit)
+                return self.finish(r, 1, f'llm failed: {out.strip()} (killed, with all it started){r.pop("why_more", "")}', stall=True, cut=limit)
             if rc == LLM_PARKED and 'why' not in ns and not self.oneshot:
                 # "Park when the llm returns 3" in aos-spec/agent/park: taken, no answer yet -> parked; no llm_failed, the event parked (reason = its stdout)
                 self.fire('parked', {'ids': list(r['ids']), 'reason': out})

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # yield-lib.sh: what harnesses eca-yield and eca-yield-more share (sourced after init): the stub CLIs, a root of their own, per-case agents, checks, cleanup.
-rm -rf "$W"; mkdir -p "$W/stub" "$W/log" "$W/lock" "$W/seen" "$W/slow" "$W/work" "$W/o" "$W/conf"; W=$(realpath "$W")
+rm -rf "$W"; mkdir -p "$W/stub" "$W/log" "$W/lock" "$W/seen" "$W/slow" "$W/fail" "$W/work" "$W/o" "$W/conf"; W=$(realpath "$W")
 T=$(mktemp -d /tmp/ecay.XXXXXX)      # short: tmux sockets and the screen's inbox socket
 echo "$T" > "$W/sockdir"
 cp "$HERE/yield-stub.py" "$W/stub/claude"; cp "$HERE/yieldscreen.py" "$W/stub/"; cp "$W/stub/claude" "$W/stub/codex"

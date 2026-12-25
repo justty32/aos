@@ -1,5 +1,6 @@
 """yieldscreen.py: the screen half of yield-stub.py: the fake CLI in the eca's tmux pane, with its hooks, inbox socket and a person's keys."""
-# A person's lines, /exit, Escape, the menu /model; with <work>/trust/<name> the trust-this-folder question comes first.
+# A person's lines, /exit, Escape, the menu /model; with <work>/trust/<name> the trust-this-folder question comes first;
+# each line of <work>/fail/<name>, the JSON fields of a StopFailure (null: none), ends one turn by an error.
 import json, os, select, socket, subprocess, time, tty, uuid
 
 
@@ -56,9 +57,26 @@ class Screen:
         self.turn = (time.time() + secs, pid, texts)
         self.say(f'turn begins ({secs} s)')
 
+    def failing(self):
+        """The hook fields of this turn's error, when the next line of <work>/fail/<name> has some (each line is used once)."""
+        path = f'{W}/fail/{NAME}'
+        if not os.path.exists(path):
+            return None
+        with open(path) as fh:
+            lines = fh.read().splitlines()
+        with open(path, 'w') as fh:
+            fh.write(''.join(x + '\n' for x in lines[1:]))
+        return json.loads(lines[0]) if lines else None
+
     def end(self):
         _, pid, texts = self.turn
         self.turn = None
+        bad = self.failing()
+        if bad:
+            self.hook('StopFailure', prompt_id=pid, **bad)
+            log('STOPFAILURE', ME)
+            self.say(bad.get('last_assistant_message', 'error'))
+            return
         ans = answer_to(texts, 'screen')
         self.hook('Stop', last_assistant_message=ans, prompt_id=pid)
         log('STOP', ME)

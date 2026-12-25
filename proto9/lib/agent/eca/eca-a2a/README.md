@@ -6,7 +6,7 @@ eca-a2a：畫面開著時，`eca-llm` 把這輪的話投進畫面裡 CLI 的收�
 
 ## 入口
 
-- `eca-a2a-hook`：畫面裡 Claude Code 的 hook，`eca-a2a-hook X [session]`，hook 的 JSON 在 stdin。由 `eca open` 寫的 `--settings` 檔掛上，不是人打的。SessionStart 把 CLI 當下的對話 id 寫回 `X/eca/session.json`、記下收件口的 socket；PreCompact 放壓縮記號、PostCompact 拿掉；UserPromptSubmit 是我們包的信才記一行收據（帶 CLI 的 `prompt_id`，`interrupt` 行也帶，用來認被停下的是不是我們那一輪）；Stop、StopFailure 記這輪的答案（只在有 `eca-llm` 那輪在等時）並發 `eca_stop`；Interrupt（一個 Escape 停下那一輪，不會有 Stop）在忙碌記號是那一輪的時候（記號裡存 UserPromptSubmit 的 `prompt_id`，跟 Interrupt 的比）才拿掉並發 `eca_stop`；有人在等時記一行 `interrupt`。第二個字 `session`：只記對話 id，別的都不寫。
+- `eca-a2a-hook`：畫面裡 Claude Code 的 hook，`eca-a2a-hook X [session]`，hook 的 JSON 在 stdin。由 `eca open` 寫的 `--settings` 檔掛上，不是人打的。SessionStart 把 CLI 當下的對話 id 寫回 `X/eca/session.json`、記下收件口的 socket；PreCompact 放壓縮記號、PostCompact 拿掉；UserPromptSubmit 是我們包的信才記一行收據（帶 CLI 的 `prompt_id`，`interrupt` 行也帶，用來認被停下的是不是我們那一輪）；Stop 記這輪的答案，StopFailure（CLI 自己出錯結束那一輪）記一行 `fail`、帶 CLI 說的原因（都只在有 `eca-llm` 那輪在等、或那一輪收進了 `put` 裡的話時），並發 `eca_stop`；Interrupt（一個 Escape 停下那一輪，不會有 Stop）在忙碌記號是那一輪的時候（記號裡存 UserPromptSubmit 的 `prompt_id`，跟 Interrupt 的比）才拿掉並發 `eca_stop`；有人在等時記一行 `interrupt`。第二個字 `session`：只記對話 id，別的都不寫。
 
 ## 模組
 
