@@ -223,6 +223,8 @@ class GoalMixin:
             p.add_argument('--force', action='store_true')      # mark it done without the check
             return reply(out, *self.goal_mark_done(p.parse_args(rest).force))
         if sub == 'clear':
+            if rest:      # a wrong call does nothing: "goal clear --zz" must not clear ("Common exit codes" in aos-spec/base/call)
+                raise L.UsageError('agent goal clear takes no arguments (nothing done)')
             self.goal_clear()
             return 0
         if sub == 'remind':
@@ -236,7 +238,8 @@ class GoalMixin:
 PLUG = {'name': 'goal', 'mixins': (GoalMixin,),     # this extension's plug (agent_plug.py)
         'calls': {('agent', 'goal'): 'h_goal'},
         'help': {'rows': {('agent',): ('tokens', [('goal', 'a goal it is reminded of until done: set, done, clear, remind')]),
-                          ('agent', 'goal'): (None, [('set [-n N] [-m M] [--check LINE [-t SEC]] <words>', 'the goal; -n reminders a round, -m in all; --check: a program that must exit 0, within -t s (20)'),
+                          ('agent', 'goal'): (None, [('set [-n N] [-m M] [--check LINE [-t SEC]] <words>',
+                                                     'the goal; -n reminders a round, -m in all; --check: a program that must exit 0, within -t s (20)'),
                                                     ('done [--force]', 'mark the goal done, when its check passes; --force: without the check'),
                                                     ('clear', 'drop the goal'),
                                                     ('remind [--tools K]', 'remind the model of the goal now')])},

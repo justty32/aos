@@ -69,6 +69,8 @@ class CallsMixin:
                 raise L.UsageError(self.ext_missing('kernel'))
             return self.kernel.cmd(rest, stdin, out)
         if head in ('state', 'status'):    # the proc's state (= the file PROC/state); the agent's is "agent status"
+            if rest:
+                raise L.UsageError(f'{head} takes no arguments (nothing done)')
             out.write(read_file(os.path.join(self.proc, 'state')) if self.proc else 'running\n')
             return 0
         if head == 'src':      # `src`, `src diff`, `src merge` (agentfollow; "Following the source" in aos-spec/agent)
@@ -154,6 +156,8 @@ class CallsMixin:
                 raise L.UsageError('agent ctl pause: -t must be more than 0 seconds')
             return reply(out, *self.ctl('pause', a.timeout))
         if sub in ('status', 'state'):
+            if rest:
+                raise L.UsageError(f'agent {sub} takes no arguments (nothing done)')
             node = self.user_node_line()      # aos-spec/proc/kernel/user.md; it reads a file, so not under the lock
             with self.cv:
                 out.write(self.state_text + userstate.status_line(self.proc) + node)     # "user-state" in aos-spec/agent/attention
