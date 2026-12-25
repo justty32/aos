@@ -87,7 +87,7 @@ On `ctl stop`, reply immediately to a `listen` still waiting for an answer: retu
 When the agent is stopped, reply immediately to an ask still waiting for an answer, with exit code 3. Send the end frame, then stop.
 
 - Per the meaning of exit code 3, the message was accepted; do not send it again. Per "Messages unanswered at stop", keep it and answer it after starting again.
-- stdout explains in English that the agent stopped, the message is kept, it will be answered after starting again, and it can be fetched later with `listen <id>`. The last line is the message's id (for an example, see details).
+- stdout explains in English that the agent stopped, the message is kept, it will be answered after starting again (not always by itself: name `ctl retry`, see "Messages unanswered at stop"), and it can be fetched later with `listen <id>`. The last line is the message's id (for an example, see details).
 - A message still queued and not taken into a round also gets 3. Keep all messages unanswered at stop; do not withdraw them as with the `-t` timeout of ask.
 - When the agent cannot save ("When the instance cannot be saved"), return 1 instead: stdout explains in English that the message may be lost, and names the file and the reason.
 - An ask with `-k` also gets 3. `-k` waits until answered or the `-t` timeout, but calls still waiting at stop must be answered immediately.

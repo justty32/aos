@@ -116,8 +116,9 @@ def ask_yielded_text(reason, mid, root):
 
 def stopped_text(mid, root):
     """"ask at stop", "chat at stop" in aos-spec/agent: an ask (or the line a chat waits on) still waiting when the agent is stopped: exit 3."""
-    return (f'agent stopped. The message (id {mid}) is kept: it will be answered after the agent is started again. Use '
-            f'"aos req {root} agent listen {mid}" to get the answer then.\n{mid}')
+    return (f'agent stopped. The message (id {mid}) is kept, do not send it again: it will be answered after the agent is started again, '
+            f'but not always by itself. "aos req {root} agent ctl retry" runs the waiting rounds (a parked one only that way; a stopped '
+            f'one also goes with your next message). Use "aos req {root} agent listen {mid}" to get the answer then.\n{mid}')
 
 
 def lost_text(mid, root, why):

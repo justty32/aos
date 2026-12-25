@@ -118,6 +118,6 @@ On stdout, write `llm failed` or `blocked`, followed by the reason unchanged, in
 stdout is, for example:
 
 ```
-agent stopped. The message (id 42) is kept: it will be answered after the agent is started again. Use "aos req X agent listen 42" to get the answer then.
+agent stopped. The message (id 42) is kept, do not send it again: it will be answered after the agent is started again, but not always by itself. "aos req X agent ctl retry" runs the waiting rounds (a parked one only that way; a stopped one also goes with your next message). Use "aos req X agent listen 42" to get the answer then.
 42
 ```
