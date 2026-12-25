@@ -99,7 +99,8 @@ class HookMixin:
             p.add_argument('-a', '--all', action='store_true')
             a = p.parse_args(argv[1:])
             with self.cv:
-                out.write(hook_lines(self.hooks, a.all, flags=self.hflags.values()))
+                text = hook_lines(self.hooks, a.all, flags=self.hflags.values())
+            out.write(text)      # after the lock: a reader may stall
             return 0
         ev, rest = argv[0], argv[1:]
         if not EVENT_RE.match(ev):
@@ -117,7 +118,8 @@ class HookMixin:
         sub, rest = rest[0], rest[1:]
         if sub == 'ls' and not rest:
             with self.cv:
-                out.write(hook_lines(self.hooks, event=ev, flags=self.hflags.values()))
+                text = hook_lines(self.hooks, event=ev, flags=self.hflags.values())
+            out.write(text)
             return 0
         if sub == 'add':
             p = L.AP(f'{self.hdomain} hook {ev} add',

@@ -1,7 +1,7 @@
 # kerncalls.py: the calls a kernel answers, a mixin of kernlib.Kernel (which has the registry, the serving, the running).
 # aos-spec/proc/kernel: exec (kernexec.py), set (kernset.py), kill, add, rm (--mv: kernmv.py), ls [-l|-j] [-c K [-p P]], start,
-# sleep, wake, procs, rename (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word this
-# level does not know). USAGE is the kernel's usage line.
+# sleep, wake, procs, rename (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word
+# it does not know). USAGE is the kernel's usage line.
 import json, os
 
 import aos_lib as L
@@ -67,7 +67,7 @@ def positive(flag, v):
     """-c, -p ("ls paging and -j" in aos-spec/proc/kernel/ls) take a whole number 1 or more. -> the number (None when not given), or UsageError."""
     if v is None:
         return None
-    # isdigit() alone takes "²", which int() does not; int() also refuses thousands of digits
+    # int() refuses "²" (isdigit() takes it) and thousands of digits
     if not (v.isascii() and v.isdigit() and len(v) <= 18) or int(v) < 1:
         raise L.UsageError(f'kernel ls {flag} {v[:40]}: not a whole number 1 or more; {LS_USAGE}')
     return int(v)
@@ -205,18 +205,20 @@ class KernelCalls:
             if pg is not None and n is None:
                 raise L.UsageError(f'kernel ls -p {a.p}: -p needs -c (how many a page); {LS_USAGE}')
             lim = kernend.limits(os.path.join(self.dir, kernreg.CONF))
+            rows = []      # written unlocked: a reader may stall
             with self.lock:
                 ids = sorted(self.procs)
-                if n is not None:      # "ls paging and -j" in aos-spec/proc/kernel/ls: page pg (from 1) of n each; past the last page: nothing, exit 0
+                if n is not None:      # "ls paging and -j" in aos-spec/proc/kernel/ls; past the last: nothing
                     ids = ids[((pg or 1) - 1) * n:(pg or 1) * n]
                 for i in ids:
                     e = self.procs[i]
                     if a.json:
-                        out.write(ls_json(i, e, lim) + '\n')
+                        rows.append(ls_json(i, e, lim) + '\n')
                         continue
-                    st = 'added' if e['kind'] == 'add' else e['status']     # "Added procs in ls -l" in aos-spec/proc/kernel: not read, not called
+                    st = 'added' if e['kind'] == 'add' else e['status']     # "Added procs in ls -l" in aos-spec/proc/kernel
                     more = kernend.column(e, lim) if a.long and e['kind'] == 'exec' else ''
-                    out.write(f'{i}\t{st}\t{kernexec.shown(e["target"])}' + (f'\t{more}' if more else '') + '\n' if a.long else i + '\n')
+                    rows.append(f'{i}\t{st}\t{kernexec.shown(e["target"])}' + (f'\t{more}' if more else '') + '\n' if a.long else i + '\n')
+            out.write(''.join(rows))
             return 0
         if sub == 'procs':
             if not rest:
