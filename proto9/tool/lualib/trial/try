@@ -43,7 +43,10 @@ up() {
 
 case ${1-} in
   up) up;;
-  down) need; "$scratch" down "$env" --rm && rmdir "${env%/*}" && echo "down: removed $env";;
+  down)
+    need      # scratch also lists the live tree's processes that ended since up; there they come and go with every turn, so not shown
+    if out=$("$scratch" down "$env" --rm); then rmdir "${env%/*}" && echo "down: removed $env"
+    else printf '%s\n' "$out" | grep -v '^down: warning: live process gone' >&2; exit 1; fi;;
   check|test) need; inside "$here/$1";;
   run)
     shift; [ $# -ge 1 ] || { usage >&2; exit 2; }
