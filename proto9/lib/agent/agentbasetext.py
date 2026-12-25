@@ -12,6 +12,17 @@ def short_reason(text):
     return t[:REASON_MAX - REASON_TAIL - 5] + ' ... ' + t[-REASON_TAIL:]
 
 
+def screen_way(reason):
+    """What becomes of a round that an eca's screen stopped (the reason has ecalib.SCREEN_MARK): it runs again by itself ("When the
+    screen is gone" in aos-spec/agent/eca/main-screen) -> the words, or '' for any other reason."""
+    if 'the eca screen closed before' in reason:
+        return 'The round runs again by itself now that the screen is gone; do not send it again.'
+    if 'the eca screen' in reason:
+        return ('The round runs again by itself once the screen is gone, or goes along with the next message said to the agent '
+                '(one answer for all of them); do not send it again.')
+    return ''
+
+
 def ask_timeout_text(t, mid, where, root):
     """"ask waits too long" in aos-spec/agent: the English stdout of an ask that timed out. where: 'gate' | 'queue' | 'next' (withdrawn: exit 124)
     or 'round' | 'yielded' | 'stalled:<reason>' (taken in: exit 3, the last line is the id)."""
@@ -20,6 +31,10 @@ def ask_timeout_text(t, mid, where, root):
         return (head + 'The message had not been taken in yet (it was still waiting on the before_received hooks, so it never got '
                 'an id), so it was withdrawn: the agent never saw it and will not answer it. Say or ask again if you still '
                 'want an answer.')
+    if where.startswith('stalled') and screen_way(where):
+        return (head + f'The message (id {mid}) was taken in, but its round stopped without an answer ({where[len("stalled:"):]}). '
+                f'{screen_way(where)} Use "aos req {root} agent listen {mid}" to get the answer later, or "aos req {root} agent ctl '
+                f'cancel" before then to drop it.\n{mid}')
     if where.startswith('stalled'):
         return (head + f'The message (id {mid}) was taken in, but its round stopped without an answer '
                 f'({where[len("stalled:"):] or "the model call failed or was blocked"}). It stays in the history and goes to '
@@ -48,6 +63,11 @@ def ask_stalled_text(reason, mid, root, pictures=0, eca=False):
     why = ('a before_llm hook blocked the model call' if reason.startswith('llm blocked:')
            else 'the model call did not go through')
     reason = reason.rstrip('\n')
+    if screen_way(reason):
+        return (f'{reason}\nThe round that took in this message (id {mid}) stopped without an answer: {why}. The message is not lost. '
+                f'{screen_way(reason)} Use "aos req {root} agent listen {mid}" to get that answer (listen keeps waiting), or ask with -k '
+                f'(--keep-waiting) to wait for it instead of ending at once. To drop it instead, "aos req {root} agent ctl cancel" '
+                f'before then (it drops every message waiting from that round).\n{mid}')
     return (f'{reason}\nThe round that took in this message (id {mid}) stopped without an answer: {why}. The message is not lost: '
             f'it stays in the history and goes to the model again with the next message said to the agent, which answers it '
             f'too (one answer for all of them). Use "aos req {root} agent listen {mid}" to get that answer later (listen keeps waiting), '

@@ -114,4 +114,16 @@ A say say-one >/dev/null; waitfor 15 stalled; sleep 3
 ! grep -q 'its CLI has started' "$P/log"; ok no-rerun $? "$(tail -5 "$P/log")"
 stalled; ok still-waits $?
 done_case
+
+# --- what ask says when the screen stopped its round is what happens
+mk words; line 2
+E open >/dev/null; menu
+OUT=$(A ask -t 20 say-one)
+[[ $OUT == *'runs again by itself once the screen is gone'* && $OUT != *'goes to the model again with'* ]]; ok screen-open $? "$OUT"
+key 1; waitfor 10 has '^STOP'; A ctl retry >/dev/null; waitfor 15 idle
+echo 20 > "$W/slow/words"
+ask_bg gone say-two; waitfor 10 has '^PROMPT screen .*say-two'; S kill-server; waitfor 20 ended gone
+[[ $(rc_of gone) = 3 && $(o gone) == *'The round runs again by itself now'* && $(o gone) != *'next message'* ]]; ok screen-gone $? "$(o gone)"
+waitfor 25 hist_has 'stub answer (off) to: say-two'; ok it-did $? "$(A status)"
+done_case
 finish

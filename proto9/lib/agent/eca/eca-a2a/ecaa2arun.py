@@ -220,7 +220,7 @@ def answer(root, tail, ids, wait, screen_alive, old=()):
                 if done:
                     return 0, joined(turns)       # what was answered before the screen went
                 if started:       # taken in, not finished, the screen is gone
-                    return 1, ('the eca screen closed before the CLI finished the turn it took the words into; the words '
-                               'wait for the next round (the CLI may see them twice)')
-                return 1, 'blocked: the eca screen closed before the CLI took the words in'
+                    return 1, ('the eca screen closed before the CLI finished the turn it took the words into; the round '
+                               'runs again by itself without the screen (the CLI may see the words twice)')
+                return 1, 'the eca screen closed before the CLI took the words in; the round runs again by itself without the screen'
         time.sleep(POLL_S)
