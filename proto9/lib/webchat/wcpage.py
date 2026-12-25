@@ -34,6 +34,7 @@ class Job:
         self.told = False        # the tab has been told to (a heartbeat answered cancel)
         self.seen = None         # the page's id of the conversation as the tab last said it
         self.result = None
+        self.gone = False        # the page said the conversation is gone after the message went in: 7, and W forgets it
 
     def for_tab(self, limit):
         """limit: W's ("limit"; None = none), so the script needs no number of its own."""
@@ -186,6 +187,8 @@ class PageMixin:
                 err = str(body.get('error') or 'the tab gave no answer and no error')
                 code = body.get('code')
                 rc = CODES.get(code, 3 if j.phase == 'sent' else 1)
+                if j.op == 'send' and j.phase == 'sent' and rc in (2, 4, 5):      # those say "not sent", and it was
+                    rc, j.gone = 3, code == 'gone'
                 if code == 'human':
                     self.human = ' '.join(err.split())[:200]
                 self.end_job(j, rc, err, page)

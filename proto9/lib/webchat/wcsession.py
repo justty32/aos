@@ -91,6 +91,11 @@ class SessionMixin:
         if job.op == 'reload':              # wcreload: no session
             return
         r, now = job.result, time.time()
+        if job.gone:      # "Once W detects this, remove its record" (main-detail, reasons for 4), though the call ends with 7
+            if self.sess['sessions'].pop(job.sid, None) is not None:
+                self.log(f'{job.sid} is not on the page any more: forgotten')
+                self.sessions_save()
+            return
         if job.opens:
             # phase sent with rc 1 is the tab's notsent (W's own timeouts give 3 then): the page took nothing
             if job.seen or r['rc'] in (0, 3) or (job.phase == 'sent' and r['rc'] != 1):

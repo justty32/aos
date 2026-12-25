@@ -61,7 +61,7 @@ Reasons for 5:
 - A hook blocked the send (see "Blocked by a hook").
 - A limit was reached (see "Limit on conversations opened under a name" and "Limit on sends since W started").
 
-If detected only after sending the message, return 7, not 5.
+If detected only after sending the message, return 7, not 5. The same holds for what would give 2 or 4: after the message went in, 7. A conversation found gone then still has its record removed.
 
 After 6, continue with `--new` to open another conversation. The page does not carry earlier text over.
 
