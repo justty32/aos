@@ -4,8 +4,9 @@
 # each time), tools/call = `X agent tools call <name>` with the arguments on stdin (extension tools-call; 0 = the result,
 # 4 = isError: it ran and failed, other = isError: it did not run, the agent's English reason); each call in its own
 # thread; notifications/cancelled closes that call's connection ("Cancelling tools call" in aos-spec/agent/tools-call:
-# the agent stops the tool); after a call, a changed list sends notifications/tools/list_changed. Copied in shape from
-# proto8's aos-mcp (proto8/py/aos/apps/mcp/), standard library only.
+# the agent stops the tool); a changed list sends notifications/tools/list_changed: looked at after each call, and, for a
+# change made elsewhere, by one thread that watches X/agent/save.json ("Notify when the list changes"). Copied in shape
+# from proto8's aos-mcp (proto8/py/aos/apps/mcp/), standard library only.
 import json
 import os
 import re
@@ -16,6 +17,7 @@ import threading
 NAME = 'aos-mcp'
 TOOL_NAME = re.compile(r'[A-Za-z0-9_-]{1,64}')     # "Description" in aos-spec/llm/tooldef: a name the agent gives that is not this is left out
 PROTOCOL = '2025-06-18'          # answered when the client names no version
+TICK = 2                         # seconds between two looks (one stat) at X/agent/save.json
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
     _L = os.path.dirname(_L)
@@ -37,6 +39,7 @@ class Server:
         self.threads = []
         self.shown = None            # the last list given out (to send list_changed when it changes)
         self.shown_lock = threading.Lock()
+        self.ended = threading.Event()      # stdin is closed: the watching thread stops
 
     # ----- out -----
     def send(self, *objs):
@@ -92,13 +95,54 @@ class Server:
         return got
 
     def relist(self, notify):
+        """-> the notifications to send, or None when the agent could not list its tools."""
         try:
             now = json.dumps(self.tools(), sort_keys=True)
         except RuntimeError:
-            return []
+            return None
         with self.shown_lock:
             changed, self.shown = now != self.shown, now
         return [{'jsonrpc': '2.0', 'method': 'notifications/tools/list_changed'}] if notify and changed else []
+
+    # ----- a change made without a call through here -----
+    def saved(self, stamp):
+        """Looks at X/agent/save.json (the running agent writes it after a change) -> (its stamp, its tools and descs as
+        one text). The text is None when there is nothing to compare: the stamp is still `stamp` (the file is not read),
+        or it is missing, not readable (a shut-in agent's box, another user) or of another shape."""
+        path = os.path.join(self.root, 'agent', 'save.json')
+        try:
+            st = os.stat(path)
+            now = (st.st_mtime_ns, st.st_ino, st.st_size)
+        except OSError:
+            return stamp, None
+        if now == stamp:
+            return stamp, None
+        try:
+            with open(path, 'rb') as f:
+                d = json.load(f)
+            return now, json.dumps([d['tools'], d['descs']], sort_keys=True)
+        except Exception:
+            return now, None
+
+    def watch(self, stamp, seen):
+        """Every TICK seconds; the agent is asked only when its tools in the file are not the ones seen last. Nothing
+        is looked at before the first tools/list, so a change from before it is still a difference after it (relist
+        says nothing if the list given out has it already)."""
+        while not self.ended.wait(TICK):
+            try:
+                if self.shown is None:
+                    continue
+                stamp, now = self.saved(stamp)
+                if now is None or now == seen:
+                    continue
+                notes = self.relist(True)
+                if notes is None:
+                    continue      # not marked as seen: asked again when the file changes next
+                seen = now
+                if notes and not self.ended.is_set():
+                    self.send(*notes)
+            except Exception:
+                pass
 
     # ----- requests -----
     def handle(self, msg, job=None):
@@ -164,7 +208,7 @@ class Server:
                 with self.jobs_lock:
                     if self.jobs.get(key) is job:
                         del self.jobs[key]
-            notes = self.relist(True)
+            notes = self.relist(True) or []
             if job['cancelled']:
                 reply = None     # MCP: a cancelled request gets no reply
             self.send(*([reply] if reply is not None else []) + notes)
@@ -184,6 +228,8 @@ class Server:
             p.terminate()        # aos req ends: the connection closes whole ("Cancelling tools call")
 
     def serve(self):
+        watcher = threading.Thread(target=self.watch, args=self.saved(None), daemon=True)     # the first look is now, before any request
+        watcher.start()
         for line in sys.stdin.buffer:      # bytes: a line that is not UTF-8 is refused by itself, it does not end the reading
             if not line.strip():
                 continue
@@ -213,6 +259,8 @@ class Server:
                 self.send(reply)
         for t in list(self.threads):     # stdin closed: every call read gets its reply first
             t.join()
+        self.ended.set()
+        watcher.join(1)          # a list it is still asking for is not waited for
 
 
 def main(argv):

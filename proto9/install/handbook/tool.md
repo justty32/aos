@@ -49,6 +49,7 @@ Spec: `spec/agent/main/llm.md#/tools`
 - Give it with your own description for the model:
   `aos req X agent tools add --desc 'the time now' -- '$AOS_HOME/tool/base/now'`
 
+Mind: an open CLI (an eca's) is told of a tool added or removed within a few seconds. `spec/agent/aos-mcp/readme.md#/Notify when the list changes`
 Mind: T is a full path, or a word like `$AOS_HOME/...` in quotes, kept as written; it is recorded, not copied. To give a tool, hook or timer the text `$NAME` as an argument, write `'$$NAME'`. `spec/agent/main/detail.md#/tools`
 Spec: `spec/agent/main/llm.md#/tools`
 

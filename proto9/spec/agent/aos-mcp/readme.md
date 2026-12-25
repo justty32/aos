@@ -58,6 +58,8 @@ Allow concurrent calls without waiting for one another. When MCP cancels a call,
 
 A tool may add or remove tools, so list them again after every call. If the list differs from the last one returned, send MCP's `notifications/tools/list_changed`.
 
+A change made without a call through this server (for example `X agent tools add` from elsewhere) is told too, within a few seconds. Where the server cannot see the agent's instance, it is told after the next call. A tool whose own tooldef text changes while the agent's list does not is noticed only at the next call.
+
 ## Contents
 
 | Group | Name | What it is |
