@@ -1,9 +1,9 @@
-# proclib.py: the proc part of a stand-alone proc that is not an agent (used by llm-kernel, the llm kernel L).
+# proclib.py: the proc part of a stand-alone proc that is not an agent (used by llm-kernel, eca-kernel, webchat, meweb).
 # A proc started by kernel exec (AOS_PROC_SELF = its instance X; stdout and stderr joined by the kernel): X/state written
 # through a temp file in its domain folder, X/.sock (all words) and X/<domain>/.sock (the words after "<domain>") served,
 # the proc's own calls (ctl stop, state, status, log, help; anything else: exit 2, "Unknown calls" in aos-spec/proc),
 # SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr. A proc
-# that calls own_list() (the llm kernel; webchat does not) also has its own list: X/meta.json and "X ext ..." (OwnList).
+# that calls own_list() (all four above do) also has its own list: X/meta.json and "X ext ..." (OwnList).
 # The own list (OwnList) lives in procown.py; Proc takes it from OwnPart.
 import os, select, signal, threading
 
@@ -53,7 +53,7 @@ class Proc(OwnPart):
         self.state_text = None
         self.srvs = []
         self.src = None              # the source folder S it was started from; a subclass that knows it sets it ("src" in aos-spec/proc)
-        self.ext = None              # OwnList once own_list() is called; None: no list, no "ext" word (webchat)
+        self.ext = None              # OwnList once own_list() is called; None: no list, no "ext" word
 
     def log(self, msg):
         L.logline(self.DOMAIN, msg)

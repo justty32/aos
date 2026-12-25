@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# meweb serves the user's attention page from a proc under their node.
+# meweb serves the user's attention page from a proc under their node; like any proc it has its own list ("ext", meta.json).
 import errno
 import http.server
 from http import HTTPStatus as H
@@ -135,6 +135,7 @@ class Meweb(P.Proc):
 
     def __init__(self, root, node, src):
         super().__init__(root)
+        self.own_list('a meweb')      # its own list, as any object (as the llm kernel's)
         self.node, self.src = node, src
         self.port_file = os.path.join(self.dir, 'port')
         self.actions_file = os.path.join(self.dir, 'actions')

@@ -20,6 +20,7 @@ webchat wraps a web chat page, logged into a browser and normally used by a pers
 
 - W itself accepts requests (`.sock`).
 - `state` (`status`), log, and `ctl stop` follow aos-spec/proc.
+- W has the list in the instance like any object (see "The list in the instance" in aos-spec/base/ext). What W's level carries is `webchat`: `W ext ls` prints it. `ext add` cannot take on anything else, and `ext rm webchat` cannot take it off: exit code 1, nothing done.
 
 ### Where W accepts requests
 
