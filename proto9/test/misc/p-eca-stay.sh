@@ -60,6 +60,7 @@ chk folder-gone '^yes$' "$(upto 5 nofolder)"
 chk done-entry '^1$' "$(entries 'job done')"
 chk done-once '^1$' "$(events '"text": "job done"')"
 chk after-end-line '^none$' "$(bgl)"
+chk after-end-file '^0$' "$(grep -c '^background:' "$P/agent/status")"
 
 # 4. a round that goes in during a turn of its own: that turn's result is not in the reply
 ask "kw-bg again" >/dev/null; PID=$(clipid); n=$(starts)

@@ -2,12 +2,13 @@
 # "A CLI that stays", "What ends it" and "Refused while it stays" of the background branch of aos-spec/agent/eca. A record is
 # one of a CLI that stays only while no model call is in flight (during a call it is that call's keeper, ecallmkeep.py).
 # Seen at the end of a call and whenever a request asks (eca open | close, agent clear | compact); while one is there a
-# thread looks every KEPT_POLL s, and there is none otherwise. Ended: eca close, the agent stopping, its start (one left by
-# a killed agent), a call cancelled or out of time. Nothing here waits on a process or a file with self.cv held. The llm
+# thread looks every KEPT_POLL s and as soon as it ends, and there is none otherwise. Ended: eca close, the agent stopping,
+# its start (one left by a killed agent), a call cancelled or out of time. Nothing here waits on a process or a file with self.cv held. The llm
 # time limit on it is the keeper's, not the agent's. "Its own turns": what one said (X/eca/own/<n>.json, the keeper's) is
 # taken in once, into history and as the event background_done: at each look, so also at the end of a call, and at start.
 import json
 import os
+import select
 import threading
 import time
 
@@ -16,7 +17,7 @@ import aos_time
 import ecainterject as I
 from agentbase import log, reply
 
-KEPT_POLL = 1.0      # seconds between two looks while a CLI stays
+KEPT_POLL = 1.0      # seconds between two looks while a CLI stays; its end is seen at once (kept_wait)
 WAIT_POLL = 0.2      # seconds between two looks of eca open --wait
 END_WAIT = 5.0       # seconds waited for what was ended to be gone
 BACKGROUND_TEXT = 'only background work left'       # status's words while jobs run
@@ -120,6 +121,28 @@ class KeptMixin:
             self.update_state()
         return b is not None
 
+    def kept_wait(self):
+        """(self.cv not held) Sleep until the next look: KEPT_POLL at most, less when what stays ends, so status does not name
+        a CLI that is gone."""
+        rec = I.record(self.proc)
+        # the keeper first: it removes the folder, then ends; the CLI only when the keeper is gone
+        x = next((rec[k] for k in ('keeper', 'cli') if rec[k] is not None and K.proc_alive(rec[k])), None) if rec else None
+        if x is None:
+            time.sleep(WAIT_POLL)      # nothing to wait on
+            return
+        try:
+            fd = os.pidfd_open(x[0])
+        except (AttributeError, OSError):
+            time.sleep(WAIT_POLL)
+            return
+        try:
+            if K.proc_alive(x):      # after the open: the pid may have gone to another process
+                p = select.poll()
+                p.register(fd, select.POLLIN)
+                p.poll(KEPT_POLL * 1000)
+        finally:
+            os.close(fd)
+
     def kept_watch(self):
         """(self.cv not held) Look now; while something stays, one thread goes on looking."""
         if not self.kept_look():
@@ -132,7 +155,7 @@ class KeptMixin:
         def run():
             try:
                 while not self.stopping:
-                    time.sleep(KEPT_POLL)
+                    self.kept_wait()
                     if not self.kept_look():
                         break
             finally:
