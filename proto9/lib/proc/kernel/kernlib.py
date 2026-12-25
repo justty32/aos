@@ -101,6 +101,9 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
             for _, e in run:
                 e.setdefault('ending', 'sleeping')      # a kill in flight ('stopped') stays what it is ("After kill, it records stopped")
                 e.setdefault('why', 'shutdown')
+            for e in self.procs.values():      # this object may be taken back (ext rm, then add): as a kernel that starts again,
+                e.pop('again', None)           # no start is planned (--end-behavior) and its count begins again
+                e.pop('restarts', None)
         # one a kill is ending already (ending 'stopped') is not sent SIGTERM again: wait for that kill to finish it
         ths = [threading.Thread(target=self.wait_ended if k else self.terminate, args=(e,)) for (_, e), k in zip(run, killing)]
         for th in ths:

@@ -32,6 +32,7 @@ Add one step to each of the agent spec's stopping and restarting sequences:
 While running, `X ext rm kernel` removes it immediately (see "Remove now: rm" in aos-spec/base/ext), without a restart; the agent keeps running.
 
 - This acts as "when the kernel stops" in "When the kernel stops and starts again" in main: stop accepting kernel requests, kill the procs it started that are still running, and record `sleeping`.
+- A start planned by `--end-behavior` is off, and the count begins again, as when the kernel itself stops.
 - Keep `X/kernel/` (the registry list and each proc's instance); do not delete it. Added procs are not affected.
 - Adding it back with `X ext add kernel` is "when the kernel starts again": the registry list stays as before, procs recorded as `sleeping` wake automatically, and `stopped` procs stay stopped.
 

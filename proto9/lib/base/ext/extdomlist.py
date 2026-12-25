@@ -1,5 +1,6 @@
 # extdomlist.py: ExtBase, the state and the add/rm of one level's ext list (what is carried, taken on or off, registered).
 # The ls/add/rm words and the .sock are ExtList's (extdom.py), which builds on this; "Each level manages its own" in aos-spec/base/ext.
+import contextlib
 import threading
 
 from extdomreg import enlist, names_of, write_meta
@@ -20,7 +21,8 @@ class ExtBase:
     be taken off}, for the fixed and base names (the owner fills it; nothing here knows what they are). defaults(): the
     names it carries by default now (the owner's to work out), listed and taken off like the others but never put in
     "ext": rm registers one in "ext-deleted", and it stays off until add takes it on (then it is in "ext" as any other);
-    with no register to write that in (reg: its path, for the message), rm of one carried only by default does nothing."""
+    with no register to write that in (reg: its path, for the message), rm of one carried only by default does nothing.
+    An add or rm of a name waits for the add or rm of that name under way (name_locks), then judges."""
 
     def __init__(self, level, known, items, lock=None, can_add=None, after=None, base=None, fixed=(), meta=None,
                  defaults=None, reg=''):
@@ -29,6 +31,8 @@ class ExtBase:
         self.on_add, self.on_rm, self.on_rm_locked, self.notes, self.why_fixed = {}, {}, {}, {}, {}
         self.can_add, self.after, self.base, self.fixed = can_add, after, base, tuple(fixed)
         self.meta, self.defaults, self.reg = meta, defaults, reg
+        # one a name, held over the whole call: on_add / on_rm run outside self.lock. Taken before self.lock, never while holding it
+        self.name_locks = {n: threading.Lock() for n in self.known}
 
     def kept(self):
         """What the list itself holds (base, then items): what the register's "ext" says."""
@@ -49,6 +53,14 @@ class ExtBase:
             return self.kept() + self.by_default()
 
     def add(self, name):
+        with self.name_locks.get(name) or contextlib.nullcontext():      # no lock: not known, refused at once
+            return self._add(name)
+
+    def rm(self, name):
+        with self.name_locks.get(name) or contextlib.nullcontext():
+            return self._rm(name)
+
+    def _add(self, name):
         """-> (rc, text): 0 taken on now and registered, or carried already; 1 not known here, cannot be taken on while
         running, cannot now, or taking it on failed (nothing registered)."""
         if name in self.names():
@@ -77,7 +89,7 @@ class ExtBase:
                     write_meta(p, doc, *self.meta[2:])
         return 0, f'carries {name} now'
 
-    def rm(self, name):
+    def _rm(self, name):
         """-> (rc, text): 0 taken off now and unregistered (into "ext-deleted"), or not carried; 1 cannot be taken off (a
         fixed or base name), not known here, cannot now (stopping), or taking it off failed (nothing changed). Taken off
         first, unregistered only once it is off ("Remove now: rm", "The list is a record" in aos-spec/base/ext); the source folder is not written."""

@@ -40,6 +40,7 @@ The words are kept apart: "carry" is used only for the first; "start" a proc and
 - Once removed, it is struck from the list in the instance (see "The list in the instance") and is not carried after a stop and start either.
 - Nothing is written back to the source folder. Even if it is still listed there, only the instance's list counts once started.
 - Remove it first; strike the record only on success (see "The list is a record").
+- An `add` or `rm` of a name that comes while another `add` or `rm` of that name is under way waits for it, then judges by what is there.
 - If it cannot be removed, return a non-zero exit code, explain in English on stdout why and what to do, and change nothing.
 - The spec of the level using this spec defines what can be removed now, what else happens on removal, and what happens when removal fails.
 - If that level says nothing more, treat it as not carried from the next call after removal; a call in progress finishes as usual.
