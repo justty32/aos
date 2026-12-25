@@ -1,6 +1,6 @@
 # timerclock.py: the clock of the timer proc: which timers are due, calling them, the log line, and the failure event.
 # "Due", "Missed", "Failed" in aos-spec/agent/timer. TimerClock is a mixin of timerproc's Timers (self.cv, self.timers, self.running,
-# self.calls, self.cwd, self.quit, self.X, self.save, self.send).
+# self.calls, self.cwd, self.quit, self.X, self.used, self.asked, self.unsaved, self.save, self.send).
 import base64, os, threading, time
 
 import aos_lib as L
@@ -9,6 +9,7 @@ from timercmds import local, next_on_grid
 
 LATE = 5                # ours (no spec): a running timer that comes to its time more than 5 s late counts as missed ("Missed" in aos-spec/agent/timer)
 TICK = 1.0              # it looks at the clock at least once a second ("Due" in aos-spec/agent/timer: at most 1 s late; and a clock set forward is seen)
+IDLE = 60               # ours: nothing to time for 60 s, and the agent is told so ("No timers, no timer proc" in aos-spec/agent/timer)
 TAIL = 5                # timer_failed "output": the last 5 lines
 KEEP = 65536            # 64 KiB of a target's output held while it runs: as much as a sender reads of a mail door's answer (aos-spec/agent/mail)
 
@@ -102,6 +103,17 @@ class TimerClock:
             self.send({'emit': 'timer_failed', 'data': {'agent': self.X, 'name': name, 'target': aos_later.text(argv),
                                                         'exit': rc, 'output': '\n'.join(lines)}})
 
+    def idle(self):
+        """Tell the agent when there was nothing to do for IDLE s: no timer, no call, no unsaved list, no request but ls. With the number
+        of requests answered: the agent ends us only when it handed over no more than those, so no add is lost in between."""
+        with self.cv:
+            if self.timers or self.running or self.unsaved or any(c.is_alive() for c in self.calls):
+                self.used = time.monotonic()
+            if time.monotonic() - self.used < IDLE:
+                return
+            self.used, asked = time.monotonic(), self.asked
+        self.send({'idle': asked})
+
     def clock(self):
         try:
             self.clock1()
@@ -124,6 +136,7 @@ class TimerClock:
                 break
             try:
                 self.due()
+                self.idle()
             except Exception as e:      # one bad timer or one failed step must not stop the clock: log, wait a tick, go on
                 log(f'BUG in the clock: {type(e).__name__}: {L.one_line(str(e), 200)}')
                 self.quit.wait(TICK)

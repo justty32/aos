@@ -52,7 +52,7 @@ Spec: `spec/agent/timer/main.md#/timer rm and ls`
 
 How a timer runs, in the order it happens:
 
-1. X runs timers in a proc of its own, not one the kernel lists. `spec/agent/timer/main.md#/The timer proc`
+1. X runs timers in a proc of its own, not one the kernel lists, and only while it has timers. `spec/agent/timer/impl.md#/No timers, no timer proc`
 2. When due, the program runs in X's cwd with `AOS_AGENT_SELF` and `AOS_TIMER` in its env, and its stdin is what `add` got. `spec/agent/timer/main.md#/Due`
 3. If the run before has not ended, this run is skipped. `spec/agent/timer/main.md#/Due`
 4. Only the exit code counts; a failure fires `timer_failed` and waits for the next time. `spec/agent/timer/main.md#/Failure`

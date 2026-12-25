@@ -1,12 +1,38 @@
 # timerlist.py: reads the timer list an agent keeps, X/agent/timer/list.json, and says why one that is there cannot be used.
 # Read twice at a start: by the agent before it comes up (agenttimer), which does not start with a list it cannot read, and by
-# the timer proc (timerproc), which also reads it when it alone is started again. Nothing here writes the file.
+# the timer proc (timerproc), which also reads it when it alone is started again. The agent also asks here if there is anything to
+# time (holds, from_source): without it no timer proc is started. Nothing here writes a file.
 import json, os
 
 
 def path(X):
     """The list of the agent X."""
     return os.path.join(X, 'agent', 'timer', 'list.json')
+
+
+def source(S):
+    """The timers of the source folder S ("Timers from the source" in aos-spec/agent/timer)."""
+    return os.path.join(S, 'agent', 'timer', 'timers.json')
+
+
+def holds(X):
+    """The kept list of X holds a timer, or cannot be read (the timer proc says why)."""
+    try:
+        d = read(path(X))
+    except ValueError:
+        return True
+    return bool(d and d['timers'])
+
+
+def from_source(S):
+    """S has a file of timers, one that cannot be read included (the timer proc says why)."""
+    try:
+        os.stat(source(S))
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        pass
+    return True
 
 
 def _num(v):

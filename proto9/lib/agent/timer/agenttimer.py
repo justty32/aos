@@ -1,4 +1,4 @@
-# agenttimer.py: the agent's side of its timer proc (aos-spec/agent/timer): TimerLink starts ./timerproc, talks to it in JSON lines, starts it again when it ends, hands "agent timer ..." to it.
+# agenttimer.py: the agent's side of its timer proc (aos-spec/agent/timer): TimerLink runs ./timerproc while there is something to time, talks to it in JSON lines, hands "agent timer ..." to it.
 import base64, json, os, subprocess, sys, threading, time
 
 import aos_lib as L
@@ -13,8 +13,9 @@ class TimerLink:
     session; not in any kernel), talked to on its stdin and stdout (JSON lines). Started after started ("timer when agent stops and starts"); a
     "X agent timer ..." that comes before it is up waits for it (at most TIMER_WAIT s). When it ends it is started again;
     TIMER_TRIES failed starts in a row (ended before it said it is up, or within TIMER_FAILED_START s) and it is not
-    ("When the timer proc crashes": a warning in status, "X agent timer ..." fails). Its stderr is the agent's (X/log, "timer's log"). When the
-    agent stops, its stdin is closed; when the agent is gone (kill -9), its stdin ends all the same ("When the agent is gone")."""
+    ("When the timer proc crashes": a warning in status, "X agent timer ..." fails). Its stderr is the agent's (X/log, "timer's log").
+    With nothing to time none is started: the first call that needs it does ("No timers, no timer proc"), and one that says it is idle is ended.
+    When the agent stops, its stdin is closed; when the agent is gone (kill -9), its stdin ends all the same ("When the agent is gone")."""
 
     def __init__(self, a):
         self.a = a
@@ -23,10 +24,17 @@ class TimerLink:
         self.p = None
         self.gen = 0             # one more each time it is started (a reply waited for from an older one never comes)
         self.ready = self.gave_up = self.quit = False
+        self.begun = self.want = False      # start() was called; one is to run (something to time, or a call that needs it)
+        self.apply = False       # the next one applies the source's timers: at the agent's start and after one that was up crashed, not when a call starts it
+        self.asked = 0           # calls handed to the one that runs now
         self.replies, self.k = {}, 0
         self.thread = None
 
     def start(self):
+        with self.cv:
+            self.begun = True
+            self.want = self.apply = timerlist.holds(self.a.proc) or bool(self.a.src) and timerlist.from_source(self.a.src)
+            self.cv.notify_all()
         self.thread = threading.Thread(target=self.supervise, daemon=True)
         self.thread.start()
 
@@ -45,9 +53,15 @@ class TimerLink:
     def supervise(self):
         fails = 0
         while True:
+            with self.cv:
+                while not (self.want or self.quit):
+                    self.cv.wait()
+                if self.quit:
+                    return
+                src, idle = (self.a.src or '') if self.apply else '', False
             t0 = time.time()
             try:
-                p = subprocess.Popen([sys.executable, TIMERPROC, self.a.proc, self.a.src or ''], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                p = subprocess.Popen([sys.executable, TIMERPROC, self.a.proc, src], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      start_new_session=True, cwd=self.a.proc)
             except OSError as e:
                 p = None
@@ -58,6 +72,7 @@ class TimerLink:
                         p.stdin.close()
                     self.p, self.ready = p, False
                     self.gen += 1
+                    self.asked = 0
                 self.send({'op': 'cwd', 'cwd': self.a.cwd})
                 for line in p.stdout:
                     try:
@@ -75,6 +90,13 @@ class TimerLink:
                         self.a.update_state()
                     elif 'emit' in m:       # "Failure" in aos-spec/agent/timer: timer_failed goes out through emit
                         self.a.emit(str(m['emit']), json.dumps(m.get('data'), ensure_ascii=False).encode())
+                    elif 'idle' in m:       # a call it had not answered when it said so: not idle (it says it again later)
+                        with self.cv:
+                            if self.asked == m['idle'] and not self.quit:
+                                self.want = self.ready = self.apply = False
+                                idle = True
+                        if idle:
+                            self.hang_up()
                     elif 'id' in m:
                         with self.cv:
                             self.replies[m['id']] = m
@@ -86,6 +108,11 @@ class TimerLink:
                 self.cv.notify_all()
                 if self.quit:
                     return
+                self.apply = not idle and (self.apply or was_ready)
+            if idle:
+                fails = 0
+                log('the timer proc was ended: no timers; the next "agent timer add" starts it again')
+                continue
             if p is not None and was_ready and time.time() - t0 >= TIMER_FAILED_START:
                 fails = 0
                 log(f'the timer proc ended (exit {rc}); starting it again')
@@ -109,7 +136,14 @@ class TimerLink:
         """Hand "agent timer <argv>" (and its stdin) to the timer proc; its reply and exit code are ours ("Where timer
         accepts requests" in aos-spec/agent/timer, "Exit codes and frames" in aos-spec/base/req). -> (exit code, text)."""
         end = time.time() + TIMER_WAIT
+        look = argv[0] == 'ls' and set(argv[1:]) <= {'-j', '--json'} if argv else False
         with self.cv:
+            while not (self.begun or self.quit) and time.time() < end:      # before started was sent: start() has yet to say if there are timers
+                self.cv.wait(max(end - time.time(), 0.01))
+            if look and self.begun and not (self.want or self.quit or self.a.stopping) and not timerlist.holds(self.a.proc):
+                return 0, ''      # no timer proc, no timers
+            self.want = True
+            self.cv.notify_all()
             while not (self.ready or self.gave_up or self.quit) and time.time() < end:
                 self.cv.wait(max(end - time.time(), 0.01))
             if self.quit or self.a.stopping:
@@ -120,6 +154,7 @@ class TimerLink:
             if not self.ready:
                 return 1, L.err_text(f'agent timer: the timer proc is not up (waited {TIMER_WAIT} s)')
             self.k += 1
+            self.asked += 1
             k, gen = self.k, self.gen
         if not self.send({'id': k, 'argv': list(argv), 'stdin': base64.b64encode(stdin or b'').decode()}):
             return 1, L.err_text('agent timer: could not hand the call to the timer proc (it ended)')
@@ -136,6 +171,10 @@ class TimerLink:
         with self.cv:
             self.quit = True
             self.cv.notify_all()
+        self.hang_up()
+
+    def hang_up(self):
+        """Close its stdin: it ends."""
         with self.wlock:
             if self.p is not None:
                 try:

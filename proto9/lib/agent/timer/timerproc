@@ -4,14 +4,15 @@
 # Not started by a kernel: not in any kernel's procs, no ctl, state or log of its own. Talks with the agent on its stdin
 # and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc",
 # "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the
-# agent to emit, {"warn": line} for its status, and {"unsaved": line or null} while its list cannot be written. Keeps its list in X/agent/timer/list.json (kept across a restart,
+# agent to emit, {"warn": line} for its status, {"unsaved": line or null} while its list cannot be written, and {"idle": requests answered}
+# when it had nothing to do for a while (the agent then closes its stdin, "No timers, no timer proc"). Keeps its list in X/agent/timer/list.json (kept across a restart,
 # "timer is carried on"); before ready it applies S/agent/timer/timers.json to it ("Timers from the source", timersrc.py).
 # At the time it runs the target (in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>, "Due"); its stdin is the agent's pipe:
 # when that ends (the agent stopped, or is gone: "timer when agent stops and starts", "When the agent is gone") it ends
 # the calls still running and exits. Log lines "<time> timer: ..." go to its stderr, which is the agent's (X/log): only
 # failures, skips, missed ones and its own start and stop ("timer's log"). The commands (add, rm, ls) and the times they
 # read are in timercmds.py; the clock (due, calls, failures) is in timerclock.py.
-import base64, json, os, sys, threading
+import base64, json, os, sys, threading, time
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
@@ -53,13 +54,14 @@ class Timers(TimerCmds, TimerClock):
         self.removed = set()    # names of the source's timers taken out with rm ("Timers from the source")
         self.cwd = os.getcwd()
         self.quit = threading.Event()
+        self.used = time.monotonic()      # when there was last something to do (idle)
+        self.asked = 0          # requests answered
         self.calls = []         # the threads of calls running
         self.running = set()    # id() of each timer with a call running ("Due": skip the next time while one runs); not its name: after an
         #                         rm, that name may be another timer's. The call holds the timer, so its id is not given out again meanwhile
 
     # ----- kept ("timer is carried on" in aos-spec/agent/timer) -----
     def load(self):
-        os.makedirs(self.dir, exist_ok=True)
         d = timerlist.read(self.path)      # ValueError (it cannot be read) and HomeUnset go out to main: neither is "no timers"
         if d is None:
             return
@@ -77,6 +79,7 @@ class Timers(TimerCmds, TimerClock):
                                 **({'removed': sorted(self.removed)} if self.removed else {})}, ensure_ascii=False)
             why = None
             try:
+                os.makedirs(self.dir, exist_ok=True)
                 aos_file.write_file(self.path, d)     # self.path is in self.dir: the temp file sits beside it
             except OSError as e:
                 why = e.strerror or str(e)
@@ -130,11 +133,16 @@ def main():
         if m.get('op') == 'stop':
             break
         if 'id' in m:
+            if (m.get('argv') or [])[:1] != ['ls']:      # looking at the list, however often, does not keep us up
+                with T.cv:
+                    T.used = time.monotonic()
             try:
                 rc, out = T.cmd(m.get('argv') or [], base64.b64decode(m.get('stdin') or ''))
             except Exception as e:      # a bug must not kill the timer proc
                 log(f'BUG in {" ".join((m.get("argv") or [])[:1])!r}: {type(e).__name__}')
                 rc, out = 1, L.err_text(f'internal error in the timer proc: {e!r}')
+            with T.cv:
+                T.asked += 1
             T.send({'id': m['id'], 'rc': rc, 'out': out})
     T.quit.set()       # the agent is stopping or gone: no more times; calls running are ended
     with T.cv:

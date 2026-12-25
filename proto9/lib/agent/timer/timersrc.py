@@ -7,10 +7,9 @@ import json, math, os
 import aos_json
 import aos_lib as L
 import aos_later
+import timerlist
 from timerclock import log
 from timercmds import NAME_RE, DEFAULT_T
-
-REL = os.path.join('agent', 'timer', 'timers.json')
 
 
 def _keep(v, key):
@@ -83,7 +82,7 @@ def apply_source(T, S):
     """Apply S's timers.json to T's list ("by name"); -> the warnings (one line each). S empty: nothing is done."""
     if not S:
         return []
-    path, there = os.path.join(S, REL), True
+    path, there = timerlist.source(S), True
     folder = os.path.dirname(path)
     try:
         with open(path, encoding='utf-8') as fh:
