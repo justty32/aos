@@ -1,0 +1,113 @@
+#!/bin/sh
+# try: starts, uses and removes a small aos tree of its own (one llm kernel, five haiku agents, the world "w") to try the world by hand; never the live tree.
+usage() {
+  cat <<'EOF'
+usage: try up                 start the tree (in ~/aos/scratch/lua-world-try-0000/env): an llm kernel, five agents, the world w
+       try w WORD...          call the world: `try w world ls`, `try w world run NAME ...`, `try w counter get`, `try w world status`
+       try five [QUESTION]    examples/five.lua asks the five agents at once
+       try kill               kill -9 the world and start it again (then: try w world status)
+       try test               run the tests (fake model only) on this tree
+       try down               stop the tree and delete it
+EOF
+}
+case $0 in */*) here=${0%/*};; *) here=.;; esac
+here=$(cd "$here" && pwd) || exit 1
+repo=$(git -C "$here" rev-parse --show-toplevel) || exit 1
+trial=$here/../trial
+scratch=$repo/wf/tools/scratch
+env=$HOME/aos/scratch/lua-world-try-0000/env
+procs=$env/r/kernel/procs
+five="bold careful thrifty curious doubter"
+
+inside() {      # run a command in the clean environment of the tree
+  "$scratch" run "$env" -- env ROOT="$env/r" PROCS="$procs" AOS_LLM_KERNEL="$procs/llm" "$@"
+}
+need() { [ -f "$env/scratch.json" ] || { echo "try: the tree is not up: run ./try up first" >&2; exit 1; }; }
+stop_here() { echo "try: $*; ./try down removes the tree" >&2; exit 1; }
+
+answers() {     # answers NAME WORD...: wait up to 10 s until the proc NAME answers these words
+  p=$procs/$1; n=0; shift
+  until inside timeout 5 aos req "$p" "$@" </dev/null >/dev/null 2>&1; do
+    n=$((n + 1)); [ $n -lt 50 ] || { echo "try: $p does not answer; see $p/log" >&2; return 1; }
+    sleep 0.2
+  done
+}
+start() {       # start NAME SOURCE_FOLDER [KERNEL_EXEC_OPTION...]
+  name=$1; src=$2; shift 2
+  inside timeout 30 aos req "$env/r" kernel exec --name "$name" --log log --cwd "$env/work" "$@" "$src" </dev/null >/dev/null
+}
+
+character() {   # character NAME: the one line that sets this agent apart
+  case $1 in
+    bold) echo "You are bold. Pick the most direct answer and stand by it.";;
+    careful) echo "You are careful. Name the risk the others would miss, then answer.";;
+    thrifty) echo "You are thrifty. Pick what costs the least time, money and upkeep.";;
+    curious) echo "You are curious. Say what the question takes for granted, then answer it anyway.";;
+    doubter) echo "You are a doubter. Say what speaks against the obvious answer.";;
+  esac
+}
+source_of() {   # source_of NAME: write the agent's source folder under $env/tree, the pattern of trial/tree/bold
+  d=$env/tree/$1
+  mkdir -p "$d/agent" && cp "$trial/tree/bold/meta.json" "$d/" && cp "$trial/tree/bold/agent/meta.json" "$trial/tree/bold/agent/llm" "$d/agent/" &&
+    echo "$(character "$1") Answer in Traditional Chinese, in at most three sentences." >"$d/agent/system"
+}
+
+up() {
+  [ ! -e "$env" ] || { echo "try: already there: $env (./try down removes it)" >&2; exit 1; }
+  command -v claude >/dev/null || { echo "try: no claude on PATH: the agents and the model need it" >&2; exit 1; }
+  # everything the tree starts stays in this scope: 6 GB in all, where systemd can do that
+  cap=
+  systemd-run --user --scope -q true 2>/dev/null && cap="systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 --"
+  $cap "$scratch" up --line lua-world-try-0000 >/dev/null || exit 1
+  mkdir -p "$env/work" "$env/tree" && cp -R "$trial/tree/llm" "$env/tree/llm" && start llm "$env/tree/llm" && answers llm llm status || stop_here "no llm kernel"
+  for a in $five; do
+    source_of "$a" && start "$a" "$env/tree/$a" && answers "$a" help || stop_here "agent $a did not start"
+    echo "up: $procs/$a"
+  done
+  start w "$here" --end-behavior stay --env "PROCS=$procs" --env "AOS_LLM_KERNEL=$procs/llm" && answers w world ls || stop_here "the world did not start"
+  w=$procs/w
+  mkdir -p "$w/world/programs" "$w/world/objects" || stop_here "no folders in the world"
+  objects=
+  # an object is a file that returns a function; every other example is a program
+  for f in "$here"/examples/*.lua "$here"/examples/*/*.lua; do
+    [ -f "$f" ] || continue
+    name=${f##*/}; name=${name%.lua}
+    if grep -q '^return function' "$f"; then ln -sf "$f" "$w/world/objects/$name.lua"; objects="$objects $name"
+    else ln -sf "$f" "$w/world/programs/$name.lua"; fi
+  done
+  for o in $objects; do inside timeout 30 aos req "$w" world load "$o" </dev/null || echo "try: the object $o did not load" >&2; done
+  echo "up: $w (programs: ./try w world ls; objects:$objects)"
+}
+
+world_pid() { inside timeout 10 aos req "$env/r" kernel ls -j </dev/null | sed -n 's/^{"id": "w".*"pid": \([0-9]*\).*/\1/p'; }
+
+kill_world() {
+  pid=$(world_pid)
+  [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null || { echo "try: the kernel knows no pid of the world (is it running?)" >&2; exit 1; }
+  cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline") || exit 1
+  grep -qzxF "AOS_PROC_SELF=$procs/w" "/proc/$pid/environ" || { echo "try: pid $pid is not this tree's world, not killed" >&2; exit 1; }
+  case $cmd in *luajit*world*) ;; *) echo "try: pid $pid is not the world, not killed: $cmd" >&2; exit 1;; esac
+  kill -9 "$pid" || exit 1
+  echo "killed: pid $pid"
+  n=0
+  while [ "$(world_pid)" = "$pid" ]; do n=$((n + 1)); [ $n -lt 25 ] || break; sleep 0.2; done
+  inside timeout 30 aos req "$env/r" kernel start w </dev/null >/dev/null && answers w world ls || stop_here "the world did not come back"
+  echo "started again: $procs/w"
+}
+
+case ${1-} in
+  up) up;;
+  w)
+    shift; need
+    if [ -t 0 ]; then inside aos req "$procs/w" "$@" </dev/null; else inside aos req "$procs/w" "$@"; fi;;
+  five)
+    shift; need
+    paths=
+    for a in $five; do paths="$paths $procs/$a"; done      # no blanks in these paths: they are all under the scratch folder
+    if [ $# -gt 0 ]; then inside aos req "$procs/w" world run five -q "$*" $paths </dev/null
+    else inside aos req "$procs/w" world run five $paths </dev/null; fi;;
+  kill) need; kill_world;;
+  test) need; inside "$here/test";;
+  down) need; "$scratch" down "$env" --rm && rmdir "${env%/*}" && echo "down: removed $env";;
+  *) usage >&2; exit 2;;
+esac

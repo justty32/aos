@@ -1,0 +1,442 @@
+#!/bin/sh
+# test: check the world against README.md: start a fake-model llm kernel, fsm agents and worlds under KERNEL_ROOT (default $ROOT), run test.lua, remove all.
+# usage: test [KERNEL_ROOT] [PART...]; needs AOS_HOME, aos, luajit and python3. Only the fake model is used.
+here=$(cd "$(dirname "$0")" && pwd) || exit 1
+R=${1:-$ROOT}
+[ $# -gt 0 ] && shift
+[ -n "$R" ] && [ -n "$AOS_HOME" ] && command -v aos >/dev/null && command -v luajit >/dev/null && command -v python3 >/dev/null ||
+	{ echo 'usage: test [KERNEL_ROOT] [PART...] (needs AOS_HOME, aos, luajit and python3)' >&2; exit 2; }
+T=$(mktemp -d) || exit 1
+P=lw$$
+: >"$T/names"
+cleanup() {
+	# worlds first (they talk to the agents), newest first
+	for n in $(tac "$T/names"); do timeout 30 aos req "$R" kernel rm --kill "$n" </dev/null >/dev/null 2>&1; done
+	rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+mkdir -p "$T/k/llm" "$T/a" "$T/pp" "$T/tmp"
+echo '{"mapping":{".exec":"$AOS_HOME/lib/llm/kernel/llm-kernel"}}' >"$T/k/meta.json"
+# "haiku" is a stand-in that always picks A, so that trial/examples/two.lua gets through its check
+printf '%s\n' '#!/bin/sh' 'cat >/dev/null' 'echo '\''{"text": "A: shorter", "calls": []}'\''' >"$T/judge"
+chmod +x "$T/judge"
+printf '{"models":[{"name":"fake","llm":["$AOS_HOME/lib/llm/fake-llm"]},{"name":"haiku","llm":["%s"]}]}\n' "$T/judge" >"$T/k/llm/conf.json"
+cp -r "$AOS_HOME/src/fsm-text/." "$T/a/"
+echo '$AOS_HOME/lib/llm/fake-llm' >"$T/a/agent/llm"
+
+start() {
+	echo "$1" >>"$T/names"
+	timeout 30 aos req "$R" kernel exec --name "$1" --log log --end-behavior stay "$2" </dev/null >"$T/start.out" 2>&1 || { cat "$T/start.out"; exit 1; }
+}
+start "$P-k" "$T/k"
+agents="a1 a2 a3 a4 a5 kinds obj off"
+for n in $agents; do start "$P-$n" "$T/a"; done
+procs=$R/kernel/procs
+i=0
+for n in $agents; do
+	until timeout 5 aos req "$procs/$P-$n" help </dev/null >/dev/null 2>&1; do
+		i=$((i + 1)); [ $i -lt 100 ] || { echo "FAIL setup: agent $n did not answer within 20 s"; exit 1; }
+		sleep 0.2
+	done
+done
+until timeout 5 aos req "$procs/$P-k" llm status </dev/null >/dev/null 2>&1; do
+	i=$((i + 1)); [ $i -lt 150 ] || { echo 'FAIL setup: the llm kernel did not answer'; exit 1; }
+	sleep 0.2
+done
+timeout 20 aos req "$procs/$P-off" ctl stop </dev/null >/dev/null || exit 1
+ln -s "$procs/$P-a1" "$T/pp/bold"
+ln -s "$procs/$P-a2" "$T/pp/careful"
+sleep 1
+
+# the programs, objects and helpers test.lua puts into its worlds
+mkdir "$T/fix"
+cat >"$T/fix/echo.lua" <<'END'
+-- echo: words for the tests of objects
+local aos = require "client"
+return function(dir)
+  local function trace(s) local f = io.open(dir .. "/trace", "a"); f:write(s .. "\n"); f:close() end
+  return { help = "echo\tits arguments\nput\tits stdin\nlook\ta look\nslow\tasks an agent\nmark\tasks between two marks\n",
+    args = "echo slow mark", input = "put", looks = "look",
+    echo = function(...) local t = {...}; for i = 1, #t do t[i] = "[" .. t[i] .. "]" end; io.write(table.concat(t)) end,
+    put = function() io.write(io.read("*a")) end,
+    look = function() return "looked" end,
+    slow = function(a) return aos.agent(a):ask("slow 4 object") end,
+    mark = function(a) trace("start"); aos.agent(a):ask("slow 2 object"); trace("end") end }
+end
+END
+cat >"$T/fix/loop.lua" <<'END'
+-- loop: words that call an object of the same world
+local aos = require "client"
+return function(dir)
+  local world = dir:match("^(.*)/")
+  local function call(how, name, ...)
+    if how == "req" then
+      local out, err, code = aos.run({"req", world .. "/" .. name, ...}, nil, 8)
+      if code ~= 0 then error("inner exit " .. code .. ": " .. out .. err, 0) end
+      return out
+    end
+    if how == "path" then return aos.open(world .. "/" .. name):call(...) end
+    return aos.open(world):call(name, ...)
+  end
+  return { help = "me\tcalls itself\nto\tcalls another\n", args = "me to",
+    me = function(how) return call(how, "loop", "me", how) end,
+    to = function(how, other, ...) return call(how, other, ...) end }
+end
+END
+cat >"$T/fix/say.lua" <<'END'
+-- says its arguments, one in brackets each
+for i = 1, #arg do io.write("[", arg[i], "]") end
+print()
+END
+cat >"$T/fix/kinds.lua" <<'END'
+-- kinds of failure as client.lua gives them
+local aos = require "client"
+local A, OFF, tag = aos.agent(arg[1]), aos.agent(arg[2]), arg[3]
+aos.model, aos.timeout = "fake", 30
+local function try(name, f)
+  local ok, v = pcall(f)
+  if ok then print(name, "ok", (v:gsub(tag, "TAG"))) else
+    print(name, v.kind, v.code, v.id and (v.id:match("^m%d+$") and "with-id" or "bad-id:" .. v.id) or "no-id")
+  end
+  return ok, v
+end
+local function free() aos.open(arg[1]):call("agent", "ctl", "cancel") end
+-- arg[4] is a folder that sleeps 0.5 s: the said message is taken in before the next ask
+try("llm", function() return aos.llm("hi " .. tag) end)
+try("llm fails", function() return aos.llm("llmfail") end)
+try("llm park", function() return aos.llm("park") end)
+try("llm bad model", function() return aos.llm("hi", {model = "nope"}) end)
+try("llm over time", function() return aos.llm("slow 3", {timeout = 1}) end)
+try("ask", function() return A:ask("hello " .. tag) end)
+try("ask, llm fails", function() return A:ask("llmfail " .. tag) end)
+free()
+local ok, e = try("ask over time, running", function() return A:ask("slow 4 " .. tag, {timeout = 1}) end)
+if not ok and e.id then try("listen later", function() return A:listen(e.id) end) end
+local id = aos.open(arg[1]):call("agent", "say", "slow 3 " .. tag):match("(%S+)\n$")
+aos.open(arg[4]):call("x")
+try("ask over time, withdrawn", function() return A:ask("second " .. tag, {timeout = 1}) end)
+try("listen to the said one", function() return A:listen(id) end)
+try("listen unknown id", function() return A:listen("m999999") end)
+try("stopped agent", function() return OFF:ask("hi") end)
+try("no such agent", function() return aos.agent("/no/such/agent"):ask("hi") end)
+END
+cat >"$T/fix/kinds.want" <<'END'
+llm	ok	echo: hi TAG
+llm fails	failed	1	no-id
+llm park	taken	3	no-id
+llm bad model	bad call	2	no-id
+llm over time	timeout	124	no-id
+ask	ok	echo: hello TAG
+ask, llm fails	taken	3	with-id
+ask over time, running	taken	3	with-id
+listen later	ok	echo: slow 4 TAG
+ask over time, withdrawn	timeout	124	no-id
+listen to the said one	ok	echo: slow 3 TAG
+listen unknown id	failed	1	no-id
+stopped agent	not running	127	no-id
+no such agent	not running	127	no-id
+END
+cat >"$T/fix/lat.py" <<'END'
+import os, socket, sys, time
+os.chdir(sys.argv[1])
+ts = []
+for i in range(200):
+    t = time.monotonic()
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(5)
+    s.connect(".sock")
+    s.sendall(b"world status\n")
+    s.shutdown(socket.SHUT_WR)
+    b = b""
+    while True:
+        d = s.recv(65536)
+        if not d:
+            break
+        b += d
+    s.close()
+    assert b.endswith(b"x 0\n"), b[-200:]
+    ts.append((time.monotonic() - t) * 1000)
+ts.sort()
+print("%.2f %.2f" % (ts[100], ts[-1]))
+END
+cat >"$T/fix/inc.sh" <<'END'
+W=$1; done=0; tries=0
+while [ $done -lt 25 ] && [ $tries -lt 1000 ]; do
+  tries=$((tries + 1))
+  out=$(timeout 10 aos req "$W" world get -v n </dev/null) || continue
+  set -- $(printf '%s' "$out" | tr '\n' ' ')
+  timeout 10 aos req "$W" world set --if-version "$1" n "$(($2 + 1))" </dev/null >/dev/null 2>&1 && done=$((done + 1))
+done
+echo $done
+END
+cat >"$T/fix/three.lua" <<'END'
+-- ends with exit code 3
+io.write("before\n")
+os.exit(3)
+END
+cat >"$T/fix/boom.lua" <<'END'
+-- raises an error
+print("before")
+error("kaboom-77")
+END
+cat >"$T/fix/syntax.lua" <<'END'
+-- does not parse
+local = 1
+END
+cat >"$T/fix/input.lua" <<'END'
+-- prints its input
+local s = io.read("*a")
+io.write(#(s or ""), ":", s or "")
+END
+cat >"$T/fix/slow.lua" <<'END'
+-- prints, waits, prints
+local aos = require "client"
+print("first")
+aos.sleep(tonumber(arg[1]) or 8)
+print("second")
+END
+cat >"$T/fix/far.lua" <<'END'
+-- asks from far away
+local aos = require "client"
+print(aos.agent(arg[1]):ask("far"))
+END
+cat >"$T/fix/all.lua" <<'END'
+-- five agents at once
+local aos = require "client"
+local fs = {}
+for i = 1, #arg do fs[i] = function() return aos.agent(arg[i]):ask("slow 3 n" .. i) end end
+for _, r in ipairs(aos.all(fs)) do print(r) end
+END
+cat >"$T/fix/allfail.lua" <<'END'
+-- one of the functions fails
+local aos = require "client"
+local done = false
+local ok, e = pcall(aos.all, {function() error("first-bad", 0) end, function() aos.sleep(1); done = true end})
+print(ok, e, done)
+END
+cat >"$T/fix/wait.lua" <<'END'
+-- waits for an agent or for time
+local aos = require "client"
+if arg[1] then print(aos.agent(arg[1]):ask("slow 8 load")) else aos.sleep(8); print("slept") end
+END
+cat >"$T/fix/by.lua" <<'END'
+-- a bystander
+local aos = require "client"
+local t = {}
+for i = 1, 100 do t[i] = i end
+aos.sleep(tonumber(arg[1]))
+print("fine", #t)
+END
+cat >"$T/fix/poison.lua" <<'END'
+-- assigns to library tables
+string.format = nil
+os.time = nil
+table.concat = nil
+math.floor = nil
+print = nil
+tostring = nil
+io.write("done")
+END
+cat >"$T/fix/use.lua" <<'END'
+-- uses the libraries
+print(string.format("%d", math.floor(1.5)), table.concat({"a", "b"}), type(os.time()), tostring(7), ("%s"):format("m"))
+END
+cat >"$T/fix/one.lua" <<'END'
+-- asks once
+local aos = require "client"
+print(aos.agent(arg[1]):ask(arg[2]))
+END
+cat >"$T/fix/ask.lua" <<'END'
+-- asks once
+local aos = require "client"
+aos.model, aos.timeout = "fake", 60
+print("asking")
+if arg[1] == "llm" then print(aos.llm(arg[2])) else print(aos.agent(arg[1]):ask(arg[2])) end
+END
+cat >"$T/fix/val.lua" <<'END'
+-- get and set in a program
+local world = require "world"
+local v, n = world.get("k")
+print(v, n)
+world.set("k", "from-program", n)
+local v2, n2 = world.get("k")
+print(v2, n2)
+pcall(world.set, "k", "stale", n)
+print((world.get("k")))
+END
+cat >"$T/fix/fault1.lua" <<'END'
+-- endless loop
+while true do end
+END
+cat >"$T/fix/fault2.lua" <<'END'
+-- loop that catches errors
+while true do pcall(function() while true do end end) end
+END
+cat >"$T/fix/fault3.lua" <<'END'
+-- loop inside its own coroutine
+local co = coroutine.create(function() while true do end end)
+while true do coroutine.resume(co) end
+END
+cat >"$T/fix/fault4.lua" <<'END'
+-- loop inside coroutine.wrap with pcall
+while true do pcall(coroutine.wrap(function() while true do end end)) end
+END
+cat >"$T/fix/fault5.lua" <<'END'
+-- memory eaten in small pieces (memory)
+local t = {}
+while true do t[#t + 1] = {("x"):rep(100) .. #t} end
+END
+cat >"$T/fix/fault6.lua" <<'END'
+-- memory eaten by doubling (memory)
+local s = "x"
+while true do s = s .. s end
+END
+cat >"$T/fix/fault7.lua" <<'END'
+-- string.rep of 2^30 (memory)
+local s = string.rep("x", 2^30)
+print(#s)
+END
+cat >"$T/fix/fault8.lua" <<'END'
+-- a runaway print
+while true do print(("x"):rep(1000)) end
+END
+cat >"$T/fix/fault9.lua" <<'END'
+-- an error table whose __tostring errors
+error(setmetatable({}, {__tostring = function() error("again") end}))
+END
+
+export T_DIR="$T" T_HERE="$here" T_ROOT="$R" T_PREFIX="$P" T_PROCS="$procs" TMPDIR="$T/tmp"
+# ----- the parts written in shell -----
+ok() { n=$((n + 1)); }
+no() { n=$((n + 1)); echo "FAIL $part: $(printf '%s' "$*" | tr '\n' ' ' | head -c 300)"; }
+is() { if [ "$2" = "$3" ]; then ok; else no "$1: got [$2] want [$3]"; fi; }
+holds() { case $2 in *"$3"*) ok;; *) no "$1: want [$3] in [$2]";; esac; }
+ms() { date +%s%3N; }
+world() { timeout 30 aos req "$W" world "$@" </dev/null 2>&1; }
+pid_of() { timeout 10 aos req "$R" kernel ls -j </dev/null | sed -n 's/^{"id": "'"$1"'".*"pid": \([0-9]*\).*/\1/p'; }
+new_world() {   # new_world SUFFIX: sets W and N
+	N=$P-$1; W=$procs/$N
+	echo "$N" >>"$T/names"
+	timeout 30 aos req "$R" kernel exec --name "$N" --log log --end-behavior stay --env "PROCS=$T/pp" --env "AOS_LLM_KERNEL=$procs/$P-k" "$here" \
+		</dev/null >"$T/start.out" 2>&1 || { no "kernel exec of the world: $(cat "$T/start.out")"; return 1; }
+	i=0
+	until world ls >/dev/null; do
+		i=$((i + 1)); [ $i -lt 50 ] || { no "the world does not answer within 10 s: $(world ls) log: $(tail -c 500 "$W/log")"; return 1; }
+		sleep 0.2
+	done
+	mkdir -p "$W/world/programs" "$W/world/objects"
+}
+put() { cp "$T/fix/$1.lua" "$W/world/programs/$1.lua"; }
+
+part_load() {
+	new_world load || return
+	put wait
+	ids=
+	for i in 1 2 3 4 5; do ids="$ids $(world start wait "$procs/$P-a$i") $(world start wait)"; done
+	out=$(timeout 60 python3 -I "$T/fix/lat.py" "$W" 2>&1)
+	code=$?
+	set -- $out
+	if [ $code = 0 ] && [ $# = 2 ]; then
+		ok
+		echo "note load: 200 x 'world status' with 10 programs waiting: median $1 ms, worst $2 ms"
+		if awk "BEGIN {exit !($1 <= 100)}"; then ok; else no "median of status over 100 ms: $1"; fi
+	else no "200 status calls were not all answered whole (exit $code): $out"; fi
+	for id in $ids; do
+		out=$(world wait "$id"); code=$?
+		case "$code $out" in "0 slept" | "0 echo: slow 8 load") ok;; *) no "waiting program $id: exit $code: $out";; esac
+	done
+}
+
+# two programs ask one agent while it works on a third message: each gets its own answer
+part_apart() {
+	new_world apart || return
+	printf '%s\n' '-- one.lua: ask $1 the text $2.' 'print(require("client").agent(arg[1]):ask(arg[2]))' >"$W/world/programs/one.lua"
+	a=$(world start one "$procs/$P-a1" 'slow 3 first'); sleep 0.5
+	b=$(world start one "$procs/$P-a1" 'second'); c=$(world start one "$procs/$P-a1" 'third')
+	is 'the first of three asks to one agent' "$(world wait "$a")" 'echo: slow 3 first'
+	is 'the second gets its own answer' "$(world wait "$b")" 'echo: second'
+	is 'the third gets its own answer' "$(world wait "$c")" 'echo: third'
+}
+
+# one call into C that no hook can end: the world ends itself, and says so after a start
+part_frozen() {
+	new_world frozen || return
+	printf '%s\n' '-- freeze.lua: a bad pattern.' 'print(("a"):rep(60):find(("a*"):rep(20) .. "b"))' >"$W/world/programs/freeze.lua"
+	id=$(world start freeze); t=$(ms)
+	while [ -n "$(pid_of "$N")" ] && [ $(($(ms) - t)) -lt 60000 ]; do sleep 1; done
+	if [ -z "$(pid_of "$N")" ]; then ok; else no "a frozen world does not end within 60 s"; fi
+	timeout 30 aos req "$R" kernel start "$N" </dev/null >/dev/null 2>&1; sleep 1
+	holds 'after a start' "$(world status)" "$id interrupted"
+}
+
+part_faults() {
+	new_world fault || return
+	for f in by poison use; do put $f; done
+	pid=$(pid_of "$N")
+	for f in "$T"/fix/fault?.lua; do
+		p=$(basename "$f" .lua); put "$p"
+		name=$(sed -n '1s/^-- //p' "$f")
+		by=$(world start by 2)
+		t=$(ms)
+		timeout 20 aos req "$W" world run "$p" </dev/null >"$T/f.out" 2>"$T/f.err"; code=$?
+		took=$(($(ms) - t))
+		end=$({ tail -c 300 "$T/f.out"; cat "$T/f.err"; })
+		if [ $code = 1 ] && [ $took -lt 8000 ]; then ok; else no "$name: want exit 1 within 8 s, got exit $code after $took ms: $end"; fi
+		holds "$name: says 'error:'" "$end" 'error:'
+		case $name in *'(memory)') holds "$name: the text names memory" "$(printf '%s' "$end" | tr A-Z a-z)" memory;; esac
+		size=$(wc -c <"$T/f.out")
+		if [ "$size" -lt 1200000 ]; then ok; else no "$name: $size bytes of output, the limit is 1 MB"; fi
+		out=$(world wait "$by"); is "$name: the other run goes on" "$? $out" "0 fine	100"
+		is "$name: the world is the same process" "$(pid_of "$N")" "$pid"
+		world ls >/dev/null || { no "$name: the world no longer answers"; return; }
+	done
+	out=$(world run poison); is 'a program that assigns to library tables runs' "$? $out" '0 done'
+	out=$(world run use); is 'another program is not harmed by it' "$out" '1	ab	number	7	m'
+	world status >/dev/null; is 'the world answers its words after that' $? 0
+}
+
+part_values() {
+	new_world val || return
+	put val
+	world set --if-version 0 k hello >/dev/null; is 'set of a new key with version 0' $? 0
+	out=$(world get k); is 'get' "$? $out" '0 hello'
+	set -- $(world get -v k); is 'get -v: version, then value' "$*" '1 hello'
+	is 'the file: version, then the value' "$(cat "$W/world/values/k")" '1
+hello'
+	world set --if-version 1 k 'two words' >/dev/null; is 'set with the right version' $? 0
+	is 'get after set' "$(world get k)" 'two words'
+	set -- $(world get -v k); is 'the version went up' "$1" 2
+	for v in 1 0 7; do
+		world set --if-version $v k other >/dev/null; is "set with the wrong version $v is refused" $? 1
+	done
+	world set k none >/dev/null; code=$?
+	if [ $code = 1 ] || [ $code = 2 ]; then ok; else no "set without a version: exit $code"; fi
+	set -- $(world get -v k); is 'nothing changed by the refused sets' "$*" '2 two words'
+	if world set --if-version 0 ../evil x >/dev/null; then no 'a key that leaves the folder is not refused'; else ok; fi
+	is 'require "world" in a program' "$(world run val)" 'two words	2
+from-program	3
+from-program'
+	world set --if-version 0 n 0 >/dev/null; is 'n starts at 0' $? 0
+	for i in 1 2 3 4 5 6 7 8; do timeout 150 sh "$T/fix/inc.sh" "$W" >"$T/inc.$i" & done
+	wait
+	is '8 callers did 25 increments each' "$(cat "$T"/inc.[1-8] | awk '{s += $1} END {print s}')" 200
+	is 'nothing lost: the value' "$(world get n)" 200
+}
+
+: >"$T/out"
+: >"$T/counts"
+for part in ${*:-objects programs kinds load apart faults frozen restart values}; do
+	case $part in
+	load | apart | faults | frozen | values) (n=0; trap 'echo "count $part $n"' EXIT; "part_$part") >"$T/one" 2>&1; code=$?;;
+	*) timeout -k 5 240 luajit "$here/test.lua" "$part" >"$T/one" 2>&1; code=$?;;
+	esac
+	grep -v '^count ' "$T/one" | tee -a "$T/out"
+	grep '^count ' "$T/one" >>"$T/counts"
+	if [ $code != 0 ]; then echo "FAIL $part: the part did not end by itself (exit $code)" | tee -a "$T/out"; fi
+done
+total=$(awk '{t += $3} END {print t + 0}' "$T/counts")
+failed=$(grep -c '^FAIL' "$T/out")
+echo "checks: $total, failed: $failed"
+[ "$failed" = 0 ]

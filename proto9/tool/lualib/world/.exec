@@ -1,0 +1,5 @@
+#!/usr/bin/env luajit
+-- The Lua world as a proc: kernel exec runs this with no argv and AOS_PROC_SELF=X.
+local here = arg[0]:match('^(.*)/') or '.'
+package.path = here .. '/?.lua;' .. here .. '/../trial/?.lua;' .. package.path
+os.exit(require('world').main(arg))
