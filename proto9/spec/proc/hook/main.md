@@ -34,7 +34,7 @@ An event is an id containing only English letters, digits, underscores, and `-`,
 R D hook <event> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 ```
 
-- The name is taken from target's file name. A name clash within the same event causes failure; to use another name, give `--name N`.
+- The name is taken from target's file name. A name clash within the same event causes failure; to use another name, give `--name N`. A domain may refuse a name that has a blank, `/`, or a control character: exit code 2, nothing added. To remove a hook named `help`, write `rm -- help`.
 - The path is recorded, not copied.
 - `<target> [argv...]` is the program to run and the arguments passed on every run, written per "Programs to run later" in aos-spec/base/req. To pass argv, write `--` before target.
 - The domain may give `add` flags of its own, named with their meaning in its spec. A flag given is kept with the hook, across restarts.

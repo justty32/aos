@@ -21,6 +21,12 @@ class Unreadable(L.HomeUnset):
     aos-spec/proc/updatable). A HomeUnset on purpose: whoever stops on that one stops on this one, and never writes the file over."""
 
 
+def name_ok(name):
+    """A hook's name ("Register: add" in aos-spec/proc/hook; mostly the target's file name, dots and all): not empty, no blank,
+    "/" or unprintable character (ls is one TAB-separated line each). "help" is a name too: rm -- help takes it off."""
+    return name != '' and all(c.isprintable() and not c.isspace() and c != '/' for c in name)
+
+
 class HookMixin:
     """The hooks of a proc's domain (a mixin; self.cv, self.end, self.log, self.fail_text and self.children are the proc's)."""
 
@@ -137,7 +143,7 @@ class HookMixin:
             if not L.runnable(path):
                 return P.reply(out, 1, self.fail_text(f'cannot call {path}'))
             name = a.name or os.path.basename(path)
-            if not EVENT_RE.match(name):
+            if not name_ok(name):
                 return P.reply(out, 2, self.fail_text(f'bad hook name "{name}" (give --name)'))
             with self.cv:
                 hs = self.hooks.setdefault(ev, {})
