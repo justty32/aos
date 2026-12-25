@@ -17,14 +17,17 @@ CALL_MAX = 64 << 20      # ours: the image files of one call, all together ("Ima
 
 
 class Room:
-    """What is left of CALL_MAX in one call: take(n) before n bytes are read, or PicBad."""
-    def __init__(self):
-        self.left = CALL_MAX
+    """What is left of CALL_MAX in one call: take(n) before n bytes are read, or PicBad. more: then told of the n bytes too (the
+    llm kernel's count of all calls together, llmkbody.Share.take); what it raises goes through."""
+    def __init__(self, more=None):
+        self.left, self.more = CALL_MAX, more
 
     def take(self, n):
         self.left -= n
         if self.left < 0:
             raise aos_pic.PicBad(f'the images of this call are too large together: over {CALL_MAX} bytes')
+        if self.more:
+            self.more(n)
 
 
 def read_media(n, media, room):
@@ -57,10 +60,10 @@ def data_urls(n, e, room):
     return [f'data:{mime};base64,' + base64.b64encode(data).decode() for mime, data in read_media(n, e['media'], room)]
 
 
-def contents():
+def contents(take=None):
     """For one call -> the media function of oailib.to_messages: the content of a message that carries media (a user's, or an
-    assistant's in the message right after it): the words (when there are any), then each image as a data URL."""
-    room = Room()
+    assistant's in the message right after it): the words (when there are any), then each image as a data URL. take: Room's more."""
+    room = Room(take)
 
     def content(n, e, text):
         return ([{'type': 'text', 'text': text}] if text else []) + [{'type': 'image_url', 'image_url': {'url': u}}

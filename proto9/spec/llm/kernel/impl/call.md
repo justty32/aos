@@ -1,4 +1,4 @@
-This file is about what one `llm call` may bring to the standard llm kernel: the size and time of stdin, and the checks on images.
+This file is about what an `llm call` may bring to the standard llm kernel: the size and time of stdin, the checks on images, and how much all calls together may hold.
 
 # kernel: implementation (call)
 
@@ -29,6 +29,20 @@ The limits on one image and on one message are those of aos-spec/agent/image. Ot
 
 For a model L asks itself, what is sent is what was checked. For a model behind another llm, L passes the path on, and that llm opens the file again: it must check for itself.
 
+## All calls together
+
+L holds at most 256 MiB of all calls at once. Counted are the bytes of stdin and of the image files L sends itself. Images passed on by path do not count.
+
+What a call brought counts from its arrival until the call ends. So calls waiting in the queue count too.
+
+Past 256 MiB, L reads no further and the caller waits for room.
+
+A call with no room within the 60 s ends: exit code 1, one English line, nothing sent, a ledger line with `"sent": false`. Images have 60 s of their own to find room.
+
+The call that came first among those not ended never waits for room, so there is always one that can go on. The total can go over 256 MiB by what that one call brings.
+
 ## What the checks do not do
 
 L opens the paths with its own rights and does not know what the caller may read. Whoever can call L can have any image L can read sent to a model. From the refusal they learn whether a file is there and how large it is.
+
+The total counts bytes as they came. Parsed, they can take several times that in memory. One caller can use up the room for all.

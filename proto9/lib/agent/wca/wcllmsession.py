@@ -27,7 +27,7 @@ def answer(req, args, budget, x):
     """-> (rc, reply dict or message), like webchat-llm's answer_once."""
     rec = Record(x)
     d, w, hist = rec.d, args.w, req['history']
-    sysfp, tfp = fp(req.get('system', '')), tools_fp(req.get('tools'))
+    sysfp, tfp = fp(req.get('system') or ''), tools_fp(req.get('tools'))
     fps = [fp(norm(m)) for m in hist]
     ids = [r.get('id') for r in req.get('round') or [] if isinstance(r, dict)]
     rc, lim = C.page_limit(w, budget)

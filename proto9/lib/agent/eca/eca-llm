@@ -13,7 +13,7 @@
 # (agentclaude.llm_run_argv; ones written in the line are dropped): --claude-carried, the eca carries claude;
 # --cli-compact, compact's call is the CLI's /compact (no root: exit 1, no CLI started). Neither is looked up here:
 # without the flags it is plain eca. Pictures ("Images to the CLI adapter" in aos-spec/agent/eca, ecamedia.py): checked
-# first, exit 2 when one cannot be read or the CLI takes none. Exit 0 answered; 1 the CLI failed (the reason in English
+# first, exit 2 when one cannot go or the CLI takes none. A "system" or a "text" that is no string: exit 2 (oailib.shape_why). Exit 0 answered; 1 the CLI failed (the reason in English
 # on stdout); 2 a bad call.
 import json
 import os
@@ -35,6 +35,7 @@ import ecallmslot as SL       # noqa: E402
 import ecallmstream as ST    # noqa: E402
 import ecallmturn as T        # noqa: E402
 import ecamedia as M   # noqa: E402
+from oailib import shape_why      # noqa: E402
 
 
 def fail(rc, msg):
@@ -83,12 +84,15 @@ def main(argv):
         return fail(2, f'stdin is not JSON ({e})')
     if not isinstance(req, dict):
         return fail(2, 'stdin is not a JSON object')
-    text = M.prompt_of(req)
-    if not text.strip():
-        return fail(2, 'nothing to say: no sentence and no picture in this round')
+    why = shape_why(req)      # "stdin" in aos-spec/llm/main: a "system" or "text" that is no string is never handed to the CLI
+    if why:
+        return fail(2, why)
     bad = M.check(req, cli)          # "Images to the CLI adapter": every picture can be handed over, before the screen is looked at
     if bad:
         return fail(2, bad)
+    text = M.prompt_of(req)
+    if not text.strip():
+        return fail(2, 'nothing to say: no sentence and no picture in this round')
     root = os.environ.get(E.SELF_ENV, '')
     root = root if root.startswith('/') and os.path.isdir(root) else ''
     if opts['compact'] and not root:      # compact.md "The compact item": no conversation to compact, no CLI started

@@ -8,6 +8,7 @@
 import json
 import re
 
+from oailib import shape_why
 from wcbase import chars
 
 TAIL = ('---\nAbove is a conversation. Reply to the last message above, as the assistant. '
@@ -49,13 +50,14 @@ def check(req):
     """Validate the shape of "stdin" in aos-spec/llm; raises ValueError (English) when it is not."""
     if not isinstance(req, dict):
         raise ValueError('stdin is not a JSON object')
-    if not isinstance(req.get('system', ''), str):
-        raise ValueError('"system" is not a string')
+    why = shape_why(req)      # "system", every "text", "history" as a list of objects, "round"
+    if why:
+        raise ValueError(why)
     h = req.get('history')
     if not isinstance(h, list) or not h:
         raise ValueError('"history" is not a non-empty list')
     for i, m in enumerate(h):
-        if not isinstance(m, dict) or m.get('role') not in ROLES or not isinstance(m.get('text', ''), str):
+        if m.get('role') not in ROLES:
             raise ValueError(f'history[{i}] is not {{"role": "user|assistant|tool", "text": "..."}}')
     tools = req.get('tools', [])
     if not isinstance(tools, list) or not all(isinstance(t, dict) and isinstance(t.get('name'), str) for t in tools):
@@ -64,7 +66,7 @@ def check(req):
 
 def render(m):
     """One history entry as pasted: a header line, then its text."""
-    role, text = m['role'], m.get('text', '')
+    role, text = m['role'], m.get('text') or ''
     if role == 'tool':
         head = ' '.join(['[tool result'] + [str(m[k]) for k in ('id', 'name') if m.get(k)]) + ']'   # 04b: [tool result <id> <name>]
     elif role == 'user' and m.get('from'):
@@ -104,7 +106,7 @@ def tools_note(tools, changed=False):
 def head_text(req):
     """Everything before the messages: [aos], [system], the tools note (never cut)."""
     parts = ['[aos]']
-    s = req.get('system', '').strip('\n')
+    s = (req.get('system') or '').strip('\n')
     if s.strip():
         parts.append('[system]\n' + s)
     note = tools_note(req.get('tools') or [])
@@ -140,7 +142,7 @@ def paste(req, msgs=None, cut=0, at=0):
 def summary_first(hist):
     """1 when history starts with a compact summary ("Replacing with the summary" in aos-spec/agent/compact: its fixed first line; no from) and more follows."""
     return int(len(hist) > 1 and hist[0].get('role') == 'user' and not hist[0].get('from')
-               and bool(SUMMARY.match(hist[0].get('text', ''))))
+               and bool(SUMMARY.match(hist[0].get('text') or '')))
 
 
 def fit(req, limit):
@@ -181,7 +183,7 @@ def cut(req, limit, s):
     mark2 = '\n[aos: the middle of this message was cut to fit the page limit]\n'
     hd = render({**last, 'text': ''}).rstrip('\n')
     room = limit - base - marker - chars(hd) - 1 - chars(mark2)
-    text = last.get('text', '')
+    text = last.get('text') or ''
     if room < 1 or not text:
         raise TooBig(f'the system text and the tools note alone are {chars(paste(req, [], 0))} chars; '
                      f'the page limit is {limit}')

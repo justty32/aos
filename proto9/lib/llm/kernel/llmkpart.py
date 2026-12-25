@@ -55,6 +55,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
         self.hold, self.limits, self.started = None, None, None
         self.children = set()
         self.ledger_lock = threading.Lock()
+        self.room = llmkbody.Held()      # what all calls hold together ("All calls together" in .../impl/call)
         self.table_lk = threading.Lock()     # the limit table's readings told in the order they were made (llmkline)
         self.hook_setup('llm', EVENTS, os.path.join(self.dir, 'hooks.json'), 'llm kernel',   # X/llm/hooks.json
                         flags={'--content': 'content'})      # "A hook that reads the content" in aos-spec/llm/kernel/hook
@@ -195,12 +196,36 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
                 P.write_file(os.path.join(self.dir, 'status'), s + '\n')
 
     def call(self, argv, stdin, out):
-        t0 = time.time()
+        """One llm call (call1); what it holds is counted in self.room until it ends, however it ends."""
+        t0, row = time.time(), {}
+        share = self.room.share(lambda: 'stopping' if self.is_stopping() else 'hup' if P.hung_up(out) else '')
+        try:
+            return self.call1(argv, stdin, out, share, t0, row)
+        except llmkbody.NoRoom as e:
+            return self.no_room(e.how, dict(row, size=share.came), t0, share, out)
+        finally:
+            share.free()
+
+    def no_room(self, how, row, t0, share, out):
+        """A call that found no room among all calls together: nothing was sent, one ledger line. how: NoRoom's."""
+        rc = None if how == 'hup' else 1
+        self.book(row, t0, None, rc, sent=False)
+        if rc is None:
+            return 0
+        if how == 'stopping':
+            return P.reply(out, 1, self.fail_text('stopping'))
+        self.log(f'refused a call: no room ({share.came} bytes of its stdin came; all calls together at most {share.held.most})')
+        return P.reply(out, 1, self.fail_text(f'the calls L holds now are too large together (over {share.held.most} bytes): '
+                                              'nothing was sent, try again later'))
+
+    def call1(self, argv, stdin, out, share, t0, row):
+        """The call itself. row: filled as it is learnt, for no_room's ledger line."""
         try:
             with self.cv:       # the call belongs to the list it came in under: its records and keys, taken at once
                 preset, models, merged, frm = self.resolve_call(argv)
                 recs = {m: dict(self.models[m], key=self.keys.get(m)) for m in models}      # holds keys: never kept or shown
-            raw = llmkbody.read(stdin)
+            row.update({'from': frm, 'preset': preset, 'model': models[0]})
+            raw = llmkbody.read(stdin, share=share)
             try:
                 req = json.loads(raw)
             except (ValueError, RecursionError):      # RecursionError: nested too deep
@@ -214,10 +239,12 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
                 raise Bad(why)
             frm = caller(req, frm)       # --from, else "agent" in stdin, else '-' ("llm call --from" in aos-spec/llm/kernel)
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
-            fit, why = self.fits(recs, merged, req)       # L asks it itself: an image that cannot go is a bad call
+            row['from'] = frm
+            share.start()        # the pictures have a time of their own to find room
+            fit, why = self.fits(recs, merged, req, share)       # L asks it itself: an image that cannot go is a bad call
             if not fit:          # none listed takes it: wrong (2) before anything is judged; else the one chosen must (admit)
                 raise Bad(why[models[0]])
-            row = {'from': frm, 'preset': preset, 'model': models[0], 'size': size}
+            row['size'] = size
             no = self.admit(row, models, merged, raw, req, why, out)      # row["model"]: the one chosen
         except Bad as e:
             return P.reply(out, 2, self.fail_text(str(e)))      # "Ledger" in aos-spec/llm/kernel/tokens: a bad call is not in the ledger

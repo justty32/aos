@@ -9,8 +9,10 @@
 # makes it first: the next call does not sleep; "llm timeout" in aos-spec/agent/timeout tests); "llmfail" exits 1; "badjson" prints junk; "show
 # system|tools|descs|history|args|self"; otherwise "echo: <lines joined by | >". After tool results it answers "tool
 # results: ...". Its own argv (e.g. --model fake) is shown with "show args"; --model other than "fake" exits 2. --fail
-# always fails. --no-media exits 2 when a history entry has a picture (media; "only text"), otherwise every picture in
-# the history is read from its file and shown as " [image MIME NB]" after the reply (the summary's too). Usage ("The reply may carry
+# always fails. A stdin that is no JSON object or has a wrong shape (oailib.shape_why) exits 2; a null "text" or "system"
+# is as if not there. --no-media exits 2 when a history entry has a picture (media; "only text"), otherwise every picture in
+# the history is judged as sent (oaimedia.read_media; one that cannot go: exit 2) and shown as " [image MIME NB]" after
+# the reply (the summary's too). Usage ("The reply may carry
 # other keys" in aos-spec/llm, "agent reads usage" in aos-spec/agent/tokens): every reply carries "usage": {"in": <the history's JSON length / 4>, "out": <the text's length / 4,
 # at least 1>}; "usage A B" in the user lines makes it {"in": A, "out": B} ("usage A B k=N ..." adds each key k with the
 # number N, e.g. cache_read=9 ctx=5); "nousage" leaves it out; "badusage" sends one that is not readable. A request
@@ -27,6 +29,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 import aos_path  # noqa: E402,F401  (every module folder on the path)
 import llmhelp  # noqa: E402
 import oaimedia  # noqa: E402
+from oailib import MediaError, shape_why  # noqa: E402
 
 args = sys.argv[1:]
 if llmhelp.answer(args, [llmhelp.MODEL_ROW[:1] + ('the model to use: only "fake" is known (or give none)',),
@@ -38,25 +41,36 @@ for got in ([args[i + 1] if i + 1 < len(args) else '' for i, x in enumerate(args
     if got != 'fake':
         print(f'fake-llm: unknown model "{got}": this llm knows only "fake" (or give no --model)')
         sys.exit(2)
-req = json.load(sys.stdin)
+try:
+    req = json.load(sys.stdin)
+except (ValueError, RecursionError):
+    req = None
+why = shape_why(req) if isinstance(req, dict) else 'stdin is not a JSON object'
+if why:
+    print(f'fake-llm: {why}')
+    sys.exit(2)
 if '--fail' in args:
     print('fake-llm: told to fail (--fail)')
     sys.exit(1)
 hist = req.get('history') or []
 
 
+def words(e):
+    return e.get('text') or ''      # a null "text" is as if not there
+
+
 def marks(entries):
-    """The pictures the entries carry ("Where images are recorded" in aos-spec/agent/image), each read from its file: ' [image image/png 97B]' ...; a file that
-    cannot be read fails the call ("Do not drop images silently" in aos-spec/llm/media)."""
-    out = ''
-    for e in entries:
-        for m in e.get('media') or []:
+    """The pictures the entries carry ("Where images are recorded" in aos-spec/agent/image), each judged as if sent: ' [image image/png 97B]' ...; one
+    that cannot go fails the call ("Do not drop images silently" in aos-spec/llm/media)."""
+    out, room = '', oaimedia.Room()
+    for n, e in enumerate(entries, 1):
+        if e.get('media'):
             try:
-                with open(m['path'], 'rb') as fh:
-                    out += f' [image {m["mime"]} {len(fh.read())}B]'
-            except (OSError, KeyError) as err:
-                print(f'fake-llm: cannot read the picture {m.get("path")}: {err}')
-                sys.exit(1)
+                for mime, data in oaimedia.read_media(n, e['media'], room):
+                    out += f' [image {mime} {len(data)}B]'
+            except MediaError as ex:
+                print(f'fake-llm: cannot send the images of history message {n}: {ex.why}; nothing was sent')
+                sys.exit(2)
     return out
 
 
@@ -105,7 +119,7 @@ def usage_for(text, joined):
     return {'usage': {'in': len(json.dumps(hist)) // 4, 'out': max(1, len(text) // 4)}}
 
 
-last = hist[-1].get('text', '') if hist and hist[-1].get('role') == 'user' else ''
+last = words(hist[-1]) if hist and hist[-1].get('role') == 'user' else ''
 if last.startswith('Write a summary of the conversation above'):      # "Writing the summary" in aos-spec/agent/compact
     m = re.search(r'\bsumslow (\d+(?:\.\d+)?)', last)
     if m:
@@ -120,7 +134,7 @@ if last.startswith('Write a summary of the conversation above'):      # "Writing
         print(json.dumps({'text': '', 'calls': [{'id': 'cs-1', 'name': 'echo', 'args': {'text': 'x'}}]}))
         sys.exit(0)
     text = '' if 'sumempty' in last else ('summary of %d entries: ' % (len(hist) - 1)) + ' / '.join(
-        f'{e.get("role")}:{e.get("text", "")}' for e in hist[:-1])[:400] + marks(hist[:-1])
+        f'{e.get("role")}:{words(e)}' for e in hist[:-1])[:400] + marks(hist[:-1])
     print(json.dumps({'text': text, **(pictures('drawpic') if 'sumpic' in last else {}), **usage_for(text, '')}, ensure_ascii=False))
     sys.exit(0)
 tail = []
@@ -130,12 +144,12 @@ for e in reversed(hist):
     tail.append(e)
 tail.reverse()
 if tail and tail[-1].get('role') == 'tool':
-    res = [f'{e.get("text", "")}' for e in tail if e.get('role') == 'tool']
+    res = [words(e) for e in tail if e.get('role') == 'tool']
     text = 'tool results: ' + ' ; '.join(res)
-    print(json.dumps({'text': text, **usage_for(text, ' '.join(e.get('text', '') for e in hist if e.get('role') == 'user')[-200:])}))
+    print(json.dumps({'text': text, **usage_for(text, ' '.join(words(e) for e in hist if e.get('role') == 'user')[-200:])}))
     sys.exit(0)
-users = [e.get('text', '') for e in tail if e.get('role') == 'user']
-rtexts = [x.get('text', '') for x in req.get('round') or [] if isinstance(x, dict)]
+users = [words(e) for e in tail if e.get('role') == 'user']
+rtexts = [words(x) for x in (req['round'] if isinstance(req.get('round'), list) else []) if isinstance(x, dict)]
 if rtexts and not any(t in users for t in rtexts) and not any(e.get('role') == 'tool' for e in tail):
     users = rtexts      # a round run again by ctl retry: its sentences are further up (or other rounds' are after them)
 joined = ' | '.join(users)
@@ -172,13 +186,13 @@ if calls:
     print(json.dumps({'text': '', 'calls': calls, **usage_for('', joined)}))
     sys.exit(0)
 if 'show system' in joined:
-    text = 'system=' + req.get('system', '')
+    text = 'system=' + (req.get('system') or '')
 elif 'show tools' in joined:
     text = 'tools=' + ','.join(t.get('name', '?') for t in req.get('tools') or [])
 elif 'show descs' in joined:
     text = 'descs=' + ' | '.join(f"{t.get('name', '?')}: {t.get('description', '')}" for t in req.get('tools') or [])
 elif 'show history' in joined:
-    text = 'history=' + ' / '.join(f'{e.get("role")}:{e.get("text", "")}' for e in hist)
+    text = 'history=' + ' / '.join(f'{e.get("role")}:{words(e)}' for e in hist)
 elif 'show self' in joined:      # the AOS_AGENT_SELF the llm got (the agent gives it to tools only)
     text = 'self=' + os.environ.get('AOS_AGENT_SELF', 'none')
 elif 'show round' in joined:     # "round in the llm call" in aos-spec/agent/park: "round" in the stdin (ids, and from when given)

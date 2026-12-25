@@ -47,18 +47,22 @@ class SendMixin(LedgerMixin):
         more = '' if len(lines) <= TAIL else f'\n({len(lines) - TAIL} more lines not shown)'
         return code, self.fail_text(f'model "{name}" failed (exit {rc})' + (':\n' + '\n'.join(lines[:TAIL]) + more if lines else ''))
 
-    def openai_msgs(self, m, req):
+    def openai_msgs(self, m, req, share=None):
         """A model L asks itself ("openai"): the messages, converted before the call is queued; images through oaimedia
         when it is recorded as taking them. An image that cannot go raises Bad (2, not in the ledger: tokens.md). None for
-        a model behind another llm: that one gets the paths and opens them itself, so they are only judged here."""
+        a model behind another llm: that one gets the paths and opens them itself, so they are only judged here. share
+        (llmkbody.Share): the picture files read here are counted in it; not sent after all, they are given back."""
         if not m['openai']:
             why = M.why_not(req) if 'image' in m['media'] else ''
             if why:
                 raise Bad(f'model "{m["name"]}": {why}')
             return None
+        had = share.n if share else 0
         try:
-            return O.to_messages(req, M.contents() if 'image' in m['media'] else None)
+            return O.to_messages(req, M.contents(share and share.take) if 'image' in m['media'] else None)
         except O.MediaError as e:
+            if share:
+                share.back(share.n - had)
             raise Bad(f'model "{m["name"]}": {M.refused(e, 0)}')
 
     def send(self, m, fl, raw, req, cancel, msgs=None, note=None):

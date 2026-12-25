@@ -15,10 +15,10 @@ import llmkwords as W
 class PickMixin:
     """Choosing a call's model, admitting it, the reply's "model" (a mixin of llmkpart.LLMPart)."""
 
-    def fits(self, recs, merged, req):
+    def fits(self, recs, merged, req, share=None):
         """(outside self.cv) The listed models the call can go to (recs: {model: its record as the call came in}, in
         order) -> ({model: its messages (openai_msgs)}, {model: why not}). Why not: a flag of the call it does not take, a picture when it takes none, a picture that cannot go to
-        it. The messages are made once for each kind of model (asked by L itself or not, taking pictures or not)."""
+        it. The messages are made once for each kind of model (asked by L itself or not, taking pictures or not). share: openai_msgs's."""
         ok, no, made = {}, {}, {}
         for name, m in recs.items():
             try:
@@ -30,7 +30,7 @@ class PickMixin:
                             raise Bad(f'model "{name}" does not accept images (history message {n})')
                 kind = (bool(m['openai']), pics)
                 if kind not in made:
-                    made[kind] = self.openai_msgs(m, req)
+                    made[kind] = self.openai_msgs(m, req, share)
                 ok[name] = made[kind]
             except Bad as e:
                 no[name] = str(e)

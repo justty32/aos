@@ -1,10 +1,14 @@
 # ecamedia.py: what eca-llm needs to hand pictures to a CLI: this round's sentences, each picture's check, its history entry.
 # "Images to the CLI adapter" in aos-spec/agent/eca, "Do not drop images silently" in aos-spec/llm/media: this round's
-# sentences as blocks (the words, then one line a picture with its path), the check that each file can be read before
-# anything is started, and which history entry a picture belongs to for the error line.
+# sentences as blocks (the words, then one line a picture with its path), the check before anything is started that each
+# picture can go (judged as opened, oaimedia.read_media, as by an llm that sends the bytes), and which history entry a
+# picture belongs to for the error line. Claude Code opens the path again itself, with its own file tool: the check is of
+# what was there when the call came.
 import json
 import os
-import stat
+
+from oaimedia import Room, read_media
+from oailib import MediaError
 
 READ_LINE = '[aos] Read each image file above with your file tool before you answer.'
 DENY_TOOLS = ('Read',)          # the tool of Claude Code whose refusal on a picture of this round is reported
@@ -45,7 +49,7 @@ def image_lines(item):
 
 def body_of(item):
     """The sentence's words and then its picture lines (no "[from ..]"); what eca-a2a puts in one message."""
-    text = str(item.get('text', ''))
+    text = str(item.get('text') or '')
     lines = image_lines(item)
     if not lines:
         return text
@@ -55,7 +59,7 @@ def body_of(item):
 def block_of(item):
     """One sentence as the -p prompt has it: "[from x] words" (just "[from x]" when only pictures), then the picture
     lines. A sentence without pictures is as it always was."""
-    text, frm = str(item.get('text', '')), item.get('from')
+    text, frm = str(item.get('text') or ''), item.get('from')
     if not image_lines(item):
         return f'[from {frm}] {text}' if frm else text
     head = (f'[from {frm}]' + (' ' + text if text.strip() else '')) if frm else text
@@ -68,7 +72,7 @@ def prompt_of(req):
 
 def speakable(items):
     """The sentences eca-a2a puts in: with words or with pictures (an empty one is not a message)."""
-    return [i for i in items if str(i.get('text', '')).strip() or media_of(i)]
+    return [i for i in items if str(i.get('text') or '').strip() or media_of(i)]
 
 
 def a2a_items(items):
@@ -85,38 +89,37 @@ def entry_of(req, path):
     return n
 
 
-def label(req, m):
-    """"history entry 12: image/png "red.png"" for one picture (without the entry when no line is found)."""
-    parts = []
-    n = entry_of(req, m.get('path'))
-    if n:
-        parts.append(f'history entry {n}')
+def place_of(req, item, k, got):
+    """The label of the picture of round item k (item) that failed, got pictures of it having passed: "history entry 12:
+    image/png "red.png"", or "round item k: ..." when no line of history has these pictures."""
+    media = item.get('media')
+    m = media[got] if isinstance(media, list) and got < len(media) and isinstance(media[got], dict) else {}
+    hist = req.get('history') or []
+    n = next((j for j, h in enumerate(hist, 1) if h is item), 0)      # without "round" the item is the line itself
+    if not n:
+        n = next((j for j in range(len(hist), 0, -1) if hist[j - 1].get('role') == 'user'
+                  and hist[j - 1].get('media') == media), 0) or (entry_of(req, m['path']) if m.get('path') else 0)
     what = str(m.get('mime') or 'image') + (' ' + json.dumps(str(m['name']), ensure_ascii=False) if m.get('name') else '')
-    return (parts[0] + ': ' if parts else '') + what
+    return (f'history entry {n}' if n else f'round item {k}') + ': ' + what
 
 
 def check(req, cli):
-    """Before anything is started ("Images to the CLI adapter" in aos-spec/agent/eca): every picture of this round can be handed to cli. -> None, or the English
-    line why not (exit 2, "Do not drop images silently" in aos-spec/llm/media). Not for codex and pi; a file that cannot be read by us."""
-    for m in [m for i in round_items(req) for m in media_of(i)]:
+    """Before anything is started ("Images to the CLI adapter" in aos-spec/agent/eca): every picture of this round can be
+    handed to cli. -> None, or the English line why not (exit 2, "Do not drop images silently" in aos-spec/llm/media).
+    Not for codex and pi; for claude not a "media" that oaimedia.read_media refuses (one Room for the call)."""
+    room = Room()
+    for k, item in enumerate(round_items(req), 1):
+        media = item.get('media')
+        if not media:
+            continue
         if cli != 'claude':
-            return f'{cli} does not take images yet ({label(req, m)})'
-        p = m.get('path')
-        why = ''
-        if not isinstance(p, str) or not os.path.isabs(p):
-            why = f'{p}: not an absolute path'
-        else:
-            try:
-                st = os.stat(p)
-            except OSError as e:
-                why = f'{p}: {e.strerror or e}'
-            else:
-                if not stat.S_ISREG(st.st_mode):
-                    why = f'{p}: not a regular file'
-                elif not os.access(p, os.R_OK):
-                    why = f'{p}: Permission denied'
-        if why:
-            return f'cannot hand over an image ({label(req, m)}): {why}'
+            return f'{cli} does not take images yet ({place_of(req, item, k, 0)})'
+        got = 0
+        try:
+            for _ in read_media(k, media, room):
+                got += 1
+        except MediaError as ex:
+            return f'cannot hand over an image ({place_of(req, item, k, got)}): {ex.why}'
     return None
 
 

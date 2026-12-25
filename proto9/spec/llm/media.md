@@ -35,7 +35,7 @@ If this is impossible, do not send any part of the call. Return a non-zero exit 
 
 The llm decides how to convert images to the vendor's format and whether they precede or follow the text.
 
-If the model can read files itself (for example a CLI with a file-reading tool), the llm may put the path in the message and ask the model to read it. This also counts as passing the image. First check that the file is readable.
+If the model can read files itself (for example a CLI with a file-reading tool), the llm may put the path in the message and ask the model to read it. This also counts as passing the image. First check the file as an llm that reads it does (see "Do not drop images silently").
 
 ## Details
 
@@ -47,4 +47,5 @@ If the model can read files itself (for example a CLI with a file-reading tool),
 ### Do not drop images silently
 
 - Examples of "cannot": the llm or model accepts no images, the mime is unsupported, the file is unreadable, or the file is too large. Also: the path is not absolute, it is not a regular file, its first bytes are not one of the four kinds, or they say another kind than `mime`. An llm that reads the file judges the file it opened, not its name.
+- An llm that puts the path in the message judges the file the same way. A tool of the model opens the path again, later: the check is of what was there when the call came.
 - "Which message" means its position in history, counting from 1.

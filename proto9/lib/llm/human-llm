@@ -12,12 +12,14 @@ park: the round's key is its ids joined with "+". If DESK/answer/<key> is there,
       (taken, no answer yet: the agent parks the round, "Park when the llm returns 3" in aos-spec/agent/park). The human answers with me, which writes
       the answer file and calls "agent ctl retry <id>".
 DESK defaults to $AOS_AGENT_SELF/human-desk (the agent gives the llm AOS_AGENT_SELF, extension llm-self).
+A stdin of a wrong shape ("system" or a "text" not a string, "round" not a list of objects): exit 2, nothing written.
 """
 import json, os, sys, time
 
 sys.dont_write_bytecode = True      # nothing is cached into the home ("Programs do not write into it" in aos-spec/base/home)
 import humandesk  # noqa: E402  (next to this file, like llmhelp)
 import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
+from oailib import shape_why  # noqa: E402  (next to this file)
 
 ACK = ('Automatic acknowledgement from a human agent, not an answer. This call is complete; nothing more will come back here. '
        'A human reply, if any, comes separately by agent mail. Report this and go on; wait for that reply only if told to.')
@@ -66,11 +68,20 @@ def main():
         return 2
     try:
         req = json.load(sys.stdin)
-        rnd = req.get('round') or []
-    except (ValueError, AttributeError):
+    except (ValueError, RecursionError):
+        req = None
+    if not isinstance(req, dict):
         print('human-llm: stdin is not a JSON object (the agent gives {"system", "history", "tools", "round"}); '
               'human-llm --help says how it is called')
         return 2
+    why = shape_why(req)
+    rnd = [] if req.get('round') is None else req['round']      # what this llm works on
+    if not why and not (isinstance(rnd, list) and all(isinstance(r, dict) for r in rnd)):
+        why = 'stdin "round" must be a list of objects: nothing was sent'
+    if why:
+        print(f'human-llm: {why}')
+        return 2
+    rnd = [{**r, 'text': r.get('text') or ''} for r in rnd]      # a null "text" is as if not there; the desk's readers want a string
     if mode not in ('ack', 'park'):
         print(f'human-llm: unknown mode {mode!r} (ack or park)')
         return 2

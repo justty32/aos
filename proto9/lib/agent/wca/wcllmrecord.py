@@ -13,7 +13,7 @@ def fp(obj):
 def norm(m):
     """One history entry as compared (04b): role and text; an assistant's calls (id, name, args); a tool result's id; a
     user's from. ids, ok and the tool result's name do not count."""
-    n = {'role': m.get('role'), 'text': m.get('text', '')}
+    n = {'role': m.get('role'), 'text': m.get('text') or ''}
     if m.get('role') == 'assistant' and m.get('calls'):
         n['calls'] = [{k: c.get(k) for k in ('id', 'name', 'args')} for c in m['calls'] if isinstance(c, dict)]
     if m.get('role') == 'tool':

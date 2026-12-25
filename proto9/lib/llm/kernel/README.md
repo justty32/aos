@@ -14,7 +14,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 每列只留第一句，完整說明在 [docs/modules.md](docs/modules.md)。
 
 - `llmkpart.py`：`LLMPart`，llm 那一塊本身。
-- `llmkbody.py`：讀 stdin：大小與時間上限。
+- `llmkbody.py`：讀 stdin；大小、時間、總量。
 - `llmkline.py`：`LineMixin`，佇列與按鈕：輪到誰、`llm queue` 的字、`drop`、`move_to`、`llm limit ls|set`。
 - `llmkhold.py`：`HoldMixin`，`llm hold`、`llm go`：停線狀態放 `X/llm/hold.json`，重起還在。
 - `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆；表的讀、`snapshot`、`ls`、`set` 在 `aos_limit.LimitTable`）。

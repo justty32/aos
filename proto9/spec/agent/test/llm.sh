@@ -27,7 +27,9 @@ python3 - "$tmp" "$AOS_OBJ" "$name" <<'PY' || fail 'model input, cwd, tool list,
 import json, pathlib, sys
 root, agent, name = pathlib.Path(sys.argv[1]), *sys.argv[2:]
 listed, = (d for d in map(json.loads, (root / 'tools').read_text().splitlines()) if d['name'] == name)
-assert listed == json.loads((root / 'tool').read_text())
+got = json.loads((root / 'tool').read_text())
+assert got.pop('argv') == [str(root / 'tool-runs')]      # "get" adds the words the tool was added with
+assert listed == got
 assert listed['description'] == 'Overridden description.'
 calls = [json.loads(p.read_text()) for p in root.glob('call-*.json')]
 assert calls and all(c['request']['agent'] == agent and c['args'] == ['--model=fake'] for c in calls)
