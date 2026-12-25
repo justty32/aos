@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+# The host as a source folder: kernel exec runs this with no argv and AOS_PROC_SELF=X, and X holds the list of its objects (hostlib.py).
+import os, sys
+
+sys.dont_write_bytecode = True      # nothing is cached into the repo or the home
+home = os.environ.get('AOS_HOME', '')
+sys.path.insert(0, os.path.join(home, 'lib', 'base'))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+HINT = 'this is a source folder: start it by "aos req <a kernel> kernel exec <this folder>", then ask "<its root> host ..."'
+
+
+def main(argv):
+    root = os.environ.get('AOS_PROC_SELF', '')
+    if argv == ['help']:
+        print(HINT)
+        return 0
+    if argv or not root.startswith('/'):
+        print('error: nothing done; ' + HINT)
+        return 2
+    import aos_path  # noqa: F401
+    import hostlib
+
+    os.environ.pop('AOS_PROC_SELF', None)
+    try:
+        host = hostlib.Host(root)
+    except (OSError, ValueError) as e:
+        print(f'error: the host cannot start: {e}')
+        return 1
+    rc = host.run()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(rc)        # whatever an object left running, the host ends
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

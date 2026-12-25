@@ -1,0 +1,268 @@
+#!/usr/bin/env bash
+# check [KERNEL_ROOT]: the host tried end to end: trial/check on a hosted counter, inside and held objects, a killed host, misbehaving objects.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+PROTO=$(cd "$HERE/../../.." && pwd)
+TRIAL=$(cd "$HERE/../trial" && pwd)
+ROOT=${1:-${ROOT:-}}
+[ -n "$ROOT" ] && [ -n "${AOS_HOME:-}" ] && command -v aos >/dev/null || { echo 'usage: check [KERNEL_ROOT] (needs AOS_HOME and aos on PATH)' >&2; exit 2; }
+ROOT=$(cd "$ROOT" && pwd) || exit 2
+T=$(mktemp -d) || exit 2
+H=h-$$
+HOST=$ROOT/kernel/procs/$H
+OBJ=$HOST/host/objs
+COUNTER=$TRIAL/counter-py/counter.py
+SAME=0; DIFF=0
+NAMES=()
+
+kernel() { timeout 40 aos req "$ROOT" kernel "$@" </dev/null; }
+host() { timeout 30 aos req "$HOST" host "$@" </dev/null; }
+call() { timeout 20 aos call "$@" </dev/null; }
+good() { SAME=$((SAME + 1)); echo "ok        $1"; }
+bad() { DIFF=$((DIFF + 1)); echo "DIFFERENT $1"; }
+is() { if eval "$2"; then good "$1"; else bad "$1${3:+: $3}"; fi; }
+show() { head -c 300 "$1" | tr '\n' ' '; }
+cleanup() {
+    for n in "${NAMES[@]}" "$H"; do kernel rm --kill "$n" >"$T/rm.out" 2>&1 || echo "warning: $n not removed: $(show "$T/rm.out")"; done
+    rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+wait_for() {      # seconds, command...: until it succeeds
+    local end=$((SECONDS + $1)); shift
+    until "$@" >/dev/null 2>&1; do
+        [ $SECONDS -lt $end ] || return 1
+        sleep 0.1
+    done
+}
+up() { host ls; }
+pid_of() { kernel ls -j | python3 -I -c 'import json,sys; print(next((d.get("pid") or "" for d in map(json.loads, sys.stdin) if d["id"] == sys.argv[1]), ""))' "$1"; }
+kill9() {         # proc name, its root: only a process whose environment names that root is killed
+    local pid
+    pid=$(pid_of "$1")
+    [ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/environ" | grep -qxF "AOS_PROC_SELF=$2" && kill -9 "$pid" && wait_for 10 sh -c '! kill -0 "$0" 2>/dev/null' "$pid"
+}
+start_host() { wait_for 15 kernel start "$H" && wait_for 15 up; }
+restart_host() { kernel kill "$H" >"$T/k.out" 2>&1; start_host; }
+state_of() { host ls | awk -F'\t' -v n="$1" '$1 == n {print $3}'; }
+stopped() { [ "$(state_of "$1")" = stopped ]; }
+count() { call "$OBJ/$1" counter get; }
+
+cat >"$T/probe.py" <<'PY'
+# probe.py: BAD_SOCK WORDS SECS NEIGHBOUR_SOCK: send the words to the bad object, time the neighbour's "counter get" meanwhile.
+import socket, sys, threading, time
+
+
+def ask(path, line, timeout=30):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(timeout)
+    s.connect(path)
+    s.sendall(line.encode() + b'\n')
+    s.shutdown(socket.SHUT_WR)
+    got = b''
+    while True:
+        b = s.recv(65536)
+        if not b:
+            return got
+        got += b
+
+
+bad_sock, words, secs, near = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4]
+reply = []
+
+
+def go():
+    try:
+        reply.append(ask(bad_sock, words, secs + 20))
+    except OSError as e:
+        reply.append(repr(e).encode())
+
+
+t = threading.Thread(target=go, daemon=True)
+worst, n, failed = 0.0, 0, 0
+started = time.monotonic()
+t.start()
+while time.monotonic() - started < secs:
+    a = time.monotonic()
+    try:
+        ok = ask(near, 'counter get', 10).endswith(b'x 0\n')
+    except OSError:
+        ok = False
+    worst = max(worst, time.monotonic() - a)
+    n += 1
+    failed += not ok
+    time.sleep(0.002)
+t.join(0.5)
+r = reply[0] if reply else b''
+rc = r.rsplit(b'x ', 1)[1].strip().decode() if r.endswith(b'\n') and b'x ' in r else 'none'
+print(f'{worst:.3f} {n} {failed} {rc} {r[:200]!r}')
+PY
+probe() {         # words, seconds, name of the bad object -> sets MAX N FAILED RC REPLY
+    read -r MAX N FAILED RC REPLY < <(timeout 60 python3 -I "$T/probe.py" "$OBJ/$3/.sock" "bad $1" "$2" "$OBJ/c1/.sock")
+}
+
+kernel exec --name "$H" --log log "$HERE" >"$T/exec.out" 2>&1 && wait_for 15 up || { echo "cannot start the host: $(show "$T/exec.out") $(tail -n 5 "$HOST/log")"; exit 1; }
+
+echo '-- 1. trial/check, unmodified, with a hosted (held) counter'
+P=$T/proto9/tool/lualib/trial
+mkdir -p "$P/counter-py" && cp -pr "$TRIAL/check" "$TRIAL/counter-sh" "$TRIAL/counter-lua" "$TRIAL/obj.lua" "$TRIAL/json.lua" "$P/" && ln -s "$PROTO/test" "$T/proto9/test"
+printf '#!/bin/sh\n# The counter in Python as an object the host holds.\n[ $# = 0 ] && [ -n "${AOS_PROC_SELF-}" ] && exec %q %q %q; exec %q "$@"\n' \
+    "$HERE/held/.exec" "$HOST" "$COUNTER" "$HERE/held/.exec" >"$P/counter-py/.exec"
+chmod +x "$P/counter-py/.exec"
+timeout 420 "$P/check" "$ROOT" >"$T/trial.out" 2>&1; rc=$?
+tail -n 1 "$T/trial.out"
+# trial/check itself, on its own three counters, has one difference that trial/README documents (a word that is not UTF-8)
+is "trial/check on the hosted counter: no difference but the documented non-UTF-8 word" \
+    '[ "$(grep "^DIFFERENT" "$T/trial.out")" = "DIFFERENT counter \$'"'"'\\377'"'"'" ] && tail -n 1 "$T/trial.out" | grep -q ", 1 different"'
+grep -A4 '^DIFFERENT' "$T/trial.out" | cut -c 1-190
+echo '-- 2. five inside counters'
+mkdir "$T/sh" && cp -p "$TRIAL/counter-sh/.exec" "$T/sh/"
+for i in 1 2 3 4 5; do host load "c$i" "$COUNTER" >"$T/load.out" || bad "load c$i: $(show "$T/load.out")"; done
+for words in 'get' 'inc' 'help' 'help get' 'frob' '' 'inc x'; do
+    same=1
+    for c in c1 c2 c3 c4 c5; do
+        timeout 20 aos call "$T/sh" counter $words </dev/null >"$T/a.out" 2>"$T/a.err"; a=$?
+        timeout 20 aos call "$OBJ/$c" counter $words </dev/null >"$T/b.out" 2>"$T/b.err"; b=$?
+        [ $a = $b ] && cmp -s "$T/a.out" "$T/b.out" && cmp -s "$T/a.err" "$T/b.err" || same=0
+        [ "$words" = inc ] && : >"$T/sh/counter/count"      # each comparison of inc starts over on the sh side
+    done
+    is "counter ${words:-(no word)} on five, as counter-sh" '[ $same = 1 ]' "sh rc=$a $(show "$T/a.out") / last rc=$b $(show "$T/b.out")"
+done
+if out=$(timeout 90 python3 -I -B "$PROTO/test/decl/checker/decl-check" "$OBJ/c2" --spec "$AOS_HOME/spec/proc" </dev/null); then
+    good "proc spec decl checks on an inside object: $(echo "$out" | tail -n 1 | cut -f 5)"
+else
+    bad "proc spec decl checks on an inside object"
+    echo "$out" | grep -v '^ok' | cut -c 1-190 | sed 's/^/            /'
+fi
+before=$(count c3)
+lost=$(seq 200 | timeout 60 xargs -P 8 -n 1 sh -c 'timeout 20 aos call "$0" counter inc </dev/null >/dev/null 2>&1 || echo failed' "$OBJ/c3" | wc -l)
+up_=$(($(count c3) - before))
+is "200 inc, 8 at once, on an inside object: +$up_" '[ $up_ = 200 ] && [ $lost = 0 ]' "$lost failed"
+
+echo '-- 3. kill -9 of the host under a loop of inc'
+declare -A B A
+for c in c1 c2 c3 c4 c5; do B[$c]=$(count $c); done
+(
+    while [ ! -e "$T/stop" ]; do
+        for c in c1 c2 c3 c4 c5; do
+            s=$(date +%s%N)
+            timeout 10 aos call "$OBJ/$c" counter inc </dev/null >/dev/null 2>&1
+            echo "$c $? $s" >>"$T/loop.log"
+        done
+    done
+) &
+loop=$!
+sleep 2
+kill9 "$H" "$HOST"; killed=$?
+dead=$(date +%s%N)
+sleep 1.5
+echo "          known, not judged: X/state of an inside object while the host is dead: $(cat "$OBJ/c1/state" 2>/dev/null || echo '(no file)')"
+: >"$T/stop"; wait $loop
+is "the host was killed with -9" '[ $killed = 0 ]'
+late=$(awk -v d="$dead" '$3 > d && $2 == 0' "$T/loop.log" | wc -l)
+tried=$(awk -v d="$dead" '$3 > d' "$T/loop.log" | wc -l)
+is "no call made while it was dead gave exit 0 ($tried made)" '[ $late = 0 ] && [ $tried -gt 0 ]' "$late gave 0"
+start_host || bad "start of the host after kill -9: $(tail -n 3 "$HOST/log")"
+lost=0; got=''
+for c in c1 c2 c3 c4 c5; do
+    wait_for 15 count $c
+    answered=$(awk -v c="$c" '$1 == c && $2 == 0' "$T/loop.log" | wc -l)
+    n=$(count $c)
+    got="$got $c=${B[$c]}+$answered->$n"
+    [ "$n" -ge $((B[$c] + answered)) ] && [ "$n" -le $((B[$c] + answered + 1)) ] || lost=1
+done
+is "every answered inc is there after kernel start:$got" '[ $lost = 0 ]'
+
+echo '-- 4. a misbehaving object beside c1'
+host load bad "$HERE/bad.py" >"$T/load.out" || bad "load bad: $(show "$T/load.out")"
+alive() { [ "$(call "$OBJ/c1" counter get >/dev/null 2>&1; echo $?)" = 0 ] && [ "$(call "$OBJ/bad" bad ok 2>/dev/null)" = ok ]; }
+for w in raise exit badreturn eat; do
+    probe "$w" 2 bad
+    is "$w: that call fails (exit $RC), the neighbour ($N calls, $FAILED failed, slowest $MAX s) and the object answer" \
+        '[ "$RC" != 0 ] && [ "$RC" != none ] && [ "$FAILED" = 0 ] && alive' "$REPLY"
+    echo "          $w said: $(echo "$REPLY" | cut -c 1-170)"
+done
+best() {          # words, seconds: the smallest of at most 3 slowest times
+    BEST=9999 BAD=0
+    for _ in 1 2 3; do
+        probe "$1" "$2" bad
+        BAD=$((BAD + FAILED))
+        BEST=$(printf '%s\n%s\n' "$BEST" "$MAX" | sort -g | head -n 1)
+        awk -v a="$BEST" 'BEGIN {exit !(a < 0.1)}' && break
+    done
+}
+for w in 'spin 2' 'hang'; do
+    best "$w" 2
+    is "${w}: the neighbour's slowest get $BEST s (< 0.1), $BAD failed" 'awk -v a="$BEST" "BEGIN {exit !(a < 0.1)}" && [ $BAD = 0 ]'
+done
+is 'hung object: state answers' '[ "$(call "$OBJ/bad" state)" = running ]'
+is 'hung object: ctl stop works' 'call "$OBJ/bad" ctl stop && [ ! -e "$OBJ/bad/.sock" -o "$(state_of bad)" = stopping ] && wait_for 8 stopped bad && [ ! -e "$OBJ/bad/.sock" ]' "$(host ls)"
+host load bad >"$T/load.out"; rc=$?
+is "hung object: load again refused" '[ $rc = 1 ] && grep -q "still run" "$T/load.out"' "rc=$rc $(show "$T/load.out")"
+echo "          it said: $(show "$T/load.out" | cut -c 1-170)"
+host unload bad >/dev/null
+host load newraise "$HERE/bad.py" newraise >"$T/nr.out"; rr=$?
+host load newhang "$HERE/bad.py" newhang >"$T/nh.out"; rh=$?
+is 'new() that raises: load says why (exit 1)' '[ $rr = 1 ] && grep -q "on purpose" "$T/nr.out" && [ "$(state_of newraise)" = failed ]' "rc=$rr $(show "$T/nr.out")"
+is 'new() that hangs: load says still starting (exit 1)' '[ $rh = 1 ] && grep -q "still starting" "$T/nh.out" && [ "$(state_of newhang)" = starting ]' "rc=$rh $(show "$T/nh.out")"
+restart_host || bad "restart of the host: $(tail -n 3 "$HOST/log")"
+up5() { for c in c1 c2 c3 c4 c5; do [ "$(state_of $c)" = running ] && count $c >/dev/null 2>&1 || return 1; done; }
+is 'after a restart with those in the list: the rest come up' 'wait_for 8 up5 && [ "$(state_of newraise)" = failed ] && [ "$(state_of newhang)" = starting ]' "$(host ls)"
+host unload newraise >/dev/null; host unload newhang >/dev/null
+
+# not judged
+host load bad "$HERE/bad.py" >"$T/load.out" || bad "load bad again: $(show "$T/load.out")"
+probe regex 6 bad
+echo "          measured, not judged: regex (one C call holding the GIL, reply exit $RC): the neighbour's slowest get waited $MAX s"
+declare -A C
+for c in c1 c2 c3 c4 c5; do C[$c]=$(count $c); done
+call "$OBJ/bad" bad osexit >/dev/null 2>&1; rc=$?
+sleep 1
+call "$OBJ/c1" counter get >/dev/null 2>&1; rc2=$?
+start_host || bad "start of the host after os._exit: $(tail -n 3 "$HOST/log")"
+same=1
+wait_for 8 up5 || same=0
+for c in c1 c2 c3 c4 c5; do [ "$(count $c)" = "${C[$c]}" ] || same=0; done
+echo "          measured, not judged: os._exit: the call gave exit $rc, the neighbour then exit $rc2; after kernel start all counts there: $same"
+host unload bad >/dev/null
+
+echo '-- 5. add and remove while running'
+: >"$T/l5"; rm -f "$T/stop"
+( while [ ! -e "$T/stop" ]; do call "$OBJ/c1" counter get >/dev/null 2>&1; echo $? >>"$T/l5"; done ) &
+loop=$!
+sleep 0.5
+host load c6 "$COUNTER" >"$T/load.out"; rc=$?
+sleep 0.5
+: >"$T/stop"; wait $loop
+is "load a sixth under a loop on another: no failed call ($(wc -l <"$T/l5") made)" '[ $rc = 0 ] && [ -s "$T/l5" ] && ! grep -qv "^0$" "$T/l5"'
+call "$OBJ/c6" counter inc; call "$OBJ/c6" ctl stop
+wait_for 8 stopped c6
+restart_host || bad "restart of the host: $(tail -n 3 "$HOST/log")"
+is 'ctl stop, then kernel kill + start: it stays stopped, the rest are up' 'wait_for 8 up5 && [ "$(state_of c6)" = stopped ] && [ ! -e "$OBJ/c6/.sock" ]' "$(host ls)"
+host unload c6 >"$T/un.out"; rc=$?
+is 'unload says where the folder is, and it is left' '[ $rc = 0 ] && grep -q "$OBJ/c6" "$T/un.out" && [ -e "$OBJ/c6/counter/count" ] && [ -z "$(state_of c6)" ]' "$(show "$T/un.out")"
+host load c6 "$COUNTER" >"$T/load.out"; rc=$?
+is 'the name is free again (count kept in the folder)' '[ $rc = 0 ] && [ "$(count c6)" = 1 ]' "rc=$rc $(show "$T/load.out")"
+
+echo '-- 6. held'
+K=k-$$; KR=$ROOT/kernel/procs/$K
+NAMES+=("$K")
+kernel exec --name "$K" --log log -- "$HERE/held" "$HOST" "$COUNTER" >"$T/exec.out" 2>&1; rc=$?
+is 'held: exec, kernel ls shows it, host ls marks it held' \
+    '[ $rc = 0 ] && wait_for 10 call "$KR" counter get && kernel ls | grep -qx "$K" && host ls | grep -q "^$K	held	running	"' "$(show "$T/exec.out") $(host ls)"
+call "$KR" counter inc; call "$KR" counter inc
+kernel kill "$K" >"$T/k.out" 2>&1; kernel start "$K" >>"$T/k.out" 2>&1
+is 'held: kernel kill then start keeps the count' 'wait_for 10 call "$KR" counter get && [ "$(call "$KR" counter get)" = 2 ]' "$(show "$T/k.out")"
+call "$KR" ctl stop
+wait_for 8 sh -c "[ ! -e $KR/.sock ]"; sleep 0.5
+is "held: X log has the object's lines" 'call "$KR" log >/dev/null 2>&1; grep -q " counter: stopped$" "$KR/log"' "$(tail -n 4 "$KR/log" | tr '\n' ' ')"
+wait_for 10 kernel start "$K"; wait_for 10 call "$KR" counter get
+kill9 "$H" "$HOST"; killed=$?
+ended() { kernel ls -j | python3 -I -c 'import json,sys; sys.exit(not any(d["id"] == sys.argv[1] and d["status"] != "running" for d in map(json.loads, sys.stdin)))' "$K"; }
+is 'held: the host killed, the kernel shows it ended and its state file is gone' '[ $killed = 0 ] && wait_for 10 ended && [ ! -e "$KR/state" ]' "$(kernel ls -j)"
+start_host || bad "start of the host: $(tail -n 3 "$HOST/log")"
+
+echo
+echo "check: $SAME same, $DIFF different"
+[ $DIFF = 0 ]

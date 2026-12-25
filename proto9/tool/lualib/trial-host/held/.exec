@@ -1,0 +1,30 @@
+#!/bin/sh
+# Holds one object of the host as a proc of the kernel: kernel exec -- held HOST_ROOT FILE [ARG...] asks the host to serve AOS_PROC_SELF, then stays connected.
+HINT='this is a source folder: start it by "aos req <a kernel> kernel exec --name NAME --log log -- <this folder> <the host root> FILE [ARG...]"'
+if [ $# = 1 ] && [ "$1" = help ]; then echo "$HINT"; exit 0; fi
+case ${AOS_PROC_SELF-} in
+/*) [ $# -ge 2 ] || { echo "error: nothing done; $HINT"; exit 2; } ;;
+*) echo "error: nothing done; $HINT"; exit 2 ;;
+esac
+HOST=$1
+shift
+AOS=${AOS_HOME:+$AOS_HOME/bin/}aos
+
+end=$(($(date +%s) + 20))
+while :; do
+    out=$("$AOS" req "$HOST" host hold "$$" "$AOS_PROC_SELF" "$@" </dev/null 2>&1)
+    rc=$?
+    case $rc in
+    0) break ;;
+    125 | 126 | 127)        # the host does not answer at all (yet)
+        if [ "$(date +%s)" -ge "$end" ]; then
+            echo "error: the host at $HOST does not answer (exit $rc): $out"
+            exit 1
+        fi
+        sleep 0.3 ;;
+    *) echo "$out"; exit 1 ;;
+    esac
+done
+# from the folder, so that the path of the socket is short and holds nothing socat would read as an option
+cd "$HOST/host" || exit 1
+exec socat -u UNIX-CONNECT:hold.sock STDOUT
