@@ -100,7 +100,9 @@ def run(S, proc):
 
     def agent_sock(argv, stdin, out):      # PROC/agent/.sock: the same calls as "agent ..." on PROC/.sock (help too)
         return a.handle(['agent'] + argv, stdin, out)
-    def killed(*_):      # before it answers: a stop right after a call is not lost; a kill cuts llm's calls in flight after a while
+    def killed(sig, *_):      # before it answers: a stop right after a call is not lost; a kill cuts llm's calls in flight after a while
+        if sig == signal.SIGTERM:
+            a.kernel_told_stop()
         a.llm_kill()
         a.stop()
     signal.signal(signal.SIGTERM, killed)

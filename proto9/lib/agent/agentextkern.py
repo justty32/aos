@@ -139,6 +139,12 @@ class KernelExtMixin:
             self.kernel.log(f'up: {self.proc} (the kernel of agent {self.proc})')
             self.kernel.wake_all()
 
+    def kernel_told_stop(self):
+        """SIGTERM (a signal handler): its kernel part counts what ends from now on as put to sleep by this stop."""
+        k = self.kernel
+        if k is not None:
+            k.told_stop()
+
     def kernel_down(self):
         """On a stop the procs it started go to sleep, they wake when it starts again ("How to carry it" in
         aos-spec/proc/kernel/as-kernel)."""

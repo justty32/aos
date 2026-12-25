@@ -96,8 +96,8 @@ def ls_json(i, e, lim):
             for x in ('exit', 'ran', 'by', 'clean'):
                 if e.get(x) is not None:
                     d[x] = e[x]
-            if e['status'] == 'sleeping' and e.get('late'):
-                d['unwoken'] = e['late']
+            if e['status'] == 'sleeping' and e.get('unwoken'):
+                d['unwoken'] = e['unwoken']
     return json.dumps(d, ensure_ascii=False)
 
 
@@ -251,6 +251,7 @@ class KernelCalls:
             if waits:
                 e['by'] = 'sleep'
                 e.pop('late', None)
+                e.pop('unwoken', None)
                 kernreg.stamp(e)      # both that wait to start it see by this that it is no longer theirs
         if waits:
             self.save()

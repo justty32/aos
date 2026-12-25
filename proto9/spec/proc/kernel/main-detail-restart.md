@@ -29,6 +29,10 @@ When the lists of a proc shut in cannot be applied, the kernel tries again:
 - One line in the kernel's log tells of the first failure, of another reason, and of the end; `ls -j` shows the reason as `unwoken`.
 - Only this failure is tried again. After any other, and after the last try, the proc stays as it was left until `wake`, `start`, or the kernel's next start.
 
+A start that fails before the proc runs (a missing or not executable target, a missing cwd, ...) never changes its state, whether a waking kernel, `start`, `wake` or `--end-behavior` asked. `ls -j` shows the reason as `unwoken` for a sleeping proc, not kept over a restart. The running kernel tries only the lists again.
+
+Told to stop by SIGTERM, "just before" is at most 1 second. A logout, or a scope being stopped, signals all processes at once in no set order, so a proc may end before its kernel has heard: it counts when it ended with exit `SIGTERM` within that second. One that someone killed on its own stays `stopped`, as does one left `stopped` because its `--end-behavior` tries were used up. This holds for an agent that carries the kernel domain too.
+
 An implementation may end a proc shut in when its kernel is gone (ours does). When the restarted kernel still finds such a proc alive, it is about to end: once it has, the kernel records `sleeping` instead of `stopped` and, unless `--boot-behavior stay`, starts it again.
 
 A proc still recorded as `running` whose old process is gone is recorded `sleeping` and treated as those are (with `--boot-behavior stay` it is not started). Before starting a proc, first make sure the old process is gone. If the kernel finds an old process alive but cannot take it back (for example, it knows it only by `P/.sock`), these rules apply:

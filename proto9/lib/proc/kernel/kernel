@@ -90,7 +90,7 @@ except kernreg.Unreadable as e:      # changed since check() a moment ago: said 
 S = (aos_mt.obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))) if as_source else ''
 top = kerntop.Top(K, k, S)
 top.set_state('running')
-signal.signal(signal.SIGTERM, lambda *_: top.done.set())
+signal.signal(signal.SIGTERM, lambda *_: (k.told_stop(), top.done.set()))
 signal.signal(signal.SIGINT, lambda *_: top.done.set())
 k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too ("Order of opening several socks" in aos-spec/base/req)
 top.register()    # K/meta.json: kernel ("Its own list" in aos-spec/proc/kernel)

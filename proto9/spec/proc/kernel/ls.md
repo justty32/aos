@@ -53,7 +53,7 @@ Keys of `-j`:
 | `"ran"` | `since` of the run that ended | Stopped or sleeping exec procs, when recorded |
 | `"by"` | Why the run ended | Stopped or sleeping exec procs, when recorded |
 | `"clean"` | `true` | Stopped exec procs, only when a run taken back ended by an orderly stop |
-| `"unwoken"` | Why its ns lists could not be applied, in English | Sleeping exec procs whose last start by this kernel failed for that |
+| `"unwoken"` | Why its last start by this kernel failed (its target or cwd is not there, its ns lists cannot be applied, ...), in English | Sleeping exec procs whose last start by this kernel failed |
 | `"staging"` | `true` | Only for a staging proc (see "exec --staging" in [exec.md](exec.md)) |
 
 `since` is UTC in the form `YYYY-MM-DDTHH:MM:SS.mmmZ`. Record it on exec, start, wake, and when the run ends. Each new value for a proc id is later than its last one: if the clock would give the same or an earlier time, use the last value plus 1 ms. So a value never repeats.
@@ -68,7 +68,7 @@ Keys of `-j`:
 
 `ran` is the `since` of the run that ended, not the time it ended.
 
-`by` is `kill` for `kill` or `rm --kill`, `sleep` for `sleep`, and `shutdown` when the kernel stops and puts the proc to sleep. It is `self` when the proc ends on its own, including on `ctl stop`, a crash, or an exit.
+`by` is `kill` for `kill` or `rm --kill`, `sleep` for `sleep`, and `shutdown` when the kernel stops and puts the proc to sleep, counting those a stop by signal ends (see "When the kernel stops and starts again" in [main-restart.md](main-restart.md)). It is `self` when the proc ends on its own, including on `ctl stop`, a crash, or an exit.
 
 Keep these facts with the other registry fields. A registry without these keys still loads; omit unrecorded facts. Remove `exit`, `ran`, `by`, and `clean` when the proc starts again. Added procs have none of these six keys.
 

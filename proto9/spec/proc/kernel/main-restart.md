@@ -91,6 +91,8 @@ If either condition fails, change nothing and return exit code 1 under "Success 
 ### When the kernel stops and starts again
 
 - When the kernel stops, it kills all procs still running and records `sleeping`.
+- Told to stop by a signal (SIGTERM), a kernel counts every proc it started that ends by itself from then on as put to sleep by this stop: `sleeping`, `by` `shutdown`. So does one the same signal ended just before. `ctl stop` changes nothing here, and a proc it `kill`ed stays `stopped`.
+- A start that fails before the proc runs (its target or cwd is not there, ...) leaves its state as it was: a `sleeping` proc is tried again at the kernel's next start. `ls -j` shows why as `unwoken`.
 - When the kernel starts again, it automatically wakes those recorded as `sleeping`. `--boot-behavior` changes this for a proc (see "exec --boot-behavior" in the branch [exec.md](exec.md)): `wake` is the default, `stay` leaves it `sleeping`, `always` also starts it when it is `stopped`.
 - A proc shut in whose lists cannot be applied at that moment ("Shutting in again on a start after a stop" in the kernel branch of aos-spec/proc/ns) stays `sleeping`, and the kernel tries it again for a while. See details.
 

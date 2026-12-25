@@ -176,8 +176,9 @@ class WatchPass:
             status, by = row.get('status'), row.get('by')
             if status == 'sleeping' and row.get('boot_behavior') == 'stay':      # its kernel leaves it so on purpose ("exec --boot-behavior")
                 status = None
-        # No by: the kernel was cut off. Stopped by sleep: a wake failed; a proc still sleeping by it was asked to.
-        if not (status in ('sleeping', 'stopped') and (by in (None, 'shutdown') or (status, by) == ('stopped', 'sleep'))):
+        # No by: the kernel was cut off. By sleep: a wake failed if it says "unwoken", else it was asked to sleep (stopped: an older kernel).
+        failed = by == 'sleep' and (status == 'stopped' or bool(row and row.get('unwoken')))
+        if not (status in ('sleeping', 'stopped') and (by in (None, 'shutdown') or failed)):
             entry.pop('unwoken_at', None)
             return ''
         # Grace runs from when this watch first saw it, not from since: a kernel long down may be waking its procs right now.

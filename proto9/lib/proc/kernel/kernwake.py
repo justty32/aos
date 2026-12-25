@@ -12,7 +12,8 @@ WAKE_FOR = 600                         # seconds after the first try that trying
 
 
 class WakeMixin:
-    """Waking: a mixin of kernlib.Kernel. A proc's entry e has "late" (why its lists could not be applied, set by launch) only while such a wake stands failed."""
+    """Waking: a mixin of kernlib.Kernel. A proc's entry e has "late" (why its lists could not be applied, set by launch) only while such a wake stands failed;
+    "unwoken" is why its last start failed, whatever the reason (memory only, "ls -j")."""
 
     wakes = 0      # how often wake_all ran: a wait begun before the last one (its kernel was taken off and back on) ends
 
@@ -44,6 +45,7 @@ class WakeMixin:
         try:
             rc, msg = self.launch(i, ('sleeping',), by='kernel')
         except OSError as x:      # only this one: the others are still tried
+            e['unwoken'] = str(x)
             self.log(f'{i} did not wake: {x}')
             return None
         finally:

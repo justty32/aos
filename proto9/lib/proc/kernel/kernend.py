@@ -2,6 +2,7 @@
 # "exec --end-behavior" in aos-spec/proc/kernel/end-behavior. How often, in how long and how soon: K/kernel/conf.json, read anew each time.
 # A proc stopped on purpose (kill, sleep, rm, the kernel stopping) never comes here: kernlib's watch() asks only about one that ended by itself.
 # Until its next start such a proc is recorded sleeping, so a kernel stopped or cut off in between wakes it when it starts again.
+# Also here: a kernel told to stop by SIGTERM counts what that signal ended as put to sleep by the stop.
 import json
 import os
 import stat
@@ -13,6 +14,7 @@ import kernreg
 
 TRIES, WINDOW, WAITS = 3, 600, (2, 10, 60)     # the defaults of "restart_tries", "restart_window", "restart_waits" (seconds)
 BUSY_WAIT = 0.5                                # seconds to look again when a call on it has not answered yet
+SAME_STOP = 1                                  # seconds: one SIGTERM ended this long before the kernel got its own was ended by the same stop
 
 
 def _seconds(v):
@@ -86,6 +88,31 @@ class EndMixin:
     try was made, time.monotonic()), "again" (the since of the end a next start is planned for). In the registry too: "gave_up"
     (how many tries were made before it was left stopped), until its next start."""
 
+    told = None      # time.monotonic() when SIGTERM told this kernel to stop
+
+    def told_stop(self):
+        """Called from a signal handler: only assigns, no lock, no log."""
+        if self.told is None:
+            self.told = time.monotonic()
+
+    def stop_ends(self, e, ending):
+        """-> ending, or 'sleeping' for one that ends by itself once this kernel was told to stop (as put to sleep by that)."""
+        if ending is None and self.told is not None:
+            e['why'] = 'shutdown'
+            return 'sleeping'
+        return ending
+
+    def same_signal(self):
+        """A logout signals every process at once, in no set order: a proc that SIGTERM ended just before this kernel was told
+        was put to sleep by this stop. One left stopped by gave_up stays so. Call under self.lock, in shutdown."""
+        if self.told is None:
+            return
+        for e in self.procs.values():
+            if (e.get('by') == 'self' and e.get('exit') == 'SIGTERM' and e.get('gave_up') is None and e['status'] != 'running'
+                    and e.get('gone_at') is not None and self.told - e['gone_at'] <= SAME_STOP):
+                e['status'], e['by'] = 'sleeping', 'shutdown'
+                kernreg.stamp(e)      # a start planned by --end-behavior is off
+
     def end_wait(self, i, e):
         """The proc i needs another start: -> seconds to wait before it, or None when the tries are used up (said in the log and by ls).
         Call under self.lock."""
@@ -125,6 +152,7 @@ class EndMixin:
                 rc, msg = self.launch(i, ('sleeping',), expected=since, by='end')      # the same start as a wake: its lists, log, env as they are now
             except (OSError, KeyError) as x:      # e.g. its lists or log cannot be read; deleted this moment
                 rc, msg = 1, f'{type(x).__name__}: {x}'
+                e['unwoken'] = msg
             finally:
                 self.release(e)
             if rc == 0:

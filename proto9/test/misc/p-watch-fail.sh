@@ -276,6 +276,10 @@ up() {   # up ID STATUS: wait until the kernel answers with that status
   for i in {1..50}; do [[ $(fact "$1" status 2>/dev/null) = "$2" ]] && return 0; sleep 0.1; done
   echo "$1 did not become $2" >>"$W/setup"; return 1
 }
+tried() {   # tried ID: wait until a wake of it has failed
+  for i in {1..50}; do [[ $(fact "$1" unwoken 2>/dev/null) != - ]] && return 0; sleep 0.1; done
+  echo "$1: no failed wake" >>"$W/setup"; return 1
+}
 ran() { awk 'END {print NR}' "$R/kernel/procs/$1/runs"; }
 noted() {   # noted ID: run a proc with its own copy of the target, and wait for its first run
   cp "$W/noted" "$W/t-$1"
@@ -299,7 +303,7 @@ aos req "$R" kernel kill kl >"$W/setup" 2>&1 || bad_setup kill-kl
 aos-shutdown "$R" >"$W/setup" 2>&1 || bad_setup shutdown-r2
 chmod -x "$W/t-wk1" "$W/t-wk2"
 aos-boot "$R" >"$W/setup" 2>&1 || bad_setup reboot-r2
-up wk1 stopped && up wk2 stopped && up sl running || bad_setup not-woken
+tried wk1 && tried wk2 && up sl running || bad_setup not-woken
 aos req "$R" kernel sleep sl >"$W/setup" 2>&1 && up sl sleeping || bad_setup sleep-sl
 
 unwoken unwoken wk1 wk2 sl kl
@@ -315,7 +319,7 @@ chk unwoken-stays $'^wk1\tnot_woken\t' "$table"
 chk unwoken-still-one-letter '^1$' "$(letters 'wk1 not_woken')"
 chk unwoken-not-run '^1$' "$(ran wk1)"
 chk unwoken-not-started '^0$' "$(state wk1 'len(e.get("starts", []))')"
-chk unwoken-still-stopped '^stopped$' "$(fact wk1 status)"
+chk unwoken-still-asleep '^sleeping$' "$(fact wk1 status)"
 chk unwoken-asleep-left $'^sl\tleft\t' "$table"
 chk unwoken-killed-left $'^kl\tleft\t' "$table"
 chk unwoken-asleep-quiet '^0$' "$(letters 'aos-watch: sl ')"
@@ -334,6 +338,15 @@ chk unwoken-runs-again $'^wk1\tok\t' "$(look 210)"
 chk unwoken-recovered '^1$' "$(letters 'wk1 recovered')"
 chk unwoken-mark-gone '^False$' "$(state wk1 '"unwoken_at" in e')"
 
+# A proc put to sleep by "kernel sleep" whose wake fails is not woken either.
+chmod -x "$W/t-sl"
+aos req "$R" kernel wake sl >"$W/setup" 2>&1 && bad_setup wake-sl-ran
+chk unwoken-slept-by '^sleeping/sleep$' "$(fact sl status)/$(fact sl by)"
+unwoken unwoken-slept sl
+T=$(date +%s)
+chk unwoken-slept-grace $'^sl\tleft\t' "$(look 0)"
+chk unwoken-slept-told $'^sl\tnot_woken\t' "$(look 90)"
+
 # The same after a kernel that was cut off: the row says no "by".
 noted wk3
 kpid=$(cat "$R/kernel/pid")
@@ -344,7 +357,7 @@ kill -9 "$kpid" "$pid"
 chmod -x "$W/t-wk3"
 for i in {1..50}; do kill -0 "$kpid" 2>/dev/null || break; sleep 0.1; done
 aos-boot "$R" >"$W/setup" 2>&1 || bad_setup boot-cut
-up wk3 stopped || bad_setup cut-not-woken
+tried wk3 && up wk3 sleeping || bad_setup cut-not-woken
 chk unwoken-cut-no-by '^-$' "$(fact wk3 by)"
 unwoken unwoken-cut wk3
 T=$(date +%s)
