@@ -30,21 +30,19 @@
             started again: another --name makes another one
   env       AOS_HOME (required): the install X runs from; nothing is written there
   exit      0 set up | 1 a step failed, said in English; the steps before it stay | 2 bad use (or a second X without --second), nothing done"""
-import errno
 import json
 import os
 import re
-import stat
 import subprocess
 import sys
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'lib', 'base'))      # run from the repo, not installed: the repo's lib
+import aos_real  # noqa: E402
 NAME = 'llm-proxy'             # X's proc name when --name is not given
 SOURCE = 'src/eca-claude'      # in the install; X's source when --source is not given
 BETWEEN = ('kernel', 'procs')    # the two folders between a kernel and a proc under it
-REAL = '@real'                   # in a mounted tree: the link to the real place (proto9/tool/p9ft)
-HOPS = 8
 DEPTH_MAX = 16                  # how deep in the tree another user of the list is looked for
 REQ_WAIT = 60
 TIMEOUT = 600                    # what each fsm's llm timeout is set to (a call may wait in the line's queue)
@@ -82,36 +80,11 @@ def must(home, words, data=b''):
 
 
 def real_of(path):
-    """A path through a mounted tree -> the real place: the deepest folder on the way that has a link @real is replaced
-    by where that link points (a "@real" right after it goes too); again on the result, at most HOPS times. Reads links
-    only. A path with no @real on its way comes back as it is."""
-    p = os.path.normpath(path)
-    for _ in range(HOPS):
-        parts = [x for x in p.split('/') if x]
-        best = None
-        for i in range(len(parts) + 1):
-            if parts[i - 1:i] == [REAL]:
-                continue                      # P/@real is the link itself, not one more level
-            top = '/' + '/'.join(parts[:i])
-            try:
-                if stat.S_ISLNK(os.lstat(os.path.join(top, REAL)).st_mode):
-                    best = i
-            except OSError as e:
-                if e.errno == errno.ENOTCONN:
-                    raise Stop(f'{top}: a mount whose server is gone (unmount it: fusermount3 -u)')
-        if best is None:
-            return p
-        top = '/' + '/'.join(parts[:best])
-        to = os.readlink(os.path.join(top, REAL))
-        if not to.startswith('/'):
-            raise Stop(f'{top}/{REAL} does not point at an absolute path ({to})')
-        rest = parts[best:]
-        if rest[:1] == [REAL]:
-            rest = rest[1:]
-        if not os.path.isdir(to):
-            raise Stop(f'{path}: its real place {to} is not there')
-        p = os.path.normpath(os.path.join(to, *rest))
-    raise Stop(f'{path}: more than {HOPS} mounts on the way')
+    """A path through a mounted tree -> the real place (aos_real.real_of, "The real path of a path" in aos-spec/base/real.md)."""
+    try:
+        return aos_real.real_of(path)
+    except aos_real.NoReal as e:
+        raise Stop(str(e))
 
 
 def x_of(o):

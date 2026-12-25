@@ -301,7 +301,7 @@ class MailMixin:
             extra['topic'] = a.topic
         if 'topic' in extra and topic_why(extra['topic']):      # "Letters" in aos-spec/agent/mail
             return self.mail_reply(out, 1, f'mail send: {topic_why(extra["topic"])}; nothing sent')
-        to = (root_why(a.to)[0] or a.to) if a.to else None      # one put_to refuses (a ".." in it, ...) is left as given
+        to = a.to or None
         if a.re is not None:
             n = self.mail_num(a.re)
             row = self.mail_row(n)
@@ -318,6 +318,7 @@ class MailMixin:
                 if not isinstance(to, str) or not to.startswith('/'):
                     return self.mail_reply(out, 1, f'mail send --re {n}: that letter has no reply_to or from to answer '
                                                    'to; use --to; nothing sent')
+        to = root_why(to)[0] or to      # sent to and kept as its real path (aos_real); one put_to refuses (a ".." in it, ...) is left as given
         with self.cv:
             n = self.mail_alloc()      # the number is taken even when nothing is kept ("id" needs it: "send")
         letter = {'id': n, 'from': self.proc, 'to': to, 'at': L.now_ts(), 'title': title.strip()}

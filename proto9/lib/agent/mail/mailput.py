@@ -5,11 +5,12 @@
 # answers there, written into door/spool (the very bytes checked, through the folder's fd, 0600, a cap on the whole
 # spool). R with a NUL, a lone surrogate or a ".." part is refused; whatever goes wrong on the way is a Put, never an
 # exception; R and paths in what it says are made fit to print (mailspool.shown). deliver(to, data): mail send's way in
-# (put_to). Standard library, mailspool, kernfd, aos_box, aos_wire and aos_sock only.
+# (put_to). Standard library, mailspool, kernfd, aos_box, aos_real, aos_wire and aos_sock only.
 import errno, os, socket, stat, time
 from collections import namedtuple
 
 import aos_box
+import aos_real
 import kernfd
 import mailspool as M
 try:
@@ -44,7 +45,8 @@ def busy(R, how):      # whatever the way it was told, it is surely not in
 
 
 def root_why(R):
-    """R as given -> (R without "." parts and doubled or trailing "/", None), or (None, English why not): not absolute,
+    """R as given -> (its real path: no "." parts, doubled or trailing "/", and not through a stand-in folder (aos_real),
+    None), or (None, English why not): no real path is found or nothing is there, not absolute,
     a NUL or a lone surrogate (no file name holds them), a ".." part (normpath folds it before a link on the way is
     followed: /a/link/../b would be taken for /a/b; so it is refused)."""
     if not isinstance(R, str) or not R.startswith('/'):
@@ -53,7 +55,10 @@ def root_why(R):
         return None, f'"{_s(R)}" has a NUL or a lone surrogate in it: no folder is named so; not sent'
     if '..' in R.split('/'):
         return None, f'"{_s(R)}" has a ".." part: give the root as an absolute path without ".."; not sent'
-    return os.path.normpath(R), None
+    try:
+        return aos_real.real_of(R), None
+    except aos_real.NoReal as e:
+        return None, f'{_s(e)}: not sent'
 
 
 def _below(fd, n, path, R, want_dir=True):

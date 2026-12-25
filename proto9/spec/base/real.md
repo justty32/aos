@@ -33,3 +33,4 @@ A side that keeps a path it was given, to use later, converts it to the real pat
 - An ordinary symbolic link (no `@real` in it), such as `K/kernel/srv/<name>`, is not a stand-in folder: a path through it is kept as given.
 - A side that only looks (ls, read, stat) does not convert: listing a stand-in folder shows the stand-in folder.
 - Converting a path does not move a caller out of where it may look: reading `@real` gives what following the link gives.
+- An `@real` lying in an instance shut in (aos-spec/proc/ns) can be written by the agent in it. A side outside that instance does not take its folder for a stand-in folder, so that agent cannot send a letter meant for it, or an `add`, elsewhere.

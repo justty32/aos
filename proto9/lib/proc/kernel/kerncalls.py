@@ -1,11 +1,11 @@
 # kerncalls.py: the calls a kernel answers, a mixin of kernlib.Kernel (which has the registry, the serving, the running).
-# aos-spec/proc/kernel: exec (kernexec.py), set (kernset.py), kill, add, rm (--mv: kernmv.py), ls [-l|-j] [-c K [-p P]], start,
+# aos-spec/proc/kernel: exec (kernexec.py), set (kernset.py), kill, add (kernadd.py), rm (--mv: kernmv.py), ls [-l|-j] [-c K [-p P]], start,
 # sleep, wake, procs, rename (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word
 # it does not know). USAGE is the kernel's usage line.
 import json, os
 
 import aos_lib as L
-from aos_req import find
+import kernadd
 import kernend
 import kernexec
 import kernfd
@@ -157,30 +157,7 @@ class KernelCalls:
             finally:
                 self.release(e)
         if sub == 'add':
-            if len(rest) != 1:
-                raise L.UsageError('usage: kernel add <target>')
-            bad = L.path_check('kernel add', kernexec.shown(rest[0]), 'this kernel only takes (absolute) unix paths')
-            if bad:
-                return self.fail(out, bad[1], bad[0])
-            target = os.path.normpath(rest[0])
-            if not find(target):
-                return self.fail(out, f'cannot add {kernexec.shown(target)}: it takes no requests (no .sock, no .in/.out)')
-            with self.lock:
-                pid_ = self.new_id(os.path.basename(target.rstrip('/')))
-                try:      # the link first: a proc is never listed without one
-                    os.symlink(target, os.path.join(self.pdir, pid_))
-                except OSError as x:
-                    return self.fail(out, f'cannot add {kernexec.shown(target)}: its link could not be made ({x.strerror or x})')
-                self.procs[pid_] = {'kind': 'add', 'target': target, 'cwd': None, 'status': 'running', 'popen': None,
-                                    'done': None}
-                try:
-                    self.save()
-                except OSError as x:      # kept only if it is written down: nothing of it stays
-                    self.procs.pop(pid_)
-                    os.unlink(os.path.join(self.pdir, pid_))
-                    return self.fail(out, f'cannot add {kernexec.shown(target)}: cannot write the registry ({x}); nothing was added')
-            out.write(pid_ + '\n')
-            return 0
+            return kernadd.c_add(self, rest, out)
         if sub == 'rm':
             p = L.AP('kernel rm')
             p.add_argument('--kill', action='store_true')
