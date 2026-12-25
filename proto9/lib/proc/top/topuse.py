@@ -1,8 +1,8 @@
-# topuse.py: aos-top --live's records of use: who uses what, since when, how much of which limit; one function for each source of them.
+# topuse.py: aos-top --live's records of use: who uses what, since when, how much of which limit; from the kernels' answer and the agents' files.
 """A record is a dict: src (its SOURCES key: the tick), what (the thing used), who (a proc's root, or the name as the kernel gives it), state,
-since (epoch seconds or None), used, max, unit ('' a count, 'B' bytes, 'tok'), then (what comes at max), warn (a lower max that only
-warns), note. who ALL is the thing's own line, as its kernel sums it; without one the thing has no limit for everyone together.
-Something new to see is one more function that gives records, called in Sources, and its row in SOURCES; no view changes."""
+since (epoch seconds or None), used, max, unit ('' a count, 'B' bytes, 'tok'), warn (a lower max that only warns), note. who ALL is the
+thing's own line, as its kernel sums it. told: what the kernels answered; Today: an llm kernel's use by day; Doing: the agents' own files.
+Something new to see is one more function that gives records, and its row in SOURCES; no view changes."""
 import calendar
 import collections
 import json
@@ -10,12 +10,11 @@ import os
 import re
 import time
 
-import aos_cgcap
 import aos_req
 
 ALL = 'all'
 SOURCES = {'llm': 'calls at an llm kernel now, and who waits', 'slot': 'eca slots, and who waits',
-           'day': 'use today of an llm kernel, where a limit counts it', 'box': 'memory and CPU of what runs under a cap', 'tool': 'tools and model calls going on now'}
+           'day': 'use today of an llm kernel, where a limit counts it', 'box': 'memory of what runs in eca slots, and its limit', 'tool': 'tools and model calls going on now'}
 NOW = ('tool', 'llm', 'slot')      # these say that someone is doing something now
 ROUND = re.compile(r'(round|background|yielded): (?:\S+ )?(llm|tool .*?|hook .*?|.*?) since (\d{4}-\S+Z)(?: step \d+)?(.*)')
 STEPS_TAIL = 256 * 1024      # bytes of an eca's steps file to read
@@ -23,7 +22,7 @@ NOTE = 160
 
 
 def record(src, what, who, **more):
-    return {'src': src, 'what': what, 'who': who, 'state': '', 'since': None, 'used': None, 'max': None, 'unit': '', 'then': '', 'warn': None, 'note': '', **more}
+    return {'src': src, 'what': what, 'who': who, 'state': '', 'since': None, 'used': None, 'max': None, 'unit': '', 'warn': None, 'note': '', **more}
 
 
 def epoch(text):
@@ -33,150 +32,102 @@ def epoch(text):
         return None
 
 
-def ask(kernel, words, wait):
-    """The lines a kernel answers, or None."""
-    code, text = aos_req.capture(kernel, words, timeout=wait)
-    return text.splitlines() if code == 0 else None
-
-
-# ----- the limits of a kernel (its limits.json as "limit ls" gives it) -----
-def limits(kernel, domain, wait):
-    out = []
-    for line in ask(kernel, [domain, 'limit', 'ls'], wait) or ():
-        try:
-            row = json.loads(line.partition('\t')[2])
-        except ValueError:
+# ----- the lines of eca and llm kernels in the answer of the top kernel -----
+def told(answer):
+    """-> (a line about the slots, the callers waiting for one, records). A line's thing is its kernel and what; the one of who null is its ALL
+    record. A slot's memory is told on a line of its own, with the same number behind kernel, who and what in the series."""
+    things, memory = collections.OrderedDict(), {}
+    for d in answer:
+        v = d['value']
+        word, _, cli = v['what'].partition(' ')
+        if word not in ('slot', 'call') and v.get('sum') != 'held':
             continue
-        if isinstance(row, dict) and type(row.get('max')) in (int, float) and isinstance(row.get('cost'), str):
-            out.append(row)
-    return out
+        n = (json.loads(d['series']) + [None] * 4)[3]
+        things.setdefault((v['kernel'], word, cli), []).append((n, v))
+        if word == 'mem':
+            memory[v['kernel'], n] = v.get('used')
+    out, heads, callers = [], collections.OrderedDict(), set()
+    for (kernel, word, cli), lines in things.items():
+        what = os.path.basename(kernel) + ': ' + {'slot': f'{cli} slots'.strip(), 'call': 'calls now', 'mem': 'memory in slots'}[word]
+        src, mine = {'slot': 'slot', 'call': 'llm', 'mem': 'box'}[word], [v for n, v in lines if v.get('who') is not None]
+        if word == 'slot' and not cli:      # a limit over all CLIs: their holders are at each CLI's own line
+            mine = [v for (k, w, c), some in things.items() if (k, w) == (kernel, word) and c for _, v in some if v.get('who') is not None]
+        waiting = sum(v.get('state') == 'waiting' for v in mine)
+        head = heads.setdefault(kernel, {'held': 0, 'max': '', 'waiting': 0, 'clis': ''}) if word != 'call' else None
+        if word == 'slot' and cli:
+            head['held'] += len(mine) - waiting
+            head['waiting'] += waiting
+            callers |= {os.path.realpath(v['who']) for v in mine if v.get('state') == 'waiting'}
+        for n, v in lines:
+            used, most, note = v.get('used'), v.get('max'), v.get('note') or ''
+            if v.get('who') is None:
+                state = f'{waiting} waiting' if word != 'mem' else 'not measured' if used is None else ''
+                out.append(record(src, what, ALL, used=used, max=most, state=state, unit='B' if word == 'mem' else ''))
+                if word == 'slot' and most is not None:
+                    head['clis' if cli else 'max'] += f'; {cli} {used}/{most}' if cli else f'/{most}'
+            else:
+                out.append(record(src, what, v['who'], used=memory.get((kernel, n)) if word == 'slot' else used, state=v.get('state', ''), since=v.get('since'),
+                                  unit='' if word == 'call' else 'B', note=note))
+    return '  '.join(f"{h['held']}{h['max']} held, {h['waiting']} waiting{h['clis']}" for h in heads.values()), callers, out
+
+
+# ----- what no kernel tells in that answer: today's use where a limit counts it -----
+class Today:
+    """An llm kernel's use today, by caller, beside its limits by day: `llm limit ls` and `llm tokens`, asked once in 30 s."""
+
+    def __init__(self, wait):
+        self.wait, self.kept = wait, {}
+
+    def ask(self, kernel, *words):
+        code, text = aos_req.capture(kernel, ['llm', *words], timeout=self.wait)
+        return text.splitlines() if code == 0 else []
+
+    def limits(self, kernel):
+        """The rows of its limits.json that count by day."""
+        for line in self.ask(kernel, 'limit', 'ls'):
+            try:
+                row = json.loads(line.partition('\t')[2])
+            except ValueError:
+                continue
+            if isinstance(row, dict) and type(row.get('max')) in (int, float) and row.get('per') == 'day':
+                yield row
+
+    def records(self, kernel):
+        if time.time() - self.kept.get(kernel, (0,))[0] > 30:
+            self.kept[kernel] = time.time(), list(self.limits(kernel)), [x.split('\t') for x in self.ask(kernel, 'tokens')]
+        _, limits, lines = self.kept[kernel]
+        today = [p for p in lines if len(p) == 5 and p[0] != 'total' and all(x.isdigit() for x in p[2:])]
+        out = []
+        for cost, words, at in (('calls', 'calls today', 2), ('in', 'tokens in today', 3), ('out', 'tokens out today', 4)):
+            for model in sorted({r.get('model') or '' for r in limits if r.get('cost') == cost}):
+                rows = [r for r in limits if r.get('cost') == cost and (r.get('model') or '') == model]
+                who = collections.Counter()
+                for p in today:
+                    if not model or p[0] == model:
+                        who[p[1]] += int(p[at])
+                unit = '' if cost == 'calls' else 'tok'
+                total = record('day', f'{os.path.basename(kernel)}: {model + " " if model else ""}{words}', ALL, used=sum(who.values()), unit=unit)
+                each = record('day', '', 'each')
+                for r in rows:
+                    if r.get('who') in (ALL, 'each'):
+                        put_max(total if r['who'] == ALL else each, r)
+                most = each['warn'] if each['max'] is None else each['max']
+                total['note'] = '' if most is None else f'at most {most:,} each'
+                out.append(total)
+                for w, used in who.most_common():
+                    one = record('day', total['what'], w, used=used, unit=unit, **{k: each[k] for k in ('max', 'warn')})
+                    for r in rows:
+                        if r.get('who') == w:
+                            put_max(one, r)
+                    out.append(one)
+        return out
 
 
 def put_max(at, row):
-    """The max of row into the records of one thing: the lowest that stops, and apart from it the lowest that only warns."""
+    """The max of row into a record: the lowest that stops, and apart from it the lowest that only warns."""
     key = 'warn' if row.get('then') == 'warn' else 'max'
     if at[key] is None or row['max'] < at[key]:
         at[key] = row['max']
-        if key == 'max':
-            at['then'] = str(row.get('then', ''))
-
-
-def held(src, name, words, calls, rows, kind, first):
-    """Records of what is held now. calls: records by who holds or waits, each with 'kind' (the CLI or the model); rows: the kernel's limits;
-    kind: the limit's key for it. first: the first line of the queue, which has the limit for all when no row says it. One thing for each
-    limit with a kind of its own, one for the rest."""
-    now = [r for r in rows if r['cost'] == 'running']
-    most = re.match(r'running \d+/(\d+) ', first)
-    if most and not now:
-        now = [{'cost': 'running', 'who': ALL, 'max': int(most[1]), 'then': 'wait'}]
-    kinds = {r[kind] for r in now if r.get(kind)}
-    things = collections.OrderedDict((k, []) for k in [*sorted(kinds), None])
-    for c in calls:
-        things[c['kind'] if c['kind'] in kinds else None].append(c)
-    out = []
-    for k, mine in things.items():
-        limit = [r for r in now if r.get(kind) == k]
-        if k is None and not mine and not limit and kinds:
-            continue
-        total = record(src, f'{name}: {k + " " if k else ""}{words}', ALL, used=sum(c['state'] != 'waiting' for c in mine), state=f"{sum(c['state'] == 'waiting' for c in mine)} waiting")
-        for r in limit:
-            if r.get('who') == ALL:
-                put_max(total, r)
-        out.append(total)
-        for c in mine:
-            c = {**c, 'what': total['what']}
-            for r in limit:
-                if r.get('who') in ('each', c['who']):
-                    put_max(c, r)
-            out.append(c)
-    return out
-
-
-# ----- the sources -----
-def slots(kernel, name, wait):
-    """An eca kernel: -> (its first line, records, the callers waiting). A slot's holder is named by the kernel."""
-    lines = ask(kernel, ['eca-kernel', 'queue'], wait)
-    if not lines:
-        return '', [record('slot', f'{name}: slots', ALL, state='no reply')], set()
-    now, calls, memory = time.time(), [], 0
-    for line in lines[1:]:
-        p = line.split('\t')
-        if len(p) == 8 and p[1] in ('held', 'orphan', 'waiting') and p[2].isdigit():
-            mem = int(p[6]) if p[6].isdigit() else None
-            memory += mem or 0
-            calls.append({**record('slot', '', p[5], state=p[1], since=now - int(p[2]), used=mem, unit='B', note=p[4]), 'kind': p[3]})
-    rows = limits(kernel, 'eca-kernel', wait)
-    out = held('slot', name, 'slots', calls, rows, 'cli', lines[0])
-    for r in rows:
-        if r['cost'] == 'mem' and r.get('who') == ALL:
-            total = record('box', f'{name}: memory of all slots', ALL, used=memory, unit='B')
-            put_max(total, r)
-            out.append(total)
-    return lines[0], out, {os.path.realpath(c['who']) for c in calls if c['state'] == 'waiting'}
-
-
-def calls(kernel, name, wait, kept):
-    """An llm kernel's calls now, and today's use where a limit counts it. Who is the name the caller gave itself. kept: limits and today's
-    totals, asked once in 30 s."""
-    lines = ask(kernel, ['llm', 'queue'], wait)
-    if not lines:
-        return [record('llm', f'{name}: calls now', ALL, state='no reply')]
-    now, mine = time.time(), []
-    for line in lines[1:]:
-        p = line.split('\t')
-        if len(p) == 7 and p[2].isdigit():
-            mine.append({**record('llm', '', p[4], state=p[1], since=now - int(p[2]), used=1, note=p[3]), 'kind': p[3]})
-    if now - kept.get('at', 0) > 30:
-        kept.update(at=now, rows=limits(kernel, 'llm', wait), today=ask(kernel, ['llm', 'tokens'], wait) or [])
-    out = held('llm', name, 'calls now', mine, kept['rows'], 'model', lines[0])
-    today = [p for p in (x.split('\t') for x in kept['today']) if len(p) == 5 and p[0] != 'total' and all(x.isdigit() for x in p[2:])]
-    for cost, words, at in (('calls', 'calls today', 2), ('in', 'tokens in today', 3), ('out', 'tokens out today', 4)):
-        for model in sorted({r.get('model') or '' for r in kept['rows'] if r['cost'] == cost and r.get('per') == 'day'}):
-            rows = [r for r in kept['rows'] if r['cost'] == cost and r.get('per') == 'day' and (r.get('model') or '') == model]
-            who = collections.Counter()
-            for p in today:
-                if not model or p[0] == model:
-                    who[p[1]] += int(p[at])
-            unit = '' if cost == 'calls' else 'tok'
-            total = record('day', f'{name}: {model + " " if model else ""}{words}', ALL, used=sum(who.values()), unit=unit)
-            each = record('day', '', 'each')
-            for r in rows:
-                if r.get('who') in (ALL, 'each'):
-                    put_max(total if r['who'] == ALL else each, r)
-            most = each['warn'] if each['max'] is None else each['max']
-            total['note'] = '' if most is None else f'at most {most:,} each'
-            out.append(total)
-            for w, used in who.most_common():
-                one = record('day', total['what'], w, used=used, unit=unit, **{k: each[k] for k in ('max', 'warn', 'then')})
-                for r in rows:
-                    if r.get('who') == w:
-                        put_max(one, r)
-                out.append(one)
-    return out
-
-
-def boxes(rows, scopes, last):
-    """What runs under a cap of its own: the procs with a namespace list, and the scopes of the ecas' CLIs. last: CPU at the last look."""
-    out, now = [], time.monotonic()
-    for who, proc in [(r['path'], r.get('real_pid')) for r in rows if r.get('ns')]:
-        folder = aos_cgcap.capped(f'/proc/{proc}/cgroup') if proc else None
-        if folder:
-            scopes = {**scopes, folder: who}
-    for folder, who in scopes.items():
-        got = {}
-        for name in ('memory.max', 'memory.current', 'cpu.max', 'cpu.stat'):
-            try:
-                with open(os.path.join(folder, name), encoding='ascii') as fh:
-                    got[name] = fh.read().split()
-            except (OSError, ValueError):
-                got[name] = ['']
-        if got['memory.max'][0].isdigit() and got['memory.current'][0].isdigit():
-            out.append(record('box', 'memory caps', who, used=int(got['memory.current'][0]), max=int(got['memory.max'][0]), unit='B', then='kill'))
-        if len(got['cpu.max']) == 2 and got['cpu.max'][0].isdigit() and len(got['cpu.stat']) > 1:
-            before, last[folder] = last.get(folder), (now, int(got['cpu.stat'][1]))
-            used = (last[folder][1] - before[1]) / 1e6 / (now - before[0]) if before and now > before[0] else 0
-            out.append(record('box', 'CPU caps (cores)', who, used=round(used, 1), max=int(got['cpu.max'][0]) / int(got['cpu.max'][1]), then='slow'))
-    return out
 
 
 class Doing:
@@ -237,13 +188,13 @@ class Doing:
             if not row.get('agent') or row.get('status') != 'running':
                 continue
             who, mine = row['path'], []
-            steps = self.read(os.path.join(who, 'eca', 'steps', 'events.jsonl'), self.steps, STEPS_TAIL) if row.get('eca_cli') or row.get('slot') else None
+            steps = self.read(os.path.join(who, 'eca', 'steps', 'events.jsonl'), self.steps, STEPS_TAIL) if row.get('eca_cli') or row.get('how') else None
             for s in steps or ():
                 if s['actor'] or row['busy']:      # the main one's step is over when its turn is; a subagent works on
                     mine.append(record('tool', s['tool'], who, state='sub' if s['actor'] else 'main', since=s['at'], note=s['note']))
             for kind, phase, since, rest in self.read(os.path.join(who, 'agent', 'status'), self.status) or ():
                 if kind == 'round' and phase == 'llm' and not mine:
-                    told = 'tools not told' if row.get('eca_cli') and (steps is None or row['slot'].get('how') == 'turn') else ''
+                    told = 'tools not told' if row.get('eca_cli') and (steps is None or row.get('how') == 'turn') else ''
                     mine.append(record('tool', 'CLI turn' if row.get('eca_cli') else 'model call', who, state='main', since=since, note=told))
                 elif kind == 'round' and phase != 'llm':
                     mine.append(record('tool', phase.removeprefix('tool '), who, state='main', since=since))
@@ -251,29 +202,6 @@ class Doing:
                     mine.append(record('tool', 'background', who, state='back', since=since, note=rest))
             out += mine
         return out
-
-
-class Sources:
-    """The one place that knows where records come from. asked: what kernels answer (on the thread of topdata.Tree); seen: what is read
-    from files, at each refresh. One answer of the top kernel could take the place of both."""
-
-    def __init__(self, wait):
-        self.wait, self.kept, self.doing, self.cpu = wait, {}, Doing(), {}
-
-    def asked(self, eca_kernels, llm_kernels):
-        """-> (the first lines of the slot queues, the callers waiting there, records)"""
-        firsts, waiting, out = [], set(), []
-        for kernel in eca_kernels:
-            first, some, callers = slots(kernel, os.path.basename(kernel), self.wait)
-            firsts += [first] if first else []
-            waiting |= callers
-            out += some
-        for kernel in llm_kernels:
-            out += calls(kernel, os.path.basename(kernel), self.wait, self.kept.setdefault(kernel, {}))
-        return firsts, waiting, out
-
-    def seen(self, rows, scopes, caps_too):
-        return self.doing.records(rows) + (boxes(rows, scopes, self.cpu) if caps_too else [])
 
 
 # ----- the views: a view only groups, filters and sorts the records -----

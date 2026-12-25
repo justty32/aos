@@ -5,7 +5,7 @@ import os
 import time
 
 import topuse
-from topfmt import age, fit, size
+from topfmt import age, fit, load, size
 
 FIELDS = (('used', 'USED', 5, True), ('max', 'MAX', 5, True), ('state', 'STATE', 7, False), ('for', 'FOR', 5, True), ('note', 'NOTE', 10, False))
 
@@ -47,7 +47,10 @@ class Records:
         records = [{**r, 'who': real.get(os.path.realpath(r['who']), r['who']) if r['who'].startswith('/') else r['who']} for r in self.records if r['src'] in self.uses]
         with_now = {r['who'] for r in records if r['src'] in topuse.NOW}
         records = [r for r in records if self.visible(r['who'])]
-        out, text = [], self.text.lower()
+        text = self.text.lower()
+        # a kernel that was not heard is first in each view: what it would have told is missing below
+        out = [{'key': r['path'], 'path': os.path.dirname(os.path.dirname(os.path.dirname(r['path']))), 'name': '!', 'sum': r['hole'], 'part': None, 'hole': True}
+               for r in self.rows if r.get('hole') and self.visible(r['path']) and text in r['hole'].lower()]
         if self.by == 'agent':      # an agent that is busy is there even when no source knows what it uses
             order = [p for p, r in rows.items() if 'agent' in r['kinds'] and (r['busy'] or p in with_now)]
             by_who = dict(topuse.group(records, 'agent'))
@@ -61,7 +64,8 @@ class Records:
             if self.by == 'resource':
                 most = head['max'] if head['max'] is not None else head['warn']
                 total = '' if head['used'] is None else amount(head['used'], head['unit']) + (f' of {amount(most, head["unit"])}' if most is not None else '')
-                line = {'key': head['what'], 'name': head['what'], 'sum': ', '.join(x for x in (total, head['state'], head['note']) if x), 'part': head['used'] / most if most else None}
+                line = {'key': head['what'], 'name': head['what'], 'sum': ', '.join(x for x in (total, head['state'], head['note']) if x),
+                        'part': head['used'] / most if most and head['used'] is not None else None}
                 items = sorted(items, key=lambda r: (r['state'] == 'waiting', -(r['used'] or 0) if r['src'] in ('day', 'box') else r['since'] or 0))
                 named = [{'key': (head['what'], r['who'], n), 'path': r['who'], 'name': self.short(r['who']), **self.cells(r, r['what'] if r['src'] == 'tool' else '-')} for n, r in enumerate(items)]
             else:
@@ -69,8 +73,10 @@ class Records:
                 line = {'key': head, 'path': head, 'name': self.short(head), 'sum': '', 'part': None}
                 if row:
                     use = row['all'] if self.by == 'kernel' else row
-                    doing = f"{use['busy']} of {use['agents']} busy" if self.by == 'kernel' else f"{'busy' if row['busy'] else row.get('agent')} {self.cell(row, 'for')}"
-                    line.update(sum=f"{doing}, CPU {use['cpu']:.0f}%, {size(use['mem'], 1024)}", busy=row['busy'])
+                    doing = f"{'busy' if row['busy'] else row.get('agent')} {self.cell(row, 'for')}"
+                    if self.by == 'kernel':
+                        doing = f"{use['busy']} of {use['agents']}{'+' * ('agents' in use['short'])} busy"
+                    line.update(sum='{}, CPU {}, {}'.format(doing, *load(use)), busy=row['busy'])
                 named = [{'key': (head, r['what'], n), 'path': head, 'name': r['what'], **self.cells(r, r['note'])} for n, r in enumerate(items)]
             if text:
                 named = [x for x in named if text in ' '.join((x['name'], str(x['path']), *x['cells'].values())).lower()]
@@ -117,8 +123,8 @@ class Records:
                 self.put(row, 0, '', here)
             if 'sum' in line:      # a heading: its name, then the whole of it
                 bar = '' if part is None else '[' + ('|' * round(min(1, part) * 10)).ljust(10) + '] '
-                self.put(row, 0, line['name'], here or curses.A_BOLD | curses.color_pair(1 if self.by == 'agent' and line.get('busy') else 5))
-                x = max(name + 1, len(line['name']) + 2)
+                self.put(row, 0, line['name'], here or curses.A_BOLD | curses.color_pair(3 if line.get('hole') else 1 if self.by == 'agent' and line.get('busy') else 5))
+                x = 2 if line.get('hole') else max(name + 1, len(line['name']) + 2)
                 self.put(row, x, bar, here or tint)
                 self.put(row, x + len(bar), line['sum'], here or curses.A_BOLD)
                 continue

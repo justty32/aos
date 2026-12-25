@@ -1,17 +1,20 @@
 # toplive.py: the full-screen view of aos-top --live: a tree that refreshes itself, with the CPU and memory of what runs below each proc.
-"""It only reads. The tree is drawn here; topview.py draws the views of records, topmenu.py the menus, topdata.py and topuse.py read."""
+"""It only reads. The tree is drawn here; topview.py draws the views of records, topmenu.py the menus, topdata.py and topuse.py
+ask and read, the first on a thread: a slow kernel holds up no key."""
 import curses
 import locale
 import os
-import re
 import threading
 import time
 
 import topuse
-from topdata import TREE_EVERY, Tree, Use, summed
-from topfmt import age, fit, size
+from topdata import OLD, TREE_EVERY as EVERY, Machine, Tree
+from topfmt import age, fit, load, size
 from topmenu import COLUMNS, KEYS, KINDS, SORTS, VIEWS, Menus, load_settings
 from topview import Records
+
+SCREEN = 2.0      # seconds between two looks at what needs no kernel: the tools in use, the machine, the ages
+
 
 class View(Records, Menus):
     def __init__(self, scr, a, kernel, top):
@@ -31,10 +34,10 @@ class View(Records, Menus):
         self.uses, self.by = set(a.uses or self.uses), a.by or ('tree' if a.only or a.columns or a.sort else self.by)      # those three are the tree's
         self.records, self.names, self.index = [], {}, 0
         self.busy_only, self.text, self.at, self.first, self.say = False, '', None, 0, self.lost
-        self.delay, self.wake = a.delay, threading.Event()
-        self.tree = Tree(kernel, top, a.eca_kernel, self.wake)
-        self.use, self.rows, self.shown, self.got = Use(kernel), [], [], None
-        self.tree.records_too = self.by != 'tree'
+        self.wake, self.machine, self.doing = threading.Event(), Machine(), topuse.Doing()
+        self.tree = Tree(kernel, top, a.delay, self.wake)
+        self.rows, self.shown, self.got = [], [], None
+        self.tree.day_too = self.by != 'tree'
         curses.use_default_colors()
         for n, colour in enumerate((curses.COLOR_GREEN, curses.COLOR_CYAN, curses.COLOR_RED, curses.COLOR_YELLOW, curses.COLOR_BLUE), 1):
             curses.init_pair(n, colour, -1)
@@ -56,37 +59,43 @@ class View(Records, Menus):
 
     def look(self):
         got = self.tree.got
+        self.machine.look()
         if got:
-            self.got = got
-            summed(got['rows'], self.use.look(got))
-            self.rows = got['rows']
-            seen = self.tree.sources.seen(self.rows, got['scopes'], self.by != 'tree' and 'box' in self.uses)
+            self.got, self.rows = got, got['rows']
+            seen = self.doing.records(self.rows)
             for row in self.rows:
                 row['now'] = None
             by_path = {r['path']: r for r in self.rows}
-            for r in (r for r in seen if r['src'] == 'tool'):      # the tree has room for one: the last begun
+            for r in seen:      # the tree has room for one: the last begun
                 old = by_path[r['who']]['now']
                 by_path[r['who']]['now'] = r if old is None or (r['since'] or 0) >= (old['since'] or 0) else old
             self.records = seen + got['records']
 
     def value(self, row, col):
         """What a column shows and sorts by: a kernel's total when kernels are to be seen, else its own."""
-        if col in ('cpu', 'mem', 'nproc', 'in', 'out', 'rate'):
+        if col in ('cpu', 'mem', 'in', 'out', 'rate'):
             return row['all'][col] if self.total(row) else row.get(col)
         if col == 'for':
             return time.time() - row['since_at'] if row.get('since_at') and row.get('agent') else None
-        return {'name': row['id'], 'pid': row.get('real_pid'), 'agent': (row['busy'], row.get('agent') or '')}.get(col, str(row.get(col, '-')))
+        return {'name': row['id'], 'agent': (row['busy'], row.get('agent') or '')}.get(col, str(row.get(col, '-')))
 
     def total(self, row):
         return 'kernel' in row['kinds'] and 'kernel' in self.kinds
+
+    def part(self, row, col):
+        """'+' where some of what the column shows was not told: it is at least this."""
+        return '+' if col in (row['all'] if self.total(row) or not row['kernel'] else row)['short'] else ''
 
     def cell(self, row, col):
         v = self.value(row, col)
         if col == 'agent':
             word = ('busy' if row['busy'] else row['agent']) if row.get('agent') else ''
-            return f"{word} {row['all']['busy']}/{row['all']['agents']}".strip() if self.total(row) else word or '-'
+            some = f"{row['all']['busy']}/{row['all']['agents']}{self.part(row, 'agents')}".replace('0/0+', '')      # nothing told is no zero
+            return (f'{word} {some}'.strip() if self.total(row) else word) or '-'
         if col == 'cpu':
-            return f'{v:.1f}' if v < 1000 else f'{v:.0f}'
+            return '-' if v is None else (f'{v:.1f}' if v < 1000 else f'{v:.0f}') + self.part(row, col)
+        if col == 'mem':
+            return '-' if v is None else size(v, 1024) + self.part(row, col)
         if col == 'waits':
             return ','.join(w['on'] for w in row['waits']) or '-'
         if col == 'goal':
@@ -101,27 +110,27 @@ class View(Records, Menus):
             return row.get('eca_cli') or '-'
         if col == 'for':
             return '-' if v is None else age(v)
-        return size(v, 1024) if col == 'mem' else size(v) if col in ('in', 'out', 'rate') else '-' if v is None else str(v)
+        return size(v) if col in ('in', 'out', 'rate') else '-' if v is None else str(v)
 
     def choose(self):
         """The rows to show, each with its indent below the nearest shown row above it."""
-        out, above, skip, inside = [], [], None, None
+        out, above, skip, inside, folded = [], [], None, None, False
         flat = self.sort != 'tree'
         for row in self.rows:
             depth, rel = row['depth'], self.rel(row)
-            if skip is not None and depth > skip:
+            skip = None if skip is not None and depth <= skip else skip
+            if skip is not None and not (folded and row.get('hole')):      # a fold does not hide that something is not told
                 continue
-            skip = None
             if rel in self.hidden and not self.under:
-                skip = depth
+                skip, folded = depth, False
                 continue
             if inside is not None and depth <= inside:
                 inside = None
             if self.under and inside is None and (row['id'] in self.under or rel in self.under):
                 inside = depth
             if not flat and rel in self.folded and not self.text:
-                skip = depth
-            if self.under and inside is None or not self.kinds.intersection(row['kinds']) or self.busy_only and not row['busy'] \
+                skip, folded = depth, True
+            if self.under and inside is None or not row.get('hole') and (not self.kinds.intersection(row['kinds']) or self.busy_only and not row['busy']) \
                     or self.text.lower() not in rel.lower():
                 continue
             while above and above[-1] >= depth:
@@ -138,10 +147,6 @@ class View(Records, Menus):
                 out.sort(key=lambda r: str(r.get('status')))
         self.shown = out
 
-    def slots(self):
-        """'running 7 waiting 0; claude 7/10; agy 0/3; mem ...' of the eca kernel, made short."""
-        return re.sub(r'running (\S+) waiting (\d+)', r'\1 held, \2 waiting', self.got['slots'].split('; mem')[0]) or '-'
-
     def bar(self, y, name, part, text, width):
         full = max(0, width - 7 - len(text))
         self.put(y, 0, f' {name}[', curses.color_pair(2), 5)
@@ -152,7 +157,7 @@ class View(Records, Menus):
     def draw(self):
         self.scr.erase()
         rows, cols = self.scr.getmaxyx()
-        m, wide, y = self.use.machine, cols >= 84, 0
+        m, wide, y = self.machine.got, cols >= 84, 0
         half = min(cols // 2 - 1, 48) if wide else max(24, cols - 1)
         if m and rows > 9:
             top = self.rows[0]['all'] if self.rows else {}
@@ -161,9 +166,9 @@ class View(Records, Menus):
             y = 3 if wide else 4
             if top:
                 kernels = sum('kernel' in r['kinds'] for r in self.rows)
-                agents, slots = f"Agents: {top['busy']} busy of {top['agents']}", f'Slots: {self.slots()}'
-                tree = f"Tree: CPU {top['cpu']:.0f}%  Mem {size(top['mem'], 1024)}"
-                texts = [(0, half + 1, f'{tree}  {len(self.rows)} rows, {kernels} kernels', 0), (2, 1, agents, curses.A_BOLD | curses.color_pair(1)), (2, half + 1, slots, 0),
+                agents, slots = f"Agents: {top['busy']} busy of {top['agents']}{self.part(self.rows[0], 'agents')}", f"Slots: {self.got['slots'] or '-'}"
+                tree = 'Tree: CPU {}  Mem {}'.format(*load(top))
+                texts = [(0, half + 1, f"{tree}  {sum('hole' not in r for r in self.rows)} rows, {kernels} kernels", 0), (2, 1, agents, curses.A_BOLD | curses.color_pair(1)), (2, half + 1, slots, 0),
                          (1, half + 1, f"Load: {' '.join(f'{x:.2f}' for x in m['load'])}  {os.cpu_count()} cores", 0)]
                 for row, x, text, attr in texts if wide else [(2, 1, agents, texts[1][3]), (2, 27, tree, 0), (3, 1, slots, 0)]:
                     self.put(row, x, text, attr)
@@ -176,8 +181,9 @@ class View(Records, Menus):
         error = self.got and self.got['error']
         old = time.time() - self.got['at'] if self.got else 0
         line = self.say or ('Seeing: ' + ', '.join(x for x in seeing if x) if any(seeing) else '')
-        if error or old > 4 * TREE_EVERY:
-            line = f'! {error or "no news of the tree"} (tree as of {age(old)} ago)'
+        late = old > 2 * self.tree.delay + 5
+        if (error or late) and not self.say:
+            line = f'! {error or "no news of the tree"}' + (f' (tree as of {age(old)} ago)' if late or error != OLD else '')
         self.put(y, 1, line or ('' if self.got else 'Reading the tree...'), curses.color_pair(3 if line.startswith('!') else 4))
         y += 1
         about = self.draw_records(y, rows, cols) if self.by != 'tree' else self.draw_tree(y, rows, cols)
@@ -212,6 +218,8 @@ class View(Records, Menus):
     def line(self, y, row, columns, name, here):
         kernel, stopped = 'kernel' in row['kinds'], row.get('status') != 'running'
         attr = curses.color_pair(7) if here else 0
+        if row.get('hole'):
+            return self.put(y, 0, '  ' * row['indent'] + '  ! ' + row['hole'], attr or curses.color_pair(3))
         mark = '+ ' if self.sort == 'tree' and self.rel(row) in self.folded else '  '
         if here:
             self.put(y, 0, '', attr)
@@ -282,11 +290,9 @@ class View(Records, Menus):
         due = 0
         while True:
             if time.monotonic() >= due or self.wake.is_set():
-                fresh = self.wake.is_set()
                 self.wake.clear()
-                if not fresh or time.monotonic() >= due or not self.rows:
-                    self.look()
-                    due = time.monotonic() + (self.delay if self.rows else .1)
+                self.look()
+                due = time.monotonic() + (SCREEN if self.rows else .1)
             self.draw()
             self.scr.timeout(max(1, int((due - time.monotonic()) * 1000)))
             key = self.scr.getch()

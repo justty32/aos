@@ -12,16 +12,14 @@ SAVED = ('by', 'kinds', 'columns', 'uses', 'hidden', 'sort')      # what a saved
 KINDS = {'kernel': 'kernels, each with the total of all below it', 'agent': 'agents', 'proc': 'other procs'}
 #          name: (title, width, right-aligned, shown by default, what it is)
 COLUMNS = {
-    'pid': ('PID', 8, True, False, 'pid of the proc on this machine'),
     'status': ('STATUS', 8, False, True, 'what its kernel says: running, stopped, ...'),
     'agent': ('AGENT', 10, False, True, 'busy or idle; on a kernel: busy/all agents below'),
     'for': ('FOR', 5, True, True, 'how long it has been busy or idle'),
     'cpu': ('CPU%', 6, True, True, 'CPU now, 100 = one core'),
-    'mem': ('MEM', 6, True, True, 'memory of its processes, without files and shared pages'),
+    'mem': ('MEM', 6, True, True, 'memory of its processes, without shared pages'),
     'in': ('IN', 6, True, True, 'tokens in, as aos-top counts them'),
     'out': ('OUT', 6, True, True, 'tokens out'),
     'rate': ('TOK/m', 6, True, True, f'tokens a minute booked in the last {RATE_SPAN // 60} minutes, from when this view began'),
-    'nproc': ('NPROC', 5, True, False, 'number of processes'),
     'cli': ('CLI', 7, False, False, "the CLI of an eca"),
     'now': ('NOW', 12, False, True, 'the tool or model call going on, and for how long'),
     'waits': ('WAITS', 7, False, False, 'what it waits for: llm, slot, screen, ...'),
@@ -34,11 +32,12 @@ HELP = ['v or Tab                    next view: the tree, by resource, by agent,
         'F2 or s                     tick kinds, uses, columns and subtrees to see (remembered)', 'k                           kernels only, and back',
         'a                           busy agents only, and back', '/ or F4                     show only names holding this text (Esc clears)',
         '< and >, F6                 sort by the column before or after',
-        't or F5                     back to the tree order', 'r                           read the tree again now',
+        't or F5                     back to the tree order', 'r                           ask the tree again now (else each 5 s, or --delay)',
         'q or F10                    leave', '',
         'A kernel row is itself and all below it, so nested kernels overlap.',
         'Who holds a call or a slot is the name the caller gave itself. A saved view keeps the ticks.',
-        'If kernels are not ticked, a proc that is both shows only its own use.', 'CPU% 100 is one core. A process is counted for one proc only.']
+        'If kernels are not ticked, a proc that is both shows only its own use.', 'CPU% 100 is one core. A process is counted for one proc only.',
+        '- is not told, never 0. 12+ is at least 12: a kernel below did not tell the rest.']
 
 
 def settings_path():
@@ -88,7 +87,7 @@ class Menus:
 
     def turned(self):
         """Another view: what it needs is asked at once."""
-        self.tree.records_too = self.by != 'tree'
+        self.tree.day_too = self.by != 'tree'
         self.at, self.index, self.first = None, 0, 0
         self.tree.now.set()
 

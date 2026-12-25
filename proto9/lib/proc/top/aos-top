@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # aos-top: prints a read-only view of the procs under a kernel, including their agent status, waits, and usage.
 # Usage: aos-top [-j] [-d DEPTH] [-q] [--eca-kernel K] [--attention U] [--watch PATH] [<kernel>]
-#    or: aos-top --live [--only KIND,...] [--columns C,...] [--sort C] [--by VIEW] [--uses USE,...] [--view NAME] [--under PROC,...] [--delay S] [--eca-kernel K] [<kernel>]   (toplive.py)
+#    or: aos-top --live [--only KIND,...] [--columns C,...] [--sort C] [--by VIEW] [--uses USE,...] [--view NAME] [--under PROC,...] [--delay S] [<kernel>]   (toplive.py)
 # The kernel defaults to $AOS_KERNEL, or ~/aos/run/root if that is unset.
 # -q reads the eca kernel at --eca-kernel K, else at $AOS_TOP_ECA_KERNEL, else at <kernel>/kernel/srv/eca-kernel.
 # With -q an eca whose llm line names no eca kernel is marked "(no slots)" (-j: "eca_slots": false).
@@ -30,7 +30,7 @@ WAIT = 5.0          # seconds per request
 GOAL_CHARS = 40
 HEADERS = ('ID', 'STATUS', 'AGENT', 'WAITS', 'GOAL', 'HELD', 'IN', 'OUT')
 USAGE = 'aos-top [-j] [-d DEPTH] [-q] [--eca-kernel K] [--attention U] [--watch PATH] [<kernel>]\n'
-USAGE += '       aos-top --live [--only KIND,...] [--columns C,...] [--sort C] [--by VIEW] [--uses USE,...] [--view NAME] [--under PROC,...] [--delay S] [--eca-kernel K] [<kernel>]'
+USAGE += '       aos-top --live [--only KIND,...] [--columns C,...] [--sort C] [--by VIEW] [--uses USE,...] [--view NAME] [--under PROC,...] [--delay S] [<kernel>]'
 WATCH_FORMAT = 'watch.state/1'
 WATCH_DIR = '~/aos/watch'      # state files read without --watch, unless $AOS_WATCH_DIR names another folder
 ECA_KERNEL = 'kernel/srv/eca-kernel'      # below <kernel>: what -q reads by default
@@ -55,14 +55,15 @@ def args(argv):
     p.add_argument('--uses', metavar='USE', help='with --live: only these uses in a view that is not the tree: ' + '; '.join(f'{k}: {v}' for k, v in toplive.topuse.SOURCES.items()))
     p.add_argument('--view', metavar='NAME', help='with --live: the view saved under this name (key w)')
     p.add_argument('--under', metavar='PROC', help='with --live: only these procs and what is below them: an id, or a path of ids as game-dev/mb-kit')
-    p.add_argument('--delay', metavar='S', type=float, help='with --live: seconds between two refreshes (default 2)')
+    p.add_argument('--delay', metavar='S', type=float, help=f'with --live: seconds between two looks at the tree (default {toplive.EVERY:g}); every kernel '
+                   'below measures its procs for each look, so a shorter one costs CPU (12 kernels with 51 procs: 24 s an hour at 5, 63 s at 2); keys do not wait for it')
     p.add_argument('kernel', nargs='?', help='kernel endpoint (default: $AOS_KERNEL or ~/aos/run/root)')
     a = p.parse_args(argv)
     if a.d is not None and a.d < 0:
         raise UsageError('-d takes a non-negative depth')
     live_only = {'only': toplive.KINDS, 'columns': toplive.COLUMNS, 'uses': toplive.topuse.SOURCES, 'under': None}
-    if a.live and (a.j or a.q or a.d is not None or a.attention or a.watch):
-        raise UsageError('--live takes no -j, -d, -q, --attention or --watch')
+    if a.live and (a.j or a.q or a.d is not None or a.attention or a.watch or a.eca_kernel):
+        raise UsageError('--live takes no -j, -d, -q, --eca-kernel, --attention or --watch')
     for name, words in live_only.items():
         given = getattr(a, name)
         if given is not None:
@@ -76,11 +77,11 @@ def args(argv):
         raise UsageError('--delay takes 0.2 to 3600 seconds')
     if not a.live and any(getattr(a, n) is not None for n in (*live_only, 'sort', 'delay', 'by', 'view')):
         raise UsageError('--only, --columns, --sort, --by, --uses, --view, --under and --delay need --live')
-    if a.eca_kernel is not None and not (a.q or a.live):
+    if a.eca_kernel is not None and not a.q:
         raise UsageError('--eca-kernel needs -q')
     if '' in (a.kernel, a.attention, a.watch, a.eca_kernel):
         raise UsageError('give a non-empty path')
-    if (a.q or a.live) and a.eca_kernel is None:
+    if a.q and a.eca_kernel is None:
         a.eca_kernel = os.environ.get('AOS_TOP_ECA_KERNEL')
         if a.eca_kernel == '':
             raise UsageError('give a non-empty path')
@@ -288,7 +289,7 @@ def main(argv):
         return OK
     kernel = os.path.abspath(os.path.expanduser(a.kernel or os.environ.get('AOS_KERNEL') or '~/aos/run/root'))
     if a.live:
-        a.delay = a.delay or 2.0
+        a.delay = a.delay or toplive.EVERY
         return toplive.main(a, kernel, sys.modules[__name__])
     errs = []
     rows = procview.walk(kernel, depth=a.d, timeout=WAIT, errors=errs)

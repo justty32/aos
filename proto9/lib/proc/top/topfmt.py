@@ -11,6 +11,12 @@ def size(n, base=1000):
         n /= base
 
 
+def load(use):
+    """-> the texts of the CPU and memory of a row or its total; '+': some of it was not told, so it is at least this."""
+    cpu, mem = ('+' if k in use['short'] else '' for k in ('cpu', 'mem'))
+    return '-' if use['cpu'] is None else f"{use['cpu']:.0f}%{cpu}", '-' if use['mem'] is None else size(use['mem'], 1024) + mem
+
+
 def age(s):
     s = max(0, int(s))
     if s < 600:
