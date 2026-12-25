@@ -18,88 +18,17 @@ import kernuser    # K/kernel/user.json: the user node
 from kerncalls import KERNEL_WAIT, KILL_WAIT, USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 from kernend import EndMixin, wanted     # starting again one that ended by itself (--end-behavior)
 from kernexec import NOT_RUN, exec_of
+from kernfacts import ended, exit_fact, is_kernel, said_stop, tail_lines, wait_state
 from kernwake import WakeMixin     # waking its procs when it starts again
 
 PROC_ENV, KERNEL_ENV = 'AOS_PROC_SELF', 'AOS_KERNEL'     # "exec", "AOS_KERNEL" in aos-spec/proc/kernel
 BOX_WAIT = 3           # a shut-in proc taken back that ended: what was in its box is killed with it; wait at most 3 s for the last of it to be gone
-STATE_WAIT = 60        # a proc taken back while it was starting: how long its state file is waited for
-TAIL = 20              # "target exits right after start" in aos-spec/proc/kernel: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
-
-
-def wait_state(p, path):
-    """The live proc of handle p has its state file at path: one taken back while still starting gets STATE_WAIT s to write it."""
-    until = time.time() + STATE_WAIT
-    while not os.path.lexists(path):
-        if time.time() > until:
-            return False
-        try:
-            p.wait(0.5)
-            return False      # it ended without one
-        except subprocess.TimeoutExpired:
-            pass
-    return True
-
-
-def said_stop(path):
-    """The state file at path is gone, or its first word is stopping: its proc ended in order (unreadable: no)."""
-    try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    try:
-        return os.read(fd, 64).split()[:1] == [b'stopping']
-    except OSError:
-        return False
-    finally:
-        os.close(fd)
-
-
-def is_kernel(proc):
-    """The proc on root proc is a kernel too: proc/kernel/ is a folder (not a link) -- a kernel under a kernel ("A kernel under a
-    kernel" in aos-spec/proc/kernel), or an agent that took on kernel ("How to carry it" in aos-spec/proc/kernel/as-kernel). None: no."""
-    import stat as _st
-    try:
-        return bool(proc) and _st.S_ISDIR(os.lstat(os.path.join(proc, 'kernel')).st_mode)
-    except OSError:
-        return False
 
 
 def grace_wait(e):
     """How many seconds the proc of entry e gets to stop by itself: its --grace-wait, else KERNEL_WAIT when it is a kernel too, else KILL_WAIT."""
     w = e.get('grace_wait')
     return w if w is not None else KERNEL_WAIT if is_kernel(e.get('root')) else KILL_WAIT
-
-
-def ended(rc):
-    """How it ended ("target exits right after start" in aos-spec/proc/kernel) -- its exit code, or the signal."""
-    if rc is not None and rc < 0:
-        try:
-            return f'signal {signal.Signals(-rc).name}'
-        except ValueError:
-            return f'signal {-rc}'
-    return f'exit {rc}'
-
-
-def exit_fact(rc):
-    if rc is None or rc >= 0:
-        return rc
-    try:
-        return signal.Signals(-rc).name
-    except ValueError:
-        return f'SIG{-rc}'
-
-
-def tail_lines(fd, start, n=TAIL):
-    """The last n lines of the log open as fd (this start's: from the offset start) -- from the file the kernel opened,
-    not by its name again (the proc may have put something else there since)."""
-    try:
-        b = os.pread(fd, max(0, os.fstat(fd).st_size - start), start)
-    except OSError:
-        return ''
-    lines = b.decode('utf-8', 'replace').splitlines()
-    return ''.join(x + '\n' for x in lines[-n:])
 
 
 class Kernel(KernelCalls, WakeMixin, EndMixin):
