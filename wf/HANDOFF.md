@@ -28,6 +28,11 @@
 - **沒查**：arcagi 可直連 `localhost:4000`（他要的），litellm 自己會不會照請求裡的 `file://` 或網址去開檔，問過他要不要查、還沒回。
 - chores 每天早上把新版的 `user-node` 狀態行當異常報（16 條誤報）、alt 掛著不存在的 `aos_decl`；問過他要不要小修、還沒回。
 
+### 12-25 上午新掛的
+- `game-dev`（kernel，cwd `~/repo/game_dev`）底下 `mecha-battle`：eca claude，同時帶 kernel 介面（`ext add kernel`，底下可再掛），cwd `~/repo/game_dev/mecha-battle`，帳號 `~/.claude`、沒指定模型。
+- 他已經在跟 `mecha-battle` 做事，說它之後會來信要 aos 體系的協助，交給 main 處理（12-25「他之後會來信尋求aos體系的協助，就要麻煩你了」）。不可逆的事照舊要他在窗口親口說。
+- arcagi 的 `claude-alt` 來過兩封信（請代推 GitHub、後來作廢）：他自己推完了，main 沒動，信留在信箱 `read/`。
+
 ### 等他的
 - 上面兩個「還沒回」。
 - grow-prog-1223 的兩題、方向題與成本上限：照舊，不催。
