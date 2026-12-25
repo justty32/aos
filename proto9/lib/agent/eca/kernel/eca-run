@@ -109,7 +109,7 @@ def main(argv):
         watch = MK.watch(x, scope, limit, written, K)
         rc = wait_child(pid)
         if watch and watch.end(rc):
-            say(f'{MEM_KILLED}the limit is {watch.limit} for {cli} and everything it starts together')      # eca-llm gives it as the reason (ecallmrun.exited)
+            say(f'{MEM_KILLED}the limit is {watch.limit} for {cli} and everything it starts together')      # eca-llm gives it as the reason (ecallmrun.ended)
         return rc
     finally:
         if sf:
