@@ -113,11 +113,17 @@ def fifo_open(path, flags):
         os.close(held)
 
 
+class Cut(OSError):
+    """inout_call failed after the server had taken bytes of the request: the reply is not whole (125), not 126. got: what was read."""
+    got = b''
+
+
 def inout_call(base, argv, data, end=None, cancel=None, maxout=None):
     """Write the argv line + stdin to BASE+"in" and close it (closing = the end of the input), then read the reply from
     BASE+"out" until the server closes it (after its trailer). BASE is "N/." or "N." (both FIFOs). Gives up at end
-    (time.time()) or on cancel -> TimeoutError; no reader on .in within 5 s -> OSError. Returns the raw reply; over maxout bytes it
-    is read no further, and what is returned is longer than maxout."""
+    (time.time()) or on cancel -> TimeoutError; no reader on .in within 5 s, or any other failure with nothing of the request
+    written -> OSError; a failure after that -> Cut. Returns the raw reply; over maxout bytes it is read no further, and what is
+    returned is longer than maxout."""
     def expired():
         return (end is not None and time.time() > end) or (cancel is not None and cancel.is_set())
     t5 = time.time() + 5
@@ -149,6 +155,20 @@ def inout_call(base, argv, data, end=None, cancel=None, maxout=None):
                     break
     finally:
         os.close(wfd)
+    chunks = []      # the request is written and the server has taken bytes of it: from here a failure is an incomplete reply
+    try:
+        _reply(base, expired, maxout, chunks)
+    except TimeoutError:
+        raise
+    except OSError as e:
+        cut = Cut(*e.args)
+        cut.got = b''.join(chunks)
+        raise cut
+    return b''.join(chunks)
+
+
+def _reply(base, expired, maxout, chunks):
+    """inout_call's second half: open BASE+"out" and add what the server writes there to chunks."""
     box = {}
 
     def opener():
@@ -171,7 +191,7 @@ def inout_call(base, argv, data, end=None, cancel=None, maxout=None):
             raise TimeoutError(base + 'out')
     if 'err' in box:
         raise box['err']
-    fd, chunks, size = box['fd'], [], 0
+    fd, size = box['fd'], 0
     try:
         fifo_only(fd, base + 'out')
         while not (maxout and size > maxout):
@@ -187,7 +207,6 @@ def inout_call(base, argv, data, end=None, cancel=None, maxout=None):
             size += len(b)
     finally:
         os.close(fd)
-    return b''.join(chunks)
 
 
 def _tell(s, last, write, note):
@@ -220,6 +239,8 @@ def _stream(t, x, argv, in_file, write, note, write_err):
         data = in_file.read() if in_file is not None else b''
         try:
             u.feed(inout_call(target, argv, data))
+        except Cut as e:
+            u.feed(e.got)      # no closing frame in it: 125 below
         except (OSError, TimeoutError) as e:
             _tell(_not_running(x, e), b'', write, note)
             return 126
@@ -270,7 +291,7 @@ def _stream(t, x, argv, in_file, write, note, write_err):
     n, why = u.end()
     if n is not None:
         return n
-    _tell(no_trailer_text(target, False, x, why).rstrip('\n'), u.last, write, note)
+    _tell(no_trailer_text(target + 'out' if kind == 'inout' else target, False, x, why).rstrip('\n'), u.last, write, note)
     return NO_TRAILER
 
 
@@ -347,7 +368,10 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answere
         return NO_TRAILER, f'error: the reply of {x} is over {maxout} bytes; given up\n'
     if kind == 'inout':
         try:
-            b = inout_call(target, argv, data, end, cancel, maxout)
+            try:
+                b = inout_call(target, argv, data, end, cancel, maxout)
+            except Cut as e:
+                b = e.got
             if maxout and len(b) > maxout:
                 return too_long()
             u.feed(b)
@@ -391,6 +415,8 @@ def capture(x, argv, data=b'', timeout=None, cancel=None, partial=False, answere
         c.close()
     n, bad = u.end()
     t = text()
+    if kind == 'inout':
+        target += 'out'      # the file the reply is from
     if n is not None:
         if answered is not None:
             answered.append(True)
