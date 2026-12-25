@@ -3,11 +3,13 @@
 """usage: aos-link [--check] [<root>]
   For the kernel at <root>, then each kernel below it, that has a kernel/links.json: make or repoint the symbolic link at
   each place the file names, one line printed for each change. It removes nothing.
+  A target that is not there gets its link and a warning. A link an older kernel kept for a role, which nothing makes
+  now, is told with the line to put into <root>/kernel/links.json.
   --check  change nothing: one line for each place: the place, its target, and what "state" says there
   <root>   a kernel root; not given: ~/aos/run/root
   the file {"<place>": "<target>", ...}, both relative to that kernel or absolute; a place is inside that kernel's folder
            and not in its kernel/procs/, e.g. {"kernel/srv/api": "kernel/procs/llms/kernel/procs/api"}
-  exit     0 done | 1 a file, a place or (--check) a link or its target is wrong | 2 bad use"""
+  exit     0 done | 1 a file, a place or (--check) a link, its target or an old role's link is wrong | 2 bad use"""
 import json
 import os
 import sys
@@ -23,6 +25,7 @@ import kernfd
 
 PROG, CONF = 'aos-link', ('kernel', 'links.json')
 PROCS = ('kernel', 'procs')
+REGISTRY = ('kernel', 'registry.json')
 MAX = 1 << 20      # bytes of a file read
 WRONG = (OSError, ValueError, RecursionError, kernfd.LinkError)
 # A kernel is given as (root, at): at, the names from root down to it. A sub-tree may be shut in and write its own folders while
@@ -57,18 +60,45 @@ def kernels(root):
         todo += [at + PROCS + (i,) for i in names(root, at + PROCS) if names(root, at + PROCS + (i, 'kernel'))]
 
 
+def named(path, e):
+    """e, an OSError met through an fd (it names /proc/self/fd/N or one bare name), as one that names path."""
+    return OSError(f'{path}: {e.strerror or e}')
+
+
+def content(root, parts):
+    """The bytes of that file below root, at most MAX + 1 of them. OSError (naming it), kernfd.LinkError."""
+    try:
+        fd = kernfd.walk(root, parts, last_dir=False)
+        try:
+            with open(f'/proc/self/fd/{fd}', 'rb') as fh:
+                return fh.read(MAX + 1)
+        finally:
+            os.close(fd)
+    except FileNotFoundError:
+        raise
+    except OSError as e:
+        raise named(os.path.join(root, *parts), e)
+
+
+def inside(x, place):
+    """place (in the file of the kernel folder x) relative to x. An absolute one may spell x another way than it was given:
+    the shortest leading part of it that is really x counts as x; nothing below that is followed."""
+    if os.path.isabs(place):
+        parts, real = os.path.normpath(place).split('/'), os.path.realpath(x)
+        for n in range(1, len(parts) + 1):
+            head = '/'.join(parts[:n]) or '/'
+            if os.path.realpath(head) == real:
+                return os.path.relpath(os.path.normpath(place), head)
+    return os.path.relpath(os.path.join(x, place), x)
+
+
 def read(root, at):
     """The file of that kernel as {place: target}, places relative to it; {} when there is no file."""
     x = os.path.join(root, *at)
     try:
-        fd = kernfd.walk(root, at + CONF, last_dir=False)
+        text = content(root, at + CONF)
     except FileNotFoundError:
         return {}
-    try:
-        with open(f'/proc/self/fd/{fd}', 'rb') as fh:
-            text = fh.read(MAX + 1)
-    finally:
-        os.close(fd)
     conf, out = os.path.join(x, *CONF), {}
     if len(text) > MAX:
         raise ValueError(f'{conf} is over {MAX} bytes')
@@ -79,11 +109,48 @@ def read(root, at):
     if not isinstance(pairs, tuple) or not all(isinstance(t, str) and t for _, t in pairs):
         raise ValueError(f'{conf} is not an object of "<place>": "<target>"')
     for place, target in pairs:
-        rel = os.path.relpath(os.path.join(x, place), x)
+        rel = inside(x, place)
         if rel in out:
             raise ValueError(f'{conf}: the place {rel} is there twice')
         out[rel] = target
     return out
+
+
+def plain_name(s):
+    return isinstance(s, str) and s not in ('', '.', '..') and '/' not in s and '\0' not in s
+
+
+def roles(root, at):
+    """[(role, proc id, running)]: the entries with "srv" in that kernel's registry, as a kernel older than the links.json
+    one wrote it (it kept the link kernel/srv/<role> of the top root to such a proc). A registry that cannot be read, or
+    is odd: nothing, silently (the kernel says it)."""
+    try:
+        text = content(root, at + REGISTRY)
+        procs = json.loads(text) if len(text) <= MAX else None
+    except WRONG:
+        return []
+    if not isinstance(procs, dict):
+        return []
+    return [(e['srv'], i, e.get('status') == 'running') for i, e in procs.items()
+            if isinstance(e, dict) and plain_name(e.get('srv')) and plain_name(i)]
+
+
+def old_links(root, found):
+    """found: {role: (the target relative to root, running)}. Say the ones root's links.json does not name. -> said any."""
+    try:
+        have = read(root, ())
+    except WRONG:      # said already; the file is there
+        have = {}
+    lost = {f'kernel/srv/{r}': t for r, (t, _) in found.items() if f'kernel/srv/{r}' not in have}
+    if not lost:
+        return False
+    conf = os.path.join(root, *CONF)
+    who = ' and '.join(f'the proc {os.path.join(root, t)} had the fixed link {p}' for p, t in lost.items())
+    text = json.dumps(lost, ensure_ascii=False)
+    there = os.path.lexists(conf)
+    say(f'{PROG}: {who} from an older kernel, and nothing makes {"it" if len(lost) == 1 else "them"} now: '
+        f'{"add" if there else "put"} this {"to" if there else "into"} {conf} and run {PROG}: {text[1:-1] if there else text}', sys.stderr)
+    return True
 
 
 def do(root, at, rel, target, checking):
@@ -101,21 +168,26 @@ def do(root, at, rel, target, checking):
         answer = aos_req.capture(link, ['state'], timeout=5)[1].strip().split('\n')[-1]
         return say(f'{link}\t{target}\t{answer}')
     *above, name = rel.split('/')
-    fd = kernfd.walk(root, at + tuple(above), create=True)
     try:
+        fd = kernfd.walk(root, at + tuple(above), create=True)
         try:
-            old = os.readlink(name, dir_fd=fd)
-        except FileNotFoundError:
-            old = None
-        except OSError:
-            raise ValueError(f'{link} is there and is not a symbolic link: left alone')
-        if old != text:
-            tmp = f'{name}.{os.getpid()}'      # then moved over it: whoever calls through the link finds no gap
-            os.symlink(text, tmp, dir_fd=fd)
-            os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
-            say(f'{link} -> {text}' + (f' (it was -> {old})' if old else ''))
-    finally:
-        os.close(fd)
+            try:
+                old = os.readlink(name, dir_fd=fd)
+            except FileNotFoundError:
+                old = None
+            except OSError:
+                raise ValueError(f'{link} is there and is not a symbolic link: left alone')
+            if old != text:
+                tmp = f'{name}.{os.getpid()}'      # then moved over it: whoever calls through the link finds no gap
+                os.symlink(text, tmp, dir_fd=fd)
+                os.replace(tmp, name, src_dir_fd=fd, dst_dir_fd=fd)
+                say(f'{link} -> {text}' + (f' (it was -> {old})' if old else ''))
+        finally:
+            os.close(fd)
+    except OSError as e:
+        raise named(link, e)
+    if not os.path.exists(link):      # a stat: nothing is opened, so nothing to hang on
+        say(f'{PROG}: warning: {link}: its target {target} is not there', sys.stderr)
 
 
 def main(argv):
@@ -128,8 +200,11 @@ def main(argv):
     if len(rest) > 1 or not rest[0] or rest[0].startswith('-') or not os.path.isdir(os.path.join(root, 'kernel')):
         say(f'{PROG}: no kernel at {root}, or bad use; see {PROG} --help', sys.stderr)
         return 2
-    rc = 0
+    rc, found = 0, {}
     for at in kernels(root):
+        for role, i, running in roles(root, at):
+            if role not in found or running and not found[role][1]:
+                found[role] = ('/'.join(at + PROCS + (i,)), running)
         try:
             for rel, target in read(root, at).items():
                 try:
@@ -140,6 +215,8 @@ def main(argv):
         except WRONG as e:
             rc = 1
             say(f'{PROG}: {e}', sys.stderr)
+    if old_links(root, found) and checking:
+        rc = 1
     return rc
 
 

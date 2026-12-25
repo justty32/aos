@@ -30,11 +30,14 @@ It removes nothing: for a link that is no longer wanted, take its entry out and 
 
 `aos-link --check [<root>]` changes nothing and prints one line for each place: the link, the target, and what is said to `state` there, separated by TAB.
 
+For a role an older kernel had (`srv` in a registry, the link `kernel/srv/<role>` of `<root>`) whose place `<root>/kernel/links.json` does not name, `aos-link` says on stderr what to put into that file; `--check` then exits 1.
+
 Exit codes: 0 done; 1 something is wrong, said in English on stderr (with `--check` also a link that is not as the file says, or a target that is not there; not a target that does not answer); 2 bad use.
 
 ## Details
 
-- A link is relative when its target is. A target that is not there still gets its link.
+- A link is relative when its target is. A target that is not there still gets its link, with a warning on stderr (exit code 0).
+- An absolute place may spell X's folder through symbolic links: its shortest leading part that is really that folder counts as X.
 - Folders missing above a place are made.
 - What is not a symbolic link is never replaced, and no link is made behind another symbolic link, also when a proc puts one there meanwhile: a sub-tree's file changes nothing outside the sub-tree. That entry is left out with exit code 1; the others are done.
 - A file that is not such an object, is itself a link, is over 1 MiB, or has a place twice (also written two ways) changes nothing for that kernel; the other kernels are done.

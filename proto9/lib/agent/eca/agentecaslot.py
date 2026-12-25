@@ -56,6 +56,25 @@ def holders(K, head):
     return (f'; {lines[0]}' if head else '') + ('; held by ' + ', '.join(hs[:HOLDERS]) + more if hs else '')
 
 
+def unreachable_why(K, e):
+    """Why the eca kernel K cannot be reached (e: what Unreachable said): a fixed link (kernel/links.json of a kernel above,
+    made by aos-link) that is not there, or leads to nothing, is said as such."""
+    link = os.path.islink(K)
+    if os.path.lexists(K) and (not link or os.path.exists(K)):
+        return str(e)
+    conf, x = '', os.path.dirname(os.path.abspath(K))
+    while x != os.path.dirname(x):
+        if os.path.isdir(os.path.join(x, 'kernel')):
+            if not os.path.relpath(os.path.abspath(K), x).startswith('kernel/procs/'):      # no link of the file is in there
+                conf = os.path.join(x, 'kernel', 'links.json')
+            break
+        x = os.path.dirname(x)
+    if link:
+        named = f'; {conf} is the file that names it' if conf else ''
+        return f'the link {K} leads to nothing: its target {os.readlink(K)} is not there{named}'
+    return f'the fixed link {K} is not there; {conf} is the file that names it, and aos-link makes it' if conf else str(e)
+
+
 def slot_line(root, K):
     """peek status's line, only when the llm line names an eca kernel K: X/eca/slot as eca-run keeps it
     (ecakslotfile); a file whose eca-run is gone counts as none."""
@@ -98,7 +117,7 @@ class SlotMixin:
         try:
             got = c.ask(['take', cli, '--how', 'screen'] + frm + (['--nowait'] if wait is None else []))
         except Unreachable as e:
-            return f'eca open: the eca kernel cannot be reached ({e}); nothing opened'
+            return f'eca open: the eca kernel cannot be reached ({unreachable_why(K, e)}); nothing opened'
         except Late:
             c.close()
             if self.stopping:

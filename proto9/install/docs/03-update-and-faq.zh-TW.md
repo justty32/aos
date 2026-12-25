@@ -11,6 +11,7 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 ```
 
 一定裝回同一個路徑（樹裡記的都是指進 `$AOS_HOME` 的絕對路徑）。先停再裝；沒停就裝，跑著的用舊程式到下次重起。退回＝checkout 舊 commit 再做一次。
+從 commit `6368acd42` 或更舊的安裝換上來：那時固定連結 `R/kernel/srv/<角色>` 由 `kernel srv` 管，舊 kernel 停的時候自己拿掉；現在改由 `R/kernel/links.json` 這個檔記，沒有人會替你填。看換上後第一次 `aos-boot` 印的話（只有那一次看得出來）：它給出要放進檔裡的那一行。照著放，跑 `aos-link R`，再用 `aos-link --check R` 看一遍；不做的話走這些路徑的都找不到東西（例如 eca 找不到 eca kernel）。
 舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。只裝 commit 過的：`git archive HEAD proto9 | tar -x -C <暫存夾>`，跑那份的 `install --commit <雜湊> "$AOS_HOME"`。
 
 開發者附註（在 repo 裡換版的人）：安裝程式末尾若印 `warning: … neither installed nor declared`（結束碼 3），是 `proto9/tool/` 有一套沒歸類，照訊息補進 `install` 的 `tool_installed` 或 `tool_not_installed`。
