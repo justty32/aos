@@ -7,17 +7,18 @@ kernel：起、停、列 proc 的那支程式與它的模組，還有起停最�
 ## 入口
 
 - `kernel`：`kernel [--log <name>] K` 服務根 K；不帶參數、`AOS_PROC_SELF=K` 時是別的 kernel 起的 proc（出廠的 `src/kernel` 連到它）。開始前先鎖 `K/kernel/pid`、讀名冊。起來後寫 `K/meta.json`（見下「這夾自己的做法」）。裝好在 `bin/aos-kernel`。`-h`／`--help` 印用法；其他 `-` 開頭的退 2；`-` 開頭的根寫 `./-名字`。
-- `aos-boot`：`aos-boot [--log <name>] [<root>]`（沒給 `<root>` 時預設 `~/aos/run/root`，那個夾要已經在），在背景起最上層 kernel，等到它答得出 `state`（最多 15 秒）。裝好在 `bin/aos-boot`。
-- `aos-link`：照 `kernel/links.json` 放連結。
-- `aos-shutdown`：`aos-shutdown [<root>]`（沒給 `<root>` 時預設 `~/aos/run/root`，那個夾要已經在），對最上層 kernel 發 `ctl stop`（叫不到就送 SIGTERM；停之前樹裡有 webchat 在送話（`W/webchat/status` 是 busy）就在 stderr 印一行 warning，照停），等它與它起的都結束（最多 30 秒）；不殺東西，剩下的一行一隻列出來；哪些行程算在底下（`aos-boot` 同一條）寫在 `kernold.procs_under`。裝好在 `bin/aos-shutdown`。
+- `aos-boot`：`aos-boot [--log <name>] [<root>]`（沒給 `<root>` 時預設 `~/aos/run/root`，那個夾要已經在），在背景起最上層 kernel，等它答 `state`（最多 15 秒），再看樹最多 5 秒，點名沒醒的（`bootsays.py`）。
+- `aos-link`：照 `kernel/links.json` 放連結；舊 kernel 管過而檔裡沒有的，說要加哪一行。
+- `aos-shutdown`：`aos-shutdown [<root>]`（`<root>` 同上），對最上層 kernel 發 `ctl stop`（叫不到就送 SIGTERM；有 webchat 在送話就先印一行 warning，照停），等它與它起的都結束（最多 30 秒）；不殺東西，剩下的列出來；算不算在底下看 `kernold.procs_under`。
 
 ## 模組
 
+- `bootsays.py`：`aos-boot` 在 `up:` 之後說的：沒醒的 proc、上次留下沒人認的行程。
 - `kernlib.py`：一個根上的 kernel（`Kernel`）：服務 `K/kernel/.sock`、起一個 proc、收掉它。`kernel` 與 agent（帶 kernel 領域的，規範 proc/kernel 的 as-kernel）共用。
 - `kerntop.py`：最上層 kernel 在 `K/.sock` 答的（state、log、ctl stop、ext）與寫在 K 的（`K/state`、`K/meta.json`）；`kernel` 用。
 - `kerncalls.py`：kernel 答的呼叫（exec、set、kill、add、rm、ls、start、sleep、wake、procs、rename、help），`Kernel` 的 mixin。
 - `kernwake.py`：kernel 起來時叫醒睡著的 proc；關起來的 proc 清單一時套不上就在背景再試，最多 600 秒。`Kernel` 的 mixin。
-- `kernend.py`：自己結束的照 `--end-behavior` 再起。
+- `kernend.py`：自己結束的照 `--end-behavior` 再起；kernel 收到 SIGTERM 時一起結束的算睡著。
 - `kernexec.py`：`exec` 的旗標檢查（`set` 共用的那幾個也在這）與起動；被拒不留東西。
 - `kernset.py`：`kernel set`，改停著的 proc 的設定，下次起才算；關過的紀錄 `P/ns/list.json` 不在這裡動。
 - `kernmv.py`：`kernel rm --mv <夾> <id>`，本體整個搬去那裡；關過的留記號 `ns/kept`（`aos_box` 認）。
@@ -31,5 +32,5 @@ kernel：起、停、列 proc 的那支程式與它的模組，還有起停最�
 
 ## 這夾自己的做法
 
-- `kernel` 這支跑起來的（最上層的、kernel 底下的都一樣）跟別的物件一樣登記本體裡的清單：`K/kernel/.sock` 開好之後寫 `K/meta.json`，第一次是 `{"ext": ["kernel"], "ext-original": ["kernel"]}`，之後一樣就不動；`"ext"` 或 `"ext-original"` 缺了、或不是 list（手改過）就 log 一行警告、把兩個鍵重寫（`"ext-original"` 照第一次的寫法），別人寫的鍵留著；讀不成 JSON 物件的不覆寫（log 一行）；所以 `K/kernel` 是面向夾。`K ext ls` 固定印 `kernel`；`K ext add kernel` 回 0（已帶），`add agent`、`add eca` 回 1（跑著時帶不上），`rm kernel` 回 1。
+- `kernel` 這支跑起來的跟別的物件一樣登記本體裡的清單：`K/kernel/.sock` 開好之後寫 `K/meta.json`，第一次是 `{"ext": ["kernel"], "ext-original": ["kernel"]}`，之後一樣就不動；`"ext"` 或 `"ext-original"` 缺了、或不是 list（手改過）就 log 一行警告、把兩個鍵重寫（`"ext-original"` 照第一次的寫法），別人寫的鍵留著；讀不成 JSON 物件的不覆寫（log 一行）；所以 `K/kernel` 是面向夾。`K ext ls` 固定印 `kernel`；`K ext add kernel` 回 0（已帶），`add agent`、`add eca` 回 1（跑著時帶不上），`rm kernel` 回 1。
 - `K/state` 先寫 `K/kernel/.state.tmp` 再換過去（`aos_file.write_file`，`kerntop.Top.set_state`），暫存檔不放在最上層。

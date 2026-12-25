@@ -7,6 +7,9 @@
   Starts the top kernel of <root> ($AOS_HOME/bin/aos-kernel [--log <name>] <root>) in the background and waits until it
   answers "state" (at most 15 s). What was running when it last stopped wakes up by itself (its registry), after this
   returns: see it with  aos req <root> kernel ls -l.
+  After "up:" it looks at the tree for at most 5 s, until every proc is awake, and names what is not ("note: did not
+  wake: <proc>: <why>", "note: not awake yet: <paths>"), and the processes of an earlier run that are no proc's of this
+  one ("note: still alive from an earlier run, ...: <pids>"). Exit 0 all the same.
   Before that it runs aos-link <root>: the links that the kernel/links.json files name; a mistake there does not stop the boot.
   <root>  a folder outside AOS_HOME: not there yet (made, with the folders above it that are not there either, like
           mkdir -p), empty, or a kernel root (has kernel/ in it). Anything else is refused. Not given:
@@ -152,7 +155,7 @@ def main(argv):
             die(f'something answers "state" on {root} but holds no {kdir}/pid (a kernel of an older install?): '
                 'not started a second time; stop it first', 1)
     skip = set(kernold.ancestors())
-    left = [p for p, _ in kernold.procs_under(root, skip)]
+    before = {p for p, _ in kernold.procs_under(root, skip)}
     if made:
         try:
             os.makedirs(root)       # with the folders above it that are not there; mode 0777 less the umask, as mkdir -p
@@ -205,8 +208,13 @@ def main(argv):
     if not (aos_req.capture(root, ['state'], timeout=2)[1].strip() == 'running'):
         die(f'{root} did not come up in {WAIT} s (pid {p.pid}, not killed)', 1)
     say(f'up: {root} (pid {p.pid})')
+    import bootsays
+    seen = bootsays.settle(root)
+    for line in bootsays.not_woken(seen):
+        say(aos_req.plain(f'note: {line}'.replace('\n', '?').encode('utf-8', 'replace').decode('utf-8')))
+    left = bootsays.left_over(root, before, skip, seen) if before else []
     if left:
-        say('note: still alive from an earlier run, not woken: ' + ' '.join(map(str, left)))
+        say('note: still alive from an earlier run, and no proc of this one: ' + ' '.join(map(str, left)))
     return 0
 
 
