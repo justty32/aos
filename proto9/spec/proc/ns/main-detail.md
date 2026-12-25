@@ -16,6 +16,9 @@ X is a proc's endpoint.
 ## The list
 
 - The list is a UTF-8 JSON object. `{}` also shuts in, with nothing controlled. Merged with lists that only limit use, the merged list says so with `"fs": {"rest": "open"}`.
+- A list is a regular file of at most 1 MiB. Anything else (a FIFO, a device) is refused without waiting on it.
+- A path that cannot be written in UTF-8, or is longer than the system takes, is refused.
+- A key written twice in one object, at any depth, is refused; the last one is not taken.
 - A list cannot reference another list. What starts it combines lists per "Merging".
 - Without `env`, pass only the default names per "env: environment variables" below.
 
@@ -41,7 +44,7 @@ X is a proc's endpoint.
 ## mem and cpu: usage limits
 
 - `mem`: a positive integer in bytes, or a string containing a number followed by `K`, `M`, or `G`, in multiples of 1024. `"2G"` is 2147483648.
-- `cpu`: a number greater than 0. `2` means two CPUs' worth; `0.5` means half of one.
+- `cpu`: a finite number of at least 0.01 (less would not get a proc started in time), applied in steps of 0.0001 CPU. `2` means two CPUs' worth; `0.5` means half of one. A smaller number, or one that is not finite (`1e999`), is refused.
 - If the system kills a proc for exceeding `mem`, what starts it records its end per its own spec.
 - Only memory and CPU are controlled. Model usage is outside this spec.
 
@@ -106,6 +109,7 @@ Merged:
 - Check everything before starting. On failure, start nothing and leave nothing half done.
 - Do not check absent components: a machine without `mem` support can still start a list without `mem`.
 - The explanation gives only keys and paths, nothing else.
+- Whatever goes wrong while one proc's list is worked out, also an error nobody foresaw, only keeps that proc from starting; the others are not touched.
 
 ## A proc shut in is still a proc
 

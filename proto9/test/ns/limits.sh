@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # limits.sh: harness ns-limits: a list of only mem/cpu is no box -- the cgroup caps the whole tree and nothing else changes; any other list still shuts in, a record that cannot be read too.
-# Boots kernels of its own at <work>/r (without XDG_RUNTIME_DIR) and <work>/r2 (no bwrap on its PATH). Needs a systemd user session. No PYTHONSAFEPATH (fake-llm).
+# Boots kernels of its own at <work>/r (without XDG_RUNTIME_DIR), <work>/r2 (no bwrap on its PATH) and <work>/r3 (a list goes bad). Needs a systemd user session. No PYTHONSAFEPATH (fake-llm).
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init ns-limits "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/out" "$W/work" "$W/outside" "$W/nobw"
-W=$(realpath "$W"); R=$W/r; R2=$W/r2
+W=$(realpath "$W"); R=$W/r; R2=$W/r2; R3=$W/r3
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 command -v systemd-run >/dev/null && XDG_RUNTIME_DIR=$RUNTIME systemd-run --user --scope --quiet --collect -p MemoryMax=64M -- true >/dev/null 2>&1 || {
   echo "NOTE ns-limits skipped: no systemd user session here (no PASS counted)"; finish; exit; }
 SRV=
-trap '[ -n "$SRV" ] && kill "$SRV" 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; aos-shutdown "$R2" >/dev/null 2>&1' EXIT
+trap '[ -n "$SRV" ] && kill "$SRV" 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1; aos-shutdown "$R2" >/dev/null 2>&1; aos-shutdown "$R3" >/dev/null 2>&1' EXIT
 ok() { if [ "$2" = 0 ]; then pass=$((pass+1)); echo "PASS $1"; else fail=$((fail+1)); echo "FAIL $1"; [ -n "$3" ] && printf '%s\n' "$3" | sed 's/^/  | /'; fi; }
 eq() { [ "$2" = "$3" ]; ok "$1" $? "want: $2
 got: $3"; }
@@ -112,6 +112,21 @@ stop both
 start two '{"mem":"64M"}' '{"cpu":0.5}' || ok two-start 1 "$STARTED"
 eq two-mem 67108864 "$(fact two memmax)"; eq two-cpu "50000 100000" "$(fact two cpumax)"; eq two-mnt "$MNT" "$(fact two mnt)"
 stop two
+# a very small cpu (1.25% of one CPU): a program of shell words only, so that it is soon done; below 0.01 is refused
+mkdir -p "$W/tiny"; cat > "$W/tiny/.exec" <<'SH'
+#!/bin/bash
+read -r cg < /proc/self/cgroup; read -r max < "/sys/fs/cgroup${cg#0::}/cpu.max"
+printf 'cpumax=%s\ndone=1\n' "$max" > "$AOS_PROC_SELF/facts"
+exec sleep 60
+SH
+chmod +x "$W/tiny/.exec"
+start tiny '{"cpu":0.0125}' -- "$W/tiny" || ok tiny-start 1 "$STARTED $(cat "$R/kernel/procs/tiny/log" 2>/dev/null)"
+eq tiny-cpu "1250 100000" "$(fact tiny cpumax)"
+eq tiny-record '{"cpu": 0.0125}' "$(cat "$R/kernel/procs/tiny/ns/list.json" 2>/dev/null)"
+stop tiny
+echo '{"cpu":0.001}' > "$W/under.json"
+got=$(aos req "$R" kernel exec --name under --log log --ns "$W/under.json" "$W/tiny" 2>&1); rc=$?
+[ $rc != 0 ] && printf '%s' "$got" | grep -qF "$W/under.json: \"cpu\"" && [ -z "$(lsj under)" ]; ok cpu-under-the-smallest-refused $? "rc=$rc $got"
 echo '{"mem":"64M"}' > "$R/kernel/ns.json"
 start shmem || ok shmem-start 1 "$STARTED"
 eq shared-mem 67108864 "$(fact shmem memmax)"; eq shared-mnt "$MNT" "$(fact shmem mnt)"; eq shared-record '{"mem": "64M"}' "$(cat "$R/kernel/procs/shmem/ns/list.json" 2>/dev/null)"
@@ -275,4 +290,30 @@ if out=$(env PATH="$H/bin:$W/nobw" aos-boot "$R2" 2>&1); then
   [ $rc != 0 ] && printf '%s' "$got" | grep -q 'no bwrap'; ok nobwrap-boxed-says-why $? "rc=$rc $got"
   aos req "$R2" kernel kill m >/dev/null 2>&1
 else ok boot-nobwrap 1 "$out"; fi
+
+# ---- the kernel's own list a fifo: nobody waits on it (old code does: a writer lets it go, so that the harness goes on) ----
+rm -f "$R/kernel/ns.json"; mkfifo "$R/kernel/ns.json"
+timeout 10 aos req "$R" kernel exec --name pipe --log log "$W/tiny" > "$W/pipe.out" 2>&1 & ask=$!
+sleep 1
+timeout 10 aos req "$R" kernel ls -j >/dev/null 2>&1; ok fifo-list-kernel-answers $?
+wait $ask; rc=$?
+[ $rc != 0 ] && [ $rc != 124 ] && grep -q 'not a regular file' "$W/pipe.out"; ok fifo-list-exec-refused $? "rc=$rc $(cat "$W/pipe.out")"
+timeout 5 sh -c ': > "$1"' sh "$R/kernel/ns.json" 2>/dev/null; rm -f "$R/kernel/ns.json"
+
+# ---- a list goes bad while the kernel is down: only its proc is not started ----
+mkdir -p "$W/nap"; printf '#!/bin/sh\nexec sleep 60\n' > "$W/nap/.exec"; chmod +x "$W/nap/.exec"
+state() { aos req "$R3" kernel ls -j 2>/dev/null | grep -F "\"id\": \"$1\"" | sed -n 's/.*"status": "\([a-z]*\)".*/\1/p'; }
+if out=$(aos-boot --log log.txt "$R3" 2>&1); then
+  R3=$(realpath "$R3"); echo '{"cpu":1}' > "$W/bad.json"
+  got=$(aos req "$R3" kernel exec --name bad --log log --ns "$W/bad.json" "$W/nap" 2>&1) || ok bad-list-first-start 1 "$got"
+  for n in one two; do aos req "$R3" kernel exec --name $n --log log "$W/nap" >/dev/null 2>&1; done
+  aos-shutdown "$R3" >/dev/null 2>&1; echo '{"cpu":1e999}' > "$W/bad.json"
+  got=$(timeout 60 aos-boot --log log.txt "$R3" 2>&1); ok bad-list-kernel-boots $? "$got"
+  waitfor '[ "$(state one) $(state two) $(state bad)" = "running running sleeping" ]'
+  eq bad-list-states "running running sleeping" "$(state one) $(state two) $(state bad)"
+  has bad-list-log-names-it "$W/bad.json" "$(cat "$R3/log.txt" 2>/dev/null)"
+  got=$(aos req "$R3" kernel exec --name no --log log --ns "$W/bad.json" "$W/nap" 2>&1); rc=$?
+  [ $rc != 0 ] && printf '%s' "$got" | grep -qF "$W/bad.json: \"cpu\"" && ! printf '%s' "$got" | grep -q 'internal error'; ok bad-list-exec-says-why $? "rc=$rc $got"
+  rows=$(aos req "$R3" kernel ls -j 2>&1); printf '%s' "$rows" | grep -qF '"id": "one"' && ! printf '%s' "$rows" | grep -qF '"id": "no"'; ok bad-list-exec-leaves-nothing $? "$rows"
+else ok boot-r3 1 "$out"; fi
 finish

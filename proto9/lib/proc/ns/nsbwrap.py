@@ -9,6 +9,7 @@ from aos_sdrun import no_expand
 
 PROBE_WAIT = 10          # seconds a probe of bwrap or systemd-run may take
 CPU_PERIOD_PCT = 100     # systemd CPUQuota: 100% is one CPU
+CPU_PCT_PLACES = 2       # decimals of CPUQuota systemd takes: steps of 0.0001 CPU
 _probed = set()          # probe keys that work here; a kernel asks each once. A failure is not kept: the next start asks again
 
 
@@ -45,7 +46,8 @@ def scope_prefix(m):
     if 'mem' in m:      # no swap either: past mem the system kills the biggest process; OOMPolicy=continue: the unit's others live on
         a += ['-p', f'MemoryMax={nslist.mem_bytes(m["mem"])}', '-p', 'MemorySwapMax=0', '-p', 'OOMPolicy=continue']
     if 'cpu' in m:
-        a += ['-p', f'CPUQuota={max(1, round(float(m["cpu"]) * CPU_PERIOD_PCT))}%']
+        pct = f'{float(m["cpu"]) * CPU_PERIOD_PCT:.{CPU_PCT_PLACES}f}'.rstrip('0').rstrip('.')      # older systemd: whole only
+        a += ['-p', f'CPUQuota={pct}%']
     return a + ['--']
 
 

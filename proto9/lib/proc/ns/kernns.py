@@ -6,6 +6,7 @@
 import os
 import select
 import time
+import traceback
 
 import aos_box
 import aos_path
@@ -70,10 +71,19 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
     list of mem and cpu only, which only gets the cgroup, and then also (the merged list, the pipe the start says a word on) for record_unboxed). A start that shuts nothing in does
     not touch the record here: record_unboxed() does, once the program runs. NsError (English: the key, the list, why) when
     it must not start; nothing has changed then."""
-    P = os.path.join(k.pdir, proc_id)
     files = lists_of(k.dir, e.get('nsopt'))
     if not files:
         return None
+    try:
+        return _plan(k, os.path.join(k.pdir, proc_id), e, cwd, m_target, make_env, files)
+    except NsError:
+        raise
+    except Exception as x:      # nothing in one proc's lists may keep the kernel or another proc from starting
+        at = traceback.extract_tb(x.__traceback__)[-1]
+        raise NsError(f'{", ".join(files)}: an error nobody foresaw ({type(x).__name__} at {os.path.basename(at.filename)}:{at.lineno})')
+
+
+def _plan(k, P, e, cwd, m_target, make_env, files):
     lists = [(lp, nslist.read(lp)) for lp in files]
     m, origin = nslist.merge(lists)
     if aos_box.limits_only(m):      # no box: the cgroup and the record; the env and the links of a proc not shut in
@@ -82,7 +92,12 @@ def plan(k, proc_id, e, cwd, m_target, make_env):
             raise NsError(why)
         r, w = os.pipe()
         said = os.fdopen(r, 'rb', buffering=0)      # an object: closed with it when the start is refused after this
-        argv, env = nsbwrap.limits_command(m, [m_target[0], *(e.get('args') or ())], make_env(os.environ), w)
+        try:
+            argv, env = nsbwrap.limits_command(m, [m_target[0], *(e.get('args') or ())], make_env(os.environ), w)
+        except BaseException:
+            said.close()
+            os.close(w)
+            raise
         return argv, env, [w], files, False, (m, said)
     why = nslist.own_dirs_why(m, origin) or nsbwrap.what_cannot(m, origin)
     if why:

@@ -3,7 +3,7 @@
 # main-detail). Only what the list says; what this machine can do and how it is done is nsbwrap.py. A failure raises
 # NsError with English that names the list file and the key (never a value of env: "The explanation gives only keys and
 # paths").
-import json, os, pwd, re, stat
+import json, os, pwd, re, stat, sys
 
 KEYS = ('fs', 'net', 'ps', 'ipc', 'mem', 'cpu', 'env', 'shell')
 FS_KEYS = ('rest', 'ro', 'rw', 'hide')
@@ -14,6 +14,9 @@ SYS_DIRS = ('/usr', '/etc', '/bin', '/sbin', '/lib', '/lib64')
 ENV_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 MEM_TEXT = re.compile(r'([0-9]+(?:\.[0-9]+)?)([KMG])')
 UNITS = {'K': 1 << 10, 'M': 1 << 20, 'G': 1 << 30}
+MAX_BYTES = 1 << 20      # a list file is not read past this
+PATH_MAX = 4095          # bytes of a path (Linux)
+CPU_MIN = 0.01           # the smallest cpu a list may give (CPUs' worth): less would not get a proc started in time
 DEVICE_RO = 'a read-only mount does not stop writing to a device; list it in "rw"'
 
 
@@ -47,18 +50,25 @@ def mem_bytes(v):
     if isinstance(v, int) and not isinstance(v, bool):
         return v if v > 0 else None
     m = MEM_TEXT.fullmatch(v) if isinstance(v, str) else None
-    n = int(float(m.group(1)) * UNITS[m.group(2)]) if m else 0
-    return n if n > 0 else None
+    n = float(m.group(1)) * UNITS[m.group(2)] if m else 0
+    return int(n) if 1 <= n <= sys.float_info.max else None      # many digits make inf
 
 
 def cpu_ok(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+    """A finite number of at least CPU_MIN (nan, inf and an int too big for a float are not)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and CPU_MIN <= v <= sys.float_info.max
 
 
 def _path_why(p):
     """Why the path p as written in fs cannot be one, or ''."""
     if not isinstance(p, str) or not p:
         return 'not a path (a string)'
+    try:
+        size = len(p.encode('utf-8'))      # a lone surrogate ("\\ud800" in JSON): no call on the path, no log takes it. json.dumps of p is safe
+    except UnicodeEncodeError:
+        return 'cannot be written in UTF-8'
+    if size > PATH_MAX:      # no such path; following one of many thousand names takes seconds
+        return f'longer than {PATH_MAX} bytes'
     if p in PLACES:
         return ''
     if not p.startswith('/') and not p.startswith('home/'):
@@ -78,8 +88,8 @@ def check(lp, d):
     out = {}
     for k, v in d.items():
         where = f'{lp}: "{k}"'
-        if k not in KEYS:
-            raise NsError(f'{where} is not a key of a list (the keys: {", ".join(KEYS)})')
+        if k not in KEYS:      # json.dumps: a key may be anything, a lone surrogate too
+            raise NsError(f'{lp}: {json.dumps(k)} is not a key of a list (the keys: {", ".join(KEYS)})')
         if k == 'fs':
             out['fs'] = _check_fs(lp, v)
         elif k == 'net' and v != 'off':
@@ -91,7 +101,7 @@ def check(lp, d):
         elif k == 'mem' and mem_bytes(v) is None:
             raise NsError(f'{where}: a positive whole number of bytes, or a string such as "512M" or "2G" (K, M, G)')
         elif k == 'cpu' and not cpu_ok(v):
-            raise NsError(f'{where}: a number greater than 0 (CPUs\' worth, e.g. 2 or 0.5)')
+            raise NsError(f'{where}: a finite number of at least {CPU_MIN} (CPUs\' worth, e.g. 2 or 0.5)')
         elif k == 'env':
             if not isinstance(v, list):
                 raise NsError(f'{where}: a JSON array of names')
@@ -114,7 +124,7 @@ def _check_shell(lp, v):
     for k, x in v.items():
         where = f'{lp}: "shell"."{k}"'
         if k not in SHELL_KEYS:
-            raise NsError(f'{where} is not a key of shell (the keys: {", ".join(SHELL_KEYS)})')
+            raise NsError(f'{lp}: "shell".{json.dumps(k)} is not a key of shell (the keys: {", ".join(SHELL_KEYS)})')
         if k == 'net':
             if x not in ('on', 'off'):
                 raise NsError(f'{where}: one of "on", "off"')
@@ -137,7 +147,7 @@ def _check_fs(lp, v):
     for k, x in v.items():
         where = f'{lp}: "fs"."{k}"'
         if k not in FS_KEYS:
-            raise NsError(f'{where} is not a key of fs (the keys: {", ".join(FS_KEYS)})')
+            raise NsError(f'{lp}: "fs".{json.dumps(k)} is not a key of fs (the keys: {", ".join(FS_KEYS)})')
         if k == 'rest':
             if x not in RESTS:
                 raise NsError(f'{where}: one of "hidden", "ro", "open"')
@@ -159,18 +169,39 @@ def _check_fs(lp, v):
     return out
 
 
+def _once(lp, pairs):
+    """object_pairs_hook of the list file lp: NsError when one object writes a key twice."""
+    d = {}
+    for k, v in pairs:
+        if k in d:
+            raise NsError(f'{lp}: {json.dumps(k)} is written twice in one object')
+        d[k] = v
+    return d
+
+
 def read(lp):
     """The list file lp (an absolute path) read and checked -> the list (check). NsError when it cannot be read or is
     written wrong."""
     try:
-        with open(lp, encoding='utf-8') as fh:
-            d = json.load(fh)
+        fd = os.open(lp, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)      # never waits on a fifo
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise NsError(f'{lp}: not a regular file')
+            with os.fdopen(fd, 'rb', closefd=False) as fh:
+                raw = fh.read(MAX_BYTES + 1)
+        finally:
+            os.close(fd)
+        if len(raw) > MAX_BYTES:
+            raise NsError(f'{lp}: more than {MAX_BYTES} bytes')
+        d = json.loads(raw.decode('utf-8'), object_pairs_hook=lambda pairs: _once(lp, pairs))
     except FileNotFoundError:
         raise NsError(f'{lp}: no such file (the list is read again before every start)')
     except (OSError, UnicodeDecodeError) as x:
         raise NsError(f'{lp}: cannot be read ({x.strerror if isinstance(x, OSError) and x.strerror else type(x).__name__})')
     except ValueError as x:
         raise NsError(f'{lp}: not JSON (line {getattr(x, "lineno", "?")})')
+    except RecursionError:
+        raise NsError(f'{lp}: not JSON that can be read (nested too deep)')
     return check(lp, d)
 
 
