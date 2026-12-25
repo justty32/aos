@@ -4,6 +4,7 @@
 # words), chars() ("Character total": UTF-16 units, as a page's input box counts), the page's codes and NOID (the
 # script's word for a sent chat with no id yet), the time format.
 
+from aos_args import CALLER_MAX, CALLER_RULE, caller_why
 from aos_time import utc_iso
 from aos_help import HELP_ROW, word_of
 
@@ -13,7 +14,7 @@ SEND_HELP = [('--session ID', 'send after that conversation'),
              ('--throwaway', 'open a new conversation, send, and W deletes it once answered'),
              ('--keep', 'the conversation W would delete this time stays, kept'),
              ('-t S', '(--timeout S) wait at most S seconds, counted from when W receives the call'),
-             ('--from NAME', 'the name the caller gives itself (no blanks, at most 256 characters)'),
+             ('--from NAME', f'the name the caller gives itself (1 to {CALLER_MAX} bytes, no TAB, newline or control character; a space may be in it)'),
              ('-j', 'print one line of JSON: {"session", "text"}'),
              ('--model NAME', 'the model of a new conversation (with --new or --throwaway)'),
              ('--effort LEVEL', 'the thinking level of a new conversation (with --new or --throwaway)'),
@@ -42,7 +43,6 @@ def help_rows(features):
         return w not in OPTIONAL or OPTIONAL[w] in features
     flags = [r for r in SEND_HELP if word_of(r) not in ('--model', '--effort') or word_of(r)[2:] in features]
     return [(r[0], r[1], flags) if word_of(r) == 'send' else r for r in HELP if had(word_of(r))]
-FROM_MAX = 256           # "--from" in spec webchat/main-queue
 ONLINE_GRACE = 5         # ours: the tab is online this long after its last /script/next ended
 MAX_WAIT = 30            # ours: a long poll is held at most this long
 MAX_BODY = 8 << 20       # ours: 8 MiB a request
@@ -121,8 +121,9 @@ def parse_flags(argv, allowed, words=True):
     rest = argv[i:]
     if rest and not words:
         raise Bad(f'unexpected "{rest[0]}"')
-    if 'frm' in got and not (0 < len(got['frm']) <= FROM_MAX and not any(c.isspace() for c in got['frm'])):
-        raise Bad(f'--from is a name of 1 to {FROM_MAX} characters with no blank or TAB')
+    why = caller_why(got['frm']) if 'frm' in got else ''      # "--from" in spec webchat/main-queue
+    if why:
+        raise Bad(f'--from is {CALLER_RULE}: {why}')
     if 'timeout' in got:
         try:
             got['timeout'] = float(got['timeout'])

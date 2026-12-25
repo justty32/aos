@@ -29,7 +29,7 @@ running|waiting TAB seconds so far TAB conversation id (- when not opened yet) T
 
 ### --from
 
-`--from <name>`: a self-reported caller name, not verified. If omitted, record `-`. Accept at most 256 characters, with no spaces or TABs.
+`--from <name>`: a self-reported caller name, not verified. If omitted, record `-`. Accept 1 to 3840 bytes of UTF-8 with no TAB, newline or other control character; a space may be in it. Refuse any other (exit code 2), naming the limit and, for a long one, the length received. An agent's full root path fits.
 
 Use the name in the queue and `ls`, to record the opener (see "Conversation"), to select a conversation without a flag (see "Which conversation send uses"), and to decide cleanup (see "How a new conversation is tidied up").
 

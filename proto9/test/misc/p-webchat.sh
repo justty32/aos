@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# p-webchat.sh: webchat -t that is inf, nan or too large is exit 2; sent but no whole answer is 7; a send the page refused (notsent) is 1 and leaves no session; gap counts from a send's end.
+# p-webchat.sh: webchat -t that is inf, nan or too large is exit 2; sent but no whole answer is 7; a send the page refused (notsent) is 1 and leaves no session; gap counts from a send's end;
+# --from takes a long path and a space, not over 3840 bytes or a TAB.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init webchat "$1" "$2"
@@ -111,6 +112,16 @@ try:
 except Exception:
     pass
 print('endless job state:', j2.state)
+w.q.remove(j2); del w.jobs[99]
+# --from: an agent's full root path fits (long, a space in it); over 3840 bytes or with a TAB is 2
+for tag, name in (('long', '/r/' + 'a' * 297), ('space', '/home/a b/agent'), ('over', 'n' * 3841), ('tab', 'a\tb')):
+    if tag in ('long', 'space'):
+        rc, txt = drive(('send', '--new', '--from', name, 'hi'), {'text': 'ok', 'conv': 'c-' + tag})
+        kept = any(s['from'] == name for s in w.sess['sessions'].values()) and f'\t{name}\t' in call('ls')[1]
+        print(f'from {tag}: rc={rc} kept={kept}')
+    else:
+        rc, txt = call('send', '--new', '--from', name, 'hi')
+        print(f'from {tag}: rc={rc} said={txt.strip().partition("--from is ")[2]}')
 EOS
 export PYTHONPATH="$LIBS"
 OUT=$(python3 "$W/t.py" "$H/lib" "$W/r" 2>&1)
@@ -129,4 +140,8 @@ t "a refused new send leaves the current one as it was" 0 "" "" bash -c 'grep -q
 t "an unknown code after sent is 7" 0 "" "" bash -c 'grep -qx "unknown code after sent: rc=7" <<<"$1"' _ "$OUT"
 t "an endless job is not left given" 0 "" "" bash -c 'grep -qx "endless job state: waiting" <<<"$1"' _ "$OUT"
 t "gap counts from the previous send's end: held, then handed over" 0 "" "" bash -c 'grep -qx "gap: B within 0.4 s of A ending: held" <<<"$1" && grep -q "^gap: B handed over in time" <<<"$1"' _ "$OUT"
+t "--from of 300 characters passes and is kept whole" 0 "" "" bash -c 'grep -qx "from long: rc=0 kept=True" <<<"$1"' _ "$OUT"
+t "--from with a space passes and is kept whole" 0 "" "" bash -c 'grep -qx "from space: rc=0 kept=True" <<<"$1"' _ "$OUT"
+t "--from of 3841 bytes is 2, limit and length named" 0 "" "" bash -c 'grep -q "^from over: rc=2 said=a name of 1 to 3840 bytes .*: this one is 3841 bytes$" <<<"$1"' _ "$OUT"
+t "--from with a TAB is 2" 0 "" "" bash -c 'grep -q "^from tab: rc=2 said=.*this one has a TAB" <<<"$1"' _ "$OUT"
 finish
