@@ -24,5 +24,6 @@
 | [08-看門狗](watchdog.md) | 看門狗（公司 WSL 的 `aos-watch`）：看誰、停、加、`gave_up` |
 | [09-整理活樹](../../skills/reorganize-live-tree/SKILL.md) | 在活樹上搬、改名、收攏 proc：`aos-mv`、`aos-refs`、固定連結 `aos-link` 與手做的步驟、復原 |
 | [10-alt-backup](alt-backup.md) | alt 的備援：平時睡著，收「alt 出事」的信；能做什麼、怎麼叫它頂上、看不到什麼 |
+| [11-wf-switch](wf-switch.md) | 公司機把 `wf/` 換成 `AGENTS/` 的步驟；一次性，換完就刪 |
 
 <a id="proto9裝起停換版現在跑的"></a>

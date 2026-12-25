@@ -12,7 +12,7 @@ NAMES = "tools|workflows|source|inbox|public|progress|ws|STRUCTURE|WORKFLOWS|HAN
 OLD = re.compile(r"(?:(?<![\w/.:-])|(?<=aos/)|(?<=\.\./)|(?<=root/)|(?<=repo/))wf/(?:%s)(?![A-Za-z0-9_-])" % NAMES)
 OLD_LINK = re.compile(r"/aos/wf(?:/|$)")
 SKIP = ("thinking/", "proto8/", "wf/", "AGENTS/notes/history/", "AGENTS/inbox/done/")
-SELF = ("AGENTS/tools/wf_left.py", "proto9/test/ns/hide.sh")      # this file; a test that makes a tree of its own
+SELF = ("AGENTS/tools/wf_left.py", "AGENTS/notes/deploy/wf-switch.md", "proto9/test/ns/hide.sh")      # this file; the page on the switch; a test's own tree
 RUN_FILES = {"list.json", "ns.json", "timers.json", "system.md", "notes_path"}
 RUN_SKIP = {"tmp", "logs", "log", "spool", "steps", "history", "jobs", "node_modules", ".git"}
 

@@ -13,7 +13,7 @@
       "他 12-25「都按照推薦」：兩台都填了日期就直接 git rm -r wf，不用再問；最早星期一。"
     ],
     "next": [
-      "公司機：步驟在家機 ~/aos/scratch/wf-agents-1225/LANDING.md「公司機」；先拉 aos 再拉 aos-private。"
+      "公司機：照 AGENTS/notes/deploy/wf-switch.md 做；先拉 aos 再拉 aos-private。"
     ]
   }
 }
