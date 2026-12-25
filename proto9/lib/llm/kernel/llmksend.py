@@ -33,6 +33,23 @@ def behind_class(text):
     return 'failed', 'other'
 
 
+def flag_model(words):
+    """The model another llm's argv (after the program) names: the value of --model or -m ("argv: which model" in aos-spec/llm)."""
+    for i, w in enumerate(words):
+        if w.startswith('--model='):
+            yield w[len('--model='):]
+        elif w in ('--model', '-m') and i + 1 < len(words):
+            yield words[i + 1]
+
+
+def own_name(text, real, name):
+    """A failure's text with the upstream's real name, as a whole word (not inside a longer one), as L's own name ("Model names"
+    in aos-spec/llm/kernel/main). Never for an answer."""
+    if not real or real == name:
+        return text
+    return re.sub(r'(?<![\w-])(?<!\w\.)' + re.escape(real) + r'(?![\w-])(?![.:/]\w)', lambda _: name, text)
+
+
 class SendMixin(LedgerMixin):
     """Sending to the model, the ledger (a mixin of llmkpart.LLMPart)."""
 
@@ -41,6 +58,12 @@ class SendMixin(LedgerMixin):
         """m: the record of the model as its call came in (llmkpart.call), its key with it."""
         k = m.get('key')
         return mask(s, k) if k else s
+
+    def hide_real(self, text, m, words):
+        """A failure's text of a model behind another llm: the names its argv gives (words: after "$" words were replaced)."""
+        for real in [*flag_model(words[1:]), *flag_model(m['llm'][1:])]:
+            text = own_name(text, real, m['name'])
+        return text
 
     def failed(self, name, rc, printed, code=1):
         lines = printed.rstrip('\n').split('\n') if printed.strip() else []
@@ -80,7 +103,7 @@ class SendMixin(LedgerMixin):
         env = self.base_env()      # without the carrier's AOS_PROC_SELF, AOS_KERNEL (llmkpart)
         if m.get('key'):
             env[m['key_to_env']] = m['key']      # "Keys for another llm" in aos-spec/llm/kernel/key: a self-executed model gets the key in its env
-        ns = {}
+        ns, words = {}, list(m['llm'])
         try:      # "Words with $" in aos-spec/base/req: replaced now from L's own env (not the key added for it)
             words = aos_later.replace(list(m['llm'])) + argv[len(m['llm']) - 1:]     # the flags L adds go after, as given
         except aos_later.CannotCall as e:
@@ -90,7 +113,8 @@ class SendMixin(LedgerMixin):
                                       procs=self.children, nostart=ns)
         if 'why' in ns:      # nothing was started (CannotCall, run_capture's nostart): the model never got the call
             note['outcome'], note['unsent'] = 'unreachable', True
-            return 1, self.fail_text(f'model "{name}" could not be called ({self.redact(ns["why"], m)})')
+            why = self.hide_real(self.redact(ns['why'], m), m, words)
+            return 1, self.fail_text(f'model "{name}" could not be called ({why})')
         if cancel.is_set():
             return 1, ''
         if rc == 124:
@@ -101,7 +125,7 @@ class SendMixin(LedgerMixin):
             return rc, text
         if rc != 2:      # 2: the call was wrong, not the model's side failing
             note['outcome'], note['cls'] = behind_class(text)
-        return self.failed(name, rc, text, 2 if rc == 2 else 1)      # 2 from behind: the call is wrong, passed back
+        return self.failed(name, rc, self.hide_real(text, m, words), 2 if rc == 2 else 1)      # 2 from behind: the call is wrong, passed back
 
     def ask_openai(self, m, fl, req, cancel, msgs, note):
         """L asks the upstream itself ("Model list" in aos-spec/llm/kernel) (an OpenAI-format chat completions endpoint) with oaicli's post and answer, the
@@ -124,5 +148,6 @@ class SendMixin(LedgerMixin):
         except C.Failed as e:      # the upstream answered with an error: which messages carried images, as the direct llms say
             note['outcome'], note['cls'] = (e.kind, None) if e.kind in ('unreachable', 'timeout') else ('failed', e.kind)
             note = M.media_note(req.get('history') or [], 0) if e.heard else ''
-            return 1, self.fail_text(f'model "{name}" failed: {self.redact(e.text, m)}{note}')
+            why = own_name(self.redact(e.text, m), o['model'], name)
+            return 1, self.fail_text(f'model "{name}" failed: {why}{note}')
         return 0, json.dumps(O.from_reply(full, msg), ensure_ascii=False)
