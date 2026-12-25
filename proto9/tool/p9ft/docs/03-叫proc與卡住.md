@@ -32,5 +32,6 @@ say(){ aos req . agent say "$*"; }
 ## 卡住或殘留時
 
 - `aos-mount` 掛的：`aos-unmount <掛載點>`（`~/aos/mnt` 可以不寫）；有殼站在裡面時它退 1、列出是誰，加 `--lazy` 才硬卸；殘留的斷掉掛載也卸得掉，順手清掉 `<掛載點>.ctl`。
+- 掛載不回應（`ls` 一直停著）：打 `aos-unmount --lazy <掛載點>`。它卸掉掛載並切斷連線，在裡面等的、站在裡面的都會拿到錯誤。
 - `$P/p9ft.sh down` 卸不掉：`fusermount3 -u ~/aos/scratch/p9ft/mnt`；有殼站在裡面時加 `-z`。
 - p9ft 跟它的看門行程一起被砍（例如 `kill -9` 兩個都砍）會留下一個斷掉的掛載（Transport endpoint is not connected）。這時 `p9ft.sh status`、`p9ft.sh up`、`p9ft` 都會直接印要打的那行：`fusermount3 -u <掛載點>`；`p9ft.sh down` 也會把它拿掉。只砍 p9ft 本身的話，看門行程會自己卸。

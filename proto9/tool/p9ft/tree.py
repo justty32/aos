@@ -50,7 +50,8 @@ class Tree:
         self.log = log
         self.checked = set()          # interface names looked for already (warn_missing); a rule folder skips them
         self.root = os.path.abspath(root)
-        self.rroot = self.disk.real(self.root) or self.root
+        # None: given through a p9ft mount (its @real); followed by the OS then, we are not mounted yet
+        self.rroot = self.disk.real(self.root) or os.path.realpath(self.root)
         self.have, self.nohave = tuple(have), tuple(nohave)
         self.ttl = ttl
         self.flat = flat

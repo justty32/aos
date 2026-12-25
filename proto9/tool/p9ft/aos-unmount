@@ -8,6 +8,8 @@
                  Not given: $HOME/aos/mnt (~/aos/mnt, where aos-mount with no <root> mounts), which must be there.
   --lazy         unmount even when something still sits inside (fusermount3 -u -z): the mount is gone at once, its p9ft
                  ends when the last one leaves. Without it a busy mount is left as it is and who holds it is listed.
+  A mount whose p9ft does not answer: without --lazy it is unmounted when nothing holds it, else left; --lazy
+                 unmounts it and ends its connection, so that everyone waiting on it or in it gets an error.
   Not mounted: a note, exit 0. A mount left behind by a p9ft that was killed is unmounted too. A control socket
   <mount point>.ctl next to it that no p9ft listens on any more is removed.
   env     HOME: where the default mount point is (AOS_HOME is not looked at: a mount is unmounted the same with any
@@ -37,29 +39,10 @@ def die(s, rc):
 
 def table():
     """[(mount point, type)] from /proc/self/mounts, in its order (the last one on a path is the one seen)."""
-    out = []
     try:
-        with open('/proc/self/mounts', encoding='utf-8', errors='replace') as fh:
-            for ln in fh:
-                w = ln.split()
-                if len(w) > 2:
-                    out.append((mntinfo.unescape(w[1]), w[2]))
+        return mntinfo.table()
     except OSError as e:
         die(f'cannot read /proc/self/mounts: {e.strerror or e}', 1)
-    return out
-
-
-def place(arg):
-    """The path given -> as the mount table writes it: absolute, no "/" at the end, the folder above as a real path,
-    the last part not followed (that would go into the mount) unless it is a link (read once, without going in)."""
-    given = os.path.abspath(arg)
-    mnt = os.path.join(os.path.realpath(os.path.dirname(given)), os.path.basename(given))
-    try:
-        to = os.readlink(mnt)
-    except OSError:
-        return mnt
-    t = os.path.abspath(os.path.join(os.path.dirname(mnt), to))
-    return os.path.join(os.path.realpath(os.path.dirname(t)), os.path.basename(t))
 
 
 def default_mnt():
@@ -69,6 +52,9 @@ def default_mnt():
         die('no <mount point> given, and HOME is not an absolute path, so there is no default (~/aos/mnt): '
             'give one (aos-unmount <mount point>)', 2)
     m = os.path.join(h, 'aos', 'mnt')
+    at = mntinfo.place(m)
+    if any(x == at for x, _ in table()):
+        return m           # mounted: not to be looked at (its p9ft may not answer)
     try:
         os.lstat(m)
     except (FileNotFoundError, NotADirectoryError):
@@ -121,7 +107,7 @@ def shown(hs):
 def alive(pid, argv):
     try:
         with open(f'/proc/{pid}/cmdline', 'rb') as fh:
-            return [w.decode('utf-8', 'replace') for w in fh.read().split(b'\0')[:-1]] == argv
+            return [os.fsdecode(w) for w in fh.read().split(b'\0')[:-1]] == argv
     except OSError:
         return False
 
@@ -172,7 +158,7 @@ def main(argv):
     fm = shutil.which('fusermount3')
     if not fm:
         die('fusermount3 is not on PATH (it comes with fuse3; aos-mount mounts with it too)', 2)
-    mnt = place(rest[0])
+    mnt = mntinfo.place(rest[0])
     os.chdir('/')                          # not to be the one that holds it
     tb = table()
     here = [t for m, t in tb if m == mnt]
@@ -191,7 +177,11 @@ def main(argv):
         fcntl.flock(lk, fcntl.LOCK_EX)
     except OSError as e:
         die(f'cannot open {up}: {e.strerror or e}', 2)
-    st = mntinfo.mounted(mnt)
+    here = any(m == mnt and t == 'fuse.p9ft' for m, t in table())      # again: another aos-unmount may have been first
+    pids = mntinfo.p9ft_pids(mnt) if here else []
+    st = None
+    if here:      # plain with its p9ft there: not looked at (-u needs no answer from it); else: is it stale, hung?
+        st = ('up', None) if pids and not lazy else mntinfo.mounted(mnt)
     if st is None:
         if not os.path.lexists(mnt):
             die(f'{mnt} does not exist', 2)
@@ -200,8 +190,9 @@ def main(argv):
         note(f'not mounted: {mnt}')
         drop_ctl(mnt)
         return 0
-    pids = mntinfo.p9ft_pids(mnt)
     hs = holders(mnt) if lazy else []
+    hung = lazy and st[0] == 'hung'
+    end_fd = mntinfo.abort_open(mnt) if hung else None      # before unmounting: afterwards it cannot be told which it was
     r = subprocess.run([fm, '-u'] + (['-z'] if lazy else []) + ['--', mnt], stdin=subprocess.DEVNULL,
                        env=dict(os.environ, LC_ALL='C'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     said = r.stdout.decode('utf-8', 'replace').strip().splitlines()
@@ -210,9 +201,17 @@ def main(argv):
         if 'busy' in line.lower():
             hs = holders(mnt)
             who = f'in use by: {shown(hs)}' if hs else 'in use (no process found holding it)'
+            now = mntinfo.mounted(mnt)      # busy: now it is worth asking whether it answers
+            if now and now[0] == 'hung':
+                die(f'{mnt} is {who} and its p9ft does not answer; aos-unmount --lazy {mnt} ends it '
+                    f'(everyone in it gets an error)', 1)
             die(f'{mnt} is {who}; cd out of it, or add --lazy', 1)
         die(f'not unmounted: {line}', 1)
-    if lazy and hs and st[0] != 'stale':      # a killed p9ft has nothing left to end: on to the note below
+    if hung and not (end_fd is not None and mntinfo.abort_now(end_fd)):
+        left = ", ".join(str(p) for p, a in pids if alive(p, a)) or 'unknown'
+        die(f'{mnt} is unmounted, but it does not answer and its connection could not be ended; its p9ft is left '
+            f'(pid {left}, not killed)', 1)
+    if lazy and hs and st[0] == 'up':      # a killed or hung one is ended already: on to the notes below
         note(f'note: {mnt} is unmounted; its p9ft ends when these leave it: {shown(hs)}')
         return 0
     end = time.time() + WAIT
@@ -225,6 +224,8 @@ def main(argv):
     drop_ctl(mnt)
     if st[0] == 'stale':
         note(f'note: {mnt} was left behind by a p9ft that was killed; unmounted')
+    if hung:
+        note(f'note: {mnt} did not answer; ended')
     return 0
 
 

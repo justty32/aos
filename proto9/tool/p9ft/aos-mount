@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-# aos-mount: mounts a kernel root's tree flat and read-only (none given: ~/aos/run/root on ~/aos/mnt).
+# aos-mount: mounts a kernel root's tree flat and read-only (none given: ~/aos/run/root, or ~/aos/run, on ~/aos/mnt).
 # `aos-mount [--view <view>] [<root> [<mount point>]]`, through the p9ft next to it (lib/p9ft/p9ft); a tool of this install, in no spec.
 """usage: aos-mount [--view <view>] [<root> [<mount point>]]
   Mounts the tree of <root> read-only on <mount point> and prints the mount point (one line on stdout, nothing else):
     cd "$(aos-mount ~/aos/run/root)"
-  With neither: $HOME/aos/run/root (which must be there) on $HOME/aos/mnt (made when not there; ~/aos must be there),
-  whatever the --view. ~/aos/mnt mounted already (any root or view): exit 1, nothing done; unmount it first, or give
-  a mount point (e.g. aos-mount --view agent ~/aos/run/root ~/aos/mnt-agent: a name of your own, none is made up).
+  With neither: $HOME/aos/run/root, or $HOME/aos/run when only that is a kernel root (one of them must be), on
+  $HOME/aos/mnt (made when not there; ~/aos must be there), whatever the --view. ~/aos/mnt mounted already (any root
+  or view): exit 1, nothing done; unmount it first, or give a mount point (e.g.
+  aos-mount --view agent ~/aos/run/root ~/aos/mnt-agent: a name of your own, none is made up).
   In it each proc is a folder (its child procs in it, flat: root-normal/aaa/bbb), with @state (a copy of its state
   file), .sock (its socket) and @real (the real place: what you write under @real is really written).
   A folder in kernel/procs/ whose meta.json is {"ext": ["folder"]} is a plain folder for tidying, no proc: it shows with
@@ -27,7 +28,7 @@
           AOS_IFACE_DEFS, its old name, is read when it is unset or empty.
           The p9ft gets this env without any AOS_* (an agent's shell is not taken for a proc left by aos-shutdown).
   exit    0 mounted, or mounted already | 1 not mounted (or ~/aos/mnt busy) | 2 bad use, no such interface, no <root>
-          given and ~/aos/run/root not there (nothing made or started)
+          given and neither ~/aos/run/root nor ~/aos/run a kernel root (nothing made or started)
   To unmount: aos-unmount <mount point>   (alone: ~/aos/mnt; add --lazy when a shell still sits inside)"""
 import fcntl, os, select, subprocess, sys, time
 
@@ -77,15 +78,17 @@ def root_check(r):
 
 
 def defaults():
-    """No <root> and no <mount point>: [$HOME/aos/run/root, $HOME/aos/mnt]. The root must be there (exit 2); the mount
-    point is then as if given (made when not there; the folder above it must be there)."""
+    """No <root> and no <mount point>: [the default root (mntinfo.default_root), $HOME/aos/mnt]. The root must be there
+    (exit 2); the mount point is then as if given (made when not there; the folder above it must be there)."""
     h = os.environ.get('HOME', '')
     if not h.startswith('/'):
         die('no <root> given, and HOME is not an absolute path, so there is no default (~/aos/run/root): '
             'give one (aos-mount <root> [<mount point>])', 2)
-    r, m = os.path.join(h, 'aos', 'run', 'root'), os.path.join(h, 'aos', 'mnt')
-    if not os.path.lexists(r):
-        die(f'no <root> given, and the default {r} does not exist: give one (aos-mount <root> [<mount point>])', 2)
+    r, m = default_root(h), os.path.join(h, 'aos', 'mnt')
+    if r is None:
+        run = os.path.join(h, 'aos', 'run')
+        die(f'no <root> given, and neither {os.path.join(run, "root")} nor {run} is a kernel root (with kernel/ in it): '
+            'give one (aos-mount <root> [<mount point>])', 2)
     if not os.path.isdir(os.path.dirname(m)):
         die(f'no <mount point> given, and the folder above the default {m} does not exist: '
             'give both (aos-mount <root> <mount point>)', 2)
@@ -130,9 +133,12 @@ def shown(v):      # p9ft view words -> the --view word: agent=agent -> agent; e
     return v.split('=')[0] if v.count('=') == 1 and v.split('=')[0] == v.split('=')[1] else v
 
 
-def already(mnt, rroot, spec, ctl, dflt=None):
-    """mnt has a p9ft mount on it: the same root and view -> print it, exit 0; else (or dflt: mnt is ~/aos/mnt) exit 1."""
-    st, r = mounted(mnt)
+def already(mnt, rroot, spec, ctl, dflt=None, now=None):
+    """mnt has a p9ft mount on it: the same root and view -> print it, exit 0; else (or dflt: mnt is ~/aos/mnt) exit 1.
+    now: what mounted() just said, so that a mount that does not answer is not waited for twice."""
+    st, r = now or mounted(mnt)
+    if st == 'hung':
+        die(f'{mnt} is mounted, but its p9ft does not answer; take it away: aos-unmount --lazy {mnt}', 1)
     if st == 'stale':
         die(f'{mnt} is a mount left behind by a p9ft that was killed (Transport endpoint is not connected); '
             f'take it away first: aos-unmount {mnt}', 1)
@@ -192,7 +198,7 @@ def start(rroot, spec, mnt, made, busy):
             buf, open_ = read_some(fd, buf, 0.05)
         else:
             time.sleep(0.05)
-        m = mounted(mnt)
+        m = mounted(mnt, max(0.2, min(5, end - time.time())))      # hung: not up yet, and the limit holds
         if m and m[0] == 'up' or p.poll() is not None or time.time() >= end:
             break
     if open_:          # what p9ft wrote before mounting (a warning for a typo in --view) is all in the pipe by now
@@ -201,7 +207,8 @@ def start(rroot, spec, mnt, made, busy):
     lines = buf.decode('utf-8', 'replace').splitlines()
     for w in relay(lines, 'warning'):
         note(f'warning: p9ft: {w}')
-    m = mounted(mnt)
+    if not (m and m[0] == 'up'):
+        m = mounted(mnt, max(0.2, min(5, end - time.time())))
     if m and m[0] == 'up':
         if p.poll() is not None:      # another aos-mount mounted it first; ours ended: same root, mounted already
             busy and busy()
@@ -227,6 +234,7 @@ def start(rroot, spec, mnt, made, busy):
 
 
 def main(argv):
+    sys.stdout.reconfigure(errors='surrogateescape')     # a path may not be UTF-8
     view, rest, it = 'normal', [], iter(argv)
     for a in it:
         if a in ('-h', '--help'):
@@ -243,13 +251,13 @@ def main(argv):
     if len(rest) > 2 or not all(rest):
         die('usage: aos-mount [--view <view>] [<root> [<mount point>]]   (aos-mount --help)', 2)
     dflt = None if rest else view          # both defaults: from then on as if given, but ~/aos/mnt busy is an error
-    if not rest:
-        rest = defaults()
     if not os.path.isfile(P9FT):
         die(f'no p9ft next to this {PROG} ({P9FT}): not part of an install; use $AOS_HOME/bin/{PROG}', 2)
     sys.path.insert(0, os.path.dirname(P9FT))
-    global mounted
-    from mntinfo import mounted  # shared with aos-unmount
+    global mounted, default_root
+    from mntinfo import default_root, mounted  # shared with aos-unmount
+    if not rest:
+        rest = defaults()
     import ctl
     import rules
     _L = os.path.dirname(os.path.realpath(__file__))      # up to lib/ (installed lib/p9ft/; in the repo tool/p9ft/, beside proto9/lib)
@@ -283,8 +291,9 @@ def main(argv):
     # one aos-mount at a time in this folder until its mount is up: two at once would mount twice, one on the other
     lk = os.open(up, os.O_RDONLY | os.O_DIRECTORY)
     fcntl.flock(lk, fcntl.LOCK_EX)
-    if mounted(mnt):
-        already(mnt, rroot, spec, ctl, dflt)
+    now = mounted(mnt)
+    if now:
+        already(mnt, rroot, spec, ctl, dflt, now)
     if os.path.lexists(mnt):
         if os.path.islink(mnt) or not os.path.isdir(mnt):
             die(f'the mount point {mnt} is not a folder', 2)

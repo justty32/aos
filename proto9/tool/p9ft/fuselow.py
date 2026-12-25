@@ -9,6 +9,8 @@ path is a tuple of names from the mount root (() is the root). The kernel keeps 
 0 s (fs may keep things itself). Files are opened direct_io: their bytes are read once at open, size read fresh."""
 import errno, fcntl, os, socket, stat, struct, subprocess, time
 
+import mntinfo
+
 LOOKUP, FORGET, GETATTR, READLINK, OPEN, READ, STATFS, RELEASE = 1, 2, 3, 5, 14, 15, 17, 18
 GETXATTR, LISTXATTR, FLUSH, INIT, OPENDIR, READDIR, RELEASEDIR = 22, 23, 25, 26, 27, 28, 29
 ACCESS, INTERRUPT, DESTROY, BATCH_FORGET = 34, 36, 38, 42
@@ -52,8 +54,7 @@ def mount(mnt, fsname='p9ft'):
 
 def is_mounted(mnt):
     try:
-        with open('/proc/self/mounts', encoding='utf-8', errors='replace') as fh:
-            return any(ln.split()[1:3] == [mnt, 'fuse.p9ft'] for ln in fh if len(ln.split()) > 2)
+        return any(m == mnt and t == 'fuse.p9ft' for m, t in mntinfo.table())
     except OSError:
         return False
 
@@ -120,7 +121,7 @@ class Server:
         elif kind[0] == 'file':
             mode, size, nlink = stat.S_IFREG | 0o444, len(self.fs.read(kind[1]) or b''), 1
         else:
-            mode, size, nlink = stat.S_IFLNK | 0o777, len(kind[1].encode()), 1
+            mode, size, nlink = stat.S_IFLNK | 0o777, len(kind[1].encode(errors='surrogateescape')), 1
         t = self.t0
         return ATTR.pack(ino, size, 0, t, t, t, 0, 0, 0, mode, nlink, self.uid, self.gid, 0, 4096, 0)
 

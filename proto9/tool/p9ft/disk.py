@@ -3,8 +3,16 @@
 # a node's registration, whether it fits an interface and its aspect folders.
 """Why by hand: p9ft answers its mount on one thread. Had it asked the OS to follow a link that leads into that mount
 (`kernel add $PWD` run inside it stores such a link), the OS would ask p9ft and p9ft would wait on itself forever. So
-real() follows every link step by step and looks at each step's text before touching it: a step that is the mount
-point or inside it ends the walk (None), nothing there is ever looked at. Every path read below goes through real().
+real() follows every link step by step and looks at each step's text before touching it: a step that is a p9ft mount
+point or inside one ends the walk (None), nothing there is ever looked at. Every path read below goes through real().
+
+Every p9ft mount, not only our own: two p9ft whose trees link into each other would wait on each other forever. The
+mount table (mntinfo.Mounts, asked before each lstat) is enough, without a lock between processes. Two p9ft can only
+wait on each other when each looks into the other. A p9ft looks into another only when that one was mounted after it
+last read the table, and it reads the table while serving, so after it was mounted itself: for A->B and B->A (or a
+longer ring) each would have to be mounted after the other. So one that slips in between the check and the lstat
+answers us, late at worst. The text of a link is followed without touching the other mount, so a one-way link into
+another p9ft mount is left out too.
 
 Fits (user paragraph 354: registration first, then the folder, nothing called):
     registered: X/meta.json, the running thing's register ("The list in the instance" in aos-spec/base/ext: its place is fixed, no .aosm read),
@@ -24,6 +32,8 @@ and for which X/N is a folder (links followed through real()); for each, which o
 "ext-original" asked (registration, not aspects)."""
 import json, os, stat
 
+import mntinfo
+
 MAXLINKS = 40           # as the OS: more links than this on one path is a loop (ELOOP)
 JSON_MAX = 1 << 20      # as ifacekind: a meta over 1 MiB is not read
 FILE_MAX = 1 << 16      # @state is served from memory: at most this much of it (meta.json: whole or not at all)
@@ -33,23 +43,36 @@ ASPECT_LINKS = ('.exec', '.sock')
 def plain(n):
     """Is n a name an aspect folder may have: a non-empty string with no "/" (nor NUL), not starting with "." or "@"
     (no ".", "..", no names of the node folder's own hidden entries), not "meta.json"? Others are skipped silently."""
-    return (isinstance(n, str) and n != '' and '/' not in n and '\0' not in n and not n.startswith(('.', '@'))
-            and n != 'meta.json')
+    if not (isinstance(n, str) and n != '' and '/' not in n and '\0' not in n and not n.startswith(('.', '@'))
+            and n != 'meta.json'):
+        return False
+    try:
+        os.fsencode(n)          # a lone surrogate from the JSON ("\\ud800") is no file name
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 class Disk:
     def __init__(self, mnt=None, log=None):
         """mnt: our mount point; its real path is taken here, before mounting (after it, that would ask ourselves)."""
         self.mnt = os.path.realpath(mnt) if mnt else None
+        self.mounts = mntinfo.Mounts()
         self.log, self.warned = log, set()
 
     def inside(self, p):
+        """Is p our mount point or a p9ft mount point as the table is now, or below one?"""
         m = self.mnt
-        return m is not None and (p == m or p.startswith(m + '/'))
+        if m is not None and (p == m or p.startswith(m + '/')):
+            return True
+        for m in self.mounts.now():
+            if p == m or p.startswith(m + '/'):
+                return True
+        return False
 
     def real(self, path, base='/'):
         """path (absolute, or relative to base: a real path already) with every link followed; None when the walk
-        reaches our mount or goes round. A step that is not there ends the walk: the rest is kept as written (it cannot
+        reaches a p9ft mount or goes round. A step that is not there ends the walk: the rest is kept as written (it cannot
         be there either, so looking at it later just fails)."""
         todo = [c for c in path.split('/') if c][::-1]
         cur, links = ('/' if path.startswith('/') else base), 0
@@ -93,7 +116,8 @@ class Disk:
 
     def lexists(self, rx, name):
         """Is there anything (a link too) named name in the real folder rx?"""
-        return os.path.lexists(os.path.join(rx, name))
+        p = os.path.join(rx, name)
+        return not self.inside(p) and os.path.lexists(p)
 
     def is_folder(self, rx):
         """Is the node at rx a plain folder for tidying (aos-spec/other/folder)? Only when registered as one."""
@@ -102,9 +126,9 @@ class Disk:
     def procs(self, rx, plain=False):
         """[(id, real path)] of the procs under the kernel at rx (sorted by id): the folders in rx/kernel/procs, links
         followed; plain (rx is_folder()): the folders right in rx. Left out: names starting with "." or "@", anything
-        that is not a folder (a plain file, a link to nothing), and a link leading into our own mount (logged once)."""
+        that is not a folder (a plain file, a link to nothing), and a link leading into a p9ft mount (logged once)."""
         d = rx if plain else self.real('kernel/procs', rx)
-        if d is None:
+        if d is None or self.inside(d):
             return []
         try:
             names = sorted(os.listdir(d))
@@ -118,14 +142,15 @@ class Disk:
             if r is None:
                 if (d, n) not in self.warned and self.log:
                     self.warned.add((d, n))
-                    self.log(f'warning: left out {os.path.join(d, n)}: it leads into this mount ({self.mnt}) or goes round')
+                    self.log(f'warning: left out {os.path.join(d, n)}: it leads into a p9ft mount or goes round')
                 continue
             if os.path.isdir(r):
                 out.append((n, r))
         return out
 
-    def read(self, path, limit, base='/'):
-        """The bytes of a plain file (at most limit + 1 of them), or None (not there, not a plain file, into the mount)."""
+    def read(self, path, limit, base='/', whole=False):
+        """The bytes of a plain file (at most limit + 1 of them), or None (not there, not a plain file, into a mount).
+        whole: None too, and nothing read, when the file says it is over limit bytes."""
         r = self.real(path, base)
         if r is None:
             return None
@@ -133,17 +158,19 @@ class Disk:
             if not stat.S_ISREG(os.stat(r).st_mode):      # a FIFO is never opened
                 return None
             with open(r, 'rb') as fh:
+                if whole and os.fstat(fh.fileno()).st_size > limit:
+                    return None
                 return fh.read(limit + 1)
         except OSError:
             return None
 
     def read_json(self, path, base):
-        raw = self.read(path, JSON_MAX, base)
+        raw = self.read(path, JSON_MAX, base, whole=True)
         if raw is None or len(raw) > JSON_MAX:
             return None
         try:
             d = json.loads(raw.decode('utf-8'))
-        except (UnicodeDecodeError, ValueError):
+        except (UnicodeDecodeError, ValueError, RecursionError):      # RecursionError: nested too deep
             return None
         return d if isinstance(d, dict) else None
 
@@ -167,7 +194,7 @@ class Disk:
             r = self.real(n, rx)
             if r is None or not os.path.isdir(r):
                 continue
-            out[n] = tuple(m for m in ASPECT_LINKS if os.path.lexists(os.path.join(r, m)))
+            out[n] = tuple(m for m in ASPECT_LINKS if self.lexists(r, m))
         return out
 
     def fits(self, rx, spec_name, in_folder=False):

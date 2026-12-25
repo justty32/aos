@@ -5,11 +5,11 @@ import errno, os, signal, sys, threading, time
 sys.dont_write_bytecode = True     # nothing written next to the program
 _P = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, _P)
-import ctl, fuselow, rules, tree
+import ctl, fuselow, mntinfo, rules, tree
 
 USAGE = '''usage: p9ft [--root K] [--have A,B,..] [--nohave Q,K,..] [--view P1,P2,P3=X,..]... [--cache S] MOUNTPOINT
-  Mounts a read-only tree of the aos kernel K (default ~/aos/run/root) on MOUNTPOINT (an empty folder) and serves it
-  in the foreground until SIGTERM or Ctrl-C, then unmounts it.
+  Mounts a read-only tree of the aos kernel K (default ~/aos/run/root, or ~/aos/run when only that is a kernel root)
+  on MOUNTPOINT (an empty folder) and serves it in the foreground until SIGTERM or Ctrl-C, then unmounts it.
   --have A,B     keep only the procs fitting every one of A, B (in every top folder)
   --nohave Q,K   leave out the procs fitting any one of Q, K (in every top folder)
   --view P1,P2=X the top folders: P1 has what --have/--nohave keep; P2=X keeps, on top of that, only the procs
@@ -75,9 +75,10 @@ def control(argv):
 
 
 def main(argv):
+    sys.stdout.reconfigure(errors='surrogateescape')     # a path may not be UTF-8
     if argv[:1] == ['--ctl']:
         return control(argv[1:])
-    root, views, rest, have, nohave, ttl = os.path.expanduser('~/aos/run/root'), [], [], [], [], 1.0
+    root, views, rest, have, nohave, ttl = None, [], [], [], [], 1.0
     it = iter(argv)
     for a in it:
         if a in ('-h', '--help'):
@@ -118,6 +119,9 @@ def main(argv):
     if not rest[0]:
         print('error: MOUNTPOINT is empty: nothing mounted (write . for the current folder)')
         return 2
+    if root is None:       # neither is a kernel root: the first one, for the error below
+        home = os.path.expanduser('~')
+        root = mntinfo.default_root(home) or os.path.join(home, 'aos', 'run', 'root')
     mnt = os.path.abspath(rest[0])
     views = views or [('normals', None), ('agents', 'agent')]
     if len({n for n, _ in views}) != len(views):
@@ -134,14 +138,22 @@ def main(argv):
     if not os.path.isdir(root):
         print(f'error: the kernel root {root} is not a folder')
         return 2
-    try:
-        os.stat(mnt)
-    except OSError as e:
-        if e.errno == errno.ENOTCONN:
-            print(f'error: {mnt} is a mount left behind by a p9ft that was killed (Transport endpoint is not connected); '
-                  f'take it away first: fusermount3 -u {mnt}')
-            return 1
-    if fuselow.is_mounted(mnt):
+    st = mntinfo.mounted(mntinfo.place(mnt))     # the table first: a look at a mount that does not answer never returns
+    if st is None:
+        try:
+            os.stat(mnt)
+        except OSError as e:
+            if e.errno == errno.ENOTCONN:
+                st = ('stale', None)
+    if st and st[0] == 'stale':
+        print(f'error: {mnt} is a mount left behind by a p9ft that was killed (Transport endpoint is not connected); '
+              f'take it away first: fusermount3 -u {mnt}')
+        return 1
+    if st and st[0] == 'hung':
+        print(f'error: {mnt} has a p9ft mounted on it that does not answer; take it away first: aos-unmount --lazy {mnt} '
+              f'(or fusermount3 -u -z {mnt})')
+        return 1
+    if st:
         print(f'error: {mnt} has a p9ft mounted on it already; unmount that first: fusermount3 -u {mnt}')
         return 1
     if not os.path.isdir(mnt) or os.listdir(mnt):

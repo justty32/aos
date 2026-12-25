@@ -15,7 +15,8 @@ TABLED=${MNT//"$BS"/"${BS}134"}; TABLED=${TABLED// /"${BS}040"}; TABLED=${TABLED
 QMNT=$(printf '%q' "$MNT")      # the mount point as a line to copy needs it (quoted when it has a blank)
 mounted() { grep -qF " $TABLED fuse.p9ft " /proc/self/mounts; }
 alive() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2> /dev/null; }
-stale() { mounted && ! stat "$MNT" > /dev/null 2>&1; }      # p9ft killed with its watchdog: Transport endpoint is not connected
+# p9ft killed with its watchdog: Transport endpoint is not connected. A time out (124, 137) is a p9ft not answering, not stale.
+stale() { mounted || return 1; timeout -k 1 5 stat "$MNT" > /dev/null 2>&1; case $? in 0|124|137) return 1 ;; esac; }
 left() { echo "error: $MNT is a mount left behind by a p9ft that was killed; take it away first: fusermount3 -u $QMNT"; }
 case ${1:-} in
 up)
