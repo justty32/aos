@@ -72,4 +72,38 @@ out=$(echo '{"title":"viajson","to":"'"$B"'"}' | mail "$A" send -j 2>&1); rc=$?
 chk send-json-to-rc '^0$' "$rc"
 waitn "$B" $((n+1)) || die json-to-arrived "$(mail "$B" ls -a)"
 chk json-to-arrived 'viajson' "$(mail "$B" ls)"
+# (h) re letter: "re" is the other side's id, not a number of this mailbox
+num() {   # num AGENT TITLE: the number of the first received letter with that title
+  mail "$1" ls -a -j | python3 -c 'import json,sys; print(next((r["n"] for r in map(json.loads, sys.stdin)
+if r["dir"] == "in" and r["title"] == sys.argv[1]), ""))' "$2"; }
+waitt() {   # waitt AGENT TITLE: poll up to 15 s until a letter with that title is received
+  for i in $(seq 150); do [ -n "$(num "$1" "$2")" ] && return 0; sleep 0.1; done; die "arrived-$2" "$(mail "$1" ls -a)"; }
+snd() { local p=$1; shift; mail "$p" send "$@" </dev/null | tail -1; }
+reline() { mail "$1" show --keep "$2" | grep '^re letter:'; }
+recount() { mail "$1" show --keep "$2" | grep -c '^re letter:'; }
+bnext=$(mail "$B" ls -a -j | python3 -c 'import json,sys; print(max(json.loads(l)["n"] for l in sys.stdin) + 1)')
+id=0; i=0
+while [ "$id" -le "$bnext" ] && [ $i -lt 30 ]; do i=$((i+1)); id=$(snd "$A" --to "$A" filler$i); waitt "$A" filler$i; done
+qid=$(snd "$A" --to "$B" QUESTION2); waitt "$B" QUESTION2; qn=$(num "$B" QUESTION2)
+ans=$(snd "$B" --re "$qn" --keep answer)
+u=$ans; i=0
+while [ "$u" -lt "$qid" ] && [ $i -lt 40 ]; do i=$((i+1)); u=$(snd "$B" --to "$A" --keep UNRELATED); done
+chk re-setup "^$qid\$" "$u"
+chk re-sent "^re letter: #$qn QUESTION2\$" "$(reline "$B" "$ans")"
+chk re-sent-not-unrelated '^0$' "$(mail "$B" show --keep "$ans" | grep -c UNRELATED)"
+got=$(snd "$B" --re "$qn" --to "$B" --keep answer2)
+chk re-sent-elsewhere "^re letter: #$qn QUESTION2\$" "$(reline "$B" "$got")"
+got=$(echo '{"title":"hand","re":'"$qid"'}' | mail "$B" send --to "$A" --keep -j | tail -1)
+chk re-hand "^re letter: #$qn QUESTION2\$" "$(reline "$B" "$got")"
+got=$(echo '{"title":"handb","re":'"$qid"'}' | mail "$B" send --to "$B" --keep -j | tail -1)
+chk re-hand-wrong-to '^0$' "$(recount "$B" "$got")"
+kept=$(snd "$A" --to "$B" --keep KEPT); waitt "$B" KEPT
+snd "$B" --re "$(num "$B" KEPT)" reply-kept >/dev/null; waitt "$A" reply-kept
+chk re-received "^re letter: #$kept KEPT\$" "$(reline "$A" "$(num "$A" reply-kept)")"
+put "$A" '{"id":1,"from":"/x/y","to":"'"$A"'","title":"stray","re":'"$kept"'}' >/dev/null
+chk re-received-other-from '^0$' "$(recount "$A" "$(num "$A" stray)")"
+put "$A" '{"id":2,"from":"/x/y","to":"'"$A"'","title":"bounced","re":'"$kept"',"peer_note":"bounce"}' >/dev/null
+chk re-received-peer-note "^re letter: #$kept KEPT\$" "$(reline "$A" "$(num "$A" bounced)")"
+mail "$B" rm "$qn" >/dev/null
+chk re-gone '^0$' "$(recount "$B" "$ans")"
 finish

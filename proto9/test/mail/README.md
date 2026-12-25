@@ -4,5 +4,5 @@ The mail harnesses of proto9/test: what each checks; run them with proto9/test/r
 
 | Name | Files | What |
 |---|---|---|
-| mail | mail.sh | Letters need only id/from/to/title; extra and old keys (`status`) are kept; `send --status` exits 2. Boots `<work>/mail/r` |
+| mail | mail.sh | Letters need only id/from/to/title; other keys are kept; `send --status` exits 2; `re letter` in `show` names the answered letter or is absent. Boots `<work>/mail/r` |
 | mail-pointer | pointer.sh, pointer-fake.py | `.sock` a pointer file: `mailput.put_to` and `mail-exec` hand the letter over TCP; a dead port, no "ok", a plain file: spooled. `mail-exec` at a unix `.sock`: queue full: 126, nothing spooled; left behind: spooled. No kernel |

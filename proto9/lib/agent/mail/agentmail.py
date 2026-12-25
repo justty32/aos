@@ -19,7 +19,7 @@ class MailMixin:
     stopped are taken in when it starts and on every mail command ("Taking in letters at start" in aos-spec/agent/mail)."""
 
     def mail_new(self):
-        return {'next': 1, 'box': []}      # box: [{"n", "dir": "in"|"out", "seen": bool, "letter"}], and "by" (maildoor.mail_who)
+        return {'next': 1, 'box': []}      # box: [{"n", "dir": "in"|"out", "seen": bool, "letter"}], "by" (maildoor.mail_who), "re_n" (out: send --re <n> --keep)
 
     def mail_alloc(self):
         """(with self.cv held) "Numbers" in aos-spec/agent/mail: the next number, never used again."""
@@ -51,6 +51,24 @@ class MailMixin:
     def mail_row(self, n):
         with self.cv:
             return next((r for r in self.mail['box'] if r['n'] == n), None)
+
+    def mail_re_row(self, row):
+        """(with self.cv held) "show and rm" in aos-spec/agent/mail (details): the row of the letter that row's letter answers, or None."""
+        l = row['letter']
+        if 're' not in l:
+            return None
+        def same(a, b):      # ids are any JSON value; True is not 1
+            return type(a) is type(b) and a == b
+        if row['dir'] == 'out':
+            if 're_n' in row:      # what --re was given; gone: not known
+                return self.mail_row(row['re_n'])
+            found = [r for r in self.mail['box'] if r['dir'] == 'in' and 'id' in r['letter'] and same(r['letter']['id'], l['re'])
+                     and l.get('to') in (r['letter'].get('from'), r['letter'].get('reply_to'))]      # "re" is the other side's id
+            return found[0] if len(found) == 1 else None
+        r = next((r for r in self.mail['box'] if r['dir'] == 'out' and same(r['n'], l['re'])), None)
+        if r is None or r['letter'].get('to') != l.get('from') and 'peer_note' not in l:      # peer_note: a port's failure letter
+            return None
+        return r
 
     def h_mail(self, argv, stdin, out):
         usage = ('usage: agent mail put | send [--to <root>] [--re <n>] [--topic T] [--keep] [-j] [title...] | '
@@ -109,10 +127,8 @@ class MailMixin:
                         row['seen'] = True
                 else:
                     self.mail['box'] = [r for r in self.mail['box'] if r is not row]
-                re_row = None
                 l = row['letter']
-                if 're' in l and isinstance(l['re'], int) and not isinstance(l['re'], bool):
-                    re_row = self.mail_row(l['re'])
+                re_row = self.mail_re_row(row)
             if a.json:
                 out.write(json.dumps(l, ensure_ascii=False) + '\n')
                 return 0
@@ -297,6 +313,9 @@ class MailMixin:
                                                        f'{r.text.removeprefix(L.ERR)}']))
         if a.keep:
             with self.cv:
-                self.mail['box'].append({'n': n, 'dir': 'out', 'seen': False, 'letter': letter})
+                row = {'n': n, 'dir': 'out', 'seen': False, 'letter': letter}
+                if a.re is not None:      # our number of the answered letter (for show); the letter itself has its id
+                    row['re_n'] = self.mail_num(a.re)
+                self.mail['box'].append(row)
         out.write(''.join(f'{l}\n' for l in [r.text] if l) + f'{n}\n')
         return 0
