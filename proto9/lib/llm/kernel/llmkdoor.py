@@ -8,15 +8,17 @@ import aos_boxof
 import aos_lib as L
 import oaicli as C
 import proclib as P
+from aos_args import CALLER_MAX, caller_fit
 from aos_serve import _Every
-from llmkbase import FROM_MAX, HELP, Bad, caller
+from humandesk import ID_RE      # a message id: an llm behind may use it as a file name, as human-llm does
+from llmkbase import HELP, Bad, caller
+from llmkwords import full
 
-DOOR_LINE = 4096       # ours: the first line of a call on the door is at most 4 KiB,
+DOOR_LINE = 16 << 10   # ours: the first line of a call on the door is at most 16 KiB (a --from of CALLER_MAX bytes fits, written as \uXXXX too),
 DOOR_WAIT = 10         # and comes within 10 s;
 DOOR_CONNS = 64        # ours: at most 64 calls at once on the door (more: closed unread)
-ID_RE = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}')       # ours: a message id; an llm behind may use it as a file name (human-llm does)
 EFFORT_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_-]{0,31}')     # ours: --effort goes into the argv of the llm behind
-WORD_MAX = 512         # ours: "id", "name", "from" of a message are text to the model, not files
+WORD_MAX = 512         # ours: "id" and "name" of a message are text to the model, not files ("from" too: a root, so as long as a root may be)
 WORD_SHOWN = 40        # ours: the refused word is cut to 40 characters in the reply and the log
 ROLES = ('user', 'assistant', 'tool')
 REFS = ('$ref', '$dynamicRef', '$recursiveRef')      # a validator behind may fetch what these point at
@@ -34,7 +36,7 @@ def _word(v):
 
 
 def _from(v):
-    return v is None or (isinstance(v, str) and len(v) <= WORD_MAX)
+    return v is None or (isinstance(v, str) and len(v) <= CALLER_MAX)
 
 
 def _id(v):
@@ -53,7 +55,7 @@ def _any(v):
 LIST = (_list, 'a list or null')
 WORD = (_word, f'a string (at most {WORD_MAX} characters), a number or null')
 TEXT = (_text, 'a string or null')
-FROM = (_from, f'a string (at most {WORD_MAX} characters) or null')
+FROM = (_from, f'a string (at most {CALLER_MAX} characters) or null')
 AN_ID = 'a message id (1 to 64 of A-Z a-z 0-9 _ - . and not starting with ".")'
 ALLOWED = {
     'top': {'system': TEXT, 'history': LIST, 'tools': LIST, 'round': LIST, 'agent': (_any, '')},      # "agent": clean checks it
@@ -79,7 +81,7 @@ def box_of(pid):
             return '?'
     except OSError:
         return '?'
-    return ''.join(c if c.isprintable() and not c.isspace() else '_' for c in name)[-FROM_MAX:]      # the end tells procs apart
+    return caller_fit(name)
 
 
 def check_effort(v):
@@ -169,6 +171,8 @@ def raw_of(req):
 
 def _door_row(row):
     """A row of llmkbase.HELP as it holds at the door."""
+    if L.word_of(row) == 'help':
+        return row[0], row[1] + '; one leading "llm" before a word is taken too ("llm call" is "call")', *row[2:]
     if L.word_of(row) != 'call':
         return row
     here = {'--from <name>': 'who calls, from a caller in no box; a caller in a box is named by its box, whatever this says',
@@ -205,6 +209,8 @@ class DoorMixin:
             return P.reply(out, 2, self.fail_text(str(e)))
 
     def door_dom1(self, argv, stdin, out):
+        if argv[:1] == ['llm']:      # one leading "llm", so the llm line of the other sock works here too
+            argv = argv[1:]
         rc = L.help_at(argv, DOOR_HELP, out)
         if rc is not None:
             return rc
@@ -225,6 +231,6 @@ class DoorMixin:
         pid = L.peer_pid()
         box = box_of(pid)
         who = box if box not in ('', '?') else f'pid {pid}'
-        _refused.say(self.DOMAIN, f'its door refused "{word}" from {who}')
+        _refused.say(self.DOMAIN, f'its door refused "{word}" from {full(who)}')
         return P.reply(out, 2, self.fail_text(f'its door {self.door_dir()} takes only call, models, presets, status and help, '
                                               f'not "{word}": nothing was done'))

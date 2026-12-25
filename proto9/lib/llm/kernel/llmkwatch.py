@@ -44,7 +44,7 @@ class Watcher:
         if not seed:
             c['count'] = n - 1
             self._add(c, facts, cls, call)
-        self.logs.append('bad: ' + W.item(c, now)[2:])
+        self.logs.append('bad: ' + W.item(c, now, log=True)[2:])
         return c
 
     def _add(self, c, facts, cls, call):
@@ -158,7 +158,7 @@ class Watcher:
             self.bad('skipped', 'skipped', None, now, n=len(skipped), facts={'names': list(skipped)})
         if hold is not None:
             self.hold = dict(hold)
-            self.logs.append(f'started while held by {W.who(hold.get("who"), self.x)} since {W.at(hold.get("since"), now)}')
+            self.logs.append(f'started while held by {W.who_log(hold.get("who"), self.x)} since {W.at(hold.get("since"), now)}')
             self._letter('hold', *W.letter_hold('started', self.hold, self.q, self.x, now))
             # the "started" letter stands for a due "still held" one
             self.hold_last = now if now - (hold.get('since') or now) >= self.win['hold_first'] else None
@@ -168,23 +168,24 @@ class Watcher:
         self.hold, self.hold_last = dict(h), (self.hold_last if replaced else None)
         self.good('backlog', now, quiet=True)
         until = W.at(h['until'], now) if h.get('until') else 'go'
-        self.logs.append(f'held{" again" if replaced else ""} by {W.who(h.get("who"), self.x)} until {until}: '
+        self.logs.append(f'held{" again" if replaced else ""} by {W.who_log(h.get("who"), self.x)} until {until}: '
                          f'{W.one_line(h.get("reason")) or "-"}')
         self._letter('hold', *W.letter_hold('pressed', self.hold, self.q, self.x, now))
         if 'held_long' in self.conds:
-            self.conds['held_long']['facts'].update(who=W.who(h.get('who'), self.x), until=h.get('until'))
+            self.conds['held_long']['facts'].update(who=W.who(h.get('who'), self.x), who_log=W.who_log(h.get('who'), self.x),
+                                                   until=h.get('until'))
 
     def hold_released(self, now, by, how='go'):
         """how: 'go' (someone pressed it) or 'expired' (its time ran out)."""
         if self.hold is None:
             return
-        self.logs.append(f'hold released ({how}{" by " + W.who(by, self.x) if how == "go" else ""}); '
+        self.logs.append(f'hold released ({how}{" by " + W.who_log(by, self.x) if how == "go" else ""}); '
                          f'it was held since {W.at(self.hold.get("since"), now)}')
         self.hold, self.hold_last = None, None
         self.good('held_long', now)
 
     def content_hook(self, now, by, name, event, target):
-        self.logs.append(f'a {W.clean(event)} hook given the content was added: {W.clean(name)} by {W.who(by, self.x)}')
+        self.logs.append(f'a {W.clean(event)} hook given the content was added: {W.clean(name)} by {W.who_log(by, self.x)}')
         self._letter('content', *W.letter_content(by, name, event, target, self.x, now))
 
     def _letter(self, what, title, text):
@@ -204,7 +205,8 @@ class Watcher:
             since = h.get('since') or now
             if now - since >= win['hold_first'] and 'held_long' not in self.conds:
                 self.bad('held_long', 'held_long', None, now, since=since,
-                         facts={'who': W.who(h.get('who'), self.x), 'until': h.get('until'), 'waiting': self.q['waiting']})
+                         facts={'who': W.who(h.get('who'), self.x), 'who_log': W.who_log(h.get('who'), self.x),
+                                'until': h.get('until'), 'waiting': self.q['waiting']})
             if (self.hold_last is None and now - since >= win['hold_first']) or \
                     (self.hold_last is not None and now - self.hold_last >= win['hold_every']):
                 self.hold_last = now

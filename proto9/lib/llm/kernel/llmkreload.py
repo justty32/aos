@@ -32,7 +32,7 @@ class ReloadMixin:
         words, frm = button_args(argv, 'reload')
         if words:
             raise L.UsageError('llm reload: takes no words but --from <name> (nothing done)')
-        who = W.who(frm, self.root)
+        who = W.who_log(frm, self.root)
         with self.reload_lk:      # one at a time, the two files included
             if self.is_stopping():
                 return self.reload_no(out, who, ['stopping'])

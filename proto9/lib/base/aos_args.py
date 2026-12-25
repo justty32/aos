@@ -1,8 +1,8 @@
 # aos_args.py: the words of a call: the argparse that raises (UsageError, AP), words and flags (parse_words), the absolute-path check.
-# parse_words: "say" in aos-spec/agent. The first line (argv_line, read_argv_line, LineError: "The first line" in
+# caller_why, caller_fit: the name a caller gives itself (--from). parse_words: "say" in aos-spec/agent. The first line (argv_line, read_argv_line, LineError: "The first line" in
 # aos-spec/base/req), the "error: " habit (err_text) and one_line live in aos_wire.py and are imported here, so
 # `from aos_args import *` gives them too.
-import argparse, os
+import argparse, os, re
 
 import aos_later
 import aos_path
@@ -38,6 +38,36 @@ def parse_words(p, argv, key='text'):
     a = p.parse_intermixed_args(head)
     setattr(a, key, list(getattr(a, key)) + list(tail))
     return a
+
+
+# The name a caller gives itself (--from, "agent" in stdin): most often its own root, whole. Counted in bytes, as Linux counts a path: a path has at
+# most 4096 with the closing zero, so 4095; less 255 (one longest file name) for what aos puts behind a root (the longest seen in a tree is 119).
+CALLER_MAX = 4095 - 255
+CALLER_RULE = f'a name of 1 to {CALLER_MAX} bytes with no TAB, newline or other control character'
+CALLER_BAD = re.compile('[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]')      # what splits a line or a field, and what has no UTF-8
+
+
+def caller_why(name):
+    """'' when name can stand as a caller's name, in a TAB-separated row and in a log line (a space may be in it), else why not, in words that go
+    behind CALLER_RULE: "--from is <CALLER_RULE>: <why>"."""
+    if not isinstance(name, str):
+        return 'this one is not a string'
+    if not name.strip():
+        return 'this one is empty'
+    n = len(name.encode('utf-8', 'surrogatepass'))
+    if n > CALLER_MAX:
+        return f'this one is {n} bytes'
+    m = CALLER_BAD.search(name)
+    if not m:
+        return ''
+    c = m.group()
+    what = {'\t': 'a TAB', '\n': 'a newline'}.get(c) or ('a byte that is not UTF-8' if '\ud800' <= c <= '\udfff' else 'a control character')
+    return f'this one has {what} at character {m.start() + 1}'
+
+
+def caller_fit(name):
+    """name made to pass caller_why: each bad character is "_", and of a longer one the end stays (the end tells procs apart)."""
+    return CALLER_BAD.sub('_', name).encode('utf-8')[-CALLER_MAX:].decode('utf-8', 'ignore')
 
 
 def path_check(what, t, not_unix):

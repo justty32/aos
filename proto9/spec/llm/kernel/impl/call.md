@@ -46,8 +46,8 @@ The call that came first among those not ended never waits for room, so there is
 For `L/llm/door` (see aos-spec/llm/kernel/door):
 
 - At most 64 calls at once.
-- The first line is at most 4096 bytes and comes within 10 s.
-- A `name`, a `from`, and a message's `id` given as a string are at most 512 characters.
+- The first line is at most 16 KiB and comes within 10 s.
+- A `name` and a message's `id` given as a string are at most 512 characters, a `from` (often a root) at most 3840.
 
 The size and time of stdin and the total over all calls are the same as on the other sock: there is one total for both.
 

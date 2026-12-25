@@ -58,12 +58,12 @@ class HoldMixin:
             return
         if h['until'] is not None and h['until'] <= now:
             self.hold_drop_file()
-            self.log(f'hold ended while down (until {iso(h["until"])}; held by {W.who(h["who"], self.root)} '
+            self.log(f'hold ended while down (until {iso(h["until"])}; held by {W.who_log(h["who"], self.root)} '
                      f'since {iso(h["since"])})')
             self.hook_tell(self.on_release, h, f'{self.root}/llm', 'expired')
             return
         self.hold = h
-        self.log(f'started while held: by {W.who(h["who"], self.root)} since {iso(h["since"])}, until '
+        self.log(f'started while held: by {W.who_log(h["who"], self.root)} since {iso(h["since"])}, until '
                  f'{iso(h["until"]) if h["until"] is not None else "go"}')
 
     def hold_save(self):
@@ -109,10 +109,11 @@ class HoldMixin:
                 return P.reply(out, 1, self.fail_text(f'hold: cannot write {self.hold_path()} ({e.strerror or e}); nothing changed'))
             self.cv.notify_all()
         until = iso(h['until']) if h['until'] is not None else 'go'
-        was = f' (it was held already, since {iso(h["since"])} by {W.who(old["who"], self.root)}: who, until and reason replaced)' if old else ''
-        self.log(f'hold by {W.who(frm, self.root)} until {until}: {reason or "-"}{was}')
+        def was(by):
+            return f' (it was held already, since {iso(h["since"])} by {by(old["who"], self.root)}: who, until and reason replaced)' if old else ''
+        self.log(f'hold by {W.who_log(frm, self.root)} until {until}: {reason or "-"}{was(W.who_log)}')
         self.hook_tell(self.on_hold, h, bool(old))
-        out.write(f'held until {until}: calls in flight finish, waiting and new calls wait{was}\n')
+        out.write(f'held until {until}: calls in flight finish, waiting and new calls wait{was(W.who)}\n')
         return 0
 
     def h_go(self, argv, out):
@@ -131,7 +132,7 @@ class HoldMixin:
                 return P.reply(out, 1, self.fail_text(f'go: cannot remove {self.hold_path()} ({e.strerror or e}); still held'))
             self.hold = None
             self.cv.notify_all()
-        self.log(f'go by {W.who(frm, self.root)} (held by {W.who(h["who"], self.root)} since {iso(h["since"])})')
+        self.log(f'go by {W.who_log(frm, self.root)} (held by {W.who_log(h["who"], self.root)} since {iso(h["since"])})')
         self.hook_tell(self.on_release, h, frm, 'go')
         out.write(f'released (held since {iso(h["since"])} by {W.who(h["who"], self.root)}); the waiting calls are sent in order\n')
         return 0
@@ -148,5 +149,5 @@ class HoldMixin:
                 self.log(f'hold ended by its time, but {self.hold_path()} cannot be removed ({e.strerror or e})')
             self.hold = None
             self.cv.notify_all()
-        self.log(f'hold ended by its time (until {iso(h["until"])}; held by {W.who(h["who"], self.root)} since {iso(h["since"])})')
+        self.log(f'hold ended by its time (until {iso(h["until"])}; held by {W.who_log(h["who"], self.root)} since {iso(h["since"])})')
         self.hook_tell(self.on_release, h, f'{self.root}/llm', 'expired')

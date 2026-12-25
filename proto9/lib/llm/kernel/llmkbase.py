@@ -3,7 +3,7 @@
 # limits.json, notify.json, window.json), and button_args (the words of hold, go, drop, move_to, limit set, quiet).
 import re, time
 
-from aos_args import UsageError
+from aos_args import CALLER_RULE, UsageError, caller_why
 from aos_limit import num, to_num      # a finite number (limits.json, notify.json, window.json), a word as one; here for the ones that import them from llmkbase
 from aos_help import HELP_ROW
 
@@ -13,7 +13,6 @@ EVENTS = ['before_call']       # "before_call" in aos-spec/llm/kernel/hook: the 
 LIMIT = 2                      # ours: at most 2 sending at once unless conf.json says "limit" ("llm limit" in aos-spec/llm/kernel/impl)
 MODEL_TIMEOUT = 300            # ours: a model call taking longer is cut (exit 1); "timeout" per model in conf.json
 KILL_GRACE = 3                 # ours: on SIGTERM (kernel kill gives 5 s) the ones in flight get 3 s, then they are cut
-FROM_MAX = 256                 # "llm call --from" in aos-spec/llm/kernel
 TAIL = 20                      # "stdout on non-zero" in aos-spec/llm/kernel: at most 20 lines of what a failed model printed
 KEY_TO_ENV = 'LLM_API_KEY'     # ours: the env name a self-executed model gets its key in ("Keys for another llm" in aos-spec/llm/kernel/key), unless "key_to_env"
 DAY_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
@@ -64,8 +63,9 @@ def caller(req, frm):
     if frm != '-' or 'agent' not in req:
         return frm
     a = req['agent']
-    if not isinstance(a, str) or not a or len(a) > FROM_MAX or any(c.isspace() for c in a):
-        raise Bad(f'"agent" in stdin is a name of 1 to {FROM_MAX} characters, no blanks')
+    why = caller_why(a)
+    if why:
+        raise Bad(f'"agent" in stdin is {CALLER_RULE}: {why}')
     return a
 
 
@@ -91,8 +91,9 @@ def button_args(argv, what):
                 raise UsageError(f'llm {what}: --from needs a name (nothing done)')
             frm = a[len('--from='):] if '=' in a else argv[i + 1]
             i += 1 if '=' in a else 2
-            if not frm or len(frm) > FROM_MAX or any(c.isspace() for c in frm):
-                raise UsageError(f'llm {what}: --from is a name of 1 to {FROM_MAX} characters, no blanks (nothing done)')
+            why = caller_why(frm)
+            if why:
+                raise UsageError(f'llm {what}: --from is {CALLER_RULE}: {why} (nothing done)')
             continue
         if a.startswith('-') and not NEG_RE.match(a):
             raise UsageError(f'llm {what}: unknown flag "{a}" (nothing done; put words starting with "-" after --)')

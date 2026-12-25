@@ -174,7 +174,7 @@ class LineMixin:
             e['model'], e['end'], e['why'] = m, (v.rc, self.fail_text(v.line)), v.action.replace('refuse', 'refused')
             self.warn_new(v, m, e['warned'])
             if v.action == 'refuse':
-                self.log(f'refused call {e["n"]} at the head of the queue (from {W.clean(e["frm"])}, model {m}): {v.line}')
+                self.log(f'refused call {e["n"]} at the head of the queue (from {W.full(e["frm"])}, model {m}): {v.line}')
             return False
         if m not in e['hooked']:
             e['hooking'] = e['rehook'] = m
@@ -196,8 +196,7 @@ class LineMixin:
             s = '; '.join(x for x in head if x) + '\n'
             for e in run + wait:
                 secs = int(now - (e['sent'] if sending(e) else e['t']))
-                frm = ''.join('?' if c.isspace() else c for c in e['frm'])
-                s += f'{e["n"]}\t{"waiting" if e["state"] == "waiting" else "running"}\t{secs}\t{e["model"]}\t{frm}\t{e["size"]}\t{e["msgs"]}\n'
+                s += f'{e["n"]}\t{"waiting" if e["state"] == "waiting" else "running"}\t{secs}\t{e["model"]}\t{e["frm"]}\t{e["size"]}\t{e["msgs"]}\n'
         return s
 
     # ----- drop, move_to ("drop", "move_to" in aos-spec/llm/kernel/queue) -----
@@ -236,7 +235,7 @@ class LineMixin:
             if state == 'running':
                 e['cancel'].set()      # the model's side is cut ("drop" in aos-spec/llm/kernel/queue)
             self.cv.notify_all()
-        self.log(f'drop by {who}: call {n} ({state}; from {W.clean(e["frm"])}, model {e["model"]}): {reason or "-"}')
+        self.log(f'drop by {W.who_log(frm, self.root)}: call {n} ({state}; from {W.full(e["frm"])}, model {e["model"]}): {reason or "-"}')
         out.write(f'dropped call {n} ({"cut from its model" if state == "running" else "it was waiting"}); its caller gets 5\n')
         return 0
 
@@ -263,7 +262,7 @@ class LineMixin:
             wait.insert(p, e)
             self.q[:] = [x for x in self.q if x['state'] != 'waiting'] + wait
             self.cv.notify_all()
-        self.log(f'move_to by {W.who(frm, self.root)}: call {n} from {was} to {p} of {len(wait)} waiting')
+        self.log(f'move_to by {W.who_log(frm, self.root)}: call {n} from {was} to {p} of {len(wait)} waiting')
         self.hook_tell(self.on_queue_change)
         out.write(f'call {n} is {p} of {len(wait)} waiting now (0 = first; it was {was})\n')
         return 0
@@ -285,7 +284,7 @@ class LineMixin:
             rc, text = self.limits.set_max(*words)
             if rc:
                 return P.reply(out, rc, self.fail_text(text.strip()))
-            self.log(f'limit set by {W.who(frm, self.root)}: {text.splitlines()[0]}')
+            self.log(f'limit set by {W.who_log(frm, self.root)}: {text.splitlines()[0]}')
             with self.cv:
                 self.cv.notify_all()      # a higher max lets the waiting go now
             out.write(text)

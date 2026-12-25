@@ -5,7 +5,7 @@
 import time
 
 HEAD = '[llm line]'
-NAME_MAX = 40          # a self-reported name (--from), a model or hook name: at most this many characters
+NAME_MAX = 40          # a self-reported name (--from), a model or hook name: shown in at most this many characters (not in the log: full)
 REASON_MAX = 200       # a hold's reason, in letters to the window only
 KEEP = set('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/-')
 BUTTONS = [('llm queue', 'see the line: numbers, waits, models, names (no content)'),
@@ -17,10 +17,20 @@ BUTTONS = [('llm queue', 'see the line: numbers, waits, models, names (no conten
            ('llm quiet [<duration>|off] [reason]', 'no notices for a while (letters to the window still go)')]
 
 
-def clean(s, n=NAME_MAX):
-    """A self-reported name made safe to show: ASCII letters, digits and . _ / - kept, the rest '?', at most n."""
+def clean(s, n=NAME_MAX, head=False):
+    """A self-reported name made safe to show: ASCII letters, digits and . _ / - kept, the rest '?', at most n characters.
+    Of a longer one the end stays, "..." in front (the end tells siblings apart); head: the start stays, "..." behind."""
     s = '-' if s is None else str(s)
-    return ''.join(c if c in KEEP else '?' for c in s[:n]) or '-'
+    cut = len(s) > n
+    if cut:
+        s = s[:n - 3] if head else s[3 - n:]
+    s = ''.join(c if c in KEEP else '?' for c in s) or '-'
+    return s if not cut else s + '...' if head else '...' + s
+
+
+def full(s):
+    """A self-reported name for the log: all of it, what cannot be printed '?'; none: '-'."""
+    return ''.join(c if c.isprintable() else '?' for c in str(s or '')) or '-'
 
 
 def one_line(s, n=REASON_MAX):
@@ -28,14 +38,19 @@ def one_line(s, n=REASON_MAX):
     return s if len(s) <= n else s[:n - 3] + '...'
 
 
-def who(name, x):
-    """Who pressed, as shown: "X itself (<rest>)" for X's root or a path under it, else the cleaned name."""
+def who(name, x, show=clean):
+    """Who pressed, as shown: "X itself (<rest>)" for X's root or a path under it, else the name; show: clean or full."""
     if not name or name == '-':
         return 'unknown (no --from)'
     if x and (name == x or name.startswith(x.rstrip('/') + '/')):
         rest = name[len(x.rstrip('/')):].lstrip('/')
-        return 'X itself' + (f' ({clean(rest)})' if rest else '')
-    return clean(name)
+        return 'X itself' + (f' ({show(rest)})' if rest else '')
+    return show(name)
+
+
+def who_log(name, x):
+    """who() for a log line: the name whole."""
+    return who(name, x, full)
 
 
 def at(t, now=None):
@@ -69,8 +84,9 @@ def _times(n):
     return '1 time' if n == 1 else f'{n} times'
 
 
-def item(c, now):
-    """One "- ..." line for a bad condition c (the watcher's record: kind, what, since, count, facts...)."""
+def item(c, now, log=False):
+    """One "- ..." line for a bad condition c (the watcher's record: kind, what, since, count, facts...). log: for the
+    log, a caller's name whole."""
     k, w, f, since = c['kind'], clean(c.get('what')), c.get('facts') or {}, at(c['since'], now)
     if k == 'backlog':
         return (f'- backlog: {f.get("waiting", 0)} waiting, the first for {int(f.get("head", 0))} s; '
@@ -93,7 +109,7 @@ def item(c, now):
         return f'- limit table broken: every call it covers is refused (since {since})'
     if k == 'held_long':
         until = f', until {at(f["until"], now)}' if f.get('until') else ', no end set'
-        return (f'- line held by {f.get("who", "-")} since {since}{until}; '
+        return (f'- line held by {f.get("who_log" if log else "who", "-")} since {since}{until}; '
                 f'{f.get("waiting", 0)} waiting')
     if k == 'skipped':
         names = ', '.join(clean(n) for n in (f.get('names') or [])[:10])
@@ -175,5 +191,5 @@ def letter_content(by, name, event, target, x, now):
     """A hook that is given the calls' content was added (--content). -> (title, text)."""
     title = f'{HEAD} a hook that reads content was added: {clean(name)}'
     return title, (f'{HEAD} a {clean(event)} hook that is given the calls\' content was added at {at(now, now)}\n'
-                   f'name: {clean(name)}\nby: {who(by, x)}\ntarget: {clean(target, 120)}\n'
+                   f'name: {clean(name)}\nby: {who(by, x)}\ntarget: {clean(target, 120, head=True)}\n'
                    f'Remove: aos req {x or "<X>"} llm hook {clean(event)} rm {clean(name)}\n')

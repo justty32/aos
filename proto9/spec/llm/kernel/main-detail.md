@@ -64,7 +64,9 @@ Check flag support after combining preset flags and call flags.
 
 ## llm call --from
 
-- The name has at most 256 characters and no spaces or TABs. It may be a word or the caller's endpoint. This covers `"agent"` in stdin too.
+- The name is 1 to 3840 bytes of UTF-8 with no TAB, newline, or other control character. A space may be in it. It may be a word or the caller's endpoint. This covers `"agent"` in stdin and the `--from` of a button too.
+- Why 3840: a path on Linux has at most 4095 bytes, and 255 are left for what stands behind a root.
+- The refusal names the limit, and the length a too long name has.
 - An agent's line needs no `--from`: the agent puts its endpoint in stdin as `"agent"`. A line that still has `--from` works, and `--from` wins.
 - A caller in a box that comes through the door is named by its box, whatever it says (see [door.md](door.md)).
 
@@ -91,7 +93,7 @@ Reasons for 2:
 - An image cannot go.
 - stdin is over a size or time limit of the implementation.
 - stdin is not a JSON object.
-- `"agent"` in stdin is present but not a string of 1 to 256 characters with no blanks.
+- `"agent"` in stdin is present but not a name as in "llm call --from" (1 to 3840 bytes, no TAB, newline, or other control character).
 - A called endpoint returned 2: it says the call is wrong, for example a flag passed to it that it does not know.
 
 ## stdout on non-zero

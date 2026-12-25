@@ -36,7 +36,7 @@ class Quiet:
         """True while quiet; at its end (time ran out) it switches off and says so in the log."""
         if self.on and self.until is not None and now >= self.until:
             self.on = False
-            self.log(f'quiet ended (its time ran out; it was set by {W.who(self.by, self.x)})')
+            self.log(f'quiet ended (its time ran out; it was set by {W.who_log(self.by, self.x)})')
         return self.on
 
     def line(self, now):
@@ -53,7 +53,7 @@ class Quiet:
                 raise L.UsageError(f'llm quiet off takes nothing more (nothing done); {USAGE}')
             was = self.active(now)
             self.on, self.until = False, None
-            self.log(f'quiet off by {W.who(frm, self.x)}' + ('' if was else ' (it was not on)'))
+            self.log(f'quiet off by {W.who_log(frm, self.x)}' + ('' if was else ' (it was not on)'))
             out.write('quiet off\n' if was else 'quiet was not on; nothing changed\n')
             return 0
         sec = parse_duration(words[0], now) if words else None
@@ -63,6 +63,6 @@ class Quiet:
         end = now + sec if sec is not None else None
         until = W.at(end, now) if end is not None else 'quiet off'      # before the switch: nothing is half done
         self.on, self.until, self.by, self.why = True, end, frm, reason
-        self.log(f'quiet on by {W.who(frm, self.x)} until {until}: {reason or "-"}')
+        self.log(f'quiet on by {W.who_log(frm, self.x)} until {until}: {reason or "-"}')
         out.write(f'quiet until {until} (notices to the worker wait; letters to the window still go)\n')
         return 0

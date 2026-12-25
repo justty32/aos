@@ -51,7 +51,7 @@ The first line is `[llm line] <n> new since <time>`. Then one line per condition
 
 It holds only envelope facts: the kind, since when, counts, seconds, model names, hook names, call numbers. It never holds a call's content, an upstream's error text, or a hook's printed reason. A failure is given by class only: unreachable, timeout, too fast, `HTTP <status>`, other.
 
-A self-reported name (`--from`) keeps only ASCII letters, digits and `. _ / -`, at most 40 characters; any other character becomes `?`.
+A self-reported name (`--from`) keeps only ASCII letters, digits and `. _ / -`, at most 40 characters; any other character becomes `?`. Of a longer name the end stays, with `...` in front. Letters to the window show names the same way; the log has them whole (see "Who pressed" in [main.md](main.md)).
 
 ## quiet
 

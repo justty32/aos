@@ -67,12 +67,20 @@ door "$H1" call --model fake; chk word-call '^0 .*echo: hello' "$rc $out"
 # 2. refusals: 2, one line; nothing is done
 snap() { for w in queue "hook ls" "limit ls"; do timeout 10 aos req "$L" llm $w 2>&1; done; ls "$L/llm/hold.json" "$L/llm/limits.json" 2>/dev/null; }
 before=$(snap)
-for w in hold go "drop 1" "move_to 1" "limit ls" queue "hook ls" "hook before_call add -- /bin/true" reload tokens "readings llm.tokens/v1" quiet state "" "llm call"; do
+for w in hold go "drop 1" "move_to 1" "limit ls" queue "hook ls" "hook before_call add -- /bin/true" reload tokens "readings llm.tokens/v1" quiet state "" llm "llm llm call" "llm hook" "llm hold"; do
   out=$(printf '%s' "$H1" | timeout 20 aos req "$D" $w 2>"$W/.err"); rc=$?
   n=refused-$(tr -c 'a-zA-Z0-9_\n' '-' <<<"${w:-no-word}")
   if [ $rc = 2 ] && [ -n "$out" ] && [ "$(wc -l <<<"$out")" = 1 ]; then ok "$n"; else no "$n" "rc=$rc out: $out; err: $(cat "$W/.err")"; fi
 done
 is refused-changed-nothing "$before" "$(snap)"
+# one leading "llm" is taken off, so the llm line of L's other sock works on the door
+door "$H1" llm call --model fake; chk llm-call '^0 .*echo: hello' "$rc $out"
+rq "$D" llm models; is llm-models "0 $(timeout 30 aos req "$D" models)" "$rc $out"
+rq "$D" llm help; chk llm-help '^0 .*call' "$rc $(tr '\n' ' ' <<<"$out")"
+rq "$D" help; chk help-says-leading-llm 'leading "llm"' "$out"
+rq "$D" llm llm call; chk llm-twice-names-llm '^2 .*not "llm"' "$rc $out"
+rq "$D" llm hook; chk llm-hook-names-hook '^2 .*not "hook"' "$rc $out"
+rq "$D" llm; chk llm-alone-as-no-word '^2 .*not ""' "$rc $out"
 for w in models status; do rq "$D" $w x; is "extra-argument-$w" 2 "$rc"; done
 
 # 3, 4, 5. stdin through the door: pictures, written anew, wrong values
@@ -151,6 +159,11 @@ say('anew-control-ordinary-sock', rc == 0 and ran() and 'zz_top' in got(), (rc, 
 
 rc, o = door(dict(good_agent, agent={'zz': 1}), '--model', 'rec', '--from', 'x')
 say('wrong-agent-under-from', rc == 2 and not ran(), (rc, o))
+far = '/' + 'far/' * 400 + 'end'      # the root of a proc far below, as the sender of a message and as the caller
+rc, o = door({'history': [dict(user, **{'from': far})], 'round': [{'id': 'r1', 'text': 'hello', 'from': far}]})
+say('far-root-in-from', rc == 0 and ran() and json.loads(got())['history'][0].get('from') == far, (rc, o))
+rc, o = door(good_agent, '--model', 'rec', '--from', '/' + '\u754c' * 1279)
+say('longest-from-fits-the-line', rc == 0 and ran(), (rc, o))
 def tool(schema):
     return {'history': [user], 'tools': [{'name': 't', 'inputSchema': schema}]}
 def rnd(i):

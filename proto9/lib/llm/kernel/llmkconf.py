@@ -5,9 +5,10 @@
 # goes to is llmkpick's ("A preset with a list of models" in the impl).
 import json, os
 
+from aos_args import CALLER_RULE, caller_why
 import aos_later
 import proclib as P
-from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, FROM_MAX, KEY_TO_ENV, Bad
+from llmkbase import FLAGS, LIMIT, MODEL_TIMEOUT, KEY_TO_ENV, Bad
 from oaicli import key_bad
 
 
@@ -251,8 +252,9 @@ class ConfMixin:
             if name == '--model':
                 mod = val
             elif name == '--from':
-                if not val or len(val) > FROM_MAX or any(c.isspace() for c in val):
-                    raise Bad(f'--from is a name of 1 to {FROM_MAX} characters, no blanks')
+                why = caller_why(val)
+                if why:
+                    raise Bad(f'--from is {CALLER_RULE}: {why}')
                 frm = val
             else:
                 key, typ = FLAGS[name]

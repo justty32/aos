@@ -16,7 +16,7 @@ A sock of L gives all of L's `llm` words, some of which run programs outside a b
 aos req L/llm/door <word> ...
 ```
 
-As on `L/llm`, there is no leading `llm`. The words are `call`, `models` (also `-j`), `presets`, `status`, and `help` (`help`, `help call`, `call help`). They answer as `L llm <word>` does.
+As on `L/llm`, no leading `llm` is needed. One leading `llm` is taken off first, so `llm call` is `call`; `llm llm call` is refused, and `llm` alone is as no word. The words are `call`, `models` (also `-j`), `presets`, `status`, and `help` (`help`, `help call`, `call help`). They answer as `L llm <word>` does.
 
 Anything else is refused, no word at all too: exit code 2, one line, nothing done.
 
@@ -49,6 +49,8 @@ The llm line, with the door or a symlink to it as the endpoint:
 ```
 $AOS_HOME/bin/aos req <door or symlink> call --model M
 ```
+
+`AOS_LLM_KERNEL` may be the door itself: the line `aos req $AOS_LLM_KERNEL llm call` (see "llm call asks the model once" in [main-detail.md](main-detail.md)) works there too.
 
 ## What a call may bring
 

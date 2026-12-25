@@ -48,7 +48,7 @@ See [eca/README.md](eca/README.md).
 | Name | Files | What |
 |---|---|---|
 | llm-edge | edge.sh, edge.py | `oaicli.body_text`: a key escaped in a UTF-16 JSON body never shows; `hook_seal` returns when a hook's lookup stalls. No kernel |
-| llm-from | from.sh | An agent's llm line without `--from`: the ledger "from" is its endpoint (round and compact); `--from` wins; a bad `"agent"` in stdin is 2; a `"who"` limit matches it; the model behind is handed `"agent"`; `--from` with a blank is 2 and not booked; a button without `--from` records `-`; stdin nested too deep is 2 |
+| llm-from | from.sh | An agent's llm line without `--from`: the ledger "from" is its endpoint (round and compact); `--from` wins; a bad `"agent"` in stdin is 2; a `"who"` limit matches it; the model behind is handed `"agent"`; `--from` with a TAB or over 3840 bytes is 2 and not booked, the line naming the limit and the length; a name of 300 characters or with a space is whole in the ledger, `llm tokens`, `llm queue` and the log; a button without `--from` records `-`; stdin nested too deep is 2 |
 | llm-stat | stat.sh | `llm readings`: projection, one call's diff, epoch kept and renewed |
 | llm-limit-calls | limit-calls.sh | A limit on `calls` lets at most `max` calls be sent, in parallel too; refused ones do not count |
 | llm-reload | reload.sh | `llm reload`: added and re-pointed; a running and a waiting call keep the old record and key; refused ones change nothing; no key shown |

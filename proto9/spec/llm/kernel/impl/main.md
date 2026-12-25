@@ -91,7 +91,7 @@ The standard llm kernel keeps the hold in `L/llm/hold.json`, written through a t
 
 ## Who pressed
 
-The log, `llm queue`, and the dropped line show who as `X itself (<the rest of the path>)` for L itself. Any other name is shown with characters other than letters, digits, `.`, `_`, `/`, `-` replaced by `?`, at most 40 characters; `-` as `unknown (no --from)`. A reason becomes one line of at most 200 characters.
+The log, `llm queue`'s first line, and the dropped line show L as `X itself (<rest of the path>)`, `-` as `unknown (no --from)`. The log has a name whole (unprintable: `?`); the other two at most 40 characters, its end after `...`, all but letters, digits, `. _ / -` as `?`. A reason is one line, at most 200 characters.
 
 ## Details
 

@@ -71,7 +71,7 @@ class PickMixin:
             if v.action in ('refuse', 'broken'):
                 self.warn_new(v, row['model'], seen)
             if v.action == 'refuse':      # "Blocked by a limit" in aos-spec/impl/std/limit: one log line each
-                self.log(f'refused a call from {W.clean(row["from"])} (model {row["model"]}): {v.line}')
+                self.log(f'refused a call from {W.full(row["from"])} (model {row["model"]}): {v.line}')
             if v.action in ('refuse', 'broken'):
                 return v.rc, self.fail_text(v.line)
         if row['model'] in why:       # the one chosen does not take the call: it is wrong (2)
@@ -107,7 +107,7 @@ class PickMixin:
         nothing to wait for: asked here (the notify ones only queued), no thread. The hooks are read once: the ones that
         decided that are the ones asked (one added meanwhile is not, so no blockable one runs on the caller's thread)."""
         box, cancel = [], threading.Event()
-        what = f'a call from {W.clean(data["from"])}, model {data["model"]}'
+        what = f'a call from {W.full(data["from"])}, model {data["model"]}'
         with self.cv:
             hs = [(n, dict(h)) for n, h in self.hooks.get('before_call', {}).items()]
         if not any(h.get('blockable') for _, h in hs):
