@@ -1,6 +1,7 @@
 # humandesk.py: the desk of "human-llm --mode park" (X/human-desk), where a parked round gets its one answer or is dropped (a module).
 # "human-llm" in aos-spec/llm/impl. me and attention both answer through here, so the first answer wins: answer/<key> is made
-# only when it is not there. waiting, answer_at and cancel_at are for a caller outside the agent (me), by requests.
+# only when it is not there. waiting, answer_at and cancel_at are for a caller outside the agent (me), by requests. ID_RE and
+# KEY_MAX: what may become a file name on the desk (a key is the ids of a round joined with "+").
 import json
 import os
 import re
@@ -11,6 +12,17 @@ LIB = os.path.dirname(os.path.realpath(__file__))
 AOS = os.path.join(LIB, '..', 'base', 'cmd', 'aos')
 ANSWERED = 'answered'      # the rc of a refusal because the round has its answer already
 GONE = 'gone'      # the rc of answer_at when the message is not waiting any more, or never was
+ID_RE = re.compile(r'[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}')      # a message id that may be part of a file name (the llm kernel's door takes no other)
+ID_RULE = 'a name of 1 to 64 characters of A-Z a-z 0-9 _ - . that does not start with "."'
+KEY_MAX = 255 - len('.json.cancelled')      # bytes of a key: the longest name made of one is <key>.json.cancelled
+
+
+def is_id(v):
+    return isinstance(v, str) and ID_RE.fullmatch(v) is not None
+
+
+def is_key(key):
+    return all(is_id(i) for i in key.split('+'))
 
 
 def find(desk, sub, end, mid):
@@ -30,7 +42,7 @@ def pending(desk, mid):
 def answered(desk, key):
     """True when the llm has taken an answer of round key. That is no proof the agent took it in: of a round parked now
     (cut off during its rerun) it says nothing, so ask only about a round that is not parked."""
-    return os.path.isfile(os.path.join(desk, 'done', key))
+    return is_key(key) and os.path.isfile(os.path.join(desk, 'done', key))
 
 
 def on_desk(desk, mid):
@@ -41,6 +53,8 @@ def on_desk(desk, mid):
 def answer(desk, key, text, retry):
     """Give round key its answer and run it again: retry(first id) -> (rc, why) -> (0, '') or (rc, why), nothing left behind.
     rc is ANSWERED when an answer is there already."""
+    if not is_key(key):
+        return 1, f'not a round: each id of {key!r} must be {ID_RULE}; nothing was written'
     first = key.split('+')[0]
     folder = os.path.join(desk, 'answer')
     ans, tmp = os.path.join(folder, key), os.path.join(folder, f'.{os.getpid()}.{threading.get_ident()}.tmp')

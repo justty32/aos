@@ -13,6 +13,8 @@ park: the round's key is its ids joined with "+". If DESK/answer/<key> is there,
       the answer file and calls "agent ctl retry <id>".
 DESK defaults to $AOS_AGENT_SELF/human-desk (the agent gives the llm AOS_AGENT_SELF, extension llm-self).
 A stdin of a wrong shape ("system" or a "text" not a string, "round" not a list of objects): exit 2, nothing written.
+Ids are file names on the desk: with a desk to look at, an "id" that is missing or not 1 to 64 of A-Z a-z 0-9 _ - . (not
+starting with ".") is exit 2; in park a key too long for a file name is exit 1. Nothing is written either way.
 """
 import json, os, sys, time
 
@@ -36,13 +38,13 @@ def value(args, flag):
 
 
 def key_of(rnd):
-    return '+'.join(str(r.get('id')) for r in rnd) or 'none'
+    return '+'.join(r['id'] for r in rnd) or 'none'
 
 
 def from_park(desk, rnd):
     """True when round rnd was on the desk before: its answer is there, or an entry with a message of it, waiting or in done/."""
     return (os.path.exists(os.path.join(desk, 'answer', key_of(rnd)))
-            or any(humandesk.on_desk(desk, str(r.get('id'))) for r in rnd))
+            or any(humandesk.on_desk(desk, r['id']) for r in rnd))
 
 
 def main():
@@ -87,6 +89,10 @@ def main():
         return 2
     me = os.environ.get('AOS_AGENT_SELF')
     desk = desk or (os.path.join(me, 'human-desk') if me else None)
+    bad = next((n for n, r in enumerate(rnd, 1) if not humandesk.is_id(r.get('id'))), None)
+    if desk and bad:      # before the ids reach any path
+        print(f'human-llm: stdin "round" item {bad}: "id" must be {humandesk.ID_RULE}; nothing was written')
+        return 2
     if mode == 'ack' and not (desk and from_park(desk, rnd)):
         print(json.dumps({'text': ACK}))
         return 0
@@ -94,6 +100,10 @@ def main():
         print('human-llm: no --desk and no AOS_AGENT_SELF')
         return 1
     key = key_of(rnd)
+    if len(key) > humandesk.KEY_MAX:      # ids are ASCII: characters are bytes
+        print(f'human-llm: the ids of this round make a file name of {len(key)} bytes, over the {humandesk.KEY_MAX} the desk can take; '
+              'nothing was written')
+        return 1
     ans = os.path.join(desk, 'answer', key)
     if os.path.exists(ans):
         with open(ans, encoding='utf-8') as f:

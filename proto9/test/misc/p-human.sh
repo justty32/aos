@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# p-human.sh: src/human in ack mode answers with the fixed acknowledgement (not an answer, no mail, nothing on the desk); in park mode ask ends with 3 and a human answer comes back.
+# p-human.sh: src/human in ack mode answers with the fixed acknowledgement (not an answer, no mail, nothing on the desk); in park mode ask ends with 3 and a human answer comes back;
+# a round id that is no plain file name is refused.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init human "$1" "$2"
@@ -66,6 +67,35 @@ chk kept-answer-rc '^0$' "$rc"
 got=$(timeout 15 aos req "$HP" agent listen "$id" 2>&1)
 chk kept-answer-comes-back '^43$' "$got"
 nchk kept-answer-not-ack 'not an answer' "$got"
+
+# ids are file names on the desk: one that is not a plain name is refused before anything is touched
+D=$W/desk/in; mkdir -p "$D/answer"
+echo 'SECRET-OUTSIDE' > "$W/desk/victim"
+hl() { printf '%s' "$2" | env -u AOS_AGENT_SELF timeout 10 "$H/lib/llm/human-llm" --mode "$1" --desk "$D" 2>&1; }
+files() { find "$W/desk" -type f | sed "s|^$W/desk/||" | sort | tr '\n' ' '; }
+for m in park ack; do
+  out=$(hl $m '{"round": [{"id": "../../victim", "text": "x"}]}'); rc=$?
+  chk "$m-up-id-rc" '^2$' "$rc"
+  chk "$m-up-id-line" '^human-llm: stdin "round" item 1: "id" must be a name of 1 to 64 .*nothing was written$' "$out"
+  nchk "$m-up-id-not-read" 'SECRET-OUTSIDE' "$out"
+  chk "$m-up-id-victim-stays" '^victim $' "$(files)"
+done
+out=$(hl park '{"round": [{"id": "m1", "text": "x"}, {"id": "a/b", "text": "x"}]}'); rc=$?
+chk slash-id-rc '^2$' "$rc"
+chk slash-id-item '"round" item 2: "id"' "$out"
+out=$(hl park '{"round": [{"text": "x"}]}'); rc=$?
+chk missing-id-rc '^2$' "$rc"
+chk missing-id-line '"round" item 1: "id"' "$out"
+chk bad-id-nothing-written '^victim $' "$(files)"
+out=$(hl park "$(python3 -c 'import json; print(json.dumps({"round": [{"id": "m" * 60 + str(i), "text": "x"} for i in range(5)]}))')"); rc=$?
+chk long-key-rc '^1$' "$rc"
+chk long-key-line '^human-llm: .*file name of 309 bytes.*nothing was written$' "$out"
+chk long-key-nothing-written '^victim $' "$(files)"
+out=$(hl park '{"round": [{"id": "m1", "text": "x"}]}'); rc=$?
+chk good-id-parks '^3$' "$rc"
+echo 'fine' > "$D/answer/m1"
+out=$(hl park '{"round": [{"id": "m1", "text": "x"}]}'); rc=$?
+chk good-id-answered '^0 \{"text": "fine"\}$' "$rc $out"
 
 # back to ack: the fixed line again
 me mode ack >/dev/null 2>&1 || die mode-ack "me mode ack failed"
