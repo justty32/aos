@@ -1,19 +1,24 @@
 # kernwake.py: waking the procs a kernel put to sleep when it starts again, and trying again for a while those whose ns lists cannot be applied yet.
 # "When the kernel stops and starts again" in aos-spec/proc/kernel. In a tree each kernel wakes its own procs, side by side: a list may name
 # a path that another kernel's proc only makes some moments later (the sock of a service, a link to it).
+import signal
 import threading
 import time
 
 import aos_lib as L
 import kernreg
+from kernfacts import ended, sock_mark
 
 WAKE_WAITS = (0.5, 1, 2, 4, 8, 15)     # seconds between two tries, the last one repeated
 WAKE_FOR = 600                         # seconds after the first try that trying ends: then it stays sleeping until "wake", "start" or the next start
+WAKING = 3                             # seconds: one that a waking kernel started and that failed within them, before it had a sock, did not wake
+TOLD = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)     # ended by one of these: someone stopped it, it did not fail
 
 
 class WakeMixin:
     """Waking: a mixin of kernlib.Kernel. A proc's entry e has "late" (why its lists could not be applied, set by launch) only while such a wake stands failed;
-    "unwoken" is why its last start failed, whatever the reason (memory only, "ls -j")."""
+    "unwoken" is why its last start failed, whatever the reason; "waking" is when this kernel started it by itself and which sock was left at
+    P/.sock then, until it has its own (both memory only; "unwoken" is in "ls -j")."""
 
     wakes = 0      # how often wake_all ran: a wait begun before the last one (its kernel was taken off and back on) ends
 
@@ -56,6 +61,14 @@ class WakeMixin:
         elif not late or late != was:      # the same reason again is not said again
             self.log(f'{i} did not wake: {L.one_line(msg)}' + (f' It is tried again for {WAKE_FOR} s.' if late and not was else ''))
         return e if late else None
+
+    def not_up(self, e, p, said, sp):
+        """A run of the entry e ended, not with exit 0: -> why it counts as not woken (it stays sleeping, "When the kernel stops and
+        starts again" in aos-spec/proc/kernel), or '' for one that had started. said: what it left in its state; sp: P/.sock, not cleaned up yet."""
+        at, was = e.pop('waking', None) or (None, None)
+        if at is None or -p.returncode in TOLD or sock_mark(sp) not in (None, was) or not said and time.monotonic() - at > WAKING:
+            return ''
+        return f'it ended at once ({ended(p.returncode)})' + (f': {said}' if said else '')
 
     def wake_later(self, late, stop=None):
         """Try the entries late again, in a thread of its own, until each is woken or someone else changed it, or WAKE_FOR is over."""

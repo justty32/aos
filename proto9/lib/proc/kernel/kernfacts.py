@@ -1,9 +1,14 @@
-# kernfacts.py: what a kernel reads off a proc without changing it: its state file, how it ended, the tail of its log, whether it is a kernel too.
+# kernfacts.py: what a kernel reads off a proc without changing it: its state file, how it ended, the tail of its log, its sock, whether it is a kernel too.
+# Also leave_why, the other end of said_why: what a program of ours that cannot start leaves in its state file.
 # It imports nothing of the kernel, so every module here can use it.
 import os, signal, stat, subprocess, time
 
+import aos_lib as L
+from aos_file import write_file
+
 STATE_WAIT = 60        # a proc taken back while it was starting: how long its state file is waited for
 TAIL = 20              # "target exits right after start" in aos-spec/proc/kernel: exec that ends at once: at most 20 last lines of PROC/log (this start's) in the failure text
+WHY_READ, WHY_MAX = 4096, 300     # said_why: bytes read of the state file, characters kept of its line
 
 
 def wait_state(p, path):
@@ -34,6 +39,46 @@ def said_stop(path):
         return False
     finally:
         os.close(fd)
+
+
+def leave_why(proc, why, tmpdir):
+    """For a program started as the proc on root proc that cannot start: says why (one line) in proc/state, just before it exits,
+    for the kernel that started it: its stdout may be /dev/null ("state" in aos-spec/proc/main-detail). tmpdir: as aos_file.write_file.
+    Nothing when it cannot be written: the exit code still tells that it failed."""
+    line = L.one_line(why.removeprefix(L.ERR)).encode('utf-8', 'replace').decode('utf-8')
+    try:
+        write_file(os.path.join(proc, 'state'), f'stopping\n{L.ERR}{line}\n', tmpdir)
+    except OSError:
+        pass
+
+
+def said_why(path):
+    """What leave_why left in the state file at path, without "error: ": one line, WHY_MAX characters at most, nothing in it that does
+    not print (any program may have written it); '' when there is none. Read before the file is removed; no link is followed."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return ''
+    try:
+        b = os.read(fd, WHY_READ) if stat.S_ISREG(os.fstat(fd).st_mode) else b''
+    except OSError:
+        return ''
+    finally:
+        os.close(fd)
+    word, _, rest = b.decode('utf-8', 'replace').partition('\n')
+    line = rest.split('\n')[0]
+    if word.split()[:1] != ['stopping'] or not line.startswith(L.ERR):
+        return ''
+    return L.one_line(''.join(c if c.isprintable() else ' ' for c in line[len(L.ERR):]))[:WHY_MAX]
+
+
+def sock_mark(path):
+    """Which sock is at path, None for none: another value once a program has put its own there over one left behind."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_ctime_ns) if L.is_sock(path) else None
 
 
 def is_kernel(proc):

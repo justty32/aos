@@ -24,7 +24,9 @@ for n in a b c old; do call exec --name $n "$W/probe"; [ "$RC" = 0 ] || die "exe
 call kill old; rm -f "$PD/old/ready"
 
 mkdir "$TMP"
-call exec --name new "$W/probe"; eq exec-answers '0 new' "$RC $OUT"
+call exec --name new "$W/probe"
+eq exec-answers '0 2 new' "$RC $(printf '%s\n' "$OUT" | grep -c .) $(printf '%s\n' "$OUT" | tail -1)"
+eq exec-warns 1 "$(printf '%s\n' "$OUT" | grep -c '^warning: kernel exec: the registry cannot be written (.*): new runs, but this kernel will not know it after it starts again$')"
 call start old; eq start-answers '0 ' "$RC $OUT"
 upto 10 test -s "$PD/new/ready"; upto 10 test -s "$PD/old/ready"
 eq both-run 'running running' "$(st new) $(st old)"
@@ -42,7 +44,7 @@ rm -f "$PD"/*/ready; mkdir "$TMP"
 out=$(aos-boot "$R" 2>&1); eq boot-answers 0 $?
 for n in a b c; do upto 10 is $n running; done
 eq all-woken 'running running running' "$(st a) $(st b) $(st c)"
-upto 10 test -s "$PD/a/ready"; end a; upto 5 is a stopped
+upto 10 test -s "$PD/a/ready"; sleep 3; end a; upto 5 is a stopped      # sooner than 3 s it would count as not woken (p-wake-ends.sh)
 eq woken-end-is-seen stopped "$(st a)"
 rmdir "$TMP" 2>/dev/null
 

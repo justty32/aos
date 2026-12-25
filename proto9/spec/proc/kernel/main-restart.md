@@ -26,7 +26,7 @@ The kernel records a state for each proc started by exec:
 | `stopped` | Stopped |
 | `sleeping` | Asleep; woken automatically when the kernel starts again, unless `--boot-behavior stay`. Also one that ended by itself and is started again soon by `--end-behavior` |
 
-After `kill`, it records `stopped`. A proc that ends by itself (`ctl stop`, a crash) is also recorded as `stopped`, unless its `--end-behavior` starts it again (see the branch [end-behavior.md](end-behavior.md)).
+After `kill`, it records `stopped`. A proc that ends by itself (`ctl stop`, a crash) is also recorded as `stopped`, unless its `--end-behavior` starts it again (see the branch [end-behavior.md](end-behavior.md)) or it ended at once when its kernel woke it (see "When the kernel stops and starts again").
 
 When the run ends, the kernel records `exit`, `ran`, and `by`. See [ls.md](ls.md) for these facts in `ls -j`.
 
@@ -92,11 +92,9 @@ If either condition fails, change nothing and return exit code 1 under "Success 
 
 - When the kernel stops, it kills all procs still running and records `sleeping`.
 - Told to stop by a signal (SIGTERM), a kernel counts every proc it started that ends by itself from then on as put to sleep by this stop: `sleeping`, `by` `shutdown`. So does one the same signal ended just before. `ctl stop` changes nothing here, and a proc it `kill`ed stays `stopped`.
-- A start that fails before the proc runs (its target or cwd is not there, ...) leaves its state as it was: a `sleeping` proc is tried again at the kernel's next start. `ls -j` shows why as `unwoken`.
+- A start that fails before the proc runs (its target or cwd is not there, ...) leaves its state as it was: a `sleeping` proc is tried again at the kernel's next start. So is one that the kernel wakes as it starts and that fails at once: it stays `sleeping`. `ls -j` shows why as `unwoken`.
 - When the kernel starts again, it automatically wakes those recorded as `sleeping`. `--boot-behavior` changes this for a proc (see "exec --boot-behavior" in the branch [exec.md](exec.md)): `wake` is the default, `stay` leaves it `sleeping`, `always` also starts it when it is `stopped`.
 - A proc shut in whose lists cannot be applied at that moment ("Shutting in again on a start after a stop" in the kernel branch of aos-spec/proc/ns) stays `sleeping`, and the kernel tries it again for a while. See details.
-
-When the kernel dies before cleaning up (for example when killed by `kill -9`), it does not separately clean up what its procs left behind; see "The kernel dies before cleaning up".
 
 ## Cleanup
 
@@ -106,7 +104,7 @@ As soon as a proc started by exec ends, the kernel removes the entries that acce
 
 - At the `.sock` names, go by the name, not the file type: remove a unix socket or a regular file, since a sock can be a regular file (the pointer file in "sock" in the details of aos-spec/base/req). At the `.in` and `.out` names, remove only FIFOs. Leave folders and links alone. `P/state` is a regular file and is removed anyway.
 - Clean up first, then record `stopped` or `sleeping`.
-- A proc that stopped normally has already removed these itself; if the kernel finds nothing, that is fine and not an error.
+- Finding nothing is not an error: a proc that stopped normally has removed these itself.
 
 ### Added procs are not cleaned up
 
@@ -114,7 +112,7 @@ For an added proc, starting and stopping are not the kernel's business, and the 
 
 ### The kernel dies before cleaning up
 
-When the kernel itself dies before cleaning up, what its procs left behind stays. The kernel does not sweep for it separately when it starts again.
+When the kernel itself dies before cleaning up (for example by `kill -9`), what its procs left behind stays. The kernel does not sweep for it separately when it starts again.
 
 ## Nested kernels
 

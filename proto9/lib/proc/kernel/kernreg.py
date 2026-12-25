@@ -184,11 +184,13 @@ def save(k):
 
 def save_or_say(k, what):
     """save() after a proc started or ended, which stands whether it is written down or not ("When the registry list cannot be
-    written" in aos-spec/proc/kernel/impl): a failure is a line in the log, never an exception."""
+    written" in aos-spec/proc/kernel/impl): a failure is a line in the log, never an exception. -> why it could not be written, or ''."""
     try:
         k.save()
     except OSError as x:
         k.log(f'{what}, but the registry cannot be written ({x}): it is out of date until the next write')
+        return str(x)
+    return ''
 
 
 def load(k):

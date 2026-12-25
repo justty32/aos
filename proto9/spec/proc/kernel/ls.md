@@ -53,7 +53,7 @@ Keys of `-j`:
 | `"ran"` | `since` of the run that ended | Stopped or sleeping exec procs, when recorded |
 | `"by"` | Why the run ended | Stopped or sleeping exec procs, when recorded |
 | `"clean"` | `true` | Stopped exec procs, only when a run taken back ended by an orderly stop |
-| `"unwoken"` | Why its last start by this kernel failed (its target or cwd is not there, its ns lists cannot be applied, ...), in English | Sleeping exec procs whose last start by this kernel failed |
+| `"unwoken"` | Why its last start by this kernel failed (its target or cwd is not there, its ns lists cannot be applied, it ended at once, ...), in English | Sleeping exec procs whose last start by this kernel failed |
 | `"staging"` | `true` | Only for a staging proc (see "exec --staging" in [exec.md](exec.md)) |
 
 `since` is UTC in the form `YYYY-MM-DDTHH:MM:SS.mmmZ`. Record it on exec, start, wake, and when the run ends. Each new value for a proc id is later than its last one: if the clock would give the same or an earlier time, use the last value plus 1 ms. So a value never repeats.
@@ -64,7 +64,7 @@ Keys of `-j`:
 
 `clean` is `true` when the exit of a run taken back is unknown and it ended by an orderly stop; it is present only then, and never for a proc shut in.
 
-`unwoken` is not kept: a kernel that starts again has it only from its own tries.
+`unwoken` is not kept: a kernel that starts again has it only from its own tries. For a proc that ended at once it says how it ended, then what the proc said in its state file ("state" in the details of aos-spec/proc). The answer of `exec`, `start`, or `wake` for a proc that ended at once says the same.
 
 `ran` is the `since` of the run that ended, not the time it ended.
 

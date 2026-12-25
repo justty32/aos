@@ -10,6 +10,8 @@ Nothing in this file is required by the spec: another kernel may choose other si
 
 The kernel waits at most 0.8 seconds for `P/.sock` to appear before it answers, so the reply is out within one second.
 
+A proc that the starting kernel wakes and that fails within 3 seconds, before its `P/.sock` appears, counts as not woken; one that said why in `P/state` counts however long it took. One that SIGTERM, SIGINT, or SIGHUP ended was told to stop by someone and does not count; SIGKILL does, since running out of memory looks the same. Of what it said, the kernel shows at most 300 characters.
+
 ## exec --name
 
 Without `--name`, the proc id is the target's file name, with characters other than letters, digits, `_`, `-`, and `.` turned into `_`. When it is taken, or is `help`, `-2`, `-3`, … is added.
@@ -44,7 +46,7 @@ When the registry list is not JSON, not an object, or an entry lacks `kind`, `ta
 
 ## When the registry list cannot be written
 
-A proc that started or ended while the registry list cannot be written (a full disk, no permission) stands as it is: `exec`, `start`, `wake`, and waking at a start answer as usual, and the kernel sees the proc end. It says so in its log, and the list on disk is out of date until the next write that succeeds. A kernel cut off before then knows only what the old list says.
+A proc that started or ended while the registry list cannot be written (a full disk, no permission) stands as it is: `exec`, `start`, `wake`, and waking at a start answer as usual, and the kernel sees the proc end. It says so in its log, and the list on disk is out of date until the next write that succeeds. A kernel cut off before then knows only what the old list says. `exec` therefore prints one line before the proc id: `warning: kernel exec: the registry cannot be written (<why>): <proc id> runs, but this kernel will not know it after it starts again`.
 
 The same holds for what a call really did: `kill` and `sleep` that ended a proc, `rm --kill` that deleted an instance return 0. A call that only changes the list is refused instead, with the reason, and the list stays as it was: `add`, `rm` of an added proc, `exec --stopped`, `set`, `rename`, `rm --mv`, `kill` of a sleeping proc.
 

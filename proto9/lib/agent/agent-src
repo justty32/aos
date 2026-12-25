@@ -7,7 +7,7 @@
 # ("error: " in front); a one-shot ask never exits 3 (1 when its llm fails, the reason on one line; 124 on -t); only a
 # tool or hook link to nothing in the source goes to stderr, a "warning: " line each. An agent that is a kernel too whose
 # registry cannot be read, or whose root another kernel holds (K/kernel/pid), does not start: one "error: " line, exit 1
-# (in its --log if it was exec'd with one; the kernel over it says it in its own log when it does not wake).
+# (in its --log if it was exec'd with one, and in its state file, for the kernel over it to say).
 import os, sys
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 import aos_lib as L
 import agent as A
+import kernfacts
 import kernold
 import kernreg
 from agentbase import ASK_TIMEOUT, PROC_ENV, from_check, read_text
@@ -55,6 +56,16 @@ def warn(d):
         sys.stderr.write(f'warning: {w}\n')
 
 
+def not_started(proc, why, leave=True):
+    """Says why the agent on proc does not start, on stdout and (leave) in proc/state for the kernel that started it. -> its exit code."""
+    why = f'agent {proc} not started: {why}'
+    sys.stdout.write(L.err_text(why))
+    sys.stdout.flush()
+    if leave:
+        kernfacts.leave_why(proc, why, os.path.join(proc, 'agent'))
+    return 1
+
+
 def main(argv):
     if not argv:
         proc = os.environ.get(PROC_ENV, '')
@@ -65,21 +76,11 @@ def main(argv):
         try:
             return A.run(S, proc)
         except L.HomeUnset as e:      # save.json holds $AOS_HOME/... and AOS_HOME is not an absolute path here: it does not start, the file is left as it is
-            sys.stdout.write(L.err_text(f'agent {proc} not started: {proc}/agent/save.json: {e}'))
-            sys.stdout.flush()
-            return 1
-        except Unreadable as e:      # save.json is there and cannot be read: it does not start, the file is left as it is
-            sys.stdout.write(L.err_text(f'agent {proc} not started: {e}'))
-            sys.stdout.flush()
-            return 1
-        except PlugError as e:
-            sys.stdout.write(L.err_text(f'agent {proc} not started: {e}'))
-            sys.stdout.flush()
-            return 1
+            return not_started(proc, f'{proc}/agent/save.json: {e}')
+        except (Unreadable, PlugError) as e:      # save.json or the timer list is there and cannot be read: it does not start, the file is left as it is
+            return not_started(proc, str(e))
         except (kernreg.Unreadable, kernold.RootTaken) as e:     # its kernel part (as-kernel): it does not start
-            sys.stdout.write(L.err_text(f'agent {proc} not started: its kernel part: {e}'))
-            sys.stdout.flush()
-            return 1
+            return not_started(proc, f'its kernel part: {e}', not isinstance(e, kernold.RootTaken))      # taken: the state there is the holder's
     rc = src_help(argv)      # "help" in aos-spec/base/call: a folder run with only help prints and does nothing
     if rc is not None:
         return rc

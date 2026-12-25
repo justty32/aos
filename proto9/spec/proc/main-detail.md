@@ -18,6 +18,8 @@ This file contains the details of the proc spec: edge cases of six rules in main
 - An ended proc's `X/state` cannot be read; the request `X state` also gets no state and returns a non-zero exit code.
 - Anything the proc had no time to remove (for example when killed by SIGKILL) is cleaned up by what starts it. For a proc not started by anything else, anything left behind stays.
 
+- A program that cannot start may say why in `X/state` just before it exits: the first line is `stopping`, the second `error: ` and one line in English. Its stdout may lead nowhere, for example when a kernel started it without a log. What started it reads this before it removes the file (for a kernel, see `unwoken` in the branch [kernel/ls.md](kernel/ls.md)). Any program may have written it: cut it to a fair length and take out control characters before showing it.
+
 ## A proc with a sock also accepts state and log
 
 - For how much `X log` prints, see "How to read it" in the branch [log.md](log.md).

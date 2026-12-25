@@ -349,6 +349,10 @@ chk unwoken-slept-told $'^sl\tnot_woken\t' "$(look 90)"
 
 # The same after a kernel that was cut off: the row says no "by".
 noted wk3
+# once ended by itself, exit 0, and is to be started at every boot
+printf '#!/bin/sh\nexec sleep 2\n' >"$W/t-once"; chmod +x "$W/t-once"
+aos req "$R" kernel exec --name once --boot-behavior always "$W/t-once" >"$W/setup" 2>&1 && up once stopped || bad_setup exec-once
+chmod -x "$W/t-once"
 kpid=$(cat "$R/kernel/pid")
 [[ $kpid =~ ^[1-9][0-9]*$ ]] && cat "/proc/$kpid/cmdline" "/proc/$kpid/environ" | tr '\0' '\n' | grep -Fq -- "$R" || bad_setup kernel-pid
 pid=$(fact wk3 pid)
@@ -357,7 +361,7 @@ kill -9 "$kpid" "$pid"
 chmod -x "$W/t-wk3"
 for i in {1..50}; do kill -0 "$kpid" 2>/dev/null || break; sleep 0.1; done
 aos-boot "$R" >"$W/setup" 2>&1 || bad_setup boot-cut
-tried wk3 && up wk3 sleeping || bad_setup cut-not-woken
+tried wk3 && up wk3 sleeping && tried once || bad_setup cut-not-woken
 chk unwoken-cut-no-by '^-$' "$(fact wk3 by)"
 unwoken unwoken-cut wk3
 T=$(date +%s)
@@ -365,4 +369,9 @@ chk unwoken-cut-grace $'^wk3\tleft\t' "$(look 0)"
 chk unwoken-cut-told $'^wk3\tnot_woken\t' "$(look 90)"
 chk unwoken-cut-one-letter '^1$' "$(letters 'wk3 not_woken')"
 chk unwoken-cut-not-run '^1$' "$(ran wk3)"
+# One that ended by itself before and that its kernel could not start at a boot is not woken either.
+chk unwoken-self-by '^sleeping/self/0$' "$(fact once status)/$(fact once by)/$(fact once exit)"
+unwoken unwoken-self once
+chk unwoken-self-grace $'^once\tleft\t' "$(look 0)"
+chk unwoken-self-told $'^once\tnot_woken\t' "$(look 90)"
 finish

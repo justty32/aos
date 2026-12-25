@@ -176,8 +176,9 @@ class WatchPass:
             status, by = row.get('status'), row.get('by')
             if status == 'sleeping' and row.get('boot_behavior') == 'stay':      # its kernel leaves it so on purpose ("exec --boot-behavior")
                 status = None
-        # No by: the kernel was cut off. By sleep: a wake failed if it says "unwoken", else it was asked to sleep (stopped: an older kernel).
-        failed = by == 'sleep' and (status == 'stopped' or bool(row and row.get('unwoken')))
+        # A wake that failed says "unwoken", whatever ended the run before it. Else: no by: the kernel was cut off; by sleep: it was asked to
+        # sleep (stopped: an older kernel). One its kernel is about to start again ("restarting") is not judged.
+        failed = status == 'sleeping' and row.get('unwoken') and not row.get('restarting') or status == 'stopped' and by == 'sleep'
         if not (status in ('sleeping', 'stopped') and (by in (None, 'shutdown') or failed)):
             entry.pop('unwoken_at', None)
             return ''

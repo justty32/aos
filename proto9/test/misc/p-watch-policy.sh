@@ -136,11 +136,11 @@ d = json.load(open(sys.argv[1])); e = d["old"] = dict(d["wk1"], target=sys.argv[
 json.dump(d, open(sys.argv[1], "w"))' "$R/kernel/registry.json" "$W/t-old" "$W/no-list"
 mkdir "$R/kernel/procs/old"
 aos-boot "$R" >"$W/setup" 2>&1 || bad_setup reboot
-for i in {1..50}; do [[ $(status wk1) = stopped && $(status wk2) = stopped ]] && break; sleep 0.1; done
+for i in {1..50}; do [[ $(status wk1) = sleeping && $(status wk2) = sleeping ]] && break; sleep 0.1; done
 policy wake '{"wk1": {"not_woken": "start"}, "wk2": {"not_woken": "start"}}'
 now=$(date +%s); at() { AOS_WATCH_NOW=$((now + $1)) look; }
 at 0 >/dev/null
-chk wake-not-in-grace "^stopped/stopped\$" "$(at 30 >/dev/null; echo "$(status wk1)/$(status wk2)")"
+chk wake-not-in-grace "^sleeping/sleeping\$" "$(at 30 >/dev/null; echo "$(status wk1)/$(status wk2)")"
 chmod +x "$W/t-wk2"
 table=$(at 90)
 chk wake-started-one '^running$' "$(status wk2)"

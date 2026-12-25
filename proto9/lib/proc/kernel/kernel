@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
 import aos_lib as L
 import aos_mt
+import kernfacts
 import kernlib
 import kernold
 import kernreg
@@ -71,7 +72,10 @@ except OSError as e:     # K is a file, K/kernel/pid is a link or a folder, not 
 try:     # read before the output goes away, so the one who started it is told why ("A registry list it cannot read" in aos-spec/proc/kernel/impl)
     kernreg.check(os.path.join(K, 'kernel'))
 except kernreg.Unreadable as e:
-    print(f'error: kernel {K}: {e}: not started, the file is left as it is (mend it or move it away, then start again)')
+    why = f'error: kernel {K}: {e}: not started, the file is left as it is (mend it or move it away, then start again)'
+    print(why)
+    if started:      # the kernel above may have joined that to /dev/null
+        kernfacts.leave_why(K, why, os.path.join(K, 'kernel'))
     sys.exit(1)
 if not started and LOGNAME is None:      # "The kernel's own log" in aos-spec/proc/kernel/log: no --log, no log: stdout and stderr to /dev/null
     L.quiet()
@@ -86,6 +90,8 @@ try:
     k = kernlib.Kernel(K, LOCK)
 except kernreg.Unreadable as e:      # changed since check() a moment ago: said in its log (if any), not started
     L.logline('kernel', f'error: {e}: not started, the file is left as it is')
+    if started:
+        kernfacts.leave_why(K, f'kernel {K}: {e}: not started, the file is left as it is', os.path.join(K, 'kernel'))
     sys.exit(1)
 S = (aos_mt.obj_of_self(sys.argv[0]) or os.path.dirname(os.path.abspath(sys.argv[0]))) if as_source else ''
 top = kerntop.Top(K, k, S)

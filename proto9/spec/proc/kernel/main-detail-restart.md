@@ -24,12 +24,14 @@ When the lists of a proc shut in cannot be applied, the kernel tries again:
 
 - Kernels of one tree wake their procs side by side. A list may name a path that exists only once another kernel's proc runs, such as the sock of a service.
 - The first try is made with the other procs, in their order. The later ones hold up nothing: not the other procs, not `started` of an agent that carries the kernel.
-- The lists are read again at each try. How often and how long is up to the implementation; it tries for at least 5 minutes.
+- The lists are read again at each try. How often is up to the implementation; it tries for at least 5 minutes.
 - It stops for a proc that is no longer `sleeping`, that ran in between, or that is set to `--boot-behavior stay`, and for all when the kernel stops.
 - One line in the kernel's log tells of the first failure, of another reason, and of the end; `ls -j` shows the reason as `unwoken`.
-- Only this failure is tried again. After any other, and after the last try, the proc stays as it was left until `wake`, `start`, or the kernel's next start.
+- Only this failure is tried again. After any other, and after the last try, the proc stays as it is until `wake`, `start`, or the kernel's next start.
 
-A start that fails before the proc runs (a missing or not executable target, a missing cwd, ...) never changes its state, whether a waking kernel, `start`, `wake` or `--end-behavior` asked. `ls -j` shows the reason as `unwoken` for a sleeping proc, not kept over a restart. The running kernel tries only the lists again.
+A start that fails before the proc runs (a missing or not executable target, a missing cwd, ...) never changes its state, whether a waking kernel, `start`, `wake` or `--end-behavior` asked.
+
+A proc that a starting kernel wakes and that ends by itself soon after, neither with exit code 0 nor told to by a signal, and before it takes requests, did not wake: it stays `sleeping`, with `by` `self`. How soon is up to the implementation. An `--end-behavior` that asks for another start goes first. After a `start` or `wake` that someone called it is `stopped`.
 
 Told to stop by SIGTERM, "just before" is at most 1 second. A logout, or a scope being stopped, signals all processes at once in no set order, so a proc may end before its kernel has heard: it counts when it ended with exit `SIGTERM` within that second. One that someone killed on its own stays `stopped`, as does one left `stopped` because its `--end-behavior` tries were used up. This holds for an agent that carries the kernel domain too.
 
@@ -63,12 +65,11 @@ P/<name>/.sock   P/<name>/.in   P/<name>/.out
 
 - Do not touch entries under `P/kernel/procs` (belonging to procs it started).
 - The kernel does not remove a domain's own state file (for example `P/<domain>/status`): whoever writes it removes it. On a normal stop, the writer removes it; anything left after a SIGKILL or similar event is not handled. If `P/state` is absent, do not trust the domain's state file.
-- Timing: a proc is a child process started by the kernel, so the kernel knows at once when it ends.
 - `kill` and `sleep` wait for the proc to end per "kill lets it stop itself first" (at most 5 seconds; longer for a proc that is itself a kernel), then clean up, and answer only after cleanup.
 
 ## The kernel dies before cleaning up
 
-Starting procs still recorded as `running` as usual, as specified in the details of "When the kernel stops and starts again", is starting, not cleanup. Taking back a live proc is not cleanup either.
+Starting procs still recorded as `running`, and taking back live ones, is not cleanup.
 
 ## A kernel under a kernel
 

@@ -252,5 +252,8 @@ def c_exec(k, rest, out):
         kernreg.save_or_say(k, f'{pid_} not started')
         return k.fail(out, msg)
     k.release(e)
+    if msg:      # "When the registry list cannot be written" in aos-spec/proc/kernel/impl
+        warn += (f'warning: kernel exec: the registry cannot be written ({L.one_line(msg)}): {pid_} runs, but this kernel will not know it '
+                 'after it starts again\n')
     out.write(warn + pid_ + '\n')
     return 0
