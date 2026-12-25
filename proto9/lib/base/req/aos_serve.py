@@ -352,6 +352,16 @@ def stop_listening(srvs):
             pass
 
 
+def each_step(say, *steps):
+    """Stopping, step by step: whatever goes wrong in one (say gets a line about it), the rest still run: a proc that ends in the middle would
+    leave alive what it runs."""
+    for step in steps:
+        try:
+            step()
+        except Exception as e:
+            say(f'stopping, but a file cannot be written ({e})' if isinstance(e, OSError) else f'BUG while stopping: {type(e).__name__}: {e}')
+
+
 def stop_serving(srv, path=None, wait=0):
     stop_serving_all([srv], wait)
 

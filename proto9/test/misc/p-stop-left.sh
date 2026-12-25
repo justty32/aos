@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # p-stop-left.sh checks that a connection just closed cannot break stopping, so a stopping kernel leaves nothing it ran alive.
 # Part a: lib/base/req/aos_serve.py alone. Part b: r / nk (kernel) / in, stopped five times while short calls keep coming.
+# Part c: a kernel and an agent (ext kernel) whose stop_serving_all always fails still stop what they run. Part d: aos-shutdown after
+# the top kernel was killed names what is left and does not say "down"; the next boot takes it back, nothing twice.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init stop-left "$1" "$2"
 W=$(realpath -m -- "$W") || exit 1
@@ -100,4 +102,47 @@ for n in 1 2 3 4 5; do
   eq "stop-$n" 'rc=0 left=' "rc=$rc left=$left"
   [ $rc = 0 ] && [ -z "$left" ] || die "stopped-$n" "$out"
 done
+
+# part c
+for n in kernel agent; do
+  [ $n = kernel ] && run=$H/lib/proc/kernel/kernel as=$H/src/kernel/.exec || { run=$H/lib/agent/agent-src; as=$H/src/fsm-text/.exec; }
+  cat >"$W/bad-$n" <<PY
+#!/usr/bin/env python3
+import runpy, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, '$H/lib/base')
+import aos_path, aos_lib
+def fails(*_): raise ValueError('made to fail')
+aos_lib.stop_serving_all = fails
+sys.argv = ['$as']
+runpy.run_path('$run', run_name='__main__')
+PY
+  chmod +x "$W/bad-$n"
+done
+out=$(timeout 60 aos-boot "$R" 2>&1) || die boot-c "$out"
+timeout 30 aos req "$R" kernel kill nk >/dev/null 2>&1
+for n in kernel agent; do
+  B=$R/kernel/procs/bad-$n
+  out=$(timeout 30 aos req "$R" kernel exec --name bad-$n --log log "$W/bad-$n" 2>&1) || die "bad-$n" "$out"
+  [ $n = kernel ] || out=$(timeout 30 aos req "$B" ext add kernel 2>&1) || die "bad-$n-ext" "$out"
+  upto 20 test -S "$B/kernel/.sock" || die "bad-$n-up" "$(cat "$B/log")"
+  out=$(timeout 30 aos req "$B" kernel exec --name in "$W/plain" 2>&1) || die "bad-$n-in" "$out"
+  x=$(pids "$B"); mine "$x" || die "bad-$n-pid" "pid [$x]"; seen+=("$x")
+  timeout 30 aos req "$B" ctl stop >/dev/null 2>&1
+  over() { ! running "$R" "$1"; }; upto 30 over 1 || die "bad-$n-ends" "$(cat "$B/log")"
+  eq "bad-$n-leaves-nothing" 'gone sleeping 1' "$(alive "$x" && echo alive || echo gone) $(python3 -I -c 'import json, sys
+print(json.load(open(sys.argv[1]))["in"]["status"])' "$B/kernel/registry.json" 2>&1 | tail -1) $(grep -c 'BUG while stopping: ValueError: made to fail' "$B/log" | sed 's/^[1-9][0-9]*$/1/')"
+done
+
+# part d
+timeout 30 aos req "$R" kernel start nk >/dev/null 2>&1; upto 20 running "$NK" 1 || die nk-again "$(ls -la "$NK")"
+k=$(cat "$R/kernel/pid"); p=($(pids "$R") $(pids "$NK")); [ ${#p[@]} = 2 ] || die pids-d "${p[*]}"
+for x in "$k" "${p[@]}"; do mine "$x" || die not-ours "pid [$x]"; seen+=("$x"); done
+kill -KILL "$k"; upto 10 eval '! alive "$k"' || die killed-kernel "$k"
+out=$(timeout 60 aos-shutdown "$R" 2>&1); rc=$?
+eq left-not-down '1 0 2' "$rc $(grep -c 'shutdown: down' <<<"$out") $(for x in "${p[@]}"; do grep "left: $x (" <<<"$out"; done | wc -l)"
+out=$(timeout 60 aos-boot "$R" 2>&1) || die boot-d "$out"
+upto 20 running "$NK" 1; eq taken-back "${p[*]}" "$(pids "$R") $(pids "$NK")"
+out=$(timeout 60 aos-shutdown "$R" 2>&1); rc=$?
+eq then-down '0 1' "$rc $(grep -c "shutdown: down: $R" <<<"$out")"
 finish

@@ -8,7 +8,7 @@
 # cannot read -> exit 1, the file left as it is. Both say why on the stdout it was started with, before its output
 # goes to K/<log name> or /dev/null (no log unless asked). It runs until SIGTERM or "K ctl stop", then puts
 # the procs it runs to sleep (they wake when it starts again) and takes its entries away.
-import os, signal, sys
+import os, signal, sys, traceback
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
 while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
@@ -92,20 +92,21 @@ top = kerntop.Top(K, k, S)
 top.set_state('running')
 signal.signal(signal.SIGTERM, lambda *_: (k.told_stop(), top.done.set()))
 signal.signal(signal.SIGINT, lambda *_: top.done.set())
-k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too ("Order of opening several socks" in aos-spec/base/req)
-top.register()    # K/meta.json: kernel ("Its own list" in aos-spec/proc/kernel)
-ext_srv = top.KEXT.serve(K, 'kernel')      # K/ext/.sock
-top_srv = L.serve(os.path.join(K, '.sock'), top.top, 'kernel')
-k.log(f'up: {K}')
-k.wake_all(top.done)      # a stop asked while it wakes them: the rest stay sleeping ("Once it starts stopping" in aos-spec/proc/main)
-while not top.done.wait(0.2):
-    pass
-for step in (lambda: top.set_state('stopping'),
-             lambda: k.shutdown([top_srv, ext_srv])):     # stop_serving takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
-    try:
-        step()
-    except Exception as e:      # a full disk (OSError), or a bug: its procs are put to sleep all the same, the list on disk may be the old one
-        k.log(f'stopping, but a file of its own cannot be written ({e})' if isinstance(e, OSError)
-              else f'BUG while stopping: {type(e).__name__}: {e}')
-top.drop_state()
+srvs, rc = [], 0
+try:
+    k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too ("Order of opening several socks" in aos-spec/base/req)
+    top.register()    # K/meta.json: kernel ("Its own list" in aos-spec/proc/kernel)
+    srvs.append(top.KEXT.serve(K, 'kernel'))      # K/ext/.sock
+    srvs.append(L.serve(os.path.join(K, '.sock'), top.top, 'kernel'))
+    k.log(f'up: {K}')
+    k.wake_all(top.done)      # a stop asked while it wakes them: the rest stay sleeping ("Once it starts stopping" in aos-spec/proc/main)
+    while not top.done.wait(0.2):
+        pass
+except Exception:      # a bug: it ends, but not without stopping what it runs
+    traceback.print_exc()
+    rc = 1
+# whatever goes wrong in one step (a full disk: the list on disk is the old one), its procs are put to sleep all the same;
+# stop_serving takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
+L.each_step(k.log, lambda: top.set_state('stopping'), lambda: k.shutdown(srvs), top.drop_state)
 kernold.drop_root(LOCK)      # K/kernel/pid emptied (never removed); the lock goes when this process ends
+sys.exit(rc)

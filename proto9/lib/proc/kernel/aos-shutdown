@@ -6,8 +6,9 @@
 """usage: aos-shutdown [<root>]
   Stops the top kernel of <root>: "aos req <root> ctl stop" (SIGTERM to it when it cannot be called), then waits until
   it has ended and nothing it ran is left (at most 30 s from the start). What was running is marked sleeping and wakes
-  with the next aos-boot <root>. Nothing is killed: what is left is listed, a line each (its pid, the AOS_* name that
-  puts it under <root>, the start of its command line), then all the pids (kill it yourself, then run this again).
+  with the next aos-boot <root>. It says "down" only when nothing is left. Nothing is killed: what is left is listed, a
+  line each (its pid, the AOS_* name that puts it under <root>, the start of its command line), then all the pids (end
+  it yourself, then run this again; or aos-boot <root>, which takes back what its kernels still know, then this again).
   Under <root>: its env has AOS_PROC_SELF or AOS_KERNEL at <root> or below, or AOS_AGENT_SELF there with AOS_KERNEL or
   AOS_TIMER beside it. A shell of yours that only exports AOS_AGENT_SELF (for me) is not counted, nor is a
   clipboard helper a CLI started when you copied text from its screen (wl-copy, xclip, xsel). A program shut in counts
@@ -136,6 +137,13 @@ def webchats_busy(root):
     return sorted(busy)
 
 
+def tell_left(left):
+    for p, kv in left:      # what each one is, while it is still there to look at
+        a = cmdline(p)
+        if a is not None:
+            say(f'left: {p} ({kv}): ' + one_line(' '.join(a), 100))
+
+
 def main(argv):
     if argv[:1] in (['-h'], ['--help']):
         print(__doc__)
@@ -174,15 +182,14 @@ def main(argv):
                 die(f'cannot signal pid {pid} ({e.strerror or e})', 1)
         while kernold.holder(kdir)[0]:
             if time.time() >= end:
+                tell_left(kernold.procs_under(root, set(kernold.ancestors())))
                 die(f'{root} did not stop in {WAIT} s (pid {pid}; not killed)', 1)
             time.sleep(0.1)
-        say(f'down: {root}')
     else:
         rc, _ = aos_req.capture(root, ['state'], timeout=2)
         if rc == 0:
             die(f'something answers "state" on {root} but holds no {kdir}/pid (a kernel of an older install?): '
                 'not stopped by this', 1)
-        say(f'down already: {root}')
     # what a kernel under it is still putting to sleep ends by itself in a moment: look again until the 30 s are over
     # (only when this one stopped a kernel; down already, what is there now stays)
     skip = set(kernold.ancestors())
@@ -192,11 +199,9 @@ def main(argv):
             break
         time.sleep(0.2)
     if left:
-        for p, kv in left:      # what each one is, while it is still there to look at
-            a = cmdline(p)
-            if a is not None:
-                say(f'left: {p} ({kv}): ' + one_line(' '.join(a), 100))
+        tell_left(left)
         die(f'still running under {root} (not killed): ' + ' '.join(str(p) for p, _ in left), 1)
+    say(f'down{"" if held else " already"}: {root}')
     return 0
 
 

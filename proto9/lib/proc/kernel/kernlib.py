@@ -92,10 +92,10 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
         with self.lock:
             self.closed = True
         srvs = list(self.servers) + list(extra_servers)
-        L.stop_serving_all(srvs, 1)
+        L.each_step(self.log, lambda: L.stop_serving_all(srvs, 1))
         self.servers = []
         with self.lock:
-            self.same_signal()
+            L.each_step(self.log, self.same_signal)
             run = [(i, e) for i, e in self.procs.items() if e['kind'] == 'exec' and e['status'] == 'running']
             killing = [e.get('ending') == 'stopped' for _, e in run]
             for _, e in run:
@@ -105,12 +105,21 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
                 e.pop('again', None)           # no start is planned (--end-behavior) and its count begins again
                 e.pop('restarts', None)
         # one a kill is ending already (ending 'stopped') is not sent SIGTERM again: wait for that kill to finish it
-        ths = [threading.Thread(target=self.wait_ended if k else self.terminate, args=(e,)) for (_, e), k in zip(run, killing)]
+        ends = [(lambda e=e, k=k: L.each_step(self.log, lambda: (self.wait_ended if k else self.terminate)(e))) for (_, e), k in zip(run, killing)]
+        ths = [threading.Thread(target=f) for f in ends]
+        for th, f in zip(ths, ends):
+            try:
+                th.start()
+            except RuntimeError:      # no thread to be had now
+                f()
         for th in ths:
-            th.start()
-        for th in ths:
-            th.join()
-        L.stop_serving_all(srvs, 3)      # "Answer pending calls before stopping" in aos-spec/proc: the kill that was in flight answers (at most 3 s more)
+            if th.ident is not None:
+                th.join()
+        for i, e in run:      # whatever went wrong above: none is left running by a kernel that ends
+            if e['popen'].poll() is None:
+                self.log(f'{i} (pid {e["popen"].pid}) is still alive: killed')
+                L.stop_kill([x for x in [L.proc_id(e['popen'].pid)] if x])
+        L.each_step(self.log, lambda: L.stop_serving_all(srvs, 3))      # "Answer pending calls before stopping" in aos-spec/proc: the kill that was in flight answers (at most 3 s more)
         with self.lock:
             for _, e in run:
                 if e['status'] == 'running':      # watch() has not marked it: as its ending says

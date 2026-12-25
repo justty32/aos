@@ -107,39 +107,43 @@ def run(S, proc):
         a.stop()
     signal.signal(signal.SIGTERM, killed)
     signal.signal(signal.SIGINT, killed)
-    srvs = a.srvs = [L.serve(sp, a.handle, 'agent'), L.serve(asp, agent_sock, 'agent')]
-    a.door_serve()               # X/agent/mail/door/.sock: one letter a call, nothing else (maildoor)
-    a.ext_serve()                # X/ext/.sock (extdom), and X/kernel/... when a kernel
-    log(f'up: {proc} (src {S}, cwd {a.cwd})')
-    a.kernel_wake()
-    # "Taking in letters at start" in aos-spec/agent/mail: it can take calls; the letters the .exec put while it was stopped are taken in (numbered) now ...
-    unread = a.mail_unread()     # ... after what was in the box and not seen before it stopped ("new_mail" in aos-spec/agent/mail: told again)
-    rows = a.mail_take_spool()
-    # "When started fires" in aos-spec/agent/hook: it can take calls now and the procs it started are awake; before it starts any work.
-    # init: true = from the source (first start, or nothing readable kept), false = going on from what it kept.
-    a.fire('started', {'init': not restored})
-    a.mail_event(rows, unread)       # ... and told in one new_mail after started ("new_mail" in aos-spec/agent/mail), with "unread"
-    if rows:
-        a.save()
-    a.up.set()
-    if not a.stopping:
-        a.timer.start()      # "timer when agent stops and starts" in aos-spec/agent/timer: the timer after started
-    t = threading.Thread(target=a.loop, daemon=True)
-    t.start()
-    a.screen_after_start()   # "When eca is stopped" in aos-spec/agent/eca/as-eca: no screen comes back; a round its screen stopped runs again
-    while t.is_alive():
-        t.join(0.2)
-    a.timer.stop()           # "timer when agent stops and starts" in aos-spec/agent/timer: the timer first (stop() did it already), then the procs it started
-    a.timer.join(5)
-    a.llm_down()             # "Stop and start" in aos-spec/llm/kernel/as-llm: then llm (in flight finish), then the agent's own wrap-up
-    # the calls in flight end (listen: "agent stopped"; a chat sees the end of its stdin) and get their trailers out;
-    # the subagents go to sleep with it (they wake when it starts again)
-    L.stop_serving_all(srvs, 2)       # also takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
-    a.kernel_down()
-    a.wait_hooks(2)
-    a.screen_stop_wait(5)    # "When eca is stopped" in aos-spec/agent/eca/as-eca: its screen closes with it (started by stop())
-    a.save()
-    drop_files(os.path.join(proc, 'state'), os.path.join(ad, 'status'))   # "agent status" in aos-spec/agent: ended, X state is not answered
+    try:
+        a.srvs = [L.serve(sp, a.handle, 'agent'), L.serve(asp, agent_sock, 'agent')]
+        a.door_serve()               # X/agent/mail/door/.sock: one letter a call, nothing else (maildoor)
+        a.ext_serve()                # X/ext/.sock (extdom), and X/kernel/... when a kernel
+        log(f'up: {proc} (src {S}, cwd {a.cwd})')
+        a.kernel_wake()
+        # "Taking in letters at start" in aos-spec/agent/mail: it can take calls; the letters the .exec put while it was stopped are taken in (numbered) now ...
+        unread = a.mail_unread()     # ... after what was in the box and not seen before it stopped ("new_mail" in aos-spec/agent/mail: told again)
+        rows = a.mail_take_spool()
+        # "When started fires" in aos-spec/agent/hook: it can take calls now and the procs it started are awake; before it starts any work.
+        # init: true = from the source (first start, or nothing readable kept), false = going on from what it kept.
+        a.fire('started', {'init': not restored})
+        a.mail_event(rows, unread)       # ... and told in one new_mail after started ("new_mail" in aos-spec/agent/mail), with "unread"
+        if rows:
+            a.save()
+        a.up.set()
+        if not a.stopping:
+            a.timer.start()      # "timer when agent stops and starts" in aos-spec/agent/timer: the timer after started
+        t = threading.Thread(target=a.loop, daemon=True)
+        t.start()
+        a.screen_after_start()   # "When eca is stopped" in aos-spec/agent/eca/as-eca: no screen comes back; a round its screen stopped runs again
+        while t.is_alive():
+            t.join(0.2)
+    finally:      # a bug above, or in one of these: the rest is done all the same, so that nothing it runs is left alive
+        L.each_step(
+            log, a.stop,
+            a.timer.stop,            # "timer when agent stops and starts" in aos-spec/agent/timer: the timer first (stop() did it already), then the procs it started
+            lambda: a.timer.join(5),
+            a.llm_down,              # "Stop and start" in aos-spec/llm/kernel/as-llm: then llm (in flight finish), then the agent's own wrap-up
+            # the calls in flight end (listen: "agent stopped"; a chat sees the end of its stdin) and get their trailers out;
+            # the subagents go to sleep with it (they wake when it starts again)
+            lambda: L.stop_serving_all(a.srvs, 2),      # also takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
+            a.kernel_down,
+            lambda: a.wait_hooks(2),
+            lambda: a.screen_stop_wait(5),      # "When eca is stopped" in aos-spec/agent/eca/as-eca: its screen closes with it (started by stop())
+            a.save,
+            lambda: drop_files(os.path.join(proc, 'state'), os.path.join(ad, 'status')))   # "agent status" in aos-spec/agent: ended, X state is not answered
     log('stopped')
     return 0
 

@@ -129,8 +129,10 @@ class Proc(OwnPart):
         pass
 
     def _finish(self):
-        self.wait_done()
-        self.end.set()
+        try:
+            self.wait_done()
+        finally:      # whatever went wrong there, it stops
+            self.end.set()
 
     def run(self):
         """Serve until stopped; then let the replies in flight get their trailers out, take the entries away ("Cleanup"
@@ -150,8 +152,7 @@ class Proc(OwnPart):
             self.set_state('running')
         while not self.end.wait(0.2):
             pass
-        L.stop_serving_all(self.srvs, 2)
-        self.down()
+        L.each_step(self.log, lambda: L.stop_serving_all(self.srvs, 2), self.down)
         try:      # "state" in aos-spec/proc: ended, X/state goes too ("X state" is not answered, 127)
             os.unlink(os.path.join(self.root, 'state'))
         except OSError:
