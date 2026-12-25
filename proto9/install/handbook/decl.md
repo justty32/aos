@@ -18,6 +18,7 @@ Spec: `spec/base/decl.md#/Shell way`
 
 `"use-way": "stdin"`: each require is an argv array (or an object with `argv` and optional fields), sent as one JSON line on stdin to `aos-inst` by default. It resolves `{"$env": "AOS_OBJ"}`:
 `{"use-way": "stdin", "requires": [["aos", "req", {"$env": "AOS_OBJ"}, "help"]]}`
+The install has no `aos-inst` and no runner for decl files: read such a require and run its argv yourself, with X in place of `{"$env": "AOS_OBJ"}`.
 Spec: `spec/base/decl-stdin.md#/Stdin way`
 
 ## result

@@ -4,12 +4,14 @@ aos: a strange, Unix-minded OS framework for the age of AI agents. This is its h
 
 - See what X is:
   `aos help X`
-- See the parts of a page:
+- See the parts of a page (`json_ls` is a tool; the word after it is its `path`):
   `json_ls $AOS_HOME/doc/handbook/mail.md`
-- See every task of a part, with depth 2:
+- See every task of a part (tool `json_ls`, with `depth` 2):
   `json_ls $AOS_HOME/doc/handbook/mail.md#/req`
-- Get one answer:
+- Get one answer (tool `json_get`):
   `json_get $AOS_HOME/doc/handbook/mail.md#/req/mail send`
+- The same in a shell, where the two tools are not commands (`json_get` likewise):
+  `echo '{"path": "$AOS_HOME/doc/handbook/mail.md#/req", "depth": 2}' | aos exec $AOS_HOME/tool/base/json_ls`
 - Search all pages, with a shell:
   `grep -rni timer $AOS_HOME/doc/handbook`
 
