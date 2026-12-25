@@ -59,7 +59,7 @@ eca: claude memory and guard settings copied, session not copied
 
 With `--apply`, unless ID is `.`, ask K for `kernel exec --stopped --like ID --staging --name NEW.forking`, adding `--cwd DIR` if given, and `--boot-behavior wake` if the parent has `always`, without `--start`. Write the child's files in that instance. Then ask K for `kernel rename NEW.forking NEW`, which clears staging. Print NEW on success.
 
-If staging creation is refused, report the error and return exit code 1. If a later step up to the rename fails, do the same and leave `NEW.forking` unstartable.
+If NEW is taken or staging is refused, report the error and return exit code 1. If a later step up to the rename fails, do the same and leave `NEW.forking` unstartable.
 
 With `--start`, ask K for `kernel start NEW` after the rename. If that fails, report it with exit code 1; NEW stays.
 

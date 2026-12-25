@@ -106,6 +106,8 @@ def main(argv):
         if not a.apply:
             print('\n'.join(preview))
             return OK
+        if os.path.lexists(final) or any(row['id'] == a.new for row in rows):      # else found at the rename, staging made and left
+            raise ValueError(f'there is a proc or folder {a.new!r} already: nothing was created')
         name = a.new + '.forking'
         cwd = a.cwd
         if own and cwd is None:
