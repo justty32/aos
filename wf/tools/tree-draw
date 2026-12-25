@@ -4,7 +4,7 @@ import argparse, datetime, json, os, subprocess, sys, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import tree_draw_html  # noqa: E402
-from tree_check_walk import round_line, user_node  # noqa: E402
+from tree_check_walk import odd_status  # noqa: E402
 
 DESC = ("Walk an aos tree with read-only requests in a cleaned env (HOME, PATH, AOS_HOME only) and draw it. "
         "Exit 0 ok, 2 usage, 1 when the HTML file cannot be written.")
@@ -65,9 +65,10 @@ def fill(n, depth=0):
         if out is not None:
             lines = out.rstrip("\n").splitlines() or ["(empty)"]
             n["status"] = lines[0]
-            if lines[0] not in ("idle", "busy"):
-                n["warnings"].append("agent status %s" % lines[0])
-            n["warnings"] += ["status says: %s" % l.strip() for l in lines[1:] if l.strip() and not user_node(l) and not round_line(l)]
+            state, odd = odd_status(lines)
+            if state is not None:
+                n["warnings"].append("agent status %s" % state)
+            n["warnings"] += ["status says: %s" % l for l in odd]
         for l in (ask(n, "agent", "timer", "ls", "-j") or "").splitlines():
             try:
                 t = json.loads(l)

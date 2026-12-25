@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Unit tests for tree-check's handling of the user-node and round: status lines (tree-draw's too); they need no running aos.
+# Unit tests for tree-check's handling of agent status: user-node and the other normal lines (tree-draw's too); they need no running aos.
 import importlib.machinery, importlib.util, os, sys, tempfile, unittest
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -19,6 +19,8 @@ td = load("tree_draw", "tree-draw")
 import tree_check_walk as W  # noqa: E402
 
 ENV, NEAR = "AOS_USER_KERNEL", "nearest kernel/procs/user"
+AT, TO = "2026-12-25T01:02:03Z", "2026-12-25T01:07:03Z"
+YIELD = "(a person has the screen"
 
 
 class T(unittest.TestCase):
@@ -30,7 +32,7 @@ class T(unittest.TestCase):
         self.dir = os.path.join(tmp.name, "user node")
         os.mkdir(self.dir)
 
-    def stub(self, status, reply=(0, "ok\n"), extra=""):
+    def stub(self, status, reply=(0, "ok\n"), extra="", first="idle"):
         """Stub both `aos` names; returns the list of attention requests made."""
         calls = []
 
@@ -43,7 +45,7 @@ class T(unittest.TestCase):
             if words == ("kernel", "ls", "-l"):
                 return 0, "w1\trunning\t/s/a\n"
             if words == ("agent", "status"):
-                return 0, "idle\n" + status + extra
+                return 0, first + "\n" + status + extra
             return 0, ""
         tc.aos = W.aos = td.aos = aos
         return calls
@@ -104,26 +106,85 @@ class T(unittest.TestCase):
         self.stub("user-node %s (%s)\n" % (self.dir, NEAR), extra="warning: x\n")
         self.assertEqual(td.collect("/r")["warnings"], ["status says: warning: x"])
 
-    def test_round_parse(self):
-        at, to = "since 2026-12-25T01:02:03Z", "deadline 2026-12-25T01:07:03Z"
-        for good in ("m1 llm %s step 1" % at, "m1,m2,m3 llm %s step 12 %s" % (at, to), "m1 tool read file %s step 2" % at,
-                     "m1 tool ? %s step 3 %s" % (at, to), "m1 hook before_llm %s step 4" % at):
-            self.assertTrue(W.round_line("  round: %s\n" % good), good)
-        for bad in ("m1 llm %s" % at, "m1 llm %s step 0" % at, "m1, m2 llm %s step 1" % at, "m1 m2 llm %s step 1" % at,
-                    "m1 think %s step 1" % at, "m1 hook a b %s step 1" % at, "m1 llm since 2026-12-25 01:02:03 step 1",
-                    "m1 llm %s step 1 deadline soon" % at, "m1 llm %s step 1 %s x" % (at, to)):
-            self.assertFalse(W.round_line("round: " + bad), bad)
+    def check_forms(self, goods, bads):
+        for good in goods:
+            self.assertEqual(W.odd_status(["busy", "  %s " % good]), (None, []), good)
+        for bad in bads:
+            self.assertEqual(W.odd_status(["busy", bad]), (None, [bad]), bad)
 
-    def test_round_in_report_and_draw(self):
-        good = "round: m1,m2 tool read file since 2026-12-25T01:02:03Z step 2\n"
-        others = ["round: m1 llm since now step 1", "parked: m1 (x)"]
-        self.stub(good)
-        self.assertEqual(tc.report("/r", [])[1], [])
-        self.assertEqual(td.collect("/r")["warnings"], [])
-        self.stub(good, extra="".join(l + "\n" for l in others))
-        self.assertEqual(tc.report("/r", [])[1], ["%s: status says: %s" % (w, l) for w in ("/", "w1") for l in others])
-        self.assertEqual(td.collect("/r")["warnings"], ["status says: %s" % l for l in others])
+    def test_round_forms(self):
+        at, to = "since " + AT, "deadline " + TO
+        goods = ("m1 llm %s step 1" % at, "m1,m2,m3 llm %s step 12 %s" % (at, to), "m1 tool read file %s step 2" % at,
+                 "m1 tool ? %s step 3 %s" % (at, to), "m1 hook before_llm %s step 4" % at)
+        bads = ("m1 llm %s" % at, "m1 llm %s step 0" % at, "m1, m2 llm %s step 1" % at, "m1 m2 llm %s step 1" % at,
+                "m1 think %s step 1" % at, "m1 hook a b %s step 1" % at, "m1 llm since 2026-12-25 01:02:03 step 1",
+                "m1 llm %s step 1 deadline soon" % at, "m1 llm %s step 1 %s x" % (at, to))
+        self.check_forms(["round: " + g for g in goods], ["round: " + b for b in bads])
 
+    def test_compacting_forms(self):
+        head, up = "since %s, asked %s" % (AT, AT), ", gives up at " + TO
+        phases = ("waiting for a stop between steps", "before_llm hooks", "waiting for the screen", "model call")
+        goods = ["compacting: %s %s%s" % (p, head, up) for p in phases] + ["compacting: replacing history " + head]
+        bads = ["compacting: %s %s" % (p, head) for p in phases] + [
+            "compacting: replacing history %s%s" % (head, up), "compacting: thinking %s%s" % (head, up),
+            "compacting: model call since now, asked %s%s" % (AT, up), "compacting: model call %s%s x" % (head, up)]
+        self.check_forms(goods, bads)
+
+    def test_background_forms(self):
+        at = "since " + AT
+        goods = ["background: %s %s%s" % (w, at, t) for w in ("only background work left", "a turn of the CLI's own", "waiting on CI")
+                 for t in ("", ": 1 (bash make (all); x)", ": 5 (a b; c d; e f; and 2 more)")] + ["background: a CLI stays " + at]
+        bads = ["background: " + at, "background: x since now", "background: x %s: tasks" % at, "background: x %s: 1" % at,
+                "background: x %s (1)" % at]
+        self.check_forms(goods, bads)
+
+    def test_yielded_forms(self):
+        tail = "they run after the screen is left"
+        goods = ["yielded: m1 m2 since %s %s; cut after 312 s), 7 messages wait; %s or 10 min quiet" % (AT, YIELD, tail),
+                 "yielded: no round since %s %s), 1 message waits; it runs after the screen is left or 10 min quiet" % (AT, YIELD),
+                 "yielded: m1 since %s %s), 2 messages wait; %s or 90 s quiet" % (AT, YIELD, tail),
+                 "yielded: m1 since %s %s), 2 messages wait; %s or 1.5 s quiet" % (AT, YIELD, tail),
+                 "yielded: m1 since %s %s; cut after 3 s); it runs after the screen is left" % (AT, YIELD)]
+        bads = ["yielded: m1,m2 since %s %s); %s" % (AT, YIELD, tail), "yielded: m1 since now %s); %s" % (YIELD, tail),
+                "yielded: m1 since %s %s); %s soon" % (AT, YIELD, tail), "yielded: m1 since %s; %s" % (AT, tail),
+                "yielded: the agent gave up"]
+        self.check_forms(goods, bads)
+
+    def test_user_state_forms(self):
+        goods = ["user-state afk (never set)", "user-state afk since %s (set by user)" % AT,
+                 "user-state back since %s (set by butler: in (5) min)" % AT]
+        bads = ["user-state back (never set)", "user-state gone since %s (set by user)" % AT, "user-state afk since %s" % AT,
+                "user-state afk since now (set by user)"]
+        self.check_forms(goods, bads)
+
+    def test_first_line(self):
+        good = "compacting: replacing history since %s, asked %s" % (AT, AT)
+        bad = "compacting: replacing history"
+        for first in ("idle", "busy"):
+            self.assertEqual(W.odd_status([first]), (None, []))
+        self.assertEqual(W.odd_status(["paused"]), ("paused", []))
+        self.assertEqual(W.odd_status(["paused", good]), (None, []))
+        self.assertEqual(W.odd_status(["paused", bad]), ("paused", [bad]))
+        self.assertEqual(W.odd_status(["stopping", good]), ("stopping", []))
+        self.assertEqual(W.odd_status(["(empty)"]), ("(empty)", []))
+
+    def both(self, first, lines):
+        """-> (tree-check problems, tree-draw warnings) for a status of these lines."""
+        self.stub("".join(l + "\n" for l in lines), first=first)
+        return tc.report("/r", [])[1], td.collect("/r")["warnings"]
+
+    def test_report_and_draw(self):
+        kinds = ["round: m1,m2 tool read file since %s step 2" % AT, "compacting: replacing history since %s, asked %s" % (AT, AT),
+                 "background: a CLI stays since " + AT, "yielded: no round since %s %s); it runs after the screen is left" % (AT, YIELD),
+                 "user-state afk (never set)"]
+        for line in kinds:
+            self.assertEqual(self.both("busy", [line]), ([], []), line)
+        self.assertEqual(self.both("paused", [kinds[1]]), ([], []))
+        self.assertEqual(self.both("paused", []), (["/: state paused", "w1: state paused"], ["agent status paused"]))
+        others = ["round: m1 llm since now step 1", "waiting: m1", "parked: m1 (x)", "warning: x"]
+        problems, warnings = self.both("busy", kinds + others)
+        self.assertEqual(problems, ["%s: status says: %s" % (w, l) for w in ("/", "w1") for l in others])
+        self.assertEqual(warnings, ["status says: %s" % l for l in others])
 
 if __name__ == "__main__":
     unittest.main()

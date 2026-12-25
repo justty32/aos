@@ -20,14 +20,12 @@ def check_agent(page, path, where, src):
     out = ask(page, path, where, "agent", "status")
     if out is not None:
         lines = out.rstrip("\n").splitlines() or ["(empty)"]
-        if lines[0] not in ("idle", "busy"):  # paused、stopping 也列出來
-            page.problems.append("%s: state %s" % (where, lines[0]))
-        for l in lines[1:]:
-            node = W.user_node(l)
-            if node:
-                page.user_nodes.setdefault(node, []).append(where)
-            elif l.strip() and not W.round_line(l):
-                page.problems.append("%s: status says: %s" % (where, l.strip()))
+        state, odd = W.odd_status(lines)
+        if state is not None:  # paused（不是在 compact）、stopping 也列出來
+            page.problems.append("%s: state %s" % (where, state))
+        for node in filter(None, map(W.user_node, lines[1:])):
+            page.user_nodes.setdefault(node, []).append(where)
+        page.problems += ["%s: status says: %s" % (where, l) for l in odd]
     out = ask(page, path, where, "agent", "llm")
     if out and out.strip():
         # 相對路徑只會來自原始碼夾的 agent/llm 檔，從那個檔所在的夾算

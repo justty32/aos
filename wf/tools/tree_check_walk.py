@@ -13,7 +13,21 @@ BUDGET = 60  # 全部請求加起來最多幾秒；用完的寫 unknown、頁照
 START = time.monotonic()
 USER_NODE_RE = re.compile(r"^user-node (/.*) \((AOS_USER_KERNEL|nearest kernel/procs/user)\)$")
 UTC = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
-ROUND_RE = re.compile(r"round: [^ ,]+(,[^ ,]+)* (llm|tool .+|hook \S+) since %s step [1-9]\d*( deadline %s)?" % (UTC, UTC))
+NORMAL_FORMS = tuple(re.compile(p.replace("<UTC>", UTC)) for p in (  # status 第一行以外的正常行，整行照格式才算
+    # aos-spec/agent impl.md, "agent status"
+    r"round: [^ ,]+(,[^ ,]+)* (llm|tool .+|hook \S+) since <UTC> step [1-9]\d*( deadline <UTC>)?",
+    # aos-spec/agent impl.md, "agent status"
+    r"compacting: (waiting for a stop between steps|before_llm hooks|waiting for the screen|model call) since <UTC>, asked <UTC>, gives up at <UTC>",
+    # aos-spec/agent impl.md, "agent status"
+    r"compacting: replacing history since <UTC>, asked <UTC>",
+    # aos-spec/agent/eca impl/background.md, "The status line"
+    r"background: .+ since <UTC>(: \d+ \(.*\))?",
+    # aos-spec/agent/eca impl/yield.md, "The lines shown"
+    r"yielded: (no round|[^ ,]+( [^ ,]+)*) since <UTC> \(a person has the screen(; cut after \d+ s)?\)"
+    r"(, 1 message waits|, \d+ messages wait)?; (it runs|they run) after the screen is left( or (\d+ min|\d+(\.\d+)? s) quiet)?",
+    # aos-spec/agent/attention main-user.md, "user-state"
+    r"user-state (afk \(never set\)|(afk|back) since <UTC> \(set by .+\))",
+))
 
 
 def aos(root, *words):
@@ -98,9 +112,13 @@ def user_node(line):
     return (m.group(1), m.group(2)) if m else None
 
 
-def round_line(line):
-    """忙著的 agent 那行 round:（aos-spec/agent，impl.md「agent status」）：整行照格式才算。"""
-    return ROUND_RE.fullmatch(line.strip()) is not None
+def odd_status(lines):
+    """看 agent status 的各行：回 (state, odd)。state 是不正常的第一行（正常回 None），odd 是認不得的其餘行。"""
+    later = [l.strip() for l in lines[1:] if l.strip()]
+    odd = [l for l in later if not user_node(l) and not any(r.fullmatch(l) for r in NORMAL_FORMS)]
+    fine = lines[0] in ("idle", "busy") or (  # paused 只有在 compact 時算正常
+        lines[0] == "paused" and any(l.startswith("compacting: ") and l not in odd for l in later))
+    return (None if fine else lines[0]), odd
 
 
 def check_user_nodes(page):

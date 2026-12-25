@@ -42,5 +42,8 @@ While a CLI stays, `X agent status` has one more line, one of:
 
 `background: only background work left since <UTC>: <n> (<type> <what>; …)`
 `background: a turn of the CLI's own since <UTC>: <n> (<type> <what>; …)`
+`background: a CLI stays since <UTC>`
 
-It names at most three tasks; with none left, the line ends after the time. `AOS_ECA_BACKGROUND_TEXT` in the agent's env replaces the words `only background work left`; the rest is fixed, since programs read it.
+The last one is used between calls, when no jobs are known and no turn of the CLI's own is running.
+
+The line names at most three tasks; with none left, the line ends after the time. `AOS_ECA_BACKGROUND_TEXT` in the agent's env replaces the words `only background work left`; the rest is fixed, since programs read it.
