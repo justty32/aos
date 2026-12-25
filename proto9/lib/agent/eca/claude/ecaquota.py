@@ -14,6 +14,7 @@ from agentbase import reply
 
 TYPE_GAP = 1.0      # between typing /usage and Enter (the autocomplete list settles; as tried by hand)
 POLL = 0.5
+SETTLE = 1.5        # the windows must stay the same this long, with no loading / refreshing mark
 WAIT_MAX = 120      # -t at most: one reading holds the others off this long
 WAIT = 15.0         # -t: how long to wait for the panel's windows after Enter
 
@@ -38,6 +39,13 @@ def ready(x, st):
     if box == 'typed':
         return 'the screen\'s input box has text in it (someone is typing there); nothing typed over it'
     if box != 'empty':
+        ask = f'this tool never answers it: attach (aos call {x} eca open -a) and choose there'
+        if U.trust_question_shown(screen):
+            return (f'the screen waits on Claude Code\'s question whether to trust this folder; {ask}. If you already chose Yes '
+                    'in another screen, this one does not notice: "eca close", then "eca open" gets a fresh screen')
+        name = U.dialog_shown(screen)
+        if name:
+            return f'the screen waits on Claude Code\'s {name}; {ask}'
         return 'cannot find Claude Code\'s empty input box on the screen (a dialog or a panel open?); attach to look'
     return None
 
@@ -53,7 +61,8 @@ def hung_up(stdin):
 
 
 def measure(x, wait, gone):
-    """Type /usage, wait for the windows (no longer once gone()), Escape if the panel is there. -> (0, windows) or (rc, why)."""
+    """Type /usage, wait for the windows to settle (no longer once gone()), Escape if the panel is there.
+    -> (0, {"windows", "complete", "why"}) or (rc, why). Claude Code first draws the windows it has while it refreshes."""
     if U.keys(x, U.COMMAND, literal=True) != 0:
         return 4, 'tmux send-keys failed; nothing may have been typed'
     time.sleep(TYPE_GAP)
@@ -64,21 +73,32 @@ def measure(x, wait, gone):
                    f'time?); took it back with {len(U.COMMAND)} backspaces, nothing sent')
     if U.keys(x, 'Enter') != 0:
         return 4, 'tmux send-keys Enter failed'
-    end, last, wins, text = time.time() + wait, None, [], ''
+    end, wins, text = time.time() + wait, [], ''
+    last, since, pending, settled = None, 0.0, False, False      # wins: the last non-empty read; since: when last was first read
     try:
         while time.time() < end and not gone():
             time.sleep(POLL)
             rc, text = U.capture(x, False)
-            wins = U.parse_usage(text) if rc == 0 else []
-            if wins and wins == last:      # the same twice in a row: the panel has settled
-                return 0, wins
-            last = wins
+            got = U.parse_usage(text) if rc == 0 else []
+            pending = rc == 0 and U.pending_shown(text)
+            wins = got or wins
+            if pending or not got:
+                last = None
+            elif got != last:
+                last, since = got, time.time()
+            elif time.time() - since >= SETTLE:
+                settled = True
+                break
     finally:
         rc, screen = U.capture(x, True)      # close the panel; where the input box is back, an Escape could stop a person's turn
         if rc != 0 or not (U.busy_shown(screen) or U.input_state(screen) in ('empty', 'typed')):
             U.keys(x, 'Escape')
     if wins:
-        return 0, wins
+        phrase = U.partial_shown(text)
+        why = f'the panel says "{phrase}"' if phrase else None
+        if not settled and (pending or not phrase):
+            why = f'the panel was still {"refreshing" if pending else "changing"} after {wait:g} s'
+        return 0, {'windows': wins, 'complete': why is None, 'why': why}
     if 'Usage' in text:
         return 4, f'the panel showed but no usage window ("<title>" / "N% used" / "Resets ...") could be read in {wait:g} s'
     return 4, f'the usage panel did not show within {wait:g} s after /usage'
@@ -113,7 +133,10 @@ class QuotaMixin:
             rc, got = measure(x, a.t, lambda: self.stopping or hung_up(stdin))
             if rc:
                 return reply(out, rc, got)
-            out.write(json.dumps({'at': int(time.time()), 'windows': got}, ensure_ascii=False) + '\n')
+            d = {'at': int(time.time()), 'windows': got['windows'], 'complete': got['complete']}
+            if not got['complete']:
+                d['why'] = got['why']
+            out.write(json.dumps(d, ensure_ascii=False) + '\n')
             return 0
         finally:
             lock.release()

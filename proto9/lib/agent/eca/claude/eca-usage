@@ -4,7 +4,8 @@
 # does nothing else). The agent does it (the request "eca quota", ecaquota.py), so also when it is shut in: it checks
 # that the CLI is claude, idle, its input box empty (any doubt: refused with nothing typed), types /usage into the screen,
 # reads the panel's windows, closes it with Escape; this prints its one JSON line
-# {"at": <unix s>, "windows": [{"title", "used_pct", "resets"}]}. Nothing is sent to the model, and no tmux is run here.
+# {"at": <unix s>, "windows": [{"title", "used_pct", "left_pct", "resets"}], "complete": <bool>, "why": <when not complete>}
+# (complete and why only when the agent gives them: one started by an older aos does not). Nothing is sent to the model, and no tmux is run here.
 # Exit 0 read (or -h/--help: the help on stdout); 1 refused, nothing typed; 2 bad usage (-t not a number, not > 0 or over 120, an
 # unknown flag, no X or a second one); 4 typed /usage but no window could be read (Escape sent), or the request got no
 # whole answer. Errors: one "error: " line on stderr, stdout empty (argparse is L.AP, which raises instead of printing
@@ -36,11 +37,13 @@ def quota(x, wait):
     """The request "eca quota" to x -> (0, the JSON line) or (exit code, why)."""
     rc, text = L.req_capture(x, ['eca', 'quota', '-t', repr(wait)], timeout=wait + SPARE, maxout=ecatty.NOTE_MAX)
     text = ecatty.clean(text).strip()      # the agent's word, and it is printed
-    said = L.one_line(text[len('error: '):] if text.startswith('error: ') else text, 500)
+    said = L.one_line(text[len('error: '):] if text.startswith('error: ') else text, 1000)
     if rc == 0:
         try:
             d = json.loads(text)
-            return 0, ecatty.clean(json.dumps({'at': d['at'], 'windows': d['windows']}, ensure_ascii=False))
+            keep = {'at': d['at'], 'windows': d['windows']}
+            keep.update((k, d[k]) for k in ('complete', 'why') if k in d)
+            return 0, ecatty.clean(json.dumps(keep, ensure_ascii=False))
         except (ValueError, KeyError, TypeError, RecursionError):
             return 4, f'the answer of the agent at {x} is not the JSON line: {said[:200]}'
     if rc in (126, 127):

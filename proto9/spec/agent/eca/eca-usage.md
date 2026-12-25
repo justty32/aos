@@ -38,25 +38,30 @@ Before typing any key, check all of these. If one fails or cannot be checked, re
 
 How to learn these is up to the implementation.
 
+If the screen waits on a question of Claude Code that the implementation recognises (at least the question whether to trust the folder), the error names it and says that a person must answer it in the screen; eca-usage never answers it. For the trust question the error also says that closing and opening the screen gets a fresh one.
+
 ## Sending /usage
 
 Type `/usage` into the input box. Send it only if the box then holds exactly `/usage`. Otherwise someone typed at the same time: take back only what was typed for this, send nothing, and exit 1.
 
-After sending, wait until the panel's windows can be read and stop changing, or until S seconds pass. Then close the panel if it is there, whether it was read or not.
+After sending, wait until the panel's windows can be read, stop changing, and the panel no longer says it is loading or refreshing, or until S seconds pass. Then close the panel if it is there, whether it was read or not.
 
 ## Output of eca-usage
 
 On success, stdout is one JSON line:
 
 ```
-{"at": 1797000000, "windows": [{"title": "Current week (all models)", "used_pct": 37, "resets": "Dec 20, 9am"}]}
+{"at": 1797000000, "windows": [{"title": "Current week (all models)", "used_pct": 37, "left_pct": 63, "resets": "Dec 20, 9am"}], "complete": true}
 ```
 
 - `at`: when it was read, in whole seconds since the Unix epoch.
 - `windows`: one entry for each quota window the panel shows, in screen order. Their number and titles are not fixed.
 - `title`: the window's title as the panel writes it.
 - `used_pct`: the percentage used, a number; an integer when the panel shows no fraction.
+- `left_pct`: the percentage left, 100 minus `used_pct`, never below 0.
 - `resets`: when the window resets, as the panel writes it; null if the panel shows none.
+- `complete`: a boolean. false: a window may be missing or its numbers old, so read again. If `complete` is absent, the agent was started by an older version and this is unknown.
+- `why`: a short English reason, present only when `complete` is false.
 
 ## The numbers are for the whole account
 
@@ -66,7 +71,7 @@ The panel shows the Claude account that the screen's Claude Code uses. Use of th
 
 | Code | Meaning |
 |---|---|
-| 0 | Read; stdout as in "Output of eca-usage" |
+| 0 | Read, also when `complete` is false; stdout as in "Output of eca-usage" |
 | 1 | Refused, or `/usage` taken back: nothing was sent |
 | 2 | Wrong usage, for example `-t` not greater than 0 |
 | 4 | Keys were sent to the screen (or sending them failed), but no window could be read. Also when X took the request and no whole reply came: keys may have been typed |

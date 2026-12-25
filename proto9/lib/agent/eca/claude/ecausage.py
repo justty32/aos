@@ -15,6 +15,10 @@ FOOTER_MAX = 3            # non-empty lines allowed under the box (the mode / hi
 ESC_TOKEN = re.compile(r'\x1b\[([0-9:;]*)m|\x1b(?:\[[0-9:;<=>?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)|([^\x1b]+)')
 USED = re.compile(r'(\d{1,3}(?:\.\d+)?)\s*%\s*used\b', re.I)
 RESETS = 'Resets'
+# the marks and dialogs below: from the text of Claude Code 2.1.358, not seen on a real screen
+PENDING = ('Loading usage data…', 'Refreshing usage…')      # the panel still waits for the server's answer
+PARTIAL = ("Couldn't refresh usage data", "Couldn't load usage data", 'Partial usage data', 'Showing last-known usage',
+           'Per-model breakdown unavailable')      # the panel says a window may be missing or old
 
 
 # ----- the panel (Claude Code 2.1.346: Settings > Usage) -----
@@ -22,7 +26,8 @@ def parse_usage(text):
     """The usage windows in the text of a /usage panel (capture-pane -p, no escapes): every bar line with "N% used",
     its title the nearest non-blank line above it (not itself a bar line), its reset the next non-blank line below it
     when that starts with "Resets" (what follows "Resets", up to " · "; else None). As many windows as there are, in
-    screen order; titles kept as they are written. -> [{"title", "used_pct", "resets"}] ([] when none)."""
+    screen order; titles kept as they are written. left_pct is what is left of 100, never below 0.
+    -> [{"title", "used_pct", "left_pct", "resets"}] ([] when none)."""
     lines = [ln.rstrip() for ln in text.replace('\xa0', ' ').splitlines()]
     out = []
     for i, ln in enumerate(lines):
@@ -41,7 +46,8 @@ def parse_usage(text):
         if k < len(lines) and lines[k].strip().startswith(RESETS):
             resets = lines[k].strip()[len(RESETS):].split(' · ')[0].strip() or None
         v = float(m.group(1))
-        out.append({'title': lines[j].strip(), 'used_pct': int(v) if v.is_integer() else v, 'resets': resets})
+        left = round(max(0.0, 100.0 - v), 4)
+        out.append({'title': lines[j].strip(), 'used_pct': int(v) if v.is_integer() else v, 'left_pct': int(left) if left.is_integer() else left, 'resets': resets})
     return out
 
 
@@ -120,14 +126,49 @@ def keys(root, *k, literal=False):
     return S.keys(root, *k, literal=literal)
 
 
-TRUST_PHRASES = ('trust this folder', 'trust the files in this folder')   # 2.1.353 / older Claude Code dialog titles
+TRUST_PHRASES = ('trust this folder', 'trust this repository', 'trust the files in this folder')   # 2.1.358 / older Claude Code dialog titles
 TRUST_CAPTURE_S = 4
 
 
+# Claude Code's other questions: (the phrases that must all be there, what to call it)
+DIALOGS = (
+    (('Select login method',), 'login question'),
+    (('Choose the text style that looks best',), 'first-run theme question'),
+    (('running in Bypass Permissions mode', 'Yes, I accept'), 'Bypass Permissions warning'),
+    (('New MCP server found in this project',), "question about this project's MCP servers"),
+    (('new MCP servers found in this project',), "question about this project's MCP servers"),
+    (('Allow external CLAUDE.md file imports?',), 'question about external CLAUDE.md imports'),
+    (('Do you want to use this API key?',), 'question about an API key in the environment'),
+)
+
+
+def _flat(text):
+    """Text for matching a phrase: no escapes, lower case, whitespace joined."""
+    return ' '.join(plain(text).lower().split())
+
+
 def trust_question_shown(text):
-    """Claude Code's "trust this folder" dialog is in the screen text (case-insensitive; both known titles)."""
-    low = ' '.join(plain(text).lower().split())
+    """Claude Code's "trust this folder" dialog is in the screen text (case-insensitive; all known titles)."""
+    low = _flat(text)
     return any(p in low for p in TRUST_PHRASES)
+
+
+def dialog_shown(text):
+    """What to call the question of DIALOGS in the screen text, or None (trust: trust_question_shown, asked first)."""
+    low = _flat(text)
+    return next((name for phrases, name in DIALOGS if all(p.lower() in low for p in phrases)), None)
+
+
+def pending_shown(text):
+    """The panel says it is loading or refreshing."""
+    low = _flat(text)
+    return any(p.lower() in low for p in PENDING)
+
+
+def partial_shown(text):
+    """The first phrase of PARTIAL on the text, or None."""
+    low = _flat(text)
+    return next((p for p in PARTIAL if p.lower() in low), None)
 
 
 def waits_on_trust(root):

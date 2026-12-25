@@ -1,7 +1,8 @@
 # relay-cases.sh: part 2 of harness eca-relay, sourced by relay.sh: aos-eca-usage, older agents, an unwritable tmux folder, and what a hostile agent shut in can try.
 
 # ---- aos-eca-usage: the agent reads its own panel ----
-WIN='"windows": [{"title": "Current session", "used_pct": 12, "resets": "5pm (Asia/Taipei)"}, {"title": "Current week", "used_pct": 34, "resets": "Dec 30"}]}'
+WIN='"windows": [{"title": "Current session", "used_pct": 12, "left_pct": 88, "resets": "5pm (Asia/Taipei)"}, '
+WIN+='{"title": "Current week", "used_pct": 34, "left_pct": 66, "resets": "Dec 30"}], "complete": true}'
 for x in plain ${BOX:+boxed ro}; do d=$R/kernel/procs/$x
   got=$(aos-eca-usage -t 10 "$d" 2>"$W/.err"); rc=$?
   [ $rc = 0 ] && printf '%s' "$got" | grep -qF -- "$WIN"; ok "usage-$x" $? "rc=$rc $got $(cat "$W/.err")"
