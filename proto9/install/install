@@ -56,9 +56,11 @@ if [ -e "$D" ] || [ -L "$D" ]; then
   [ -d "$D" ] && [ ! -L "$D" ] || die "$D exists and is not a folder; refusing" 2
   [ -z "$(ls -A "$D")" ] || die "$D is not empty; refusing (remove the old tree yourself, then install again)" 2
 fi
-mkdir -p "$D" || die "cannot make $D"
-D=$(cd "$D" && pwd) || die "cannot enter $D"
-case "$D" in *[[:space:]]*) die "$D has white space in it; AOS_HOME cannot (\"AOS_HOME\" in aos-spec/base)" 2;; esac
+no_space() { case "$1" in *[[:space:]]*) die "$1 has white space in it; AOS_HOME cannot (\"AOS_HOME\" in aos-spec/base)" 2;; esac; }
+no_space "$(realpath -ms -- "$D")"           # before anything is made: a refusal leaves nothing
+mkdir -p -- "$D" || die "cannot make $D"
+D=$(cd -- "$D" && pwd) || die "cannot enter $D"
+no_space "$D"
 [ -d "$LIBD" ] && [ -d "$SRC" ] || die "proto9/lib or proto9/src is not there"
 # where the files come from (doc/installed-from): the commit given, else this repo's HEAD when it is a git checkout of
 # its own (not a folder inside some other repo), and whether proto9 has changes not committed (untracked files too)
