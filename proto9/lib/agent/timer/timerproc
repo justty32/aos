@@ -4,7 +4,7 @@
 # Not started by a kernel: not in any kernel's procs, no ctl, state or log of its own. Talks with the agent on its stdin
 # and stdout, one JSON a line: the agent hands it "X agent timer add|rm|ls ..." ({"id", "argv", "stdin"} -> {"id", "rc",
 # "out"}) and its cwd ({"op": "cwd"}); it says {"ready": true} once it runs and {"emit": "timer_failed", "data"} for the
-# agent to emit, and {"warn": line} for its status. Keeps its list in X/agent/timer/list.json (kept across a restart,
+# agent to emit, {"warn": line} for its status, and {"unsaved": line or null} while its list cannot be written. Keeps its list in X/agent/timer/list.json (kept across a restart,
 # "timer is carried on"); before ready it applies S/agent/timer/timers.json to it ("Timers from the source", timersrc.py).
 # At the time it runs the target (in the agent's cwd with AOS_AGENT_SELF=X and AOS_TIMER=<name>, "Due"); its stdin is the agent's pipe:
 # when that ends (the agent stopped, or is gone: "timer when agent stops and starts", "When the agent is gone") it ends
@@ -48,6 +48,7 @@ class Timers(TimerCmds, TimerClock):
         self.out_lock = threading.Lock()
         self.save_lock = threading.Lock()     # one writer of list.json at a time: they share the temp file
         self.timers = {}        # name -> timer (insertion order = add order)
+        self.unsaved = None     # why the last save did not go through, None: it did
         self.n = 0              # the last t<N> given ("timer add" in aos-spec/agent/timer: on, never again)
         self.removed = set()    # names of the source's timers taken out with rm ("Timers from the source")
         self.cwd = os.getcwd()
@@ -68,11 +69,23 @@ class Timers(TimerCmds, TimerClock):
             self.timers[t['name']] = kept_paths(t, L.home_unfold)
 
     def save(self):
+        """Write the list. -> None, or why it could not be written: never an OSError, the timers go on from memory, and the next save tries
+        again. Said once in the log and in the agent's status, until it works again ("When the instance cannot be saved" in aos-spec/agent)."""
         with self.save_lock:     # two calls ending at once (both saving) once lost the temp file to each other's rename
             with self.cv:        # the list as it is now, taken inside the lock: an older one is never written over a newer
                 d = json.dumps({'n': self.n, 'timers': [kept_paths(t, L.home_fold) for t in self.timers.values()],
                                 **({'removed': sorted(self.removed)} if self.removed else {})}, ensure_ascii=False)
-            aos_file.write_file(self.path, d)     # self.path is in self.dir: the temp file sits beside it
+            why = None
+            try:
+                aos_file.write_file(self.path, d)     # self.path is in self.dir: the temp file sits beside it
+            except OSError as e:
+                why = e.strerror or str(e)
+            if why != self.unsaved:
+                self.unsaved = why
+                log(f'{self.path} cannot be written ({why}): going on from memory; tried again at each save' if why else f'{self.path} is written again')
+                self.send({'unsaved': why and f'{self.path} cannot be written ({why}): changes to the timers are in memory only, and lost if the '
+                                              'agent ends before a save works (tried again at each save)'})
+        return why
 
     def send(self, d):
         with self.out_lock:
@@ -129,10 +142,7 @@ def main():
     th.join(3)         # the clock ends before the process does (a daemon thread writing at exit is a crash)
     for c in list(T.calls):
         c.join(3)
-    try:
-        T.save()
-    except OSError:
-        pass
+    T.save()
     log('stopped')
     return 0
 

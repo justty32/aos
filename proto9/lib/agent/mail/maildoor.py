@@ -135,10 +135,9 @@ class DoorMixin:
             taken = list(self.mail.get('taken') or ())
         if not taken:
             return
-        try:
-            self.save()
-        except OSError as e:      # nothing is deleted; the next take tries again
-            self.door_note(('save',), f'could not save the mailbox ({e.strerror or e}): the letters stay in the spool too until it is saved')
+        why = self.save()
+        if why:      # nothing is deleted; the next take tries again
+            self.door_note(('save',), f'could not save the mailbox ({why}): the letters stay in the spool too until it is saved')
             return
         left = M.spool_drop(self.spool_dirs(), taken)
         with self.cv:

@@ -1,4 +1,4 @@
-This file contains main of the agent spec (starting again): carrying on from the instance, following the source, messages unanswered at stop, being cut off, and replies to listen, ask, and chat calls still waiting at stop.
+This file contains main of the agent spec (starting again): carrying on from the instance, following the source, messages unanswered at stop, being cut off, an instance that cannot be saved, and replies to listen, ask, and chat calls still waiting at stop.
 
 # agent: main (starting again)
 
@@ -61,6 +61,15 @@ Being cut off (for example by `kill -9`, with no chance to clean up) follows the
 - Save the round running at that time too. After starting again, it is a stopped round with the reason `the agent was cut off`; write a line in `X/log` saying so plainly.
 - The agent does not rerun it on its own, and a tool cut off mid-run is not run again.
 
+### When the instance cannot be saved
+
+A full disk or a file size limit can keep the agent from saving. The agent does not end, and no call fails for it: it goes on from memory, and each later save tries again with everything.
+
+- `X agent status` has a `warning:` line naming the file, the reason, and since when, until a save works. `X/log` gets one line when it starts and one when it is over, not one per try. No half-written file stays behind.
+- What a call did stands, and its reply and exit code say that. Exit code 0 then does not mean kept over a restart: what changed since the last save is lost if the agent is cut off, as in "Cut off"; ids given out since then may be given out again.
+- A letter is the exception, because its sender keeps no copy: a letter the mailbox cannot save is not taken ("Receiving" in aos-spec/agent/mail).
+- At a stop, a message that could not be saved is not called kept: see "ask at stop". A line in `X/log` says since when changes are lost.
+
 ### Starting other procs
 
 To start another proc, the agent asks the kernel that manages it through `AOS_KERNEL`. The new proc sits next to the agent, not under it. The only exception is when level X also carries the kernel domain: see as-kernel in aos-spec/proc/kernel.
@@ -80,6 +89,7 @@ When the agent is stopped, reply immediately to an ask still waiting for an answ
 - Per the meaning of exit code 3, the message was accepted; do not send it again. Per "Messages unanswered at stop", keep it and answer it after starting again.
 - stdout explains in English that the agent stopped, the message is kept, it will be answered after starting again, and it can be fetched later with `listen <id>`. The last line is the message's id (for an example, see details).
 - A message still queued and not taken into a round also gets 3. Keep all messages unanswered at stop; do not withdraw them as with the `-t` timeout of ask.
+- When the agent cannot save ("When the instance cannot be saved"), return 1 instead: stdout explains in English that the message may be lost, and names the file and the reason.
 - An ask with `-k` also gets 3. `-k` waits until answered or the `-t` timeout, but calls still waiting at stop must be answered immediately.
 - An agent killed by force (for example SIGKILL after a kernel waits the full 5 seconds; see "kill lets it stop itself first" in aos-spec/proc/kernel) cannot answer; this rule does not cover it. The caller gets what "Exit codes and frames" in aos-spec/base/req specifies.
 
@@ -88,11 +98,11 @@ When the agent is stopped, reply immediately to an ask still waiting for an answ
 When the agent is stopped, reply to the message chat is waiting on as in "ask at stop": chat reads no more messages and ends immediately with exit code 3. Send the end frame, then stop.
 
 - A message still queued and not taken into a round, and a chat with `-k`, also get 3.
-- stdout is the same as in "ask at stop".
+- stdout is the same as in "ask at stop"; so is exit code 1 when the agent cannot save.
 - An agent killed by force cannot answer, as in "ask at stop".
 
 ### Exit code of chat ended at stop
 
-A chat that ends per "chat at stop" always returns 3, even if earlier messages were rejected or failed (exit code 1), as in "Both 1 and 3 when chat ends".
+A chat that ends per "chat at stop" returns 3 (1 when the agent cannot save), even if earlier messages were rejected or failed (exit code 1), as in "Both 1 and 3 when chat ends".
 
 The last line of stdout is the id of the message chat was waiting on at stop. Earlier messages stuck in rounds whose llm call failed remain per "Messages unanswered at stop"; the last line still identifies the message chat was waiting on.

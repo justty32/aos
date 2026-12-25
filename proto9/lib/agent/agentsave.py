@@ -9,6 +9,7 @@ import agentround
 import aos_lib as L
 from agent_state import yield_note
 from agentbase import log, no_lone_surrogate, write_file
+from aos_time import utc_iso
 
 
 def kept_paths(d, f):
@@ -44,7 +45,11 @@ class SaveMixin:
     # the body's; Agent.SAVED puts the plugs' in (PLUG 'saved': goal after hooks, mail after usage), the same order as before
     SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'cwd_set', 'usage', 'original', 'forked')
     forked = None
-    save_n = save_done = 0      # snapshots taken, the newest written: an older one never overwrites a newer (two threads save)
+    save_n = save_done = save_bad = 0      # snapshots taken; the newest written (an older one never overwrites a newer: two threads save); the newest that could not be
+    unsaved = None      # None, or (reason, since): save.json is behind memory; since = the first failed try in a row
+    unsaved_timers = None      # the same said of the timers' list (a line, from the timer proc), or None
+    save_said = None    # what the log was last told: None, or (reason, the agent is ending)
+    status_behind = False     # PROC/agent/status or PROC/state could not be written (agent_state.write_status): the next save tries it again
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
@@ -69,11 +74,11 @@ class SaveMixin:
                 **({'cut': d['cut']} if isinstance(d.get('cut'), (int, float)) and d['cut'] > 0 else {})}
 
     def save(self):
+        """Write save.json. -> None when this state (or a newer one) is on disk, else why not. Never raises OSError: a running agent
+        goes on from memory, says it once in status and log, and tries again at each save ("When the instance cannot be saved" in aos-spec/agent)."""
         if not self.proc:
-            return
+            return None
         with self.cv:
-            self.save_n += 1
-            n = self.save_n
             self.media_gc()      # "Copied images live in the instance" in aos-spec/agent/image: a picture no message points to goes (under the lock the snapshot is taken in)
             d = {k: getattr(self, k) for k in self.SAVED}
             if self.forked is None:
@@ -90,10 +95,48 @@ class SaveMixin:
             d.update(groups=gs, inbox=[dict(m) for m in self.inbox], known=sorted(self.known), answers={k: list(v) for k, v in self.answers.items()}, heard=sorted(self.heard))
             d = kept_paths(d, L.home_fold)      # the paths kept as $AOS_HOME/<rest> when under it; memory keeps the real ones
             d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # a lone surrogate as U+FFFD, so it is written
+            self.save_n += 1
+            n = self.save_n
+        path, why = os.path.join(self.proc, 'agent', 'save.json'), None
         with self.save_lock:
-            if n > self.save_done:
-                write_file(os.path.join(self.proc, 'agent', 'save.json'), d)
-                self.save_done = n
+            before = self.unsaved and self.unsaved[0]
+            if n > self.save_done:      # else a newer snapshot is on disk already: an older one is never written over it
+                try:
+                    write_file(path, d)
+                except OSError as e:
+                    why = e.strerror or str(e)
+                    self.save_bad = max(self.save_bad, n)
+                    self.unsaved = (why, self.unsaved[1] if self.unsaved else utc_iso())
+                else:
+                    self.save_done = n
+                    if n > self.save_bad:      # no newer state is waiting to be written
+                        self.unsaved = None
+            self.save_log(path)
+            changed = before != (self.unsaved and self.unsaved[0])
+        if changed or self.status_behind:      # outside save_lock: update_state takes cv
+            self.update_state()
+        return why
+
+    def save_log(self, path):
+        """(with save_lock held) One log line when what is to be said about save.json changes, never one a try."""
+        key = None if self.unsaved is None else (self.unsaved[0], self.down)
+        if key == self.save_said:
+            return
+        self.save_said = key
+        if key is None:
+            log(f'{path} is written again')
+        elif self.down:
+            log(f'{path} cannot be written ({key[0]}): what changed since {self.unsaved[1]} is lost')
+        else:
+            log(f'{path} cannot be written ({key[0]}): going on from memory; tried again at each save')
+
+    def unsaved_lines(self):
+        """The warning lines of status while save.json, or the timers' list, is behind memory."""
+        lines, u = [], self.unsaved
+        if u is not None:
+            lines.append(f'warning: {os.path.join(self.proc, "agent", "save.json")} cannot be written ({u[0]}): what changed since {u[1]} is in memory '
+                         'only, and lost if the agent ends before a save works (tried again at each save)')
+        return lines + ([f'warning: {self.unsaved_timers}'] if self.unsaved_timers else [])
 
     def restore(self):
         """After apply_source: what the agent had when it stopped wins over the source's defaults. False = nothing

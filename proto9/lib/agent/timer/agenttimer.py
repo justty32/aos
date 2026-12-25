@@ -70,6 +70,9 @@ class TimerLink:
                             self.cv.notify_all()
                     elif 'warn' in m:
                         self.a.warn(str(m['warn']))
+                    elif 'unsaved' in m:      # its list cannot be written (null: again it can): a line of status while so
+                        self.a.unsaved_timers = m['unsaved']
+                        self.a.update_state()
                     elif 'emit' in m:       # "Failure" in aos-spec/agent/timer: timer_failed goes out through emit
                         self.a.emit(str(m['emit']), json.dumps(m.get('data'), ensure_ascii=False).encode())
                     elif 'id' in m:

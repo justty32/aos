@@ -96,6 +96,16 @@ class MailMixin:
             return f'{s}text: (all {len(lines)} lines below, to the end)\n{t}{end}'
         return f'{s}text: {t}{end}'
 
+    def mail_put_back(self, row):
+        """The letter just put in could not be saved: out of the box again, so that sent once more it is not there twice. -> True;
+        False when it was read meanwhile (then it was received)."""
+        with self.cv:
+            if row['seen'] or not any(r is row for r in self.mail['box']):
+                return False
+            self.mail['box'] = [r for r in self.mail['box'] if r is not row]
+            self.mail_sizes.pop(row['n'], None)
+            return True
+
     def h_mail(self, argv, stdin, out):
         usage = ('usage: agent mail put | send [--to <root>] [--re <n>] [--topic T] [--keep] [-j] [title...] | '
                  'ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j] | show [--keep] [-j] <n> | rm <n>...')
@@ -128,7 +138,10 @@ class MailMixin:
             if why:      # one line in X/log (at most once a minute), the sender is told
                 self.door_note(('full',), f'refused a letter: {why}')
                 return self.mail_reply(out, 1, f'mail put: not taken: {why}')
-            self.save()
+            why = self.save()
+            if why and self.mail_put_back(row):      # "Receiving" in aos-spec/agent/mail: exit 0 only for a letter that is saved
+                self.door_note(('save',), f'refused a letter: the mailbox cannot be saved ({why})')
+                return self.mail_reply(out, 1, f'mail put: not taken: {self.proc} cannot save its mailbox ({why}); send it again later')
             self.mail_event([row])
             return 0
         self.mail_event(self.mail_take_spool())      # "Taking in letters at start" in aos-spec/agent/mail: every mail command takes in the spool too

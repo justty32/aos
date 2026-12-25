@@ -117,7 +117,7 @@ def apply_source(T, S):
                     log(f'{name}: the timer added by hand is replaced by the one in {path}')
                 del T.timers[name]
         try:
-            rc, out = T.add(_argv(name, d), d['stdin'].encode('utf-8'))
+            rc, out = T.add(_argv(name, d), d['stdin'].encode('utf-8'), keep=False)
         except L.UsageError as x:
             rc, out = 2, str(x)
         if rc != 0:

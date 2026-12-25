@@ -9,18 +9,21 @@ import secrets
 def write_file(path, text, tmpdir=None, unique=False):
     """Write the str text to path whole: a temp file, then os.replace, so a reader sees the old file or the new one, never half.
     tmpdir: the folder of the temp file (default: path's own; it must be on the same mount). unique: put the pid in the temp name,
-    for writers that may run at once. -> None. Raises OSError (no folder, no room, no right); when the rename fails the temp
-    file is removed."""
+    for writers that may run at once. -> None. Raises OSError (no folder, no room, no right); when the write or the rename
+    fails (for any reason) the temp file is removed."""
     name = '.' + os.path.basename(path) + ('.' + str(os.getpid()) if unique else '') + '.tmp'
     tmp = os.path.join(tmpdir or os.path.dirname(path), name)
-    with open(tmp, 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write(text)
     try:
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text)
         os.replace(tmp, path)
-    except OSError as e:
-        os.unlink(tmp)
+    except BaseException as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
         # tmpdir may be a mount of its own (PROC/agent shut in by a namespace, kernns.mail_guard): the temp goes beside path then
-        if e.errno == errno.EXDEV and tmpdir:
+        if isinstance(e, OSError) and e.errno == errno.EXDEV and tmpdir:
             write_file(path, text, None, unique)
         else:
             raise

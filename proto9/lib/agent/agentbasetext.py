@@ -1,4 +1,4 @@
-# agentbasetext.py: the English stdout of an ask that timed out, stalled, was parked, gave way, or met a stop, and a stopped round's reason cut for a status line.
+# agentbasetext.py: the English stdout of an ask that timed out, stalled, was parked, gave way, or met a stop (kept, or maybe lost), and a stopped round's reason cut for a status line.
 
 REASON_MAX = 800      # characters of a round's reason kept in its status line (short_reason)
 REASON_TAIL = 300     # of them, from its end: what to do about it is said last
@@ -90,3 +90,9 @@ def stopped_text(mid, root):
     """"ask at stop", "chat at stop" in aos-spec/agent: an ask (or the line a chat waits on) still waiting when the agent is stopped: exit 3."""
     return (f'agent stopped. The message (id {mid}) is kept: it will be answered after the agent is started again. Use '
             f'"aos req {root} agent listen {mid}" to get the answer then.\n{mid}')
+
+
+def lost_text(mid, root, why):
+    """An ask (or a chat's line) still waiting when the agent is stopped while save.json cannot be written: exit 1, no id line."""
+    return (f'agent stopped, and the message (id {mid}) may be lost: {root}/agent/save.json cannot be written ({why}), so it was not saved. '
+            f'After the agent is started again, look whether it is there ("aos req {root} agent history ls") before sending it again.')

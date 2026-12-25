@@ -202,10 +202,7 @@ def handle(A, name, argv, stdin, out):
     try:
         return A.call(words, io.BytesIO(data), buf, door=(norm(rec['from']), name, path_of(A.folder, name)))
     finally:
-        try:
-            A.host.a.save()
-        except OSError as e:      # what was asked is taken all the same: its caller hears it
-            A.log(f'door {name}: the node could not be saved ({e})')
+        A.host.a.save()      # one that does not go through is the node's to say (its status and log): what was asked is taken all the same
         out.write(''.join(buf.parts))
 
 

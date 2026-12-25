@@ -145,17 +145,34 @@ class StateMixin:
                 lines.append(f'parked: {" ".join(g["ids"])} (the model took the round, no answer yet: '
                              f'{short_reason(g["reason"])}; agent ctl retry reruns it)')
             lines += ['warning: ' + w for w in self.warnings]
+            lines += self.unsaved_lines()      # save.json, or the timers' list, cannot be written (agentsave)
             text = ''.join(x.replace('\n', ' ') + '\n' for x in lines)
-            if text == self.state_text:
+            same = text == self.state_text
+            if same and not self.status_behind:
                 return
             old, self.state, self.state_text = self.state, s, text
             if self.proc:       # "agent status" in aos-spec/agent: the agent's own status, apart from the proc's PROC/state
-                write_file(os.path.join(self.proc, 'agent', 'status'), text)
-                if s == 'stopping':
-                    write_file(os.path.join(self.proc, 'state'), 'stopping\n', os.path.join(self.proc, 'agent'))
-            self.cv.notify_all()
+                self.write_status(s, text)
+            if not same:      # only a file written late: nobody waiting has to look again
+                self.cv.notify_all()
         if old is not None and old != s:
             self.fire('status', {'from': old, 'to': s})
+
+    def write_status(self, s, text):
+        """(with self.cv held) PROC/agent/status, and PROC/state when stopping. A file that cannot be written is not an error: it
+        is out of date until a later write works, tried at each save too (agentsave's status_behind); said once in the log."""
+        files = [(os.path.join(self.proc, 'agent', 'status'), text, None)]
+        if s == 'stopping':
+            files.append((os.path.join(self.proc, 'state'), 'stopping\n', os.path.join(self.proc, 'agent')))
+        behind = False
+        for path, body, tmpdir in files:
+            try:
+                write_file(path, body, tmpdir)
+            except OSError as e:
+                if not (behind or self.status_behind):
+                    log(f'{path} cannot be written ({e.strerror or e}): out of date until the next write')
+                behind = True
+        self.status_behind = behind
 
     def merge_stalled(self, g):
         """(with self.cv held) a stopped round that waits to go along with the next message ("Failed llm call" in aos-spec/agent); when one

@@ -56,6 +56,7 @@ class KeptMixin:
     kept_looking = False    # (self.cv) the thread runs
     kept_lock = threading.Lock()      # one ending at a time (one agent a process)
     own_lock = threading.Lock()       # one take-in at a time
+    own_in = set()                    # (own_lock; one agent a process) files taken in that no save has kept yet: not removed, not taken in again
 
     def own_take(self):
         """(self.cv not held) Take in X/eca/own/*.json, in order: one history entry, saved, the event, then the file removed.
@@ -64,6 +65,11 @@ class KeptMixin:
             return
         with self.own_lock:
             for path in I.own_files(self.proc):
+                if path in self.own_in:      # in the history already, only its save did not go through
+                    if self.save() is None:
+                        I.remove(path)
+                        self.own_in.discard(path)
+                    continue
                 try:
                     with open(path, encoding='utf-8') as fh:
                         d = json.load(fh)
@@ -77,9 +83,12 @@ class KeptMixin:
                     if not os.path.exists(path):      # agent clear dropped it
                         continue
                     self.history.append({'role': 'assistant', 'text': text})
-                self.save()
+                why = self.save()
                 self.fire('background_done', {'at': at, 'text': text})
-                I.remove(path)
+                if why:      # not on disk yet: the file stays until a save works, so a cut loses nothing
+                    self.own_in.add(path)
+                else:
+                    I.remove(path)
 
     def kept(self):
         """(self.cv not held) -> the record {"keeper", "cli"} with one of the two alive (pid AND start time), or None. A

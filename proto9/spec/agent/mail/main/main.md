@@ -61,7 +61,7 @@ Exit code 0 from the sender means the letter was received: a running recipient i
 - A letter does not wake the recipient. To wake it, call its managing kernel (wake, start).
 - A bad letter is rejected by the sender at once, so the sender knows; it never enters the mailbox.
 - If the mailbox is full, letters wait in the spool until some are read; so do those of a sender whose share of it is full.
-- A letter from the spool is saved in the instance before its file is deleted, and with it which files were taken; so an agent cut off at any point ("Cut off" in aos-spec/agent) neither loses a letter nor takes one in twice. A running recipient saves the letter before it answers 0.
+- A letter from the spool is saved in the instance before its file is deleted, and with it which files were taken; so an agent cut off at any point ("Cut off" in aos-spec/agent) neither loses a letter nor takes one in twice. A running recipient saves the letter before it answers 0; when it cannot save, it refuses the letter and the mailbox does not have it.
 
 ## Unreadable letters are deleted
 

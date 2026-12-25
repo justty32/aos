@@ -19,6 +19,8 @@ This file contains the details of the timer spec; each section uses the correspo
 
 A kept list that is there but cannot be read (cut short, empty, not JSON, or a timer in it without what `ls` and the clock need) is handled per "Carrying on after a new install" in aos-spec/proc/updatable: the agent does not start, says in one line which file and why, and leaves the file as it was. No file means no timers were kept.
 
+When the list cannot be written (a full disk), the timers go on from memory, and status and the log say so as in "When the instance cannot be saved" in aos-spec/agent. `add` then adds nothing: a non-zero exit code and an English explanation on stdout. `rm` still takes the timer out, but it may be back after a restart if no save works before the agent ends.
+
 ## Timers from the source
 
 The file is a JSON object. Each key is a timer's name (the rules of `--name` in `add`); each value is a JSON object:

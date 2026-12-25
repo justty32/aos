@@ -70,6 +70,8 @@ class RoundMixin:
             for g in [g for g in self.retryq if g.get('kind') != 'yielded']:     # the yielded ones stay: saved as such, run first after a start
                 self.keep_group(g, g.get('kind', 'stalled'))
             self.retryq[:] = [g for g in self.retryq if g.get('kind') == 'yielded']
+        self.save()     # before down: the callers still waiting are told "kept" only once it is known whether that is on disk
+        with self.cv:
             self.down = True
             self.cv.notify_all()
 

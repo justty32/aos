@@ -95,7 +95,8 @@ class TimerCmds:
             return 2, L.err_text(str(e))
         return 2, L.err_text(f'agent timer: unknown command "{sub}" (nothing done); ' + usage())
 
-    def add(self, argv, stdin):
+    def add(self, argv, stdin, keep=True):
+        """keep: a timer that cannot be saved is not added; not so for the source's (timersrc), which every start adds again."""
         if '--' not in argv:
             raise L.UsageError(usage('add') + '   ("--" before the target is a must here)')
         i = argv.index('--')
@@ -142,9 +143,19 @@ class TimerCmds:
                 self.n, name = n, f't{n}'
             t['name'] = name
             self.timers[name] = t
+            gone = name in self.removed
             self.removed.discard(name)      # added by hand: the rm of the source's one is forgotten ("Timers from the source")
             self.cv.notify_all()
-        self.save()
+        why = self.save()
+        if why and keep:      # "timer is carried on" in aos-spec/agent/timer: exit 0 only for a timer that is kept, so it is out again
+            with self.cv:
+                out = self.timers.get(name) is t      # not: called once and off the list already
+                if out:
+                    del self.timers[name]
+                    if gone:
+                        self.removed.add(name)
+            if out:
+                return 1, L.err_text(f'agent timer add: not added: {self.path} cannot be written ({why}); add it again later')
         return 0, name + '\n'
 
     def schedule(self, t, a):

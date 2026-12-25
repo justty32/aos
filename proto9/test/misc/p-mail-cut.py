@@ -93,13 +93,14 @@ def unit(H, W):
 
         def save(self):
             if self.fail_save:
-                raise OSError(28, 'No space left on device')
+                return 'No space left on device'      # agentsave.save: the reason, never an OSError
             self.saves += 1
             with self.cv:
                 d = json.dumps(self.mail)
             with open(self.disk + '.tmp', 'w') as f:
                 f.write(d)
             os.replace(self.disk + '.tmp', self.disk)
+            return None
 
     def fresh(name):
         proc = os.path.join(W, name)
