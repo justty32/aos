@@ -1,13 +1,14 @@
 # agenthook.py: the hooks of a running agent (aos-spec/agent/hook, aos-spec/agent/hook-tool); a mixin of agent.Agent.
 # Notify hooks in one line, blockable gates (with a time limit when compact asks: gate until=), before_tool changing the args, emit, the
 # "agent hook" calls, and letting the notify line run out at the end.
-import json, os, threading, time
+import json, math, os, threading, time
 
 import aos_lib as L
 import aos_later
 from agentbase import HOOK_ENV, HOOK_TIMEOUT, check_emit, check_event, check_hook_event, log, reply
 from agent_state import RoundProcs
 from agentsrc import hook_lines, hook_words
+from prochook import name_ok
 
 
 LATE = object()      # gate(until=): "out of time" -- not a hook's verdict ("Time limit before the model call" in aos-spec/agent/compact)
@@ -194,6 +195,8 @@ class HookMixin:
             p.add_argument('-t', '--timeout', type=float, default=HOOK_TIMEOUT)
             p.add_argument('--name')
             a, words = L.parse_later(p, rest)
+            if not 0 < a.timeout < math.inf:      # nan is refused too
+                raise L.UsageError(f'agent hook {ev} add: -t must be a number of seconds above 0')
             reserved = check_hook_event(ev)
             if reserved:      # with or without -b
                 return reply(out, 1, reserved)
@@ -210,6 +213,8 @@ class HookMixin:
             if not L.runnable(path):
                 return reply(out, 1, f'cannot call {path}')
             name = a.name or os.path.basename(path)
+            if not name_ok(name):
+                return reply(out, 2, f'bad hook name "{name}" (give --name)')
             with self.cv:
                 hs = self.hooks.setdefault(ev, {})
                 if name in hs:

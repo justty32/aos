@@ -440,4 +440,38 @@ setup fork-own fork own own-child --apply --start
 setup own-child-ready ready "$P/own-child"
 own_desc() { aos req "$1" agent tools ls | sed -n 's/^goal_done\t//p'; }
 t others-goal-done-words-kept 0 'words of their own' '' own_desc "$P/own-child"
+
+# Hooks as the source gave them are not listed as differing; a source timer removed in the parent stays removed in the child.
+setup timer-source cp -a "$H/src/fsm-text" "$W/src-timer"
+setup timer-source-folder mkdir -p "$W/src-timer/agent/timer"
+printf '%s\n' '{"nightly": {"run": "/bin/true", "every": "1d"}, "hourly": {"run": "/bin/true", "every": "1h"}}' \
+  >"$W/src-timer/agent/timer/timers.json" || bad_setup write-timers
+setup exec-night k exec --name night --cwd "$W/work" "$W/src-timer"
+setup night-ready ready "$P/night"
+hooks_preview() { fork night night-child | grep '^hooks differing'; }
+t untouched-hooks-not-listed 0 'hooks differing from original: none' '' hooks_preview
+setup night-hook-extra aos req "$P/night" agent hook done add --name extra /bin/true
+notify_target=$(aos req "$P/night" agent hook new_mail ls 2>"$W/setup" | awk -F'\t' '$1 == "mail_notify" {print $3}')
+[[ -n $notify_target ]] || bad_setup night-hook-target
+setup night-hook-off aos req "$P/night" agent hook new_mail rm mail_notify
+setup night-hook-again aos req "$P/night" agent hook new_mail add -t 5 --name mail_notify "$notify_target"
+t changed-hooks-listed 0 'hooks differing from original: done/extra, new_mail/mail_notify' '' hooks_preview
+timer_names() {
+  aos req "$1" agent timer ls -j | python3 -I -c 'import json, sys
+print(" ".join(json.loads(line)["name"] for line in sys.stdin))'
+}
+removed_kept() {
+  python3 -I -c 'import json, sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    print(json.dumps(json.load(stream).get("removed")))' "$1/agent/timer/list.json"
+}
+setup night-timer-rm aos req "$P/night" agent timer rm nightly
+setup fork-night fork night night-child --apply --start
+setup night-child-ready ready "$P/night-child"
+t removed-timer-not-in-child 0 hourly '' timer_names "$P/night-child"
+t removed-names-kept 0 '["nightly"]' '' removed_kept "$P/night-child"
+setup night-child-kill k kill night-child
+setup night-child-start k start night-child
+setup night-child-again ready "$P/night-child"
+t removed-timer-stays-out 0 hourly '' timer_names "$P/night-child"
 finish

@@ -100,7 +100,11 @@ def _timers(parent, now):
         if not all(type(v) in (int, float) and math.isfinite(v) for v in (anchor, period)) or period <= 0:
             raise ValueError(f'{path}: invalid periodic timer grid')
         kept.append(dict(timer, last=None, cannot_call=False, next=next_on_grid(anchor, period, now)))
-    return {'n': doc.get('n', 0), 'timers': kept}
+    removed = doc.get('removed', [])      # the source's timers taken out with rm: the child's starts must not add them again
+    if not isinstance(removed, list):
+        raise ValueError(f'{path}: expected an array of removed timer names')
+    removed = sorted({x for x in removed if isinstance(x, str)})
+    return {'n': doc.get('n', 0), 'timers': kept, **({'removed': removed} if removed else {})}
 
 
 def _changes(current, original):
@@ -155,6 +159,7 @@ def _finished(groups, history, proc_id):
 def prepare(parent, row, final, cwd=None, recap=None, finished=False):
     """Read one listed parent's save and prepare child files and preview lines; raise ValueError or OSError on refusal."""
     from agent import Agent
+    from agentfollow import hook_val
     from agentgoal import GOAL_DESC
 
     proc_id = row['id']
@@ -203,7 +208,8 @@ def prepare(parent, row, final, cwd=None, recap=None, finished=False):
     media = _media(history, parent, final)
     original = doc.get('original') or {}
     tools = _changes(doc.get('tools', {}), original.get('tools', {}))
-    hooks = _changes(_hooks(doc), _hooks(original))
+    # in the form the base is kept in: it leaves out a default time limit
+    hooks = _changes(*({k: hook_val(h) for k, h in _hooks(d).items()} for d in (doc, original)))
     registers = _registers(parent)
     exts = [('' if level == 'X' else level + ' ') + sign + str(name) for level, doc in registers.items()
             for sign, key in (('+', 'ext-added'), ('-', 'ext-deleted')) for name in doc.get(key) or () if (name in doc.get('ext', ())) == (sign == '+')]

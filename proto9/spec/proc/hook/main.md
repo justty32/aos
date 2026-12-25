@@ -34,7 +34,7 @@ An event is an id containing only English letters, digits, underscores, and `-`,
 R D hook <event> add [-b|--blockable] [-t|--timeout S] [--] <target> [argv...]
 ```
 
-- The name is taken from target's file name. A name clash within the same event causes failure; to use another name, give `--name N`. A domain may refuse a name that has a blank, `/`, or a control character: exit code 2, nothing added. To remove a hook named `help`, write `rm -- help`.
+- The name is taken from target's file name. A name clash within the same event causes failure; to use another name, give `--name N`. A name that has a blank, `/`, or a control character is refused: exit code 2, nothing added. To remove a hook named `help`, write `rm -- help`.
 - The path is recorded, not copied.
 - `<target> [argv...]` is the program to run and the arguments passed on every run, written per "Programs to run later" in aos-spec/base/req. To pass argv, write `--` before target.
 - The domain may give `add` flags of its own, named with their meaning in its spec. A flag given is kept with the hook, across restarts.
@@ -79,7 +79,7 @@ With `-b` (`--blockable`): wait for the hook to finish.
 
 - A non-zero exit code means the action is not performed. A hook crash or timeout also counts as a block.
 - A blocking hook can only be registered on events starting with `before_`.
-- The timeout has a default; change it with `-t S` (`--timeout S`).
+- The timeout has a default; change it with `-t S` (`--timeout S`). S is a finite number of seconds above 0: otherwise exit code 2, nothing added.
 
 ### Several blocking hooks on one event
 

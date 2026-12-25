@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-hook-names.sh: checks that a proc domain's hook takes a name with a dot (as the file name ev.sh) and refuses one that has a blank, "/" or unprintable character.
+# p-hook-names.sh: a proc domain's hook takes a name with a dot (ev.sh), refuses one with a blank, "/" or unprintable character, and a -t not above 0.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init hook-names "$1" "$2"
@@ -36,6 +36,10 @@ for one in llm:llm:before_call W:webchat:before_send; do
   for bad in 'a b' a/b $'a\tb' $'a\nb' $'a\001b'; do
     i=$((i+1)); hk add --name "$bad" -- "$W/ev.sh"
     check "$D-bad-name-$i" "2 1" "$rc $(grep -c 'bad hook name' "$W/out")"
+  done
+  for v in -1 0 nan inf; do
+    hk add -t "$v" --name "t$v" -- "$W/ev.sh"
+    check "$D-bad-time-limit-$v" "2 1" "$rc $(grep -c -e '-t must be a number of seconds above 0' "$W/out")"
   done
   hk add -- "$W/a b.sh"
   check "$D-bad-file-name" "2 1" "$rc $(grep -c 'bad hook name' "$W/out")"

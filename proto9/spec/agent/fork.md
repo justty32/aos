@@ -28,7 +28,7 @@ If ID is shut in as seen by the caller, refuse with exit code 1 when a file to r
 
 ## Finished rounds only
 
-With `--finished`, the parent may be in a round. From the copied history, leave out each entry that a saved group lists in `added` (the round running, and stopped, parked, or yielded ones), as `agent ctl cancel` would. Do not copy the messages in `inbox`. The child's history then holds finished rounds only. Do this before `--recap` and before copying media.
+With `--finished`, leave out of the copied history each entry that a saved group lists in `added` (the round running, and stopped, parked, or yielded ones), as `agent ctl cancel` would. Do not copy the messages in `inbox`. Do this before `--recap` and before copying media.
 
 If `groups` does not say which entries are open (it is not an array of objects, or an `added` is not an array of places in the history), return exit code 1 and write nothing.
 
@@ -46,7 +46,7 @@ On apply, ask for `kernel exec --stopped --staging --name NEW.forking [--cwd <cw
 
 ## Preview
 
-Without `--apply`, write nothing, return exit code 0, and print one line per fact: what would be copied and reset, the history entry and media file counts, the timers kept, the tools, hooks, and ext names that differ from the originals, and paths into the parent's instance. With `--finished`, also print how many history entries and queued messages are left out.
+Without `--apply`, write nothing, return exit code 0, and print one line per fact: what would be copied and reset, the history entry and media file counts, the timers kept, the tools, hooks, and ext names that differ from the originals, and paths into the parent's instance. A hook's omitted default time limit is no difference. With `--finished`, also print how many history entries and queued messages are left out.
 
 For an eca parent, also print:
 
@@ -57,7 +57,7 @@ eca: claude memory and guard settings copied, session not copied
 
 ## Apply and start
 
-With `--apply`, unless ID is `.`, ask K for `kernel exec --stopped --like ID --staging --name NEW.forking`, adding `--cwd DIR` if given, and `--boot-behavior wake` if the parent has `always`, without `--start`. It is registered stopped. Write the child's files in that instance. Then ask K for `kernel rename NEW.forking NEW`, which clears staging. Print NEW on success.
+With `--apply`, unless ID is `.`, ask K for `kernel exec --stopped --like ID --staging --name NEW.forking`, adding `--cwd DIR` if given, and `--boot-behavior wake` if the parent has `always`, without `--start`. Write the child's files in that instance. Then ask K for `kernel rename NEW.forking NEW`, which clears staging. Print NEW on success.
 
 If staging creation is refused, report the error and return exit code 1. If a later step up to the rename fails, do the same and leave `NEW.forking` unstartable.
 
@@ -76,7 +76,7 @@ With `--start`, ask K for `kernel start NEW` after the rename. If that fails, re
 | Goal, mail, and log | Do not copy the goal, mailbox, or log; the description of `goal_done` holds no goal in the child. |
 | Other files | Under `agent/`, write only `save.json`, the ext list, and the media and timer files described here. |
 
-Reset `usage` to `{"last": null, "calls": 0, "known": 0, "in": 0, "out": 0}`. In `agent/save.json`, record `"forked": {"from": "<ID>", "at": "<UTC time>"}`. The `at` value is the fork time in ISO format. Keep this record across saves and restarts.
+Reset `usage` to `{"last": null, "calls": 0, "known": 0, "in": 0, "out": 0}`. In `agent/save.json`, record `"forked": {"from": "<ID>", "at": "<fork time, ISO UTC>"}`. Keep this record across saves and restarts.
 
 ## Media
 
@@ -84,7 +84,7 @@ For each `media` path in copied history that points inside the parent's `agent/m
 
 ## Timers
 
-Keep only periodic timers in the child's `agent/timer/list.json`, with the same `n`. For each, set `last` to `null`, `cannot_call` to `false`, and `next` to the first time on its schedule grid strictly after the fork time. Do not copy one-shot timers.
+Keep only periodic timers in the child's `agent/timer/list.json`, with the same `n`. For each, set `last` to `null`, `cannot_call` to `false`, and `next` to the first time on its schedule grid strictly after the fork time. Do not copy one-shot timers. Keep `removed`: source timers taken out with `timer rm` stay out (see aos-spec/agent/timer).
 
 ## `--recap`
 

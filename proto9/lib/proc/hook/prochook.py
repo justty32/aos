@@ -4,7 +4,7 @@
 # kernel's --content) gets the event with one more key the gate's caller passes; others get the event as it is.
 # Callbacks for the domain (no-ops here, called outside the lock): hook_added, hook_removed, hook_outcome; the hooks'
 # env: hook_env (ours plus AOS_HOOK_EVENT unless the domain overrides it).
-import json, os, re, threading, time
+import json, math, os, re, threading, time
 
 import aos_lib as L
 import aos_later
@@ -134,8 +134,8 @@ class HookMixin:
                                        'a hook is a root, a unix path (give an absolute one)')
             if bad:
                 return P.reply(out, bad[0], self.fail_text(bad[1]))
-            if a.timeout <= 0:
-                return P.reply(out, 2, self.fail_text('-t is more than 0 seconds'))
+            if not 0 < a.timeout < math.inf:      # nan is refused too
+                return P.reply(out, 2, self.fail_text('-t must be a number of seconds above 0'))
             try:      # checked with it replaced now; kept unreplaced (later-detail.md)
                 path = aos_later.replace(words[:1])[0]
             except aos_later.CannotCall as e:

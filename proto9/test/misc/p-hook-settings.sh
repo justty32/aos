@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-hook-settings.sh: a source hook's <name>.json gives that hook its time limit and argv; a wrong one is a warning, not a hook.
+# p-hook-settings.sh: a source hook's <name>.json gives that hook its time limit and argv; a wrong one is a warning, not a hook; hook add's -t and name.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init hook-settings "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/work"
@@ -40,4 +40,28 @@ t diff-sees-it 0 'take agent hook cancelled rec' '' eval 'aos req "$X" src diff 
 aos req "$X" src merge >/dev/null
 t merged 0 $'odd|60\nplain|60\nrec|9' '' rows A hook ls -l
 t merged-argv 0 1 '' eval 'A hook cancelled ls | grep -c "rec	notify	.* new$"'
+# hook add -t: a finite number above 0, else exit 2 and nothing added
+bad_t() {
+  local out rc
+  out=$(A hook done add -t "$1" --name "bad$1" /bin/true); rc=$?
+  [[ $rc = 2 && $out = *'-t must be a number of seconds above 0'* ]] || { printf 'exit %s: %s\n' "$rc" "$out"; return 1; }
+}
+for v in -1 0 nan inf 1e999; do
+  t "add-t-$v-refused" 0 '' '' bad_t "$v"
+  t "add-t-$v-added-nothing" 0 '' '' A hook done ls
+done
+# its name: no blank, "/" or unprintable character, given or from the file name; else exit 2 and nothing added
+bad_name() {
+  local out rc
+  out=$(A hook done add "$@"); rc=$?
+  [[ $rc = 2 && $out = *'bad hook name'* ]] || { printf 'exit %s: %s\n' "$rc" "$out"; return 1; }
+}
+i=0
+for n in 'a b' a/b $'a\tb' $'a\nb' $'a\001b'; do
+  i=$((i+1)); t "add-bad-name-$i" 0 '' '' bad_name --name "$n" /bin/true
+done
+ln -s /bin/true "$W/a b.sh"
+t add-bad-file-name 0 '' '' bad_name "$W/a b.sh"
+t bad-names-added-nothing 0 '' '' A hook done ls
+t add-t-half 0 half '' A hook done add -t 0.5 --name half /bin/true
 finish
