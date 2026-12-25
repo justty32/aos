@@ -2,12 +2,13 @@
 # aos-spec/proc/kernel: exec (kernexec.py), set (kernset.py), kill, add, rm (--mv: kernmv.py), ls [-l|-j] [-c K [-p P]], start,
 # sleep, wake, procs, rename (kernrename.py), and help ("help" in aos-spec/base/call: HELP is the one list of words, for help and for a word this
 # level does not know). USAGE is the kernel's usage line.
-import json, os, shutil
+import json, os
 
 import aos_lib as L
 from aos_req import find
 import kernend
 import kernexec
+import kernfd
 from kernfacts import is_kernel
 import kernmv
 import kernold
@@ -402,8 +403,8 @@ class KernelCalls:
                 how = f'To delete it: end these processes yourself{kill}, then "kernel rm --kill {i}" again'
             return self.fail(out, f'{i} was not deleted: still alive under its root {path}: {what}; {change}. {how}')
         try:
-            shutil.rmtree(path)
-        except OSError as exc:
+            kernfd.remove(self.pdir, i)      # also what the proc made read only
+        except (OSError, kernfd.LinkError) as exc:
             if not isinstance(exc, FileNotFoundError) or os.path.lexists(path):
                 if stopped:
                     kernreg.save_or_say(self, f'{i} stopped')

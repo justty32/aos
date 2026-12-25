@@ -4,7 +4,7 @@
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init kernel-calls "$1" "$2"
 W=$(realpath -m -- "$W") || exit 1
-rm -rf "$W"; mkdir -p "$W/t"
+chmod -R u+rwX "$W" 2>/dev/null; rm -rf "$W"; mkdir -p "$W/t"
 R=$W/r; PD=$R/kernel/procs; TAB=$(printf '\t'); NL=$'\n'
 STRAY=()      # pids of the processes this part leaves behind on purpose
 mine() { tr '\0' '\n' 2>/dev/null <"/proc/$1/environ" | grep -qF -- "$W"; }
@@ -132,6 +132,20 @@ upto 10 test -S "$PD/old/.sock" || die sock-old "$(ls -a "$PD/old")"
 call rm --kill old
 eq earlier-run-advice '1 yes' "$RC $(has 'To delete it: end these processes yourself')"
 endpid "$lp"; wait "$lp" 2>/dev/null
+
+# ----- an instance that holds a read-only folder goes too -----
+prog "$W/t/ro" 'mkdir "$AOS_PROC_SELF/c"; touch "$AOS_PROC_SELF/c/f"; chmod 555 "$AOS_PROC_SELF/c"; [ -z "$1" ] || exit 3; exec sleep 600'
+call exec --name ro "$W/t/ro"; [ "$RC" = 0 ] || die exec-ro "$OUT"
+upto 10 test -e "$PD/ro/c/f" || die ready-ro "$(k ls -j)"
+call rm --kill ro; eq read-only-folder-rm-kill '0 [] none' "$RC [$OUT] $([ -e "$PD/ro" ] && echo folder || echo none)"
+call exec --name ro2 -- "$W/t/ro" end; eq read-only-folder-failed-exec '1 none' "$RC $([ -e "$PD/ro2" ] && echo folder || echo none)"
+if command -v bwrap >/dev/null; then      # the same in the /tmp of a proc shut in
+  prog "$W/t/rotmp" 'mkdir /tmp/c; touch /tmp/c/f; chmod 555 /tmp/c; : >"$AOS_PROC_SELF/ready"; exec sleep 600'
+  echo '{"fs":{"rest":"hidden","ro":["sys"]}}' >"$W/t/ns.json"
+  call exec --name rob --ns "$W/t/ns.json" "$W/t/rotmp"; [ "$RC" = 0 ] || die exec-rob "$OUT"
+  upto 10 test -e "$PD/rob/ready" || die ready-rob "$(k ls -j)"
+  call rm --kill rob; eq read-only-folder-in-box-tmp '0 [] none' "$RC [$OUT] $([ -e "$PD/rob" ] && echo folder || echo none)"
+fi
 
 # ----- --log names aos keeps itself -----
 for name in state kernel ns .in .out .sock x.sock; do

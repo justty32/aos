@@ -1,11 +1,12 @@
 # kernexec.py: the kernel's `exec` call -- its flags checked where they come in, then the start; the flags `set` has too are checked here for both.
 # aos-spec/proc/kernel main ("exec") and the branch exec.md; --log: log.md; --ns: the branch kernel.md of aos-spec/proc/ns.
 # A refused call starts nothing and leaves nothing (no proc id, nothing in ls, no instance).
-import json, os, re, shutil
+import json, os, re
 
 import aos_lib as L
 import aos_plain
 import kernenv
+import kernfd
 import kernns
 import kernreg
 
@@ -174,6 +175,16 @@ def pick_id(k, name, target):
     return name, ''
 
 
+def drop(k, pid_):
+    """The instance of an exec that did not stand goes; what stays of it is said in the log."""
+    try:
+        kernfd.remove(k.pdir, pid_)
+    except FileNotFoundError:
+        pass
+    except (OSError, kernfd.LinkError) as x:
+        k.log(f'{pid_} not started, but its instance {os.path.join(k.pdir, pid_)} could not be removed ({x})')
+
+
 def c_exec(k, rest, out):
     """`exec` on kernel k: the proc id on stdout and 0, or not 0 and why ("target exits right after start": it does not
     count as started, its instance goes)."""
@@ -220,7 +231,7 @@ def c_exec(k, rest, out):
                     k.save()
                 except OSError as x:
                     k.procs.pop(pid_)
-                    shutil.rmtree(os.path.join(k.pdir, pid_), ignore_errors=True)
+                    drop(k, pid_)
                     return k.fail(out, f'kernel exec --stopped: cannot write the registry ({x}); nothing was created')
                 finally:
                     k.release(e)
@@ -237,7 +248,7 @@ def c_exec(k, rest, out):
     if rc:
         with k.lock:
             k.procs.pop(pid_, None)
-        shutil.rmtree(os.path.join(k.pdir, pid_), ignore_errors=True)
+        drop(k, pid_)
         kernreg.save_or_say(k, f'{pid_} not started')
         return k.fail(out, msg)
     k.release(e)
