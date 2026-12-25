@@ -149,4 +149,7 @@ class KernelExtMixin:
         """On a stop the procs it started go to sleep, they wake when it starts again ("How to carry it" in
         aos-spec/proc/kernel/as-kernel)."""
         if self.kernel is not None:
-            self.kernel.shutdown()
+            try:
+                self.kernel.shutdown()
+            except OSError as e:      # a full disk: they sleep all the same, the agent goes on stopping
+                self.kernel.log(f'stopped, but the registry cannot be written ({e}): the list on disk is the old one')

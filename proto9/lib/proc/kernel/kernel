@@ -100,7 +100,11 @@ k.log(f'up: {K}')
 k.wake_all(top.done)      # a stop asked while it wakes them: the rest stay sleeping ("Once it starts stopping" in aos-spec/proc/main)
 while not top.done.wait(0.2):
     pass
-top.set_state('stopping')
-k.shutdown([top_srv, ext_srv])     # stop_serving takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
+for step in (lambda: top.set_state('stopping'),
+             lambda: k.shutdown([top_srv, ext_srv])):     # stop_serving takes our own .sock entries away ("Cleanup" in aos-spec/base/req)
+    try:
+        step()
+    except OSError as e:      # a full disk: its procs are put to sleep all the same, the list on disk is the old one
+        k.log(f'stopping, but a file of its own cannot be written ({e})')
 top.drop_state()
 kernold.drop_root(LOCK)      # K/kernel/pid emptied (never removed); the lock goes when this process ends

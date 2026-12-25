@@ -172,7 +172,12 @@ class KernelCalls:
                     return self.fail(out, f'cannot add {kernexec.shown(target)}: its link could not be made ({x.strerror or x})')
                 self.procs[pid_] = {'kind': 'add', 'target': target, 'cwd': None, 'status': 'running', 'popen': None,
                                     'done': None}
-            self.save()
+                try:
+                    self.save()
+                except OSError as x:      # kept only if it is written down: nothing of it stays
+                    self.procs.pop(pid_)
+                    os.unlink(os.path.join(self.pdir, pid_))
+                    return self.fail(out, f'cannot add {kernexec.shown(target)}: cannot write the registry ({x}); nothing was added')
             out.write(pid_ + '\n')
             return 0
         if sub == 'rm':
@@ -266,7 +271,7 @@ class KernelCalls:
                 e['why'] = 'sleep'
                 p = e.get('popen')
         if waits:
-            self.save()
+            kernreg.save_or_say(self, f'{i} put to sleep')
             return 0
         if status != 'running':
             return self.fail(out, f'{i} is {status}, not running')
@@ -277,7 +282,7 @@ class KernelCalls:
         with self.lock:
             if e.get('popen') is p:      # a newer start owns the entry otherwise
                 self.mark_ended(e, p, 'sleeping')
-        self.save()
+        kernreg.save_or_say(self, f'{i} put to sleep')
         return 0
 
     def _old_process(self, i, e):
@@ -306,17 +311,23 @@ class KernelCalls:
                     why = (f'{i} is {e["status"]} here, but its process from before this kernel started is still alive ({old}): '
                            'not killed, nothing changed; this kernel cannot stop a process it did not start')
                 else:
+                    before = dict(e)
                     if kernend.pending(e):      # what keeps it down is this kill, no longer its own end
                         e['by'] = 'kill'
                     e['status'] = 'stopped'
                     kernreg.stamp(e)
                     why = ''
+                    try:      # nothing ends here: the record is all this kill does
+                        self.save()
+                    except OSError as x:
+                        e.clear()
+                        e.update(before)
+                        why = f'cannot write the registry ({x}): {i} is still sleeping, nothing changed'
             else:
                 e['ending'] = 'stopped'
                 e['why'] = 'kill'
                 p = e.get('popen')
         if why == '':
-            self.save()
             return 0
         if why is not None:
             return self.fail(out, why)
@@ -324,12 +335,12 @@ class KernelCalls:
         with self.lock:
             if e.get('popen') is p:      # a newer start owns the entry otherwise
                 self.mark_ended(e, p, 'stopped')
-        self.save()
+        kernreg.save_or_say(self, f'{i} killed')
         return 0
 
     def c_rm(self, i, kill, out):
         """rm on an exec'd proc is refused ("rm does not delete exec-started procs" in aos-spec/proc/kernel) (its root lives here); rm --kill stops it and deletes its root. An added
-        one: rm takes the link away; --kill asks it to ctl stop first."""
+        one: rm takes it off the list and its link away; --kill then asks it to ctl stop."""
         path = os.path.join(self.pdir, i)
         with self.lock:
             e = self.procs.get(i)
@@ -341,6 +352,15 @@ class KernelCalls:
                                       f'its root (history and all), or "kernel rm --mv <folder> {i}" once it is stopped to move it there.')
             if e['kind'] == 'add':
                 self.procs.pop(i)
+                try:
+                    self.save()
+                except OSError as x:      # it would be back at the next start
+                    self.procs[i] = e
+                    return self.fail(out, f'cannot write the registry ({x}): {i} is still on the list, nothing changed')
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
             else:
                 p = e.get('popen')
                 if p is None or e['status'] != 'running':
@@ -359,14 +379,7 @@ class KernelCalls:
                     return self._rm_instance(i, path, out, stopped=True)
             finally:
                 self.release(e)
-        rc, msg = 0, ''
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
-        if kill:
-            rc, msg = self.stop_added(e)
-        self.save()
+        rc, msg = self.stop_added(e) if kill else (0, '')
         return self.fail(out, f'{i} did not stop: {msg.strip()}') if rc else 0
 
     def _rm_instance(self, i, path, out, old=None, stopped=False):
@@ -374,7 +387,7 @@ class KernelCalls:
         found = kernold.procs_under(path, (os.getpid(),))
         if old or found:
             if stopped:
-                self.save()
+                kernreg.save_or_say(self, f'{i} stopped')
             what = old or kernold.left_text(found)
             change = 'stopped, but nothing deleted' if stopped else 'nothing changed'
             # start and kill end only what a kernel below takes back; a detached child of the proc itself would get one more each time
@@ -393,8 +406,8 @@ class KernelCalls:
         except OSError as exc:
             if not isinstance(exc, FileNotFoundError) or os.path.lexists(path):
                 if stopped:
-                    self.save()
+                    kernreg.save_or_say(self, f'{i} stopped')
                 return self.fail(out, f'{i} was not deleted: cannot remove {path}: {exc}')
         self.procs.pop(i)
-        self.save()
+        kernreg.save_or_say(self, f'{i} deleted')
         return 0

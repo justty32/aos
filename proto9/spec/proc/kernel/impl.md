@@ -46,6 +46,10 @@ When the registry list is not JSON, not an object, or an entry lacks `kind`, `ta
 
 A proc that started or ended while the registry list cannot be written (a full disk, no permission) stands as it is: `exec`, `start`, `wake`, and waking at a start answer as usual, and the kernel sees the proc end. It says so in its log, and the list on disk is out of date until the next write that succeeds. A kernel cut off before then knows only what the old list says.
 
+The same holds for what a call really did: `kill` and `sleep` that ended a proc, `rm --kill` that deleted an instance return 0. A call that only changes the list is refused instead, with the reason, and the list stays as it was: `add`, `rm` of an added proc, `exec --stopped`, `set`, `rename`, `rm --mv`, `kill` of a sleeping proc.
+
+A kernel that stops puts its procs to sleep all the same, and says in its log what it could not write.
+
 ## Inherited env is dropped
 
 When a kernel starts, it drops `AOS_AGENT_SELF`, `AOS_PROC_SELF`, `AOS_HOOK_EVENT`, and `AOS_KERNEL` from the env it inherited; its targets get only the `AOS_PROC_SELF` and `AOS_KERNEL` it sets.

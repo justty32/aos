@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-kernel-calls.sh checks kernel calls at the edges: sleep during a kill, ids made up, control characters in paths, bad numbers, rm --kill advice, reserved --log names.
+# p-kernel-calls.sh checks kernel calls at the edges: sleep during a kill, ids made up, control characters in paths, bad numbers, rm --kill advice, reserved --log names, an unwritable registry.
 # One root at <work>/r.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init kernel-calls "$1" "$2"
@@ -141,4 +141,30 @@ for name in state kernel ns .in .out .sock x.sock; do
 done
 call exec --stopped --name lgok --log log.out "$W/t/nap"; eq log-out-suffix-taken '0 lgok' "$RC $OUT"
 call set lgok --log state; eq set-log-state-refused '2 log.out' "$RC $(row lgok log)"
+# ----- the registry cannot be written (its folder takes no new file, as on a full disk): done is done, a change of the list alone is refused -----
+if [ "$(id -u)" != 0 ]; then
+  why='cannot write the registry'
+  for n in fk fs fr; do call exec --name "$n" "$W/t/nap"; [ "$RC" = 0 ] || die "exec-$n" "$OUT"; done
+  call exec --name fz "$W/t/nap"; call sleep fz; [ "$RC" = 0 ] || die sleep-fz "$OUT"
+  call add "$W/t/plain"; [ "$RC $OUT" = '0 plain' ] || die add-plain "$OUT"
+  mkdir "$W/t/more"; mkfifo "$W/t/more/.in" "$W/t/more/.out"
+  since=$(row fz since)
+  chmod u-w "$R/kernel"
+  call kill fk; eq full-kill '0 [] stopped' "$RC [$OUT] $(row fk status)"
+  call sleep fs; eq full-sleep '0 [] sleeping' "$RC [$OUT] $(row fs status)"
+  call rm --kill fr; eq full-rm-kill '0 [] none' "$RC [$OUT] $([ -e "$PD/fr" ] && echo folder || echo none)"
+  call kill fz; eq full-kill-sleeping-refused "1 yes sleeping $since" "$RC $(has "$why") $(row fz status) $(row fz since)"
+  call add "$W/t/more"; eq full-add-refused '1 yes none' "$RC $(has "$why") $([ -L "$PD/more" ] || [ -n "$(row more id)" ] && echo there || echo none)"
+  call rm plain; eq full-rm-added-refused '1 yes link plain' "$RC $(has "$why") $([ -L "$PD/plain" ] && echo link) $(row plain id)"
+  call exec --stopped --name fx "$W/t/nap"; eq full-exec-stopped-refused '1 yes none' "$RC $(has "$why") $([ -e "$PD/fx" ] && echo folder || echo none)"
+  chmod u-w "$PD"
+  call exec --name fy "$W/t/nap"; eq full-exec-refused '1 yes' "$RC $(has 'cannot make the instance')"
+  chmod u+w "$PD" "$R/kernel"
+  call rm plain; eq rm-added-again '0 none' "$RC $([ -L "$PD/plain" ] && echo link || echo none)"
+  call exec --name last "$W/t/nap"; [ "$RC" = 0 ] || die exec-last "$OUT"
+  STRAY+=("$(row last pid)")
+  chmod u-w "$R/kernel"
+  timeout 60 aos-shutdown "$R" >"$W/down.out" 2>&1; eq full-shutdown-leaves-nothing '0 0' "$? $(grep -c 'left:' "$W/down.out")"
+  chmod u+w "$R/kernel"
+fi
 finish

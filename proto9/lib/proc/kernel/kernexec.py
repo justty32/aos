@@ -205,7 +205,10 @@ def c_exec(k, rest, out):
                     return k.fail(out, f'kernel exec --like: cwd {shown(d["cwd"])} is inside {root}; nothing was created')
         pid_, taken = pick_id(k, d.pop('name'), target)
         if not taken:
-            os.makedirs(os.path.join(k.pdir, pid_))
+            try:
+                os.makedirs(os.path.join(k.pdir, pid_))
+            except OSError as x:
+                return k.fail(out, f'kernel exec: cannot make the instance {os.path.join(k.pdir, pid_)} ({x.strerror or x}); nothing was started')
             # busy: no kernel rename until this call has answered
             e = k.procs[pid_] = {'kind': 'exec', 'target': target, 'status': 'stopped', 'popen': None, 'done': None,
                                  'busy': 1, **d}
@@ -215,10 +218,10 @@ def c_exec(k, rest, out):
                     e['staging'] = True
                 try:
                     k.save()
-                except OSError:
+                except OSError as x:
                     k.procs.pop(pid_)
                     shutil.rmtree(os.path.join(k.pdir, pid_), ignore_errors=True)
-                    raise
+                    return k.fail(out, f'kernel exec --stopped: cannot write the registry ({x}); nothing was created')
                 finally:
                     k.release(e)
     if taken:
