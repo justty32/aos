@@ -72,4 +72,25 @@ key 1; waitfor 10 has '^PROMPT .*say-long'; sleep 0.5
 A ctl cancel >/dev/null; waitfor 5 has '^ESC'; ok escape $? "$(cat "$LG") $(tail -3 "$P/log")"
 [ "$(count '^ESC')" = 1 ]; ok one-escape $?
 done_case
+# --- the screen's tmux server killed from outside, its CLI slow to end: the next CLI starts after it, of a round and of eca open
+mk tmuxdead; echo 3 > "$W/linger/tmuxdead"; echo 30 > "$W/slow/tmuxdead"
+E open >/dev/null; waitfor 15 screen_ready; OLD=$(pid_of screen)
+A say say-one >/dev/null; waitfor 10 has '^PROMPT screen'
+S kill-server; sleep 0.3
+kill -0 "$OLD"; ok old-cli-still-ends $?
+waitfor 25 idle; ok runs-again $? "$(A status)"
+grep -q 'the CLI of the screen that is gone ended by itself after' "$P/log"; ok log-line $? "$(tail -5 "$P/log")"
+! has '^CONFLICT'; ok round-waits $? "$(cat "$LG")"
+E open >/dev/null; waitfor 15 screen_ready; OLD=$(pid_of screen)
+S kill-server; E open >/dev/null; ok opens-again $?
+waitfor 15 screen_ready; ! kill -0 "$OLD" 2>/dev/null; ok open-waits $? "$(cat "$LG")"
+done_case
+
+# --- one that does not end: ended after the limit
+mk tmuxstuck; echo 60 > "$W/linger/tmuxstuck"
+E open >/dev/null; waitfor 15 screen_ready; OLD=$(pid_of screen)
+S kill-server; A ask -t 25 say-one | grep -q 'stub answer (off)'; ok answered $? "$(A status)"
+gone "$OLD"; ok old-cli-ended $?
+grep -q 'the CLI of the screen that is gone was ended after 5' "$P/log"; ok log-line $? "$(tail -5 "$P/log")"
+done_case
 finish

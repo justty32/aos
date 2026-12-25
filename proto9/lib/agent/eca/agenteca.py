@@ -162,7 +162,10 @@ class EcaMixin:
             if refused:
                 return reply(out, 1, refused)
             self.yield_end_panes(self.yield_old_panes())      # a screen just gone: its CLI may still be ending (agentyield)
-            return self.screen_make(*line, name, attach, out)
+            rc = self.screen_make(*line, name, attach, out)
+            if rc == 0:
+                self.screen_note()
+            return rc
         finally:
             self.slot_drop()      # a slot not handed to the pane is returned
             self.screen_release()

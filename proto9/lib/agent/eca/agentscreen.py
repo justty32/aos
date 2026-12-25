@@ -7,6 +7,7 @@
 import threading
 import time
 
+import aos_kill as K
 import ecalib as E
 import ecascreen as S
 from agentbase import log, reply
@@ -76,6 +77,8 @@ class ScreenMixin:
         Rounds that gave way (agentyield) hold the loop until here."""
         if self.proc:
             self.kept_start()      # first: a CLI left by an earlier run is ended before a kept round may start
+        if self.proc and self.ext_here('eca') and self.screen_up():      # left open by an agent that was killed
+            self.screen_note()
         self.yield_start()
         if not self.proc:
             return
@@ -90,6 +93,16 @@ class ScreenMixin:
             self.retry_screen_blocked('not open when it started again')
 
     # ----- "When the screen is gone" in aos-spec/agent/eca/main-screen: the rounds the screen stopped run again -----
+    def screen_note(self):
+        """(self.cv not held) The screen is open: keep which processes run in it (pid, start time), for screen_old_end."""
+        self.screen_panes = S.panes(self.root()) or getattr(self, 'screen_panes', [])
+        return self.screen_panes
+
+    def screen_old_end(self):
+        """(self.cv not held) Before a model call: a screen that went by itself (its tmux killed) may have left its CLI
+        ending: waited for ("Two CLIs never work on one conversation" in aos-spec/agent/eca/background)."""
+        self.yield_end_panes(getattr(self, 'screen_panes', []))
+
     def screen_blocked(self):
         """(with self.cv held) the ids of the stopped round when the screen stopped it (its reason has
         ecalib.SCREEN_MARK: eca-llm blocked it while the screen was open, eca-a2a could not put it in, or the screen went

@@ -26,6 +26,7 @@ YIELD_QUIET_S = 600       # seconds with no turn in the screen and nothing typed
 YIELD_GRACE_S = 3.0       # seconds the stopped call has to end after the stop began, then its whole process tree is killed
 STOP_CAP = 30.0           # seconds in all for the call to end, else open refuses
 LEFT_WAIT = 5.0           # seconds what was below the stopped CLI has to be gone once the call is, then it is killed
+TERM_WAIT = 8.0           # seconds in all a CLI left by a screen that is gone has: SIGTERM at LEFT_WAIT, SIGKILL at this
 STOP_POLL = 0.02          # seconds between two looks while the call is stopped
 WALK_EVERY = 0.1          # seconds between two walks of /proc for what is below the CLI, after the first second
 WATCH_POLL = 1.0          # seconds between two looks of the hold's watcher
@@ -126,6 +127,7 @@ class YieldMixin:
             if rc:
                 out.write(ended + buf.getvalue())
                 return rc
+            self.screen_note()
             if self.stopping:      # it came while the screen was opening: none stays behind the agent
                 self.screen_shut((1.5, 1.5, 0.5))
                 out.write(ended)
@@ -141,18 +143,31 @@ class YieldMixin:
                 self.yield_end(h, 'the screen did not open')
 
     def yield_old_panes(self):
-        """(self.cv not held) the processes of the screen the hold there now was on."""
+        """(self.cv not held) the processes of the last screen: noted when it opened, and by the hold there now."""
         with self.cv:
             h = self.held
-            return list(h.get('panes') or []) if h else []
+            return list(set((h.get('panes') or [] if h else []) + getattr(self, 'screen_panes', [])))
 
     def yield_end_panes(self, panes):
-        """(self.cv not held) A screen gone a moment ago may still have its CLI ending: waited for, then ended, so two CLIs
-        never work on one conversation."""
-        end = time.monotonic() + LEFT_WAIT
-        while any(K.proc_alive(x) for x in panes) and time.monotonic() < end and not self.stopping:
-            time.sleep(STOP_POLL)
-        K.stop_kill([x for x in panes if K.proc_alive(x)])
+        """(self.cv not held) A screen gone a moment ago may still have its CLI ending: waited for, then ended (SIGTERM,
+        TERM_WAIT later SIGKILL), so two CLIs never work on one conversation. One line in X/log when it was not gone already.
+        Nothing is done unless tmux itself says there is no screen (one that cannot be asked is no answer)."""
+        start, how = time.monotonic(), 'ended by itself'
+        if not any(K.proc_alive(x) for x in panes) or not S.gone(self.root()):
+            return
+        for wait, sig in (LEFT_WAIT, signal.SIGTERM), (TERM_WAIT, signal.SIGKILL):
+            while any(K.proc_alive(x) for x in panes) and time.monotonic() < start + wait and not self.stopping:
+                time.sleep(STOP_POLL)
+            left = [x for x in panes if K.proc_alive(x)]
+            if not left:
+                break
+            if self.stopping or sig == signal.SIGKILL:
+                how = 'was killed'
+                K.stop_kill(left)
+                break
+            how = 'was ended'
+            K.kill_procs(left, sig)
+        log(f'eca: the CLI of the screen that is gone {how} after {time.monotonic() - start:.1f} s; the next one starts only now')
 
     def yield_mark(self, a2a):
         """(self.cv not held) The point of no return: read the round and the call, tell the round to give way, hold the loop,
@@ -327,7 +342,7 @@ class YieldMixin:
     def yield_watch(self, h):
         """(self.cv not held) The screen is open: keep the pane's processes, then one thread watches while h is the hold."""
         root = self.root()
-        h['panes'] = S.panes(root)
+        h['panes'] = self.screen_note()
         h['last'] = time.time()
 
         def run():

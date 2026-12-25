@@ -19,6 +19,10 @@ Only Claude Code, on a round whose prompt does not start with `/`. codex, pi and
 - A result that names none of the call's messages in `user_message_uuids`, or names none at all while none of them was taken in, is a turn of the CLI's own.
 - The keeper ends the CLI and all below it when the agent's process is gone, when the `eca-llm` of an open call is gone, and one llm time limit after the last reply.
 
+## The CLI of a screen that is gone
+
+The agent notes the pid and start time of the processes in the screen's panes when it opens the screen, and when it starts with one left open. Before a model call and before opening: if one still runs and tmux says there is no screen, it waits for it, sends SIGTERM after 5 s and SIGKILL after 8 s. A tmux that cannot be asked is no answer: nothing is waited for or ended then.
+
 ## The files
 
 In `X/eca/interject/`, each renamed into place; `X/eca/interject.lock` is held around handing a call over, closing stdin, and removing the folder.

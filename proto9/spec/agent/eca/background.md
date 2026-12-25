@@ -29,7 +29,7 @@ Some calls need a CLI started anew. Then the CLI that stays is ended first, with
 - a round after a change that holds from the next model call on: the llm line, the system text, the guard, the working folder, or the settings the adapter gives the CLI;
 - a call that finds the CLI ending already: it waits a short while for that end first.
 
-Two CLIs never work on one conversation at once.
+Two CLIs never work on one conversation at once. This holds for a screen too: when it went some other way than `X eca close` and its CLI is still ending, the next CLI (of a round, or of `X eca open`) starts only after it has ended. It gets a bounded time, then it is ended; one line in `X/log` says how long it took.
 
 ## Its own turns
 

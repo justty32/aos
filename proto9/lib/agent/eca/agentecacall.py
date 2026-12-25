@@ -28,6 +28,7 @@ class CallMixin:
         and the caller does not call llm_end."""
         if hasattr(self, 'screen_let_go'):
             self.screen_let_go()
+            self.screen_old_end()
         with self.cv:
             while getattr(self, 'screen_opening', False) and not self.stopping:
                 if until is not None and until - time.monotonic() <= 0:
