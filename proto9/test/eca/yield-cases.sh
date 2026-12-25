@@ -6,7 +6,10 @@ HERE=$(dirname "$(realpath "$0")")
 init eca-yield-more "$1" "$2"
 . "$HERE/yield-lib.sh"
 ppid_of() { awk '{sub(/^.*\) /, ""); print $2}' "/proc/$1/stat" 2>/dev/null; }
-agent_pid() { ppid_of "$(ppid_of "$(ppid_of "$(pid_of off)")")"; }      # CLI <- keeper <- eca-llm <- agent
+agent_pid() {      # up from the CLI (eca-run, keeper, eca-llm) to the agent
+  local p; p=$(pid_of off)
+  while [ -n "$p" ] && [ "$p" -gt 1 ]; do tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline" | grep -q '/agent-src ' && { echo "$p"; return; }; p=$(ppid_of "$p"); done
+}
 T() { tmux -L $TM -f /dev/null "$@"; }      # the person's terminal
 pane() { T capture-pane -p -J -S - -t t 2>&1; }
 person_open() {      # "aos call P eca open -a" typed on a terminal (eca-attach, the relay)

@@ -98,7 +98,7 @@ def dollar_literal(work, spawner):
     stub.chmod(0o755)
     want = ['${HOME}', '$HOME', '$$', 'a$$b']
     unit = f'aos-ecastat-{os.getpid()}-spawn'
-    pid, cgroup = spawner.start(str(stub), ['stub', *want], unit)
+    pid, cgroup, _ = spawner.start(str(stub), ['stub', *want], unit)
     done = False
     try:
         until(lambda: os.waitpid(pid, os.WNOHANG)[0])

@@ -25,6 +25,8 @@ A limit in `limits.json` with `"then": "kill"` sets it:
 - A change counts from the next CLI started. One that runs, such as an open screen's, keeps what it started with.
 - eca-run reads the table and sets the limit when it starts the CLI (see "Starting the CLI in a scope" in the branch [run.md](run.md)); K kills nothing.
 
+With no eca kernel in the eca's llm line there is no `limits.json`: the limit is the `mem` of the agent's own list (aos-spec/proc/ns) when it has one, else 8G. To raise it there, start the agent with a larger `mem`.
+
 Nothing slows a CLI for its cpu, unless its agent's own list has `cpu`; no limit is set on `aos-eca.slice` itself.
 
 ## Under a mem or cpu cap

@@ -88,7 +88,7 @@ no_keeper() {   # none within 3 s -> yes, else their pids
 }
 cmd_of() { tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null; }
 up() { awk '/^PPid:/ {print $2}' "/proc/$1/status" 2>/dev/null; }
-hang() {   # an ask that hangs in the CLI -> ASK; CLI, CHILD, KEEPER ('' none), AGENT (the first parent that is no eca-llm)
+hang() {   # an ask that hangs in the CLI -> ASK; CLI, CHILD, KEEPER ('' none), AGENT (the first parent that is no eca-run and no eca-llm)
   local i p
   rm -f "$W/stub/pid" "$W/stub/child"
   aos req "$P" agent ask -t 40 hang </dev/null > "$W/ans" 2>&1 & ASK=$!
@@ -96,6 +96,7 @@ hang() {   # an ask that hangs in the CLI -> ASK; CLI, CHILD, KEEPER ('' none), 
   CLI=$(cat "$W/stub/pid" 2>/dev/null); CHILD=$(cat "$W/stub/child" 2>/dev/null)
   [ -n "$CLI" ] || die hang-started "$(A status; cat "$W/ans")"
   KEEPER=; p=$(up "$CLI")
+  case "$(cmd_of "$p")" in *"/eca-run "*) p=$(up "$p");; esac      # aos-eca-run, in front of every CLI
   case "$(cmd_of "$p")" in *"eca-llm _keep "*) KEEPER=$p;; esac
   while case "$(cmd_of "$p")" in *eca-llm*) true;; *) false;; esac; do p=$(up "$p"); done
   AGENT=$p
@@ -179,7 +180,7 @@ llm() { printf '%s' "$ROUND" | AOS_AGENT_SELF="$X" "$H/lib/agent/eca/eca-llm" cl
 PY=$(command -v python3)      # PATH is the bad folder alone: the search for claude must not go on to another one
 got=$(printf '%s' "$ROUND" | PATH="$W/bad" AOS_AGENT_SELF="$X" "$PY" "$H/lib/agent/eca/eca-llm" claude 2>&1; echo "rc=$?")
 got=$(printf '%s' "$got" | tr '\n' ' '; echo ' ')
-chk cannot-start "^error: eca-llm: cannot run claude: \\[Errno 2\\] No such file or directory: 'claude' rc=1 \$" "$got"
+chk cannot-start "^error: eca-llm: claude exited 127: .*No such file or directory rc=1 \$" "$got"      # by aos-eca-run in front of it
 got=$(PATH="$W/fail:$PATH" llm | tr '\n' ' ')
 chk fails-at-start '^error: eca-llm: claude exited 3: boom rc=1 $' "$got"
 got=$(PATH="$W/loud:$PATH" llm | tr '\n' ' ')

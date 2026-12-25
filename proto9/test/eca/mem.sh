@@ -245,12 +245,13 @@ no_slot() { head1 | grep -q '^running 0 '; }
 kill_row() { printf '{"cost":"mem","who":"%s","per":"now","max":%s,"then":"kill"}' "$1" "$2"; }      # WHO MAX (as JSON)
 limits() { local IFS=,; printf '[%s]\n' "$*" > "$K/eca-kernel/limits.json"; }
 nolimits() { rm -f "$K/eca-kernel/limits.json"; }
-mk() {   # mk ROOT NAME [kernel exec flags]: an eca on eca-llm claude, counted by K; sets P N CG
+ASK=(--eca-kernel "$K")      # the llm line's own flags; empty: an eca whose line names no eca kernel
+mk() {   # mk ROOT NAME [kernel exec flags]: an eca on eca-llm claude, counted by K (ASK); sets P N CG
   local r=$1 got; N=$2; shift 2
   P=$r/kernel/procs/$N CG=$W/log/$N.cg; : > "$CG"
   got=$(aos req "$r" kernel exec --name "$N" --log log --cwd "$W/work" "$@" "$H/src/eca-claude" 2>&1) || { echo "$got"; return 1; }
   waitfor 20 aos req "$P" agent status || { echo "$got"; return 1; }
-  aos req "$P" agent llm set '$AOS_HOME/lib/agent/eca/eca-llm' claude --eca-kernel "$K"
+  aos req "$P" agent llm set '$AOS_HOME/lib/agent/eca/eca-llm' claude "${ASK[@]}"
 }
 mk_ok() { local tag=$2; mk "$@" > "$W/mk.out" 2>&1 && return 0; ok "$tag-start" 1 "$(cat "$W/mk.out")"; return 1; }
 rec() { grep -F "\"kind\": \"$1\"" "$CG" | tail -1; }
@@ -373,6 +374,35 @@ if mk_ok "$R" cap512 --ns "$W/m512.json"; then
   limited cap512-128m off 134217728
   no_note cap512; stop cap512
 fi
+
+# h. no eca kernel in the llm line: no table and no slot, the limit all the same (each=128M in K's table is not theirs)
+ASK=()
+if mk_ok "$R" nok; then
+  turn nok
+  limited nok-turn-8g off 8589934592
+  [ ! -e "$P/eca/slot" ]; ok nok-no-slot-file $? "$(ls "$P/eca")"
+  if command -v tmux >/dev/null; then
+    : > "$CG"
+    got=$(aos req "$P" eca open </dev/null 2>&1)
+    waitfor 20 has_rec screen; ok nok-screen-open $? "$got"
+    limited nok-screen-8g screen 8589934592
+    aos req "$P" eca close </dev/null >/dev/null 2>&1
+  fi
+  no_note nok; stop nok
+fi
+if mk_ok "$R" nokcpu --ns "$W/cpu.json"; then
+  turn nokcpu
+  limited nokcpu-8g off 8589934592
+  is_rec off "r['cpu'].split()[0] == r['cpu'].split()[1]"; ok nokcpu-one-cpu $? "$(rec off)"
+  stop nokcpu
+fi
+printf '{"mem":"9G"}\n' > "$W/m9g.json"      # its own mem is the limit then, also a larger one
+if mk_ok "$R" nok9g --ns "$W/m9g.json"; then
+  turn nok9g
+  is_rec off "not own and '9663676416' in r['caps']"; ok nok9g-own-list-holds $? "$(rec off)"
+  no_note nok9g; stop nok9g
+fi
+ASK=(--eca-kernel "$K")
 
 # g. systemd-run fails: the CLI runs anyway, one line in X's log
 nolimits

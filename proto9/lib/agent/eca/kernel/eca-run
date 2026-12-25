@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # eca-run: aos-eca-run, put in front of every start of a coding CLI -- it holds a slot of the eca kernel while the CLI runs.
 # usage: aos-eca-run [--eca-kernel <K>] [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>
-# "eca-run" in aos-spec/agent/eca/kernel/impl/run. No --eca-kernel: the command is exec'ed (the same process, nothing
-# asked or counted). Else: take (or adopt) at K = --eca-kernel (the eca kernel's root, absolute; eca-llm and the screen
+# "eca-run" in aos-spec/agent/eca/kernel/impl/run. No --eca-kernel: nothing is asked
+# or counted, no X/eca/slot; the CLI only gets its memory limit. Else: take (or adopt) at K = --eca-kernel (the eca kernel's root, absolute; eca-llm and the screen
 # take it from the eca's llm line), --from $AOS_AGENT_SELF; once given, the CLI runs as
 # its child (in a scope of its own when it can be: ecakspawn) with stdin, stdout, stderr and the terminal untouched;
 # its exit code is passed on (128+N for a signal N). Own words on stderr, "eca-run: ..."; own exit codes: 75 K said
@@ -54,20 +54,6 @@ def args(argv):
     return K, nowait, how, adopt, rest[0], rest[2:]
 
 
-def plain(cmd):
-    """No --eca-kernel: become the command (same pid), as if eca-run were not there."""
-    for s in S.DEFAULT:
-        signal.signal(s, signal.SIG_DFL)
-    try:
-        os.execvp(cmd[0], cmd)
-    except FileNotFoundError:
-        say(f'{cmd[0]}: not found')
-        return NOT_FOUND
-    except OSError as e:
-        say(f'{cmd[0]}: cannot be run ({e.strerror or e})')
-        return CANNOT_RUN
-
-
 def wait_child(pid):
     """Until the CLI ends -> its exit code (128+N when a signal N ended it); the ending signals go on to it."""
     while True:
@@ -90,16 +76,39 @@ def main(argv):
     except ValueError as e:
         say(f'{e} (nothing started); {USAGE}')
         return RUN_FAILED
-    if not K:
-        return plain(cmd)
     path, bad = S.resolve(cmd[0])
     if bad:
-        say(f'{bad[1]} (nothing asked of the eca kernel)')
+        say(bad[1] + (' (nothing asked of the eca kernel)' if K else ''))
         return bad[0]
     signal.pthread_sigmask(signal.SIG_BLOCK, ENDS | {signal.SIGCHLD})      # before any thread: they are waited for here
     x = os.environ.get('AOS_AGENT_SELF', '')
-    sf, t0 = SlotFile(cli, how, K), time.time()
-    h = Hold(K, cli, how, x if from_ok(x) else None, adopt, sf)
+    h = sf = None
+    if K:
+        sf = SlotFile(cli, how, K)
+        h = Hold(K, cli, how, x if from_ok(x) else None, adopt, sf)
+        rc = first(h, sf, nowait)
+        if rc is not None:
+            return rc
+    limit, written = M.mem_limit(K, cli, how, x if from_ok(x) else None)
+    x = x if x.startswith('/') and os.path.isdir(x) else None
+    try:
+        pid, scope, why = S.start(path, cmd, f'aos-eca-{h.number if h else 0}-{os.getpid()}', limit, x)
+    except OSError as e:
+        say(f'{path}: cannot be run ({e.strerror or e})')
+        return CANNOT_RUN
+    else:
+        if h:
+            threading.Thread(target=h.keep, args=(scope,), daemon=True).start()
+        M.note(x, written, why)
+        return wait_child(pid)
+    finally:
+        if sf:
+            sf.remove()
+
+
+def first(h, sf, nowait):
+    """Get the slot of h -> None (held), or eca-run's exit code: refused, or ended by a signal while it waited."""
+    t0 = time.time()
     sf.write('waiting', None, t0)
     threading.Thread(target=h.first, args=(nowait,), daemon=True).start()
     while not h.done.is_set():
@@ -113,18 +122,7 @@ def main(argv):
         say(h.fail[1])
         return h.fail[0]
     sf.write('held', h.number, h.since, h.key)
-    limit, written = M.mem_limit(K, cli, how, x if from_ok(x) else None)
-    try:
-        pid, scope, why = S.start(path, cmd, f'aos-eca-{h.number}-{os.getpid()}', limit, sf.x)
-    except OSError as e:
-        sf.remove()
-        say(f'{path}: cannot be run ({e.strerror or e})')
-        return CANNOT_RUN
-    threading.Thread(target=h.keep, args=(scope,), daemon=True).start()
-    M.note(sf.x, written, why)
-    rc = wait_child(pid)
-    sf.remove()
-    return rc
+    return None
 
 
 if __name__ == '__main__':

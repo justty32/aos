@@ -13,7 +13,11 @@ DEFAULT_MEM = '8G'
 
 
 def mem_limit(K, cli, how, frm):
-    """-> (bytes or None for no limit, the "max" as written) for one start of cli, how, by frm (its --from name or None)."""
+    """-> (bytes or None for no limit, the "max" as written) for one start of cli, how, by frm (its --from name or None).
+    K '' (the llm line names no eca kernel): there is no table; the "mem" of the agent's own list, else the default."""
+    if not K:
+        mx = own_list(frm).get('mem', DEFAULT_MEM)
+        return (size(mx), mx) if size(mx) else (size(DEFAULT_MEM), DEFAULT_MEM)
     try:
         rows = Limits(os.path.join(K, 'eca-kernel')).table()
     except (Broken, ValueError):
@@ -29,19 +33,20 @@ def choose(rows, cli, how, frm):
     return (None, mx) if mx is None else (size(mx), mx)
 
 
-def own_limits(x):
-    """Is X/ns/list.json a list that only limits (so the cap is the agent's own and nothing is shut in)?"""
+def own_list(x):
+    """The list X was started with (X/ns/list.json), {} when there is none or it cannot be read."""
     if not x:
-        return False
+        return {}
     try:
         fd = os.open(os.path.join(x, 'ns', 'list.json'), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, 'rb') as fh:
             if not stat.S_ISREG(os.fstat(fh.fileno()).st_mode):
-                return False
+                return {}
             data = fh.read(RECORD_MAX + 1)
-        return len(data) <= RECORD_MAX and limits_only(json.loads(data))
+        doc = json.loads(data) if len(data) <= RECORD_MAX else {}
+        return doc if isinstance(doc, dict) else {}
     except (OSError, ValueError, RecursionError):
-        return False
+        return {}
 
 
 def plan(cap, x, limit):
@@ -56,7 +61,7 @@ def plan(cap, x, limit):
     mem, cpus, levels = cap
     if mem is not None and mem <= limit:
         return 'stay', None, ''
-    if levels == 1 and own_limits(x):      # more levels: one is around more than this agent, and the CLI would leave it too
+    if levels == 1 and limits_only(own_list(x)):      # more levels: one is around more than this agent, and the CLI would leave it too
         return 'move', cpus, ''
     return 'stay', None, 'it stays under a cap that is not the agent\'s own list of limits (it is around more than this agent, or a box)'
 

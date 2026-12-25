@@ -7,7 +7,10 @@ init eca-yield-faults "$1" "$2"
 . "$HERE/yield-lib.sh"
 mkdir -p "$W/linger"
 ppid_of() { awk '{sub(/^.*\) /, ""); print $2}' "/proc/$1/stat" 2>/dev/null; }
-agent_pid() { ppid_of "$(ppid_of "$(ppid_of "$(pid_of off)")")"; }      # CLI <- keeper <- eca-llm <- agent
+agent_pid() {      # up from the CLI (eca-run, keeper, eca-llm) to the agent
+  local p; p=$(pid_of off)
+  while [ -n "$p" ] && [ "$p" -gt 1 ]; do tr '\0' ' ' 2>/dev/null < "/proc/$p/cmdline" | grep -q '/agent-src ' && { echo "$p"; return; }; p=$(ppid_of "$p"); done
+}
 open_bg() { ( timeout 40 aos req "$P" eca open --yield </dev/null > "$W/o/$CUR-open" 2>&1; echo $? > "$W/o/$CUR-open.rc" ) & HELPERS+=($!); }
 no_screen_after() { sleep "$1"; ! screen_up; }
 start_again() { aos req "$R" kernel start "$CUR" </dev/null >/dev/null 2>&1 && A status >/dev/null; }

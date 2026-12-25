@@ -38,6 +38,6 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 - scope：`systemd-run --user --scope --quiet --collect --slice=aos-eca.slice --unit=aos-eca-<號碼>-<pid>`（systemd 254 起加 `--expand-environment=no`，CLI 參數裡的 `$` 原樣傳），中間夾一小段 sh：在 fd 3 說「進去了」、把真的 stderr（fd 4）還給 CLI；systemd-run 自己的字丟掉。沒說「進去了」＝沒 scope，直接起、不量。上限是 `-p MemoryMax -p MemorySwapMax=0 -p OOMPolicy=continue`（同 `nsbwrap.scope_prefix`）；帶著它失敗就不帶再試一次。設不成照樣起，`X/log` 記一行，同一個原因只記一次（`X/eca/mem-note`）。
 - 超過上限時系統挑 scope 裡佔最多的那個行程（實測，核心 6.18：一個大的子行程被殺，CLI 續跑；十二個 12 MB 的小行程配一個 40 MB 的假 CLI，被殺的是 CLI）。沒有管理權限的行程不能把自己的 `oom_score_adj` 調得比子行程低（子行程照抄），所以沒辦法另外保住 CLI。
 - 頭上已有 `mem`／`cpu` 上限（`aos_cgcap`）：比 CLI 的上限小就留在原地；比較大或只有 cpu、而且是這個 agent 自己的清單（`X/ns/list.json`，只有 `mem`、`cpu`）就另開 scope，記憶體用 CLI 的上限、cpu 照帶；別的情形留在原地、記一行。留在原地而不是一律搬出來：上限可能罩著整棵樹，搬出來就各算各的。環境沒有 `XDG_RUNTIME_DIR` 時只給 systemd-run，CLI 拿不到（同 `nsbwrap`）。
-- 沒有 `--eca-kernel`：exec 前把 Python 忽略的 SIGPIPE、SIGXFSZ 還成預設，跟殼起的一樣。
+- 沒有 `--eca-kernel`：不拿名額、不寫 `X/eca/slot`，scope 名字的號碼是 0；上限讀 `X/ns/list.json` 的 `mem`，沒有就 8G。
 - `<cli>`：小寫英數與 `-`，1～64 字。`--from` 照 llm kernel：1～256 字、不能有空白；eca-run 用 `AOS_AGENT_SELF`。
 - K 的拒絕第一行 `eca kernel <K>: …`，不加 `error: `（所以不用 `proclib.reply`，自己的 `say()`）。

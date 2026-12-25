@@ -14,7 +14,7 @@ eca-llm 那邊（照它走的路）：
 - `ecallmkeep.py`：keeper，一個 CLI 一個行程（`eca-llm` 自己起的，自己一個 session）：stdin 開著，邊跑邊看 `X/eca/interject/` 有沒有新的話、寫進 CLI，收進去了就標記；寫進去的都答了、沒有輪在跑，就說 `closed`、再看一次、回覆。還有背景工作就不關 stdin，CLI 留著接下一通；沒有就關 stdin。沒人問時 CLI 自己跑的一輪：記用量（`own`）、X/log、`X/eca/own/`。留太久（一個 llm 時限）也由它收。`eca-llm` 或 agent 的行程不見了就把 CLI 收掉。
 - `ecainterject.py`：`X/eca/interject/` 這個夾的讀寫，兩邊共用。
 - `ecallmrun.py`：畫面外起 CLI 的唯一一處（`spawn`；agy 例外，在 `ecaagy.py`）、跑到結束、取輸出的尾巴。
-- `ecallmslot.py`：eca kernel 這邊：eca 的 llm 行寫了 K（`eca-llm <cli> --eca-kernel <K> …`，`eca-llm` 存進模組值 `kernel`）時 CLI 前面套 `aos-eca-run --eca-kernel <K> <cli> --`（`wrap`，`ecallmrun.spawn` 與 `ecaagy.py` 用），它自己拒絕（75、125 加一行 `eca-run: `）時說 `no eca slot: …`（`refused`）。
+- `ecallmslot.py`：eca kernel 這邊：eca 的 llm 行寫了 K（`eca-llm <cli> --eca-kernel <K> …`，`eca-llm` 存進模組值 `kernel`）時 CLI 前面套 `aos-eca-run --eca-kernel <K> <cli> --`（`wrap`，`ecallmrun.spawn` 與 `ecaagy.py` 用），它自己拒絕（75、125 加一行 `eca-run: `）時說 `no eca slot: …`（`refused`）。llm 行沒寫 K 時也套 `aos-eca-run <cli> --`，不拿名額，只為了給 CLI 記憶體上限（`limited`，只在 Linux；畫面那邊由 `agentecaopen.py` 套）。
 - `ecallmusage.py`：記用量的那段（`X/eca/usage.jsonl`、Claude Code 回的 usage 換成我們的欄位）。
 - `ecaargv.py`：各 CLI 一次的 argv（一輪的、畫面的）與接上 aos-mcp 的旗標。
 - `ecalib.py`：`eca-llm` 與畫面共用：對話 id 的讀寫、`X/eca`、給 CLI 的環境；`ecaopts`、`ecascreen` 的名字也從這裡轉出（`ecalib.split_llm` 等照舊）。

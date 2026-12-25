@@ -16,6 +16,7 @@ import ecaguardstart as G
 import ecascreen as S
 import kernlib
 from agentbase import effective_system, log, reply
+from ecallmslot import limited
 
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours)
 SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
@@ -131,7 +132,8 @@ class OpenMixin:
         # layer that holds whoever started the tmux server
         unset = [a for v, val in env.items() if val is None for a in ('-u', v)] + \
                 [a for v in E.FOREIGN_ENV for a in ('-u', v)]
-        cmd = ' '.join(shlex.quote(a) for a in ['env'] + unset + self.slot_argv(kind, argv))      # behind aos-eca-run --eca-kernel K --adopt
+        argv = self.slot_argv(kind, argv) if self.screen_slot else limited(kind, argv, 'screen')      # behind aos-eca-run: K's slot, or only the memory limit
+        cmd = ' '.join(shlex.quote(a) for a in ['env'] + unset + argv)
         rc, msg = S.start(self.root(), name, self.cwd or self.proc,
                           [(E.SELF_ENV, self.proc)] + [(v, val) for v, val in env.items() if val is not None], cmd)
         if rc != 0:
