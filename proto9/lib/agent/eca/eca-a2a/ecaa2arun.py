@@ -2,9 +2,12 @@
 # Used by eca-llm while the screen is open and eca-a2a is carried ("Put in even while the CLI answers", "Delivered" and
 # "Getting the answer" in aos-spec/agent/eca/eca-a2a). What both sides share (the events file, the busy mark, the
 # receipt id) is in ecaa2a.py. The waiting mark holds the receipt ids, for the agent's Escape when it cancels (ecaa2aesc.py);
-# a person's Escape on the turn that took our words in (an interrupt line) ends the wait without an answer and leaves
+# The messages put in are also kept in X/eca/a2a/put until the agent has their answer (ecaa2a.put_list): a round that
+# stopped waiting and starts again finds its own there and waits for their receipts, it puts none in twice.
+# A person's Escape on the turn that took our words in (an interrupt line) ends the wait without an answer and leaves
 # the mark X/eca/a2a/stopped with the round's ids: the agent then drops the round as ctl cancel does ("A person stops
 # the turn" in aos-spec/agent/eca/eca-a2a/interrupt).
+import hashlib
 import json
 import os
 import stat
@@ -56,9 +59,38 @@ def young_inbox(root, tail, evs, screen_alive):
     return ''
 
 
+def last_sha(text):
+    """The hash of a message's last line: a reminder put in front of it at a later try does not change that."""
+    return hashlib.sha256(str(text).rsplit('\n', 1)[-1].encode('utf-8', 'surrogatepass')).hexdigest()[:16]
+
+
+def earlier(root, tail, evs, items):
+    """What an earlier try of this round put in ("Not put in twice" in aos-spec/agent/eca/eca-a2a) -> ({item index: receipt
+    id}, the events that tell what became of them). One whose turn ended with no answer (the CLI's own error: no stop
+    line) is not in it: it goes in again."""
+    put = {(e.get('id'), e.get('sha')): e['ack'] for e in A.put_list(root)}
+    had = {}
+    for n, it in enumerate(items):
+        ack = put.get((it.get('id'), it.get('sha'))) if it.get('id') else None
+        if ack:
+            had[n] = ack
+    old = A.ours(evs, set(had.values()))
+    if old and old[-1].get('ev') == 'prompt' and not A.is_busy(root):      # taken in, no end seen, nothing runs
+        time.sleep(IDLE_S)      # the Stop hook takes the busy mark off a moment before it writes its line
+        evs += tail.read()
+        old = A.ours(evs, set(had.values()))
+        if old[-1].get('ev') == 'prompt' and not A.is_busy(root):
+            dead = set()
+            while old and old[-1].get('ev') == 'prompt':
+                dead.add(old.pop().get('ack'))
+            had = {n: a for n, a in had.items() if a not in dead}
+    return had, old
+
+
 def run(root, items, wait, screen_alive, rids=()):
-    """Put the sentences items (each {"text", "from"?}) into the screen ("Putting into the screen" in eca-a2a) and wait
-    for the answer. -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went,
+    """Put the sentences items (each {"text", "from"?, "id"?, "sha"?}) into the screen ("Putting into the screen" in eca-a2a) and
+    wait for the answer. One with an id (the agent's; "sha": last_sha of its text) that an earlier try put in already is not
+    put in again (earlier). -> (0, the answer) or (1, why in English: "blocked: ..." when it cannot put in, or the screen went,
     or a person stopped the turn). screen_alive() says whether the eca's screen is still there; rids: the ids of the
     round's sentences ("round"), written into the stopped mark when a person stops the turn (none: no mark). The waiting
     mark holds the receipt ids ({"ids"}): an agent that cancels the round reads them (ecaa2aesc.py)."""
@@ -66,21 +98,32 @@ def run(root, items, wait, screen_alive, rids=()):
     mark = os.path.join(A.a2a_dir(root), A.WAITING)
     try:
         evs = tail.read()
-        path = inbox_of(evs) or young_inbox(root, tail, evs, screen_alive)
-        if not path:
+        had, old = earlier(root, tail, evs, items)
+        new = [it for n, it in enumerate(items) if n not in had]
+        path = inbox_of(evs) or young_inbox(root, tail, evs, screen_alive) if new or not had else ''
+        if not path and (new or not had):
             return 1, (NO_INBOX + ' (no SessionStart seen: the screen was '
                        'opened without eca-a2a, or the CLI waits on a question such as trusting the folder; attach to '
                        'look)')
-        ids, data = wire(items)
+        ids, data = wire(new)
         with open(mark, 'w') as fh:      # before the words go in: from here on the hook keeps the stop lines (wanted)
-            json.dump({'ids': ids}, fh)
-        try:
-            deliver(path, data)
-        except OSError as e:
-            return 1, f'blocked: cannot write to the CLI\'s inbox {path}: {e.strerror or e}'
-        rc, text = answer(root, tail, ids, wait, screen_alive)
+            json.dump({'ids': list(had.values()) + ids}, fh)
+        if had:      # what came between the first read and the mark
+            old = A.ours(evs + tail.read(), set(had.values()))
+        if new:
+            mine = [{'id': it['id'], 'sha': it.get('sha'), 'ack': a} for it, a in zip(new, ids) if it.get('id')]
+            again = {e['id'] for e in mine}
+            if mine:      # before they go in: an adapter killed right after still leaves what it put in
+                A.put_change(root, mine, lambda e: e.get('id') in again)
+            try:
+                deliver(path, data)
+            except OSError as e:
+                A.put_change(root, drop=lambda e: e.get('ack') in ids)
+                return 1, f'blocked: cannot write to the CLI\'s inbox {path}: {e.strerror or e}'
+        rc, text = answer(root, tail, list(had.values()) + ids, wait, screen_alive, old)
         if rc == STOPPED_RC:
             rc = 1
+            A.put_change(root, drop=lambda e: e.get('ack') in had.values() or e.get('ack') in ids)
             if rids:
                 mark_stopped(root, rids)
         return rc, text
@@ -101,25 +144,40 @@ def mark_stopped(root, rids):
         pass
 
 
-def answer(root, tail, ids, wait, screen_alive):
+def answer(root, tail, ids, wait, screen_alive, old=()):
     """run()'s wait, after the words were put into the inbox: the receipts, then the turns' ends, from the events.
     T (wait) is the time the CLI was not busy (ecaa2a.working: a turn runs or it compacts) since they were put in,
     summed over the wait: a busy spell pauses the count, it does not reset it ("Delivered" in aos-spec/agent/eca/eca-a2a:
     a busy CLI takes words in only when it gets to them, so only an idle one that does not has failed). Once all
     are taken in and a turn has ended, the answers are joined in order until the CLI goes idle: a turn that starts within
     IDLE_S of the last end (a queued word, a person typing in the screen) is waited for and joined too ("Getting the
-    answer"). Idle = no busy mark (X/eca/busy, taken off by the Stop hook before it writes the stop line)."""
+    answer"). Idle = no busy mark (X/eca/busy, taken off by the Stop hook before it writes the stop line).
+    old: what became, before now, of those of ids an earlier try put in (earlier). When that is the end of all of ids, it
+    is the reply; one whose turn a person stopped then has had its turn: the round is stopped only when no other gave words."""
     want, acked, turns, started, done = set(ids), set(), [], False, False
     ours = set()                          # the prompt_ids of the turns that took our words in
     idle, looked = 0.0, time.monotonic()     # seconds not busy since the words were put in; the last look
     ended = None                          # when the last turn after all were taken in ended; None: none yet, or one runs
     next_screen = time.time() + SCREEN_EVERY_S
     late = []                             # read when the screen was found gone: gone through first
+    for e in old:
+        if e['ev'] == 'prompt':
+            acked.add(e.get('ack'))
+            started = True
+            ours.add(e.get('prompt_id') or '')
+        elif e['ev'] == 'stop':
+            turns.append(str(e.get('text') or ''))
+    if old and old[-1]['ev'] != 'prompt':
+        started = False
+        if acked == want and turns:
+            return 0, joined(turns)
+        if acked == want:
+            return STOPPED_RC, 'a person stopped the turn that took the words in (Escape in the screen): no answer'
     while True:
         new, late = late + tail.read(), []
         for e in new:
             ev = e.get('ev')
-            if e.get('carried'):          # a start line copied over when the file started anew: seen already
+            if e.get('carried'):          # copied over when the file started anew: seen already
                 continue
             if ev == 'prompt':
                 a = e.get('ack')

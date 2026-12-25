@@ -6,12 +6,15 @@ import json
 import os
 import time
 
+from aos_file import write_json
+
 EVENTS = 'events.jsonl'
 EVENTS_MAX = 1024 * 1024       # bytes of X/eca/a2a/events.jsonl: a line that would pass it starts the file anew (put_event)
 LOCK = '.lock'                 # X/eca/a2a/.lock: held (flock) while the hook writes events.jsonl or starts it anew, or puts
 # the busy mark or takes off one turn's (ecaa2a.mark_busy); never written
 LOCK_S = 2.0                   # how long the hook waits for it; then it writes all the same
-WAITING = 'waiting'            # X/eca/a2a/waiting: an eca-llm round waits for the screen's answer (run); only then a stop line is kept
+WAITING = 'waiting'            # X/eca/a2a/waiting: an eca-llm round waits for the screen's answer (run); then a stop line is kept
+PUT = 'put'                    # X/eca/a2a/put: the messages in the CLI's inbox whose answer the agent has not got yet (put_list)
 
 
 def a2a_dir(root):
@@ -21,15 +24,88 @@ def a2a_dir(root):
 
 
 
+def put_list(root):
+    """X/eca/a2a/put: [{"id": the message's id, "sha": of its last line, "ack": its receipt id}], what was put into the CLI's inbox
+    and not answered to the agent yet; [] when there is none. A round that starts again finds its messages here and does
+    not put them in a second time (ecaa2arun)."""
+    try:
+        with open(os.path.join(root, 'eca', 'a2a', PUT)) as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return [e for e in d if isinstance(e, dict) and e.get('ack')] if isinstance(d, list) else []
+
+
+
+def put_change(root, add=(), drop=None):
+    """X/eca/a2a/put: take out the entries drop(entry) says, then add these; written whole, under the lock. The file goes
+    with its last entry. OSError when it cannot be written."""
+    if not add and not put_list(root):
+        return
+    with locked(root):
+        left = [e for e in put_list(root) if not (drop and drop(e))] + list(add)
+        f = os.path.join(a2a_dir(root), PUT)
+        if left:
+            write_json(f, left, ensure_ascii=True)
+        else:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(f)
+
+
+
+def rows(f):
+    """The JSON lines of the events file f that are objects; [] when it cannot be read."""
+    out = []
+    try:
+        with open(f, 'rb') as fh:
+            for line in fh:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    out.append(d)
+    except OSError:
+        pass
+    return out
+
+
+
+def ours(evs, acks):
+    """Of the events evs, the lines that tell what became of the messages acks: their receipts, and after a receipt the
+    first end of a turn (a stop, or an interrupt that is not another turn's): that turn is the one that took them in."""
+    out, turn = [], None      # turn: the prompt_ids of the turn taking them in now; None: none runs
+    for e in evs:
+        if e.get('carried') and any(dict(x, carried=True) == e for x in out):      # read before the file started anew too
+            continue
+        ev, pid = e.get('ev'), e.get('prompt_id')
+        if ev == 'prompt' and e.get('ack') in acks:
+            turn = (turn or set()) | {pid}
+        elif turn is not None and (ev == 'stop' or ev == 'interrupt' and (not pid or pid in turn or None in turn)):
+            turn = None
+        else:
+            continue
+        out.append(e)
+    return out
+
+
+
 def wanted(root, row):
     """Is this line of the hook read by anyone ("Hooks write only what is read" in aos-spec/agent/eca/events): a start always (the inbox), a
-    prompt when it is the receipt of one of our envelopes, a stop or an interrupt while an eca-llm round waits for it (WAITING). Whether
-    a turn runs is not read from here (is_busy)."""
+    prompt when it is the receipt of one of our envelopes, a stop or an interrupt while an eca-llm round waits for it (WAITING)
+    or when it ends the turn that took in a message of a round that stopped waiting (PUT). Whether a turn runs is not read
+    from here (is_busy)."""
     ev = row.get('ev')
     if ev == 'prompt':
         return row.get('ack') is not None
     if ev in ('stop', 'interrupt'):
-        return os.path.lexists(os.path.join(root, 'eca', 'a2a', WAITING))
+        if os.path.lexists(os.path.join(root, 'eca', 'a2a', WAITING)):
+            return True
+        acks = {e['ack'] for e in put_list(root)}
+        if not acks:
+            return False
+        last = ours(rows(os.path.join(root, 'eca', 'a2a', EVENTS)), acks)
+        return bool(last) and last[-1].get('ev') == 'prompt'
     return ev == 'start'
 
 
@@ -56,9 +132,9 @@ def last_start(f):
 
 def put_event(root, row):
     """The hook's one line into X/eca/a2a/events.jsonl, under X/eca/a2a/.lock. The file never only grows: a start line
-    starts it anew (nothing before the last start is read by anyone), and so does a line that would take it past
-    EVENTS_MAX -- then the last start line goes first, marked carried: true (the inbox is still told; who follows the
-    file skips it). Anew = written whole beside it and renamed in, so a reader has either file whole (Tail)."""
+    starts it anew, and so does a line that would take it past EVENTS_MAX -- then the last start line goes first (the
+    inbox is still told). Before the new line also what became of the messages in PUT (ours): the round that comes back for
+    them reads it. All of these marked carried: true (who follows the file has seen them and skips them). Anew = written whole beside it and renamed in, so a reader has either file whole (Tail)."""
     f = os.path.join(a2a_dir(root), EVENTS)
     line = (json.dumps(row, ensure_ascii=False) + '\n').encode('utf-8')
     with locked(root):
@@ -70,6 +146,10 @@ def put_event(root, row):
                 pass
             if anew:
                 head = last_start(f)
+        if anew:
+            acks = {e['ack'] for e in put_list(root)}
+            for e in ours(rows(f), acks) if acks else []:
+                head += (json.dumps(dict(e, carried=True), ensure_ascii=False) + '\n').encode('utf-8')
         if anew:
             tmp = f + '.tmp'
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)

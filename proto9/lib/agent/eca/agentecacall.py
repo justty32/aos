@@ -26,6 +26,8 @@ class CallMixin:
         until (time.monotonic(); compact's "Time limit before the model call" in aos-spec/agent/compact): when the agent is stopping or
         the time is up (also while waiting for the screen: in steps of 0.5 s or what is left) -> False, the call is not marked
         and the caller does not call llm_end."""
+        if hasattr(self, 'screen_let_go'):
+            self.screen_let_go()
         with self.cv:
             while getattr(self, 'screen_opening', False) and not self.stopping:
                 if until is not None and until - time.monotonic() <= 0:

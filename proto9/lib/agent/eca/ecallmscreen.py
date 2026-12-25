@@ -34,6 +34,8 @@ def into_screen(cli, req, root, wait):
         return 1, (f'{head} and a sentence of this round starts with "/" (not put in, blocked: "Slash messages are not put in" in aos-spec/agent/eca/eca-a2a): type '
                    f'it in the screen yourself ({E.attach_cmd(root)}), or {then}')
     messages = M.a2a_items(items)
+    for m, it in zip(messages, M.speakable(items)):      # what a later try of this round finds the message by
+        m.update(id=it.get('id'), sha=R.last_sha(m['text']))
     recapped = bool(messages and root and 'round' in req and not E.read_session(root, cli)
                     and os.path.isfile(os.path.join(root, E.FORK_RECAP)))
     if recapped:

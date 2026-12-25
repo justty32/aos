@@ -137,6 +137,7 @@ class CtlMixin:
                 return 1, why
         self.update_state()
         if dropped:
+            agent_plug.call(self, self.PLUGS, 'dropped', dropped)
             self.fire('cancelled', {'ids': dropped})
         if what != 'pause':
             return 0, ''

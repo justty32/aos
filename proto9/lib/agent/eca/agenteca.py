@@ -187,7 +187,7 @@ PLUG = {'name': 'eca', 'mixins': (EcaMixin, OpenMixin, CallMixin, PeekMixin, Int
                  'here': {('eca',): ('ext_here', 'eca'), ('eca', 'claude'): ('claude_on',)}},
         'at': {'llm_begin': 'llm_begin', 'llm_end': 'llm_end', 'llm_after': 'screen_after', 'round_end': 'screen_watch',
                'stopping': 'screen_stop_start', 'clear': 'eca_clear', 'status_lines': 'eca_status_lines', 'screen_open': 'screen_open_at',
-               'llm_blocked': 'llm_blocked', 'hold_go': 'hold_go',
+               'llm_blocked': 'llm_blocked', 'hold_go': 'hold_go', 'dropped': 'screen_dropped', 'reply': 'screen_answered',
                'cli_stays': 'kept_refusal', 'call_procs': 'kept_procs',
                'compact_by_cli': 'cli_compact_way', 'compact_cli_start': 'cli_compact_start', 'compact_cli_end': 'cli_compact_end',
                'llm_argv': 'eca_flags', 'llm_shown': 'eca_shown', 'llm_selfless': 'eca_selfless', 'ext_loaded': 'eca_loaded'},

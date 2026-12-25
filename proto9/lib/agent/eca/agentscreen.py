@@ -129,10 +129,34 @@ class ScreenMixin:
         if why:      # a CLI the call ran in goes with it, also one its killtree does not reach
             self.kept_end(f'round {" ".join(r["ids"])} {why}')
         if why or self.stopping:
-            said = ecaa2aesc.interrupt(self.proc, send=bool(why) and not self.stopping)
+            said = ecaa2aesc.interrupt(self.proc, send=bool(why) and not self.stopping, cancelled=why == 'cancelled')
             if said:
                 log(f'eca: round {" ".join(r["ids"])} {why} while {said}')
         return False
+
+    def screen_dropped(self, ids):
+        """(PLUG 'at' dropped: agent ctl cancel took these messages out of a stopped round; self.cv not held) The screen's CLI
+        may have them still: "A cancelled round stops its turn" in aos-spec/agent/eca/eca-a2a/interrupt."""
+        if not self.proc or not self.ext_here('eca'):
+            return
+        import ecaa2aesc
+        said = ecaa2aesc.dropped(self.proc, set(ids))
+        if said:
+            log(f'eca: {" ".join(ids)} cancelled while {said}')
+
+    def screen_answered(self, _reply):
+        """(PLUG 'at' reply) This round's messages are answered: X/eca/a2a/put lets go of them before the next model call
+        (screen_let_go), when the answer is saved: an agent killed before that finds the answer again, not the work."""
+        with self.cv:
+            r = self.round
+            self.put_done = list(r['ids']) if r is not None else []
+
+    def screen_let_go(self):
+        """(self.cv not held) before a model call: screen_answered's messages."""
+        ids, self.put_done = getattr(self, 'put_done', None), []
+        if ids and self.proc:
+            import ecaa2aesc
+            ecaa2aesc.forget(self.proc, set(ids))
 
     def screen_watch(self, reason):
         """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every

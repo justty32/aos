@@ -37,6 +37,10 @@ A busy spell pauses the count of T; it does not start it again. A command a pers
 - For an eca that does not carry eca-a2a, the agent puts `--a2a-unlisted` after the CLI's name when it calls eca-llm; `X agent llm` still prints the line as set.
 - `X eca peek status` says which, on its `a2a:` line.
 
+## Not put in twice
+
+`X/eca/a2a/put` holds one entry a message put in and not answered to the agent yet: `[{"id": the message's id, "sha": a hash of its last line, "ack": its receipt id}]`. eca-llm writes it just before the inbox gets the messages; a later round knows its own by `id` and `sha`. The agent takes a round's entries out before the model call after its answer, and at once when they are cancelled. eca open removes the file.
+
 ## A cancelled round stops its turn
 
 - The agent sends the key, after the cancelled or timed-out call is over: eca-llm is killed with its whole group and cannot. It uses `tmux send-keys … Escape` on the screen's own server (`ecaa2aesc.py`).

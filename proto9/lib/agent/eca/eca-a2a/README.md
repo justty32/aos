@@ -14,11 +14,11 @@ eca-a2a：畫面開著時，`eca-llm` 把這輪的話投進畫面裡 CLI 的收�
 - `ecaa2aevents.py`：事件檔：hook 寫一行（`put_event`）、`.lock`、`Tail` 跟著讀。
 - `ecaa2aset.py`：畫面的兩種 settings 檔與掛的 hook（含 steps、guard 的）。
 - `ecaa2awire.py`：信封、寄件人名字、寫 socket、斜線開頭的話不投。
-- `ecaa2arun.py`：`eca-llm` 那邊：把話投進收件口，再從事件檔等答案；人在畫面按 Escape 停下收進我們的話的那一輪時不再等，寫 `X/eca/a2a/stopped`（這一輪的 id），退 1。
-- `ecaa2aesc.py`：agent 那邊（`agentscreen.screen_after`，一輪每次問完模型）：投進畫面的那輪被取消或逾時，`eca-llm` 已被 SIGKILL，由 agent 看事件檔：我們的話收進了、那輪還在跑、畫面開著、忙碌記號在，才送一個 Escape（`tmux send-keys`，從不送兩個）；CLI 還沒收進的（排在別人那輪後面，或還沒拿去）不送，log 寫 `the CLI had not taken them in yet`；agent 正在停時只拿掉 `waiting`。`stopped()` 讀 `X/eca/a2a/stopped`：是這一輪的，agent 就像 `ctl cancel` 一樣丟掉這一輪。
+- `ecaa2arun.py`：`eca-llm` 那邊：把話投進收件口，再從事件檔等答案；人在畫面按 Escape 停下收進我們的話的那一輪時不再等，寫 `X/eca/a2a/stopped`（這一輪的 id），退 1。上次投過、還沒答到的話（`X/eca/a2a/put`）不再投，接著等。
+- `ecaa2aesc.py`：agent 那邊（`agentscreen.screen_after`，一輪每次問完模型）：投進畫面的那輪被取消或逾時，`eca-llm` 已被 SIGKILL，由 agent 看事件檔：我們的話收進了、那輪還在跑、畫面開著、忙碌記號在，才送一個 Escape（`tmux send-keys`，從不送兩個）；CLI 還沒收進的（排在別人那輪後面，或還沒拿去）不送，log 寫 `the CLI had not taken them in yet`；agent 正在停時只拿掉 `waiting`。`dropped()`：停著的一輪被 `ctl cancel`，CLI 手上可能還有它的話，一樣處理。`stopped()` 讀 `X/eca/a2a/stopped`：是這一輪的，agent 就像 `ctl cancel` 一樣丟掉這一輪。
 
 ## 這夾自己的做法
 
 | 檔 | 內容 |
 |---|---|
-| [docs/01-marks.md](docs/01-marks.md) | 兩種 settings 檔；事件檔；`waiting`、`stopped`、`busy`、`compacting` 記號 |
+| [docs/01-marks.md](docs/01-marks.md) | 兩種 settings 檔；事件檔；`waiting`、`put`、`stopped`、`busy`、`compacting` 記號 |

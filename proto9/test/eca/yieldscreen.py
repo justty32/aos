@@ -1,4 +1,5 @@
-"""yieldscreen.py: the screen half of yield-stub.py: the fake CLI in the eca's tmux pane: hooks, inbox socket, a person's lines, /exit, Escape."""
+"""yieldscreen.py: the screen half of yield-stub.py: the fake CLI in the eca's tmux pane, with its hooks, inbox socket and a person's keys."""
+# A person's lines, /exit, Escape, the menu /model; with <work>/trust/<name> the trust-this-folder question comes first.
 import json, os, select, socket, subprocess, time, tty, uuid
 
 
@@ -17,6 +18,7 @@ class Screen:
             with open(arg('--settings')) as fh:
                 self.settings = json.load(fh)
         self.queue, self.turn, self.buf = [], None, ''
+        self.state = 'idle'
 
     def hook(self, ev, **d):
         env = dict(os.environ, CLAUDE_CODE_MESSAGING_SOCKET=self.path)
@@ -64,6 +66,12 @@ class Screen:
 
     def keys(self, data):
         """-> False when the person said /exit."""
+        if self.state == 'menu':
+            if data[:1] in (b'1', b'\r', b'\x1b'):
+                self.state = 'idle'
+                log('MENU-LEFT', ME)
+                self.say('menu left\r\n> ' + self.buf)
+            return True
         if data.startswith(b'\x1b'):
             if data == b'\x1b' and self.turn:
                 log('ESC', ME)
@@ -74,6 +82,11 @@ class Screen:
         for ch in data.decode('utf-8', 'replace'):
             if ch in '\r\n':
                 line, self.buf = self.buf, ''
+                if line == '/model':
+                    self.state = 'menu'
+                    log('MENU-OPEN', ME)
+                    self.say('\r\nSelect model\r\n> 1. A\r\n  2. B')
+                    return True
                 if line == '/exit':
                     return False
                 if line:
@@ -86,15 +99,31 @@ class Screen:
     def run(self):
         if os.isatty(0):
             tty.setraw(0)
+        if os.path.exists(f'{W}/trust/{NAME}'):
+            self.srv.close()
+            os.unlink(self.path)
+            self.say('Trust this folder?\r\n> 1. Yes, proceed\r\n  2. No, exit')
+            log('TRUST-SHOWN', ME)
+            while True:
+                data = os.read(0, 4096)
+                if data[:1] in (b'1', b'\r'):
+                    break
+                if not data or data[:1] in (b'2', b'\x1b'):
+                    log('TRUST-NO', ME)
+                    return 0
+            log('TRUST-YES', ME)
+            self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.srv.bind(self.path)
+            self.srv.listen(8)
         self.say('stub screen ready')
         self.hook('SessionStart', source='resume' if '--resume' in ARGV else 'startup')
         try:
             while True:
-                if self.turn is None and self.queue:
+                if self.turn is None and self.queue and self.state == 'idle':
                     self.begin()
-                if self.turn and time.time() >= self.turn[0]:
+                if self.turn and self.state == 'idle' and time.time() >= self.turn[0]:
                     self.end()
-                for f in select.select([0, self.srv], [], [], 0.1)[0]:
+                for f in select.select([0] if self.state == 'menu' else [0, self.srv], [], [], 0.1)[0]:
                     if f == 0:
                         data = os.read(0, 4096)
                         if not data or not self.keys(data):

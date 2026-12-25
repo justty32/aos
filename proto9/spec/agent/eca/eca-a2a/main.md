@@ -36,6 +36,7 @@ While the screen is open, calls through the llm start no other CLI. Put the mess
 
 - Put in nothing else from history: the CLI in the screen is already in the same conversation (see eca's "Same conversation").
 - Do not put in system or tools either; keep those from when the screen was opened.
+- A message of this round that an earlier try put in already is not put in again; see [interrupt.md](interrupt.md), "Not put in twice".
 
 ### Each message names its sender
 

@@ -12,8 +12,8 @@ import ecalib as E
 import aos_path  # noqa: F401
 from aos_file import write_json
 # moved to ecaa2aevents / ecaa2aset; callers still reach them as ecaa2a.<name>
-from ecaa2aevents import (EVENTS, EVENTS_MAX, LOCK, LOCK_S, WAITING, Tail, a2a_dir, last_start, locked,  # noqa: F401
-                          put_event, wanted)
+from ecaa2aevents import (EVENTS, EVENTS_MAX, LOCK, LOCK_S, PUT, WAITING, Tail, a2a_dir, last_start, locked,  # noqa: F401
+                          ours, put_change, put_event, put_list, wanted)
 from ecaa2aset import (HOOK, HOOK_EVENTS, SESSION_ONLY, SESSION_SETTINGS, SETTINGS, STEPS_EVENTS, STEPS_HOOK,  # noqa: F401
                        add_hooks, guard_hooks, steps_hooks, write_session_settings, write_settings)
 
@@ -42,7 +42,7 @@ HAS_INBOX = E.A2A_CLIS          # eca-a2a: which CLIs have an inbox is the imple
 def reset(root):
     """eca open: what an earlier screen left (its socket, its receipts, its marks) does not count."""
     d = a2a_dir(root)
-    for f in (os.path.join(d, EVENTS), os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(d, COMPACTING),
+    for f in (os.path.join(d, EVENTS), os.path.join(d, WAITING), os.path.join(d, PUT), os.path.join(d, STOPPED), os.path.join(d, COMPACTING),
               os.path.join(root, 'eca', BUSY)):
         try:
             os.remove(f)
