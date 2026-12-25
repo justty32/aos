@@ -184,8 +184,10 @@ refuse() {   # refuse NAME WANT ARGS...: the call fails with WANT, no CLI starte
 }
 echo '{"disableAllHooks": true}' > "$W/off.json"; echo 'not json' > "$W/bad.json"; echo '{"hooks": {"Stop": 1}}' > "$W/badhooks.json"
 echo '{"env": {"PATH": "sekret"}}' > "$W/badenv.json"
+python3 -c 'print("{\"zzz\": " + "[" * 300 + "]" * 300 + "}")' > "$W/deep.json"
 refuse merge-disable-hooks '^1 0 .*disableAllHooks.*not started' --merge-settings "$W/off.json"
 refuse merge-bad-file '^1 0 .*as JSON.*not started' --merge-settings "$W/bad.json"
+refuse merge-deep '^1 0 .*as JSON .nested more than 100 deep.*not started' --merge-settings "$W/deep.json"
 refuse merge-no-file '^1 0 .*cannot read it.*not started' --merge-settings "$W/nothing.json"
 refuse merge-bad-hooks '^1 0 .*hooks\..Stop. is not.*not started' --merge-settings "$W/badhooks.json"
 refuse merge-env-name '^1 0 .*may not set .PATH..*not started' --merge-settings "$W/badenv.json"

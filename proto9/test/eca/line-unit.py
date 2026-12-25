@@ -77,8 +77,10 @@ eq(read({'zzz\n' * 99: 1}, False, os.path.join(work, 'x')), '', 'long name')
 with open(log) as fh:
     said = fh.read()
 eq((said.count('\n'), 'not checked by aos' in said, len(said) < 300), (1, True, True), said)
-for doc in ('[' * 100000 + ']' * 100000, '{"a": NaN}', '{"a": 1e999}'):
+for doc in ('[' * 100000 + ']' * 100000, '{"a": NaN}', '{"a": 1e999}',
+            '{"zzz": ' + '[' * 100000 + ']' * 100000 + '}', '{"zzz": ' + '[' * 100 + ']' * 100 + '}'):
     eq('cannot read it as JSON' in read(doc), True, doc[:20])
+eq(read('{"zzz": ' + '[' * 99 + ']' * 99 + '}'), '', '100 deep')
 eq(MS.under({'a': {'b\n': 1}}, {'a': {'b\n': 2}})[1], ['a.b\n'], 'lost')
 
 line = ['$AOS_HOME/bin/aos-eca-llm', 'claude', '--eca-kernel', '$AOS_KERNEL/x', '--a2a-wait=z', '--env', 'T_A=1', '--env=T_B=2', '--model', 'm', '--env', 'T_C=3']
