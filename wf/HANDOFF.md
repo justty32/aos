@@ -10,42 +10,41 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-25 11:50（家機，進行中）——main（窗口）
+## 2026-12-25 13:10（家機，進行中）——main（窗口）
 
-寫的人：家機的 main。回覆繁中，白話、短，先講結論；待裁用選項框。公司那條（12-24 16:30，alt）整條看 `git show 065874475:wf/HANDOFF.md`，週一換版的步驟與等他的勾選題都在那裡，仍有效。昨晚與今早的細節看 `git show ec2d59449:wf/HANDOFF.md`。
+寫的人：家機的 main。回覆繁中，白話、短，先講結論；待裁用選項框。公司那條（12-24 16:30，alt）看 `git show 065874475:wf/HANDOFF.md`，週一換版的步驟仍有效。今天上午的細節看 `git show dd61e11c3:wf/HANDOFF.md`。
 
-### 今天在做的
-他要「走正規調查流程找bug，找到一個就派一個去修」。找的線（help、agent、ns、mount、boot、kernel、eca、litellm）都跑完了，確認的 bug 約 70 個，幾乎都修好；commit 都在 `main`，每個都有測試。清單看 `git log 1777ea77d..`，訊息裡有線名。
-- **還沒裝到家機。** 裝之前要先有兩件事：`left-alive-1225` 的結論，以及窗口親自跑過整套測試。
-- **HEAD 有個已知的壞處**：38565f45d 讓 kernel、agent 停到一半可能出錯結束，底下的 proc 沒人關（`stop_serving_all`）。`left-alive-1225` 在修；家機現在的安裝沒有那段。
-- 還在跑的線（Task 子 agent，窗口關掉就沒了，重派看 `/tmp` 的任務書或 claim 表）：`left-alive-1225`、`boot-wake-1225`（叫醒後馬上死掉的 proc）、`eca-late-1225`（晚到的答案）、`from-max-1225`（呼叫者名字 256 改 4096）、`lua-plan-1225`（他要的 Lua／Python 規劃，交在 `thinking/2026-12/25/lua-plan-1225/`）。
+### 正在做：今天 16:15 換版
+- 他的話：「換版等下午四點過後，你自己去找他們約時間」。`mecha-battle`、`rimworld`、`cultist2`、`arcagi`、`api-proxy` 都答應 16:15。
+- **照 `~/aos/scratch/upgrade-1225/PLAN.md` 做**：步驟、換完看什麼、怎麼退回都在那。新安裝已備在同一夾的 `home.new`（`2f47aaf68`），停樹到起樹是 `swap.sh`，由樹外的保險 session 跑。暫存樹演練過換上、退回、再換上，沒有反對的理由。
+- 還差：整套測試在 `2f47aaf68` 上跑完（輸出在 scratchpad 的 `full-b.out`；前一版 10009 過 1 不過，那一項已知是忙的時候才壞）。不過就先不換，寫信告訴五個。
+- 鬧鐘：15:30 收回信、16:03 開始、16:45 開 duet 港口。
+- 窗口的子 agent 換版時會死，都叫它們 16:00 前收尾。
 
-### 新的行為，跟他說過
-- 每個 eca 預設 8G 記憶體上限，可個別調；一小時內第二次因此被殺會用 hook 告訴它（codex、agy 與最嚴的框裡沒有）。
-- `L/llm/door`：給關起來的 agent 叫模型的小入口，不收圖。門會開放那個 llm kernel 名單上的所有模型，所以給框用的要另起一個名單乾淨的。
-- `kernel` 自己取的 id 守 `--name` 的規則，中文檔名會變底線。這點還沒跟他說。
+### 他今天定的
+- **開 duet 的港口**（「開」）：換版驗好後，先 push `main`，用 `aos-peer-setup duet --self manjaro --under <peer kernel>` 架，只登記 `repo-aos/main`；回它的信（hub `mail/manjaro/duet/…-000034.json`，內容讀過了）；第一件派乾淨機器重跑新版整套。之後「有需要的話可以派東西給他」。
+- eca 總上限做成**可選、預設關**（「可選吧，選不的話就是讓cpu/mem去限制」）；重程式排隊的工具先不收。
+- 真 CLI 測試可用，只用 haiku。Lua／Python 兩邊都可往下做，有餘力才做。
+- `arcagi` 可唯讀 `~/repo/aos`（已開，`thinking/user` 與 `thinking/quotes/user-advice` 遮住）；「途中改 namespace」記在 `progress/later.json` 的 `ns-live-change`。
 
-### 活樹今天的變動
-- `arcagi-gate` 重起，往 litellm 的路有過濾（`aos-private` 926f74f，說明在 `arcagi/filter.md`）；litellm 有 2G 上限。
-- `~/aos/mnt` 10:40 被我們一條線用名字比對誤殺，11:23 他說修，已重掛。從此禁止用樣式挑要殺的行程。
-- `game-dev`、`mecha-battle` 掛上（它底下自己開了 13 隻）；`mecha-battle`、`rimworld` 會來信要協助，歸 main 處理。
-- 關起來的修理工：定義在 `wf/source/`，名單在 `aos-private/work-ns/work.json`，掛在 main 底下，做完就收。
+### 還在跑的線（都不進今天這版）
+- `lessons-1225`：每隻 eca 自己的暫存夾、`aos-top` 把不知道顯示成 0、手冊的 stdin。
+- `eca-total-1225`：可選的總上限。
+- `duet-patches-1225`：duet 五個補丁，在 scratchpad `duetp.*`；0001（離開鍵不收 C-g）要先找到他點頭的紀錄，找不到就問他。
 
-### 裝新版之後要做的
-- agent 要重起、開著的 eca 畫面要關掉重開，才有新行為與上限；他正在用的畫面先問他。
-- `mailboxes` 改成正式的 `folder` 佈局：`mailboxes/meta.json` 寫 `{"ext": ["folder"]}`，`arcagi/` 直接放底下；同步改 `aos-private/arcagi/ns.json`、main 的 timer `arcagi-mail`、arcagi 四個 agent 系統提示裡的信箱路徑。
-- 用 haiku 真的試一次記憶體通知（目前只用假 CLI 測過）。
-- `ns` 加嚴後要多一層 `unshare`；公司若有 Ubuntu 24.04 要先試 namespace。
+### 今天做完的
+- 找 bug 約 70 多個，都修好、有測試，清單看 `git log 1777ea77d..`。先前記的 `stop_serving_all` 壞處已修（7a1056c65）。
+- Lua：`proto9/tool/lualib/trial/`（兩小步）、`world/`（常駐的世界）；Python：`trial-host/`，結論是可行、現在不值得。都不進安裝，頁在 `thinking/2026-12/25/`。
+- `~/aos/mnt` 早上被我們一條線誤殺，已重掛。從此禁止用樣式挑要殺的行程。
+
+### 等他的（不催）
+- Lua 世界兩題：被打斷的程式重開後怎麼辦（推薦：只說清楚）、接下來（推薦：先用用看）。
+- grow-prog-1223 兩題、方向題、成本上限與 usage.jsonl 缺口、來源能不能指名一個底、活樹的 `user` 要不要帶 attention。
+- `kernel` 自己取的 id 會把中文檔名變成底線。
 
 ### 記著沒做的
-- 很多連線同時送超長的第一行仍會吃記憶體（`aos_serve.py`，本機可信的程式才做得到）。
-- `aos-boot`、`aos-shutdown`、`aos-link` 不給路徑時只認 `~/aos/run/root`，家機的根是 `~/aos/run`。
-- usage.jsonl 的缺口：帳目，等他看過再動。
-- 私庫 `aos-private`、`llm_proxy` 今天的 commit 都還沒 push。
-
-### 等他的
-- grow-prog-1223 的兩題、方向題、成本上限、來源能不能指名一個底（rimworld 的願望）、活樹的 `user` 要不要帶 attention：照舊，不催。
+- `aos_serve.py` 很多連線同時送超長第一行仍吃記憶體；`aos-boot`、`aos-shutdown`、`aos-link` 不給路徑只認 `~/aos/run/root`；關在最嚴的框裡的 eca 數不到因記憶體被殺。
+- 私庫 `aos-private`、`llm_proxy` 的 commit 都還沒 push。公司若有 Ubuntu 24.04，換版前要先試 namespace。
 
 ### 他的提醒
-- 他正在用的畫面不要碰；說明要短、白話；他說怎麼做就照做，勸一次就好。
-- 高危險的活關起來做：「所以就是一些高危險操作，值得你單獨在自己底下掛」。
+- 他正在用的畫面不要碰；說明要短、白話；勸一次就好，之後照做。高危險的活關起來做。
