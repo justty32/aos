@@ -33,6 +33,10 @@ While X is stopped, requests fail; return an error per "Listing tools" and "Call
 
 `aos-mcp [X]`: X is the agent's endpoint (absolute path). If omitted, use `AOS_AGENT_SELF` from env. If neither is present, do not start; return a non-zero exit code. Each agent therefore sees its own tools.
 
+### Requests that are not right
+
+A request whose `params` is present and is not an object gets the JSON-RPC error -32602 with its id. A notification like that is ignored. The server goes on with the next message.
+
 ### Listing tools
 
 For each MCP `tools/list`, request `X agent tools ls -j` again without caching. Return each tool's tooldef `name`, `description`, and `inputSchema`. If the request fails, return an error.

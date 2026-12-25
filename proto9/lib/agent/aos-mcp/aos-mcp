@@ -99,9 +99,13 @@ class Server:
 
     # ----- requests -----
     def handle(self, msg, job=None):
-        method, params, mid = msg.get('method'), msg.get('params') or {}, msg.get('id')
+        method, params, mid = msg.get('method'), msg.get('params'), msg.get('id')
         if mid is None:
             return None              # a notification: no reply
+        if params is None:
+            params = {}
+        if not isinstance(params, dict):     # checked here for every method: [], "", 0 and false are not objects either
+            return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': 'params must be an object'}}
         if method == 'initialize':
             result = {'protocolVersion': params.get('protocolVersion') or PROTOCOL,
                       'capabilities': {'tools': {'listChanged': True}},
@@ -139,6 +143,8 @@ class Server:
         def go():
             try:
                 reply = self.handle(msg, job)
+            except Exception as e:      # the client waits for this id: a thread that just dies would never answer it
+                reply = {'jsonrpc': '2.0', 'id': msg['id'], 'error': {'code': -32603, 'message': f'{type(e).__name__}: {e}'}}
             finally:
                 with self.jobs_lock:
                     if self.jobs.get(key) is job:
@@ -179,7 +185,8 @@ class Server:
                 self.spawn(msg)
                 continue
             if method == 'notifications/cancelled':
-                rid = (msg.get('params') or {}).get('requestId')
+                params = msg.get('params')
+                rid = params.get('requestId') if isinstance(params, dict) else None     # a bad one is dropped: no reply to give
                 if rid is not None:
                     self.cancel(rid)
                 continue
