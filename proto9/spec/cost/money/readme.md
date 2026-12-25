@@ -16,7 +16,7 @@ This spec defines money costs and exchange between currencies.
 
 ### Rounding and compare
 
-Add, sub, merge, and convert round the resulting amount to six decimal places, half to even. Compare uses the unrounded amounts. It answers `incomparable` for different currencies when both readings have an amount and a currency.
+Add, sub, merge, and convert round the resulting amount to six decimal places, half to even. Compare uses the unrounded amounts. It answers `incomparable` for different currencies when both readings have an amount and a currency and are of one basis. Cash against an API-equivalent amount gives `missing` with the path of the absent `basis`.
 
 ### Scalar
 
