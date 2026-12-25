@@ -94,6 +94,27 @@ class T(Base):
         self.assertEqual((c, r["files"]), (0, [LONG]), r)
         self.assertEqual(list(self.table()), ["other.md"])
 
+    def test_glued_paths_refused(self):
+        self.put({"dir a/x y.md": "x\n", "z.md": "z\n"})
+        for p in ("sub/x.md\nsub2/x.md", "sub/x.md\n", "sub/x.md sub2/x.md", "new/a.md new/b.md", "z.md sub/x.md",
+                  "sub/x.md z.md", self.repo + "/sub/x.md " + self.repo + "/z.md"):
+            r, c = self.claim("a", "sub2/x.md", p)
+            self.assertEqual((c, r["code"]), (3, "PathBad"), p)
+            self.assertIn("${=VAR}", r["error"])
+            self.assertNotIn("\n", r["error"])
+        self.assertEqual(self.table(), {})
+        for p in ("dir a/x y.md", "dir a", "dir a/", "sub/new name.md", "dir a/new one.md", "new/none.md"):       # 真的有空白的名字
+            self.assertEqual(self.claim("a", p)[1], 0, p)
+
+    def test_release_old_glued_keys(self):
+        keys = ["sub/x.md\nsub2/x.md", "sub/x.md sub2/x.md"]
+        os.makedirs(self.cache)
+        for args in (["--line", "old", *keys], ["--line", "old", "--all"]):
+            with open(self.cache + "/claims.json", "w") as f:
+                json.dump({k: {"line": "old", "at": "2026-01-01T00:00:00+00:00"} for k in keys}, f)
+            r, c = self.cq("release", *args)
+            self.assertEqual((c, r["files"], self.table()), (0, keys, {}))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -200,7 +200,22 @@ class Queue(Submit):
         return "; ".join(msgs)
 
     # -- claim
+    def one_path(self, p):
+        """好幾個路徑黏成一個字串（zsh 不拆沒加引號的變數）就不收：存成一個鍵誰也擋不到。release 不查，舊鍵才放得掉。"""
+        full = os.path.join(self.repo, p)       # p 是絕對路徑時就是 p
+        glued = "\n" in p
+        if " " in p and not glued and not os.path.lexists(full):
+            glued = not os.path.isdir(os.path.dirname(full.rstrip("/"))) or \
+                all(os.path.lexists(os.path.join(self.repo, w)) for w in p.split())
+        if glued:
+            shown = " ".join(p.split())
+            shown = shown if len(shown) <= 80 else shown[:80] + "…"
+            raise Stop("FAILED", "PathBad", EXIT["invalid"], f"several paths came in as one word ({shown}); nothing was claimed: "
+                       "pass each path as its own argument (zsh does not split $VAR: write ${=VAR})")
+
     def claim(self, line, paths, wait):
+        for p in paths:
+            self.one_path(p)
         rel = [self.norm(p) for p in paths]
         with Lock(self.cache, line, wait):
             held = self.held_by_others(line, rel)

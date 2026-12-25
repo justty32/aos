@@ -5,6 +5,7 @@
                         [--dry-run] [--keep-claim] [--wait S] [--repo R] [--cache C]
   commit-request claim   --line L F…            開工時宣告「這些檔我在改」；被別條線 claim 著就失敗
                         可 claim 資料夾；資料夾和它底下的東西雙向算重疊；資料夾的 claim 交件不會放掉，要用 release
+                        一個路徑一個參數；好幾個路徑黏成一個字串（有換行，或有空白又不像真的路徑）不收，zsh 的變數寫 ${=VAR}
   commit-request release --line L (F…|--all)    放掉自己的 claim；--force F… 不分是誰（頂層用）
   commit-request claims                         列出所有 claim
   commit-request doctor [--repair]              鎖、未完成的日誌、claim、共用 index 裡 staged 的、三份共用檔在工作樹的差異；--repair 照日誌補完
