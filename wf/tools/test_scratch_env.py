@@ -185,17 +185,46 @@ class Down(unittest.TestCase):
             self.assertRegex(out[0], r"^down: in use, not removed: pid \d+ \(.{1,60}\): cwd$")
             self.assertTrue(os.path.isdir(d))
 
-    def test_rm_failure(self):
+    def test_rm_read_only_folders(self):
         with made_env() as d:
-            locked = os.path.join(d, "locked")
-            os.makedirs(os.path.join(locked, "inner"))
-            os.chmod(locked, 0o500)
+            outside = tempfile.mkdtemp(prefix="t-scratch-out-", dir=os.path.dirname(d))
             try:
+                folders = [os.path.join(d, "ro"), os.path.join(d, "a", "ro"), os.path.join(d, "a", "ro", "deeper")]
+                for f in folders:
+                    os.makedirs(f, exist_ok=True)
+                    open(os.path.join(f, "file"), "w").close()
+                open(os.path.join(outside, "file"), "w").close()
+                os.symlink(outside, os.path.join(folders[0], "link"))
+                os.chmod(outside, 0o555)
+                for f in reversed(folders):
+                    os.chmod(f, 0o555)
                 code, out, err = down(d, "--rm")
-                self.assertEqual((code, len(out), out[-1], err), (1, 2, "kept " + d, ""))
-                self.assertTrue(out[0].startswith("down: rm exit 1: "), out[0])
+                self.assertEqual((code, out, err), (0, ["down: ok", "removed " + d], ""))
+                self.assertFalse(os.path.exists(d))
+                self.assertEqual((os.listdir(outside), os.stat(outside).st_mode & 0o777), (["file"], 0o555))
             finally:
-                os.chmod(locked, 0o700)
+                for f in (folders if os.path.isdir(d) else []) + [outside]:
+                    os.chmod(f, 0o755)
+                shutil.rmtree(outside)
+
+    def test_rm_failure(self):
+        """An env whose own folder cannot be taken out of its parent: both removals fail, both are said."""
+        with made_env() as d:
+            parent = os.path.join(d, "parent")
+            env = os.path.join(parent, "env")
+            os.makedirs(env)
+            with open(os.path.join(env, "scratch.json"), "w") as f:
+                json.dump({"root": None, "pids": []}, f)
+            before(env, "")
+            os.chmod(parent, 0o500)
+            try:
+                code, out, err = down(env, "--rm")
+                said = "\n".join(out)
+                self.assertEqual((code, out[-1], err), (1, "kept " + env, ""))
+                self.assertIn("down: rm exit 1: ", said)
+                self.assertIn("removing what was left failed too: ", said)
+            finally:
+                os.chmod(parent, 0o700)
 
     def test_mounts_under(self):
         text = "".join("%d 1 0:1 / %s rw shared:1 - tmpfs none rw\n" % (n, p) for n, p in enumerate(

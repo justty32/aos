@@ -8,8 +8,8 @@ scratch run <env> -- <cmd...>   run cmd in the clean env: only the listed names 
           variables are not listed; agents get the env of `up`, so name what they need in SCRATCH_KEEP at `up`
 scratch track <env> <pid>...    record pids (alive and under <env>) so down will stop them
 scratch status <env>            show the state and which recorded pids are alive
-scratch down <env> [--rm]       aos-shutdown, stop recorded pids; --rm removes <env> if both went well (no process left under it) and
-          no process holds it (cwd, root, exe, open file) and nothing is mounted in it. A live process (pgrep before/after)
+scratch down <env> [--rm]       aos-shutdown, stop recorded pids; --rm removes <env> (folders left without write permission too) if both
+          went well (no process left under it), no process holds it (cwd, root, exe, open file) and nothing is mounted in it. A live process (pgrep before/after)
           that ended is only a warning: exit 0, no effect on the removal.
 Exit: 0 ok (warnings included), 1 down found problems, 2 bad usage.
 """
@@ -148,6 +148,22 @@ def in_use(env, wait=2.0):
             + ["mounted, not removed: %s" % m for m in mounted])
 
 
+def remove_env(env):
+    """Delete env: rm, then what it leaves (folders without write permission) with the kernel's kernfd.remove (follows no
+    link, crosses no mount point). -> "" or why env is still there."""
+    r = subprocess.run(["rm", "-rf", "--one-file-system", env], capture_output=True, text=True, errors="replace")
+    if not r.returncode:
+        return ""
+    try:
+        sys.path.insert(0, os.path.join(REPO, "proto9", "lib", "base"))
+        import aos_path  # noqa: F401  (puts the module folders on sys.path)
+        import kernfd
+        kernfd.remove(os.path.dirname(env), os.path.basename(env))
+    except Exception as e:
+        return "rm exit %d: %s; removing what was left failed too: %s" % (r.returncode, r.stderr.strip()[:200], str(e)[:200])
+    return ""
+
+
 def cmd_down(args):
     rm = "--rm" in args
     args = [a for a in args if a != "--rm"]
@@ -185,9 +201,9 @@ def cmd_down(args):
     if rm and not problems:
         problems = in_use(env)
         if not problems:
-            r = subprocess.run(["rm", "-rf", "--one-file-system", env], capture_output=True, text=True, errors="replace")
-            if r.returncode:
-                problems.append("rm exit %d: %s" % (r.returncode, r.stderr.strip()[:200]))
+            why = remove_env(env)
+            if why:
+                problems.append(why)
     if problems:
         print("\n".join("down: " + p for p in problems))
         if rm:
