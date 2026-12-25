@@ -1,4 +1,4 @@
-This file is the "stopping the turn" branch of the eca-a2a extension: the CLI's turn in the screen when the round that put messages in is cancelled or times out, and when a person stops it; and what a round finds of an earlier try.
+This file is the "stopping the turn" branch of the eca-a2a extension: the CLI's turn in the screen when the round that put messages in is cancelled or times out, and when a person stops it; what a round finds of an earlier try; and a round that came before the CLI had started.
 
 # eca-a2a: stopping the turn
 
@@ -17,6 +17,10 @@ What is in the CLI's inbox cannot be taken back. So when a round stops waiting (
 - Their turn ended without an answer (the CLI's own error), or the agent stopped it at the time limit: they are put in again.
 
 Once the screen is gone, none of this holds: the next CLI has its own inbox.
+
+## The CLI has not started yet
+
+A round may stop only because the CLI has told no inbox yet: it stands on a question of its start, such as whether to trust the folder. Nothing of it was put in then. Once the CLI has started and told its inbox, the round runs again by itself, once, as with `X agent ctl retry`. The reason of that round (status, `ask`) says so. A round stopped for any other reason does not run again this way.
 
 ## A cancelled round stops its turn
 

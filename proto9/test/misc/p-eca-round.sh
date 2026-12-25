@@ -93,4 +93,25 @@ S kill-server; A ask -t 25 say-one | grep -q 'stub answer (off)'; ok answered $?
 gone "$OLD"; ok old-cli-ended $?
 grep -q 'the CLI of the screen that is gone was ended after 5' "$P/log"; ok log-line $? "$(tail -5 "$P/log")"
 done_case
+
+# --- the trust question answered: a round that waited only for the CLI's start runs again by itself, once
+trust_shown() { S capture-pane -p -t "$SN" | grep -q 'Trust this folder'; }
+mk trust; touch "$W/trust/trust"
+E open >/dev/null; waitfor 15 trust_shown
+A say say-one >/dev/null; waitfor 25 stalled
+[[ $(A status) == *'the round runs again by itself once that CLI has started'* ]]; ok status-says $? "$(A status)"
+[ "$(times say-one)" = 0 ]; ok nothing-put-in $?
+key 1; waitfor 15 hist_has 'stub answer (screen) to: say-one'; ok runs-by-itself $? "$(A status; tail -5 "$P/log")"
+waitfor 5 idle; ok ends-idle $? "$(A status)"
+once_each once say-one
+[ "$(grep -c 'its CLI has started' "$P/log")" = 1 ]; ok one-rerun $? "$(tail -5 "$P/log")"
+done_case
+
+# --- a round that stopped for another reason (its words are in the inbox) does not
+mk other; line 2
+E open >/dev/null; menu
+A say say-one >/dev/null; waitfor 15 stalled; sleep 3
+! grep -q 'its CLI has started' "$P/log"; ok no-rerun $? "$(tail -5 "$P/log")"
+stalled; ok still-waits $?
+done_case
 finish

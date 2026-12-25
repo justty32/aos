@@ -13,7 +13,7 @@ import aos_path  # noqa: F401
 from aos_file import write_json
 # moved to ecaa2aevents / ecaa2aset; callers still reach them as ecaa2a.<name>
 from ecaa2aevents import (EVENTS, EVENTS_MAX, LOCK, LOCK_S, PUT, WAITING, Tail, a2a_dir, last_start, locked,  # noqa: F401
-                          ours, put_change, put_event, put_list, wanted)
+                          ours, put_change, put_event, put_list, rows, wanted)
 from ecaa2aset import (HOOK, HOOK_EVENTS, SESSION_ONLY, SESSION_SETTINGS, SETTINGS, STEPS_EVENTS, STEPS_HOOK,  # noqa: F401
                        add_hooks, guard_hooks, steps_hooks, write_session_settings, write_settings)
 

@@ -48,6 +48,8 @@ def into_screen(cli, req, root, wait):
         if recapped:
             E.fork_recap_done(root)
         return 0, {'text': text}
+    if text.startswith(R.NO_INBOX):
+        then = f'the round runs again {E.INBOX_MARK}, or when you {then}'
     if text.startswith(R.NO_INBOX) and waits_on_trust(root):
         text = (f'blocked: the CLI in the screen waits on its question whether to trust this folder (Claude Code asks once per folder): '
                 f'attach ({E.attach_cmd(root)}) and answer it; nothing can be put in until then')

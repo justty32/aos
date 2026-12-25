@@ -4,6 +4,7 @@
 # is stopped" in aos-spec/agent/eca/as-eca; a round the screen stopped runs again once the screen is gone. After a
 # round's model call, its turn in the screen gets one Escape (cancelled, timed out) or the round is dropped (a person's
 # Escape): aos-spec/agent/eca/eca-a2a/interrupt.
+import os
 import threading
 import time
 
@@ -171,6 +172,23 @@ class ScreenMixin:
             import ecaa2aesc
             ecaa2aesc.forget(self.proc, set(ids))
 
+    def screen_started(self):
+        """(self.cv not held) Does a round wait only because the CLI had told no inbox yet (it stood on a question of its
+        start: "The CLI has not started yet" in aos-spec/agent/eca/eca-a2a/interrupt), and it has told one now? True once a round and screen."""
+        with self.cv:
+            ids = self.screen_blocked()
+            if not ids or E.INBOX_MARK not in self.stalled['reason']:
+                return False
+        import ecaa2a as A
+        import ecaa2arun as R
+        if {e.get('id') for e in A.put_list(self.proc)} & set(ids) or not R.inbox_of(A.rows(os.path.join(A.a2a_dir(self.proc), A.EVENTS))):
+            return False
+        this = (tuple(ids), S.created(self.root()))
+        if getattr(self, 'screen_ran', None) == this:
+            return False
+        self.screen_ran = this
+        return True
+
     def screen_watch(self, reason):
         """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
         SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
@@ -191,6 +209,8 @@ class ScreenMixin:
                     if not self.screen_up():
                         self.retry_screen_blocked('gone (not by eca close)')
                         return
+                    if self.screen_started():
+                        self.retry_screen_blocked('ready (its CLI has started)')
                     time.sleep(SCREEN_POLL)
             finally:
                 with self.cv:
