@@ -138,4 +138,8 @@ mail "$B" ls >/dev/null 2>&1
 for i in $(seq 100); do got=$(aos req "$B" agent history ls -a -j 2>&1 | grep -F '[mail]' | grep -F escsender); [ -n "$got" ] && break; sleep 0.1; done
 chk notify-line-there 'from evil' "$got"
 chk notify-from-no-esc '^0$' "$(printf '%s' "$got" | grep -Fc '\u001b')"
+# (k) a receiver far down: its root whole in the refusal and in the sender's log (two under one kernel differ only at the end)
+FAR=/$(printf 'far%.0s/' $(seq 100))end
+chk far-root-whole-in-reply '^1$' "$(mail "$A" send --to "$FAR" far </dev/null 2>&1 | grep -Fc "nothing is at $FAR (no such folder)")"
+chk far-root-whole-in-log '^1$' "$(grep -Fc "to $FAR was not taken" "$A/a.log")"
 finish

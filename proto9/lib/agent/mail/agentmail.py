@@ -6,7 +6,7 @@ import json, re
 import aos_json
 import aos_lib as L
 from mailput import deliver, root_why
-from mailspool import (MAIL_MAX, check_letter, field, field_key, letter_bytes, plain, shown, title_ctl_why, too_big_why,
+from mailspool import (MAIL_MAX, check_letter, field, field_key, letter_bytes, plain, shown_root, title_ctl_why, too_big_why,
                        topic_shown, topic_why)
 
 SHOWN_HEADS = ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to', 're letter', 'n', 'dir', 'text')      # a line of show's header
@@ -324,7 +324,7 @@ class MailMixin:
         data, why = letter_bytes(letter)      # a lone surrogate (from -j or argv): said, not a crash
         if why:
             return self.mail_reply(out, 1, f'mail send: {why}; nothing sent')
-        r, to = deliver(to, data), shown(to)      # to: as it is printed and logged from here on (one line, cut)
+        r, to = deliver(to, data), shown_root(to)      # to: as it is printed and logged from here on (one line)
         if r.rc != 0:
             rc = 1 if r.rc in (3, 4) or 124 <= r.rc <= 127 else r.rc      # 124-127 are the caller's side ("Common exit codes" in aos-spec/base/call): a failed delivery is 1
             if r.kind == 'unsure':      # it may be in: not "not sent" (sent again it may come twice)

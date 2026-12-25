@@ -16,6 +16,7 @@ TOPIC_MAX = 80        # "Letters" in aos-spec/agent/mail: "topic" is one line, n
 PUT_ROW = ('put', 'deliver one letter, a JSON object on stdin, to this mailbox')     # "help" in aos-spec/base/call
 MAIL_MAX = 1 << 20    # ours: a letter through the door, or a file in the spool, is at most 1 MiB
 SAID_MAX = 200        # ours: what the receiver's side said is shown cut to 200 characters, one line
+PATH_SHOWN = 4096     # ours: a receiver's root is shown as given up to this (a path on Linux is no longer)
 REPLY_MAX = 64 << 10  # ... and its reply is read to 64 KiB at most (more: a failure)
 SPOOL_LETTERS = 2000  # ours: a sender puts no letter in a spool holding 2000 entries ...
 SPOOL_BYTES = 32 << 20  # ... or 32 MiB (all its files together, the new one too); the agent's own mailbox has the same caps
@@ -457,20 +458,25 @@ def said_text(X, text):
     bidi marks, ...) as ?, inside a label that says who said it: X said: "..."."""
     t = text.lstrip('\n').split('\n', 1)[0].rstrip('\r')
     t = t[len('error: '):] if t.startswith('error: ') else t
-    pre = f'{shown(X)} said: "'
+    pre = f'{shown_root(X)} said: "'
     if t.startswith(pre) and t.endswith('"'):      # already shown so by X's door program: not twice
         t = t[len(pre):-1]
     return pre + shown(t) + '"'
 
 
-def shown(t):
+def shown_root(t):
+    """A root or a path below it, as shown(), but whole: two agents deep under one kernel differ only at the end."""
+    return shown(t, PATH_SHOWN)
+
+
+def shown(t, n=SAID_MAX):
     """A text nobody vouches for (what a receiver said, a receiver's path as given) made fit to print in one line:
     control, format and line-separator characters (ESC, newlines, bidi marks, ...) and lone surrogates as ?, cut to
-    SAID_MAX characters ("..." after)."""
+    n characters ("..." after)."""
     t = ''.join('?' if unicodedata.category(c) in ('Cc', 'Cf', 'Cs', 'Zl', 'Zp') else c for c in str(t))
-    return t if len(t) <= SAID_MAX else t[:SAID_MAX] + '...'
+    return t if len(t) <= n else t[:n] + '...'
 
 
 def not_running_text(X):
     """What a put into the spool of a stopped X says (mail-exec says it, mailput compares with it: both through here)."""
-    return f'{shown(X)} is not running; the letter will be read when it starts.'
+    return f'{shown_root(X)} is not running; the letter will be read when it starts.'

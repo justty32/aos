@@ -96,7 +96,7 @@ class DoorMixin:
         if n >= lim.sender_letters or b + more > lim.sender_bytes:
             return (f'one sender\'s share of the mailbox is full ({n} unread letters, {b} bytes from it; at most {lim.sender_letters} '
                     f"letters or {lim.sender_bytes} bytes, set in the receiver's agent/mail/{M.LIMITS_FILE}): it takes letters from "
-                    f'{M.shown(who)} again once some are read')
+                    f'{M.shown_root(who)} again once some are read')
         return None
 
     def mail_hold(self, use):
@@ -272,7 +272,7 @@ def caller_of(stdin):
     except OSError:
         pass
     if root:
-        r = ''.join('?' if M.is_ctl(c) else c for c in root.decode('utf-8', 'replace'))[:200]
+        r = M.shown_root(root.decode('utf-8', 'replace'))
         return f'pid {pid} (which says it is {r})', r
     return f'pid {pid}', None
 

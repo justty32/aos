@@ -25,7 +25,7 @@ except ImportError:      # same: base/req
 
 CONNECT_WAIT = 5      # ours: 5 s to connect to the receiver's .sock ...
 REPLY_WAIT = 20       # ... and 20 s from then to hand the letter over and have the whole answer (at most M.REPLY_MAX bytes)
-_s = M.shown          # a path or words nobody vouches for, made fit to print (one line, no control characters, cut)
+_s = M.shown_root     # a path nobody vouches for, made fit to print (one line, no control characters); M.shown: words, cut short
 
 Put = namedtuple('Put', 'rc text kind')      # rc: exit code; text: English (ours) or what R said (M.said_text);
 # kind: 'ok', 'not' (surely not in), 'said' (R said no), 'unsure' (it may be in: not to be sent again as it is)
@@ -70,7 +70,7 @@ def _below(fd, n, path, R, want_dir=True):
         st = os.fstat(nfd)
         to = os.readlink(n, dir_fd=fd) if stat.S_ISLNK(st.st_mode) else None
         if to is not None or (want_dir and not stat.S_ISDIR(st.st_mode)):
-            raise _No(1, f'{_s(path)} is ' + (f'a symbolic link (to {_s(to)})' if to is not None else
+            raise _No(1, f'{_s(path)} is ' + (f'a symbolic link (to {M.shown(to)})' if to is not None else
                                               f'{kernfd.what(st)}, not a folder') + ': below a receiver\'s root nothing '
                          f'is followed through a link and only a folder is gone into, so {_s(R)} does not look like a mail '
                          'door; not sent')
@@ -182,7 +182,7 @@ def _hand_sock(fd, path, argv, raw, R):
     try:
         m = os.fstat(kfd).st_mode
         if stat.S_ISLNK(m):
-            raise _No(1, f'{_s(path)} is a symbolic link (to {_s(os.readlink(".sock", dir_fd=fd))}): below a receiver\'s '
+            raise _No(1, f'{_s(path)} is a symbolic link (to {M.shown(os.readlink(".sock", dir_fd=fd))}): below a receiver\'s '
                          'root nothing is followed through a link; not sent')
         if stat.S_ISSOCK(m):
             return hand(kfd, argv, raw, R)
@@ -267,7 +267,7 @@ def _talk(c, argv, raw, R):
     if len(body) > M.REPLY_MAX:
         return Put(1, f'{_s(R)} answered more than {M.REPLY_MAX} bytes (not read on). ' + unsure(R), 'unsure')
     if n is None:
-        why = f'not in frames: {_s(why)}' if why else 'no closing frame "x N" at its end'
+        why = f'not in frames: {M.shown(why)}' if why else 'no closing frame "x N" at its end'
         return Put(125, f'{_s(R)} cut its answer short ({why}). ' + unsure(R), 'unsure')
     text = body.decode('utf-8', 'replace')
     if n:

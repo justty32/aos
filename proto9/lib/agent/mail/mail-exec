@@ -81,8 +81,8 @@ def main(argv):
         finally:
             os.close(d)
     except (OSError, M.SpoolFull) as e:
-        sys.stdout.write(L.err_text(f'mail put: not taken: {M.shown(X)} is not running and its spool '
-                                    f'{M.shown(M.spool_dir(X))} cannot take it ({getattr(e, "strerror", None) or e})'))
+        sys.stdout.write(L.err_text(f'mail put: not taken: {M.shown_root(X)} is not running and its spool '
+                                    f'{M.shown_root(M.spool_dir(X))} cannot take it ({getattr(e, "strerror", None) or e})'))
         return 1
     print(M.not_running_text(X))
     return 0
