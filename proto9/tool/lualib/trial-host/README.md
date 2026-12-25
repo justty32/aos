@@ -12,6 +12,7 @@ Not installed, and no finished interface: every name here is open. Nothing else 
 |---|---|
 | `.exec`, `hostlib.py` | the host, a proc of the kernel: `kernel exec --name h --log log <this folder>` |
 | `held/.exec` | one object as a proc of the kernel, served by the host: `kernel exec --name c --log log -- <this folder>/held <host root> FILE [ARG...]` |
+| `agentobj.py`, `measure` | the one crowd there is: N unmodified idle agents, a process each against one host (`measure 11 <kernel root>`); for measuring only |
 | `check` | the tests: `check <kernel root>`, in a scratch tree; `bad.py` is the misbehaving object for them |
 
 ## An object
@@ -30,10 +31,12 @@ A Python file with `new(dir, *args)` -> `call(argv, stdin, out)` -> exit code (t
 | where it is | `X/host/objs/NAME` | `K/kernel/procs/NAME`, as any proc |
 | listed by | `X host ls` | `kernel ls`, and `X host ls` |
 | stop, start, forget | its `ctl stop`; `load NAME`; `unload NAME` (the folder stays) | `kernel kill`, `start`, `rm` |
-| after the host starts again | back, unless it was stopped | stopped with the host; `kernel start` |
+| after the host starts again | back, unless it was stopped | stopped with the host; `kernel start`, or `--end-behavior always` on both (all back 2.4 s after a `kill -9`) |
 | log | in the host's log | its own `X/log` |
 | `state` after `kill -9` of the host | still says `running` until the host is back | gone |
 | cost | two threads | the same and one small `socat` |
+
+An object that opens its sockets itself (`SERVES = True` on its `Proc`, as `agentobj.py`) is not guarded call by call. What a hosted agent does not get: `--env` and `--cwd` of its own `kernel exec`, and log lines under its own name.
 
 ## What one process cannot keep apart
 

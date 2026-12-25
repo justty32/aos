@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# measure [N] [KERNEL_ROOT]: N idle agents (default 11) with a fake model, each in its own process, then the same N held by one host: memory, start, answers, a crash.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+N=${1:-11}; ROOT=${2:-${ROOT:-}}
+[ -n "$ROOT" ] && [ -n "${AOS_HOME:-}" ] && command -v aos >/dev/null || { echo 'usage: measure [N] [KERNEL_ROOT] (needs AOS_HOME and aos on PATH)' >&2; exit 2; }
+T=$(mktemp -d) || exit 2
+P=$ROOT/kernel/procs; ID=m$$; H=$ID-host
+kernel() { timeout 60 aos req "$ROOT" kernel "$@" </dev/null; }
+every() { local i; for i in $(seq 1 "$N"); do "$@" "$ID-$i" || return 1; done; }
+remove() { every kernel rm --kill >/dev/null 2>&1; }
+cleanup() { remove; kernel rm --kill "$H" >/dev/null 2>&1; rm -rf "$T"; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# the source: fsm-text of this install with the fake model and one tool that says who runs it
+cp -R "$AOS_HOME/src/fsm-text" "$T/src" && echo '$AOS_HOME/lib/llm/fake-llm --model fake' >"$T/src/agent/llm"
+cat >"$T/src/agent/tools/whoami" <<'SH'
+#!/bin/sh
+[ "$1" = tooldef ] && { echo '{"name": "whoami", "description": "", "inputSchema": {"type": "object", "properties": {}}}'; exit 0; }
+echo "$AOS_AGENT_SELF $(pwd) $AOS_KERNEL"
+SH
+chmod +x "$T/src/agent/tools/whoami"
+
+pid_of() { kernel ls -j | python3 -I -c 'import json,sys; print(next((d.get("pid") or "" for d in map(json.loads, sys.stdin) if d["id"] == sys.argv[1]), ""))' "$1"; }
+mb() { local p; for p in "$@"; do awk '/^Pss:/{print $2}' "/proc/$p/smaps_rollup"; done | awk '{s+=$1} END{printf "%.1f MB", s/1024}'; }
+timers() { local p; for p in "$@"; do pgrep -P "$p" -f timerproc; done; }      # only counted, never killed
+ready() { local end=$((SECONDS + 20)); until timeout 5 aos req "$P/$1" agent status </dev/null >/dev/null 2>&1; do [ $SECONDS -lt $end ] || return 1; sleep 0.05; done; }
+since() { python3 -I -c 'import sys,time; print("%.2f s" % (time.time() - float(sys.argv[1])))' "$1"; }
+ask() { timeout 60 aos req "$P/$1" agent ask "$2" </dev/null; }
+sees() { [ "$(ask "$1" 'use whoami {}' | head -n 1)" = "tool results: $P/$1 $P/$1 $ROOT" ]; }
+right() {
+    local i n=0
+    for i in $(seq 1 "$N"); do [ "$(ask "$ID-$i" "I am $i")" = "echo: I am $i" ] && sees "$ID-$i" && n=$((n + 1)); done
+    echo "$n of $N answer rightly, their tool sees its own agent, folder and kernel"
+}
+together() { local i t; t=$(date +%s.%N); for i in $(seq 1 "$N"); do ask "$ID-$i" round >/dev/null & done; wait; echo "a round on all $N at once: $(since "$t")"; }
+kept() { local i n=0; for i in $(seq 1 "$N"); do aos req "$P/$ID-$i" agent history ls -a </dev/null 2>/dev/null | grep -q "I am $i" && n=$((n + 1)); done; echo "$n of $N"; }
+
+echo "-- $N agents, a process each (today)"
+own() { kernel exec --name "$1" --log log "$T/src" >/dev/null; }
+t=$(date +%s.%N); every own; every ready || echo 'not all up'
+echo "start: $(since "$t")"; sleep 2
+PIDS=$(every pid_of); echo "idle: $(mb $PIDS); beside it their timer processes $(mb $(timers $PIDS))"
+right; together; echo "after that: $(mb $PIDS)"
+remove
+
+echo "-- $N agents, held by one host"
+kernel exec --name "$H" --log log "$HERE" >/dev/null
+until timeout 5 aos req "$P/$H" state </dev/null >/dev/null 2>&1; do sleep 0.1; done
+held() { kernel exec --name "$1" --log log -- "$HERE/held" "$P/$H" "$HERE/agentobj.py" "$T/src" >/dev/null; }
+t=$(date +%s.%N); every held; every ready || echo 'not all up'
+echo "start: $(since "$t")"; sleep 2
+PIDS=$(every pid_of); HP=$(pid_of "$H")
+echo "idle: $(mb "$HP" $PIDS) (host $(mb "$HP"), holders $(mb $PIDS)); beside it their timer processes $(mb $(timers "$HP"))"
+right; together; echo "after that: $(mb "$HP" $PIDS)"
+echo "kernel ls lists $(kernel ls | grep -c "^$ID-[0-9]") of them"
+kernel kill "$ID-1" >/dev/null; echo "one killed: its $(kernel ls -j | grep "\"$ID-1\"" | grep -o '"status": *"[a-z]*"'); the next one: $(ask "$ID-2" still)"
+kernel start "$ID-1" >/dev/null; ready "$ID-1" && echo "started again, its history is there: $(aos req "$P/$ID-1" agent history ls -a </dev/null | grep -c 'I am 1')"
+if tr '\0' '\n' <"/proc/$HP/cmdline" | grep -qxF "$HERE/.exec" && [ "$(readlink "/proc/$HP/cwd")" = "$P/$H" ]; then
+    kill -9 "$HP"; sleep 1
+    echo "the host killed: $(kernel ls -j | grep "\"$ID-[0-9]" | grep -c '"running"') of $N still run"
+    t=$(date +%s.%N); kernel start "$H" >/dev/null; every kernel start >/dev/null; every ready; echo "all up again after $(since "$t"); history kept: $(kept)"
+fi

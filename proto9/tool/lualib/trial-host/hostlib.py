@@ -196,7 +196,9 @@ class Obj:
             p.dom = dom
             self.proc = p
             sock, dsock = os.path.join(self.root, '.sock'), os.path.join(p.dir, '.sock')
-            if p.ext:
+            if getattr(p, 'SERVES', False):      # it opens its sockets itself in up() (agentobj.py); its calls are not guarded here
+                pass
+            elif p.ext:
                 self.srvs.append(L.serve(dsock, dom, p.DOMAIN))
                 p.register()
                 self.srvs.append(p.ext.serve(self.root, p.DOMAIN))
@@ -274,13 +276,14 @@ class Obj:
         threading.Thread(target=self._shut, args=(why,), daemon=True).start()
 
     def _shut(self, why):
-        end = time.monotonic() + STOP_WAIT
         p = self.proc
+        wait = getattr(p, 'STOP_WAIT', STOP_WAIT)
+        end = time.monotonic() + wait
         if p is not None:
             say = lambda m: self.log(p.DOMAIN, m)
             if why != 'failed':
                 threading.Thread(target=quietly, args=(say, lambda: type(p).stop(p, why in ('host', 'hold'))), daemon=True).start()
-                p.end.wait(STOP_WAIT)
+                p.end.wait(wait)
             L.each_step(say, lambda: L.stop_serving_all(self.srvs, max(end - time.monotonic(), 0)))
             for srv in self.srvs:       # calls still running: their callers get a cut reply, not silence
                 with srv.cv:
@@ -400,9 +403,9 @@ class Host(proclib.Proc):
                 o.stop('host')
 
     def wait_done(self):
-        end = time.monotonic() + HOST_WAIT
         with self.lock:
             objs = list(self.objs.values())
+        end = time.monotonic() + max([HOST_WAIT] + [getattr(o.proc, 'STOP_WAIT', 0) + 0.5 for o in objs])
         for o in objs:
             o.done.wait(max(end - time.monotonic(), 0))
 
@@ -420,8 +423,9 @@ class Host(proclib.Proc):
         if old is None:
             return
         if old.done.is_set():
-            if old.calls:
-                raise Refused(f'{old.calls} calls of the old one still run and may still write; only a restart of the host ends them')
+            n = old.calls + getattr(old.proc, 'busy', int)()
+            if n:
+                raise Refused(f'{n} calls of the old one still run and may still write; only a restart of the host ends them')
         else:
             raise Refused(f'{root} has an object that is {old.state}')
 
@@ -497,7 +501,7 @@ class Host(proclib.Proc):
     def rows(self):
         with self.lock:
             for root, o in list(self.objs.items()):       # ended held ones are the kernel's business
-                if o.kind == 'held' and o.done.is_set() and not o.calls:
+                if o.kind == 'held' and o.done.is_set() and not o.calls + getattr(o.proc, 'busy', int)():
                     del self.objs[root]
             for name, e in sorted(self.list.items()):
                 o = self.objs.get(self.root_of(name))
