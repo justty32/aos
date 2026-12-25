@@ -46,9 +46,11 @@ Stopping also kills the server, then waits for the CLI: 1.5 seconds, then SIGTER
 The screen is also gone when something else closed its tmux server. While a round stopped by the screen waits, the agent looks once a second whether the screen is still there; with no such round it does not look.
 ## peek
 
-`peek status` prints, after the first line, `cli: <the CLI and its flags>`, `session: <the conversation id, or none yet>`, `screen: …`, for Claude Code `a2a: on, wait T s` or `a2a: off (<why>)`, [line.md](line.md)'s lines, and last, with an eca kernel in the llm line, `slot: …`.
+`peek status` prints, after the first line, `cli: <CLI and flags>`, `session: <id, or none yet>`, `screen: …`, for Claude Code `a2a: on, wait T s` or `off (<why>)`, [line.md](line.md)'s, then with an eca kernel `slot: …`.
 
-The `slot:` line reads `X/eca/slot` (see "X/eca/slot" in aos-spec/agent/eca/kernel/impl); a file whose eca-run is gone counts as `none`. open's own wait for the screen's slot is not in it.
+While a screen is open, `cli:` (so `session:` too) goes by the line it was opened with, kept as `@aos-cli` on its tmux server.
+
+`slot:` reads `X/eca/slot`, `none` if its eca-run is gone; open's wait for the screen's slot is not in it.
 
 ## Blocked while the screen is open
 

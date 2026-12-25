@@ -99,14 +99,15 @@ class OpenMixin:
             if a2a.get('merge') and kind == 'claude':
                 theirs = MS.read(a2a['merge'], mode == 'block', self.proc, 'eca open')
             sid = E.read_session(self.proc, kind)
+            shown = E.mask_env([kind] + flags)      # what peek says while the screen is open: the llm line's own flags, nothing of ours
             if cl:
                 sid, more = CL.screen_session(self.proc, sid, system, a2a.get('env'))
                 flags = flags + more
-            return self.screen_start(kind, flags, sid, system, a2a, name, attach, out, cl, theirs)
+            return self.screen_start(kind, flags, sid, system, a2a, name, attach, out, shown, cl, theirs)
         except C.Blocked as e:      # hooks.json unreadable: the CLI is not started (aos-spec/agent/eca/claude/hook)
             return reply(out, 1, f'eca open: {e}; nothing opened')
 
-    def screen_start(self, kind, flags, sid, system, a2a, name, attach, out, cl=False, theirs=None):
+    def screen_start(self, kind, flags, sid, system, a2a, name, attach, out, shown, cl=False, theirs=None):
         if a2a.get('a2a') and kind in A2A.HAS_INBOX:
             # eca-a2a (aos-spec/agent/eca/eca-a2a): the screen's Claude Code takes messages from outside (crossSessionInbound accept) and
             # its hooks tell us the inbox, the receipts and the answers; only through --settings <a file of this agent>,
@@ -138,6 +139,9 @@ class OpenMixin:
                           [(E.SELF_ENV, self.proc)] + [(v, val) for v, val in env.items() if val is not None], cmd)
         if rc != 0:
             return reply(out, 1, f'eca open: tmux new-session exited {rc}: {msg.strip()[:300]}')
+        rc1, msg1 = S.keep_line(self.root(), shown)      # at once: peek may ask while the slot is handed over
+        if rc1 != 0:
+            log(f'eca: warning: could not keep the llm line on the screen (tmux exited {rc1}: {msg1.strip()[:200]})')
         why = self.slot_handed()      # the pane's aos-eca-run took the slot over, else the screen is closed again
         if why:
             return reply(out, 1, why)

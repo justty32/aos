@@ -1,5 +1,6 @@
 # ecascreen.py: every call the eca makes on its screen (tmux on unix) is here so another system replaces only this module ("One module holds what differs" in aos-spec/impl/py/os).
 import hashlib
+import json
 import os
 import shlex
 import shutil
@@ -134,6 +135,25 @@ def start(root, name, cwd, env, cmd):
     if under_cap and rc == 0:      # the server's own env stays as it is; this is what later panes get
         tmux(root, 'set-environment', '-g', *(['-u', BUS] if bus is None else [BUS, word(bus)]))
     return rc, out
+
+
+LINE_OPT = '@aos-cli'      # a user option of the screen's server: the llm line it was opened with, gone when the screen is
+
+
+def keep_line(root, words):
+    """Keep words (the CLI and its flags, as peek prints them) on the screen's server; return (rc, output). A JSON list
+    ends in "]", never in the ";" tmux would take as a separator; non-ASCII is not escaped, so it does not outgrow tmux's limit."""
+    return tmux(root, 'set-option', '-g', LINE_OPT, json.dumps(words, ensure_ascii=False))
+
+
+def kept_line(root):
+    """-> the list keep_line stored, or None (tmux cannot say, nothing kept, not a list of strings)."""
+    rc, out = _quiet(root, '-u', 'show-options', '-gqv', LINE_OPT, timeout=5)      # -u: else a C locale gets "_" for non-ASCII
+    try:
+        words = json.loads(out) if rc == 0 else None
+    except (ValueError, RecursionError):
+        return None
+    return words if isinstance(words, list) and all(isinstance(w, str) for w in words) else None
 
 
 def set_keys(root, key='C-]'):
