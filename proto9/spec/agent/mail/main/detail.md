@@ -65,8 +65,9 @@ For a letter without `"at"`, print `-` in that column. For a letter with `"topic
 
 ## show and rm
 
-- `show`: one "key: value" per line: first the keys of "Letters" that are present (`id`, `from`, `to`, `at`, `title`, `topic`, `re`, `reply_to`), then every other key, with the body last. A value that is not a string, or that has control characters or line separators, is written as compact JSON on the one line; so is a key that has them, or that could be read as something else (`:` or `"` in it, a blank at an end, empty, or `n`, `dir`, `re letter`, which are lines of show itself). `-j` prints the letter unchanged.
+- `show`: one "key: value" per line: first the keys of "Letters" that are present (`id`, `from`, `to`, `at`, `title`, `topic`, `re`, `reply_to`), then every other key, with the body last. A value that is not a string, or that has control characters or line separators, is written as compact JSON on the one line; so is a key that has them, or that could be read as something else (`:` or `"` in it, a blank at an end, empty, or `n`, `dir`, `re letter`, `at local`, which are lines of show itself). `-j` prints the letter unchanged.
 - After the keys come `n:` and `dir:`, then the body as `text:`, which is always last: everything from there to the end is the letter's text. When a later line of the text looks like a header line, the text starts on the next line after `text: (all N lines below, to the end)`. Control characters in the text other than TAB and line breaks are printed as spaces.
+- After `at:`, print an extra line `at local: <the same time in local time, with the time zone>`, written as `timer ls` writes times (`2026-12-25T13:39:00+08:00`). Print none when `"at"` is not written as "Letters" says.
 - Print an extra line `re letter: #<number> <title>` when the letter it answers is still in the mailbox. `"re"` is the id its sender's side gave, so:
   - in a received letter, it is the number of a letter sent from here (only one that went to this letter's `"from"`, or any one for a failure letter of a port);
   - in a sent letter, it is the `"id"` of a letter received (wherever the reply was sent), not a number of this mailbox.

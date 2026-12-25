@@ -344,7 +344,8 @@ PLUG = {'name': 'compact', 'mixins': (CompactMixin,),     # this extension's plu
         'calls': {('agent', 'compact'): 'h_compact'},
         'help': {'rows': {('agent',): ('goal', [('compact [-k N] [words]', 'replace older history with a summary; -k keeps the last lines', [
                           ('-k N', 'keep the last N entries as they are (refused where Claude Code compacts the eca itself)'),
-                          ('[words]', 'what the summary should mind, given to the model with the request; or on stdin')])])},
+                          ('[words]', 'what the summary should mind, given to the model with the request'),
+                          ('stdin', 'the same, read to its end when no words are given (none: < /dev/null)')])])},
                  'here': {('agent', 'compact'): ('has_ext', 'compact')}},
         'ext': {'names': {'agent': ('goal', ('compact',))}},
         'at': {'init': 'compact_init', 'status_lines': 'compact_lines', 'stopping_locked': 'compact_stop'}}

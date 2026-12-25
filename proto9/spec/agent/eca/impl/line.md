@@ -1,4 +1,4 @@
-This file is the "llm line" branch of the eca spec's implementation file: eca-llm's flags `--env` and `--merge-settings`, where they reach, and what is shown of them.
+This file is the "llm line" branch of the eca spec's implementation file: eca-llm's flags `--env` and `--merge-settings`, where they reach, what is shown of them, and the CLI's temp folder.
 
 # eca: implementation (env and settings of the llm line)
 
@@ -31,6 +31,20 @@ A line with a refused flag, or with one in the wrong place: eca-llm exits 2, and
 `X agent llm` and the `cli:` line of `peek status` print each `--env` value of a line that runs eca-llm as `***`, also one among the CLI's own flags (codex's own, or a line that is refused when it is used); after a value with no `=` (`--env NAME VALUE`), the words up to the next flag too. So when the line is set again, give the values again.
 
 `--env` is not for secrets: the values are kept in the agent's save file and show in process arguments.
+
+## The CLI's temp folder
+
+eca-llm and `eca open` start each CLI with `TMPDIR=/tmp/<name>`, where `<name>` is the screen's name (`aos-eca-` and 10 hex digits, see "open" in [main.md](main.md)). It is made when missing, with mode 0700. Two ecas that both write `/tmp/ed.py` would run each other's script.
+
+- It is not under X: a sock's path holds 107 bytes, and X's own path may take most of them.
+- A person's `TMPDIR` wins: one in the agent's env (`kernel exec --env`) or in the line's `--env`. aos neither makes nor cleans that folder. A folder of this kind of another eca, found in the agent's env, was not set by a person (the kernel was started from inside that eca's CLI): it is replaced.
+- The CLI's own temp files move along. Claude Code keeps `claude-<uid>/` in it (output of background jobs, its scratchpad), unless `CLAUDE_CODE_TMPDIR` says otherwise.
+- In a box with a `/tmp` of its own, the folder is made there and goes with the box.
+- When the folder cannot be made, or the one there is not a folder of this account, the CLI gets `TMPDIR=/tmp`, and each start writes a warning line in X/log.
+
+Cleaning, just before a CLI is started: delete each entry of the folder in which nothing was read, written or changed for 10 days, the age systemd-tmpfiles uses for `/tmp`. Nothing is deleted while a process has the folder as its `TMPDIR`, or its cwd or an open file in it (a job left by an earlier CLI); nor an entry that holds anything but files, folders and links (a sock).
+
+Stopping the eca removes the folder only when it is empty and no process uses it: the conversation goes on at the next start, and names files in it.
 
 ## open
 

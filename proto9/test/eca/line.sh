@@ -11,13 +11,14 @@ SCREENS=()
 cleanup() {
   local s
   aos-shutdown "$R" >/dev/null 2>&1
+  [ -z "${TA-}" ] || rm -rf "$TA" "$TB"
   for s in "$T"/tmux-*/aos-eca-*; do [ -S "$s" ] && tmux -S "$s" kill-server 2>/dev/null; done
   rm -rf "$T"
 }
 trap cleanup EXIT
 for c in claude codex pi agy; do cp "$HERE/line-stub.py" "$W/stub/$c"; chmod +x "$W/stub/$c"; done
 export PATH="$W/stub:$PATH" TMUX_TMPDIR="$T" CLAUDE_CONFIG_DIR="$W/conf"
-unset TMUX
+unset TMUX TMPDIR
 LLM=$H/lib/agent/eca/eca-llm
 REQ='{"round":[{"text":"hi"}]}'
 
@@ -84,6 +85,31 @@ peek=$(ECA peek status)
 chk peek-env '^env: HOME T_A T_S$' "$peek"
 nohas peek-env-no-value 'scr|home2' "$(echo "$peek" | grep '^env:')"
 closed
+
+# ---- TMPDIR: a folder of each eca's own ("The CLI's temp folder" in aos-spec/agent/eca/impl/line) ----
+tmpdir() { st "s['env'].get('TMPDIR', '-')" "$@"; }
+own() { echo "/tmp/aos-eca-$(printf %s "$1" | sha1sum | cut -c1-10)"; }
+mk tmp2; TB=$(own "$P"); mk tmp1; TA=$(own "$P"); P1=$P
+for c in claude codex pi agy; do reset; llm $c >/dev/null; chk "tmp-$c" "^$TA\$" "$(tmpdir $c)"; done
+chk tmp-mode '^700 directory$' "$(stat -c '%a %F' "$TA")"
+echo keep > "$TA/ed.py"
+line claude; opened tmp-screen; chk tmp-screen "^$TA\$" "$(tmpdir claude screen)"; closed
+chk tmp-kept '^keep$' "$(cat "$TA/ed.py")"
+reset; AOS_AGENT_SELF=$R/kernel/procs/tmp2 "$LLM" claude <<<"$REQ" >/dev/null; chk tmp-other "^$TB\$" "$(tmpdir claude)"
+chk tmp-two-folders '^1$' "$([ "$TA" != "$TB" ] && [ -d "$TB" ] && [ ! -e "$TB/ed.py" ] && echo 1)"
+reset; llm claude --env TMPDIR=/tmp/theirs >/dev/null; chk tmp-line-wins '^/tmp/theirs$' "$(tmpdir claude)"
+reset; TMPDIR=$W llm claude >/dev/null; chk tmp-env-wins "^$W\$" "$(tmpdir claude)"
+reset; TMPDIR=$TB llm claude >/dev/null; chk tmp-env-of-another-eca "^$TA\$" "$(tmpdir claude)"
+aos req "$R" kernel exec --name tmp3 --env "TMPDIR=$W" --log log --cwd "$W/work" "$H/src/eca-claude" >/dev/null 2>&1; P=$R/kernel/procs/tmp3
+waitfor 10 aos req "$P" agent status
+line claude; opened tmp-proc; chk tmp-proc-env-wins "^$W\$" "$(tmpdir claude screen)"; closed
+P=$P1; rm -rf "$TB"; ln -s "$W" "$TB"; P=$R/kernel/procs/tmp2
+reset; llm claude >/dev/null; chk tmp-link-refused '^/tmp$' "$(tmpdir claude)"
+chk tmp-link-warns 'warning: no temp folder of its own for the CLI .*is not a folder of this account' "$(log)"
+rm -f "$TB"; reset; llm claude >/dev/null
+aos req "$R" kernel kill tmp2 >/dev/null; aos req "$R" kernel kill tmp1 >/dev/null
+chk tmp-stop-empty-gone '^gone$' "$([ -e "$TB" ] || echo gone)"
+chk tmp-stop-full-stays '^keep$' "$(cat "$TA/ed.py")"
 
 # ---- a changed --env starts a new CLI ----
 mk stay

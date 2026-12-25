@@ -80,6 +80,21 @@ print("ok")
 ' "$W/top.jsonl" 2>&1)
 chk json-rows '^ok$' "$json_check"
 
+# usage: calls whose usage nobody said are not 0 tokens; an eca outside the slots is marked with -q only
+for x in seen:12 mute:0; do
+  mkdir -p "$W/fk/kernel/procs/${x%:*}/agent"; echo idle >"$W/fk/kernel/procs/${x%:*}/agent/status"
+  echo "{\"llm\": [\"/h/eca-llm\", \"claude\"$([ "${x%:*}" = seen ] && echo ', "--eca-kernel", "/k"')], \"usage\": {\"calls\": 1, \"known\": $((${x#*:} > 0)), \"in\": ${x#*:}, \"out\": ${x#*:}}}" \
+    >"$W/fk/kernel/procs/${x%:*}/agent/save.json"
+done
+table=$("$H/bin/aos-top" "$W/fk" 2>/dev/null)
+chk usage-known '^seen .* 12 +12$' "$table"
+chk usage-unknown '^mute .* - +-$' "$table"
+chk no-slots-only-with-q '^0$' "$(grep -c 'no slots' <<<"$table")"
+table=$("$H/bin/aos-top" -q "$W/fk" 2>/dev/null)
+chk no-slots '^mute +[^ ]+ +idle \(no slots\) ' "$table"
+chk slots-unmarked '^seen +[^ ]+ +idle +-' "$table"
+chk no-slots-json '"eca_slots": false' "$("$H/bin/aos-top" -q -j "$W/fk" 2>/dev/null | grep '"id": "mute"')"
+
 NOW=$(date +%s)
 cat >"$W/state.json" <<JSON
 {"format": "watch.state/1", "procs": {"a1": {"since": "x", "fails": 0, "tries": {"used": 1, "max": 3}, "checked": $((NOW - 10))},

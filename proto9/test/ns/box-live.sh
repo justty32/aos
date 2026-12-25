@@ -3,8 +3,12 @@
 command -v bwrap >/dev/null || { echo "NOTE part 2 skipped: no bwrap (no PASS counted)"; finish; exit; }
 cat > "$W/stub/claude" <<'PY'
 #!/usr/bin/env python3
-# stub claude (never a real CLI): a screen that stays.
+# stub claude (never a real CLI): a screen that stays; its TMPDIR, and that it can write there, go to a file in the cwd.
+import os
+import tempfile
 import time
+with open('tmpdir.' + os.path.basename(os.environ.get('AOS_AGENT_SELF', 'none')), 'w') as fh, tempfile.NamedTemporaryFile():
+    fh.write(tempfile.gettempdir())
 print('stub screen', flush=True)
 while True:
     time.sleep(1)
@@ -76,6 +80,12 @@ limited memonly mem.json && direct_on_terminal memonly
 tm kill-server 2>/dev/null
 for x in boxed plain; do d=$R/kernel/procs/$x
   got=$(aos req "$d" eca open 2>&1); printf '%s\n' "$got" | grep -qxF "attach: aos call $d eca open -a"; ok "$x-open-says-attach" $? "$got"
+done
+for i in $(seq 50); do [ -s "$W/work/tmpdir.boxed" ] && [ -s "$W/work/tmpdir.plain" ] && break; sleep 0.1; done
+for x in boxed plain; do      # the CLI's temp folder: its own in both, the shut-in one's in the box's /tmp
+  want=/tmp/aos-eca-$(printf %s "$R/kernel/procs/$x" | sha1sum | cut -c1-10); got=$(cat "$W/work/tmpdir.$x" 2>&1)
+  [ "$got" = "$want" ]; ok "$x-tmpdir" $? "want $want, got $got"
+  there=$([ -d "$want" ] && echo yes || echo no); [ "$there" = "$([ $x = boxed ] && echo no || echo yes)" ]; ok "$x-tmpdir-seen-here" $? "$want here: $there"
 done
 aos req "$B" eca close >/dev/null 2>&1
 finish

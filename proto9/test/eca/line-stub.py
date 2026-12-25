@@ -21,7 +21,7 @@ def record():
             doc = json.load(fh)
     except (OSError, ValueError):
         doc = None
-    keep = {k: v for k, v in os.environ.items() if k.startswith('T_') or k in ('HOME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_DISABLE_CRON')}
+    keep = {k: v for k, v in os.environ.items() if k.startswith('T_') or k in ('HOME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_DISABLE_CRON', 'TMPDIR')}
     screen = ME in ('claude', 'pi') and '-p' not in ARGV or ME == 'codex' and ARGV[:1] != ['exec']
     d = {'cli': ME, 'kind': 'screen' if screen else 'off', 'argv': ARGV, 'env': keep, 'names': sorted(os.environ),
          'settings_path': path, 'settings': doc}

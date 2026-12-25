@@ -19,7 +19,7 @@ from agentbase import effective_system, log, reply
 from ecallmslot import limited
 
 # what the screen's CLI gets from this agent's env, not from the tmux server's (ours)
-SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME')
+SCREEN_ENV = ('AOS_HOME', 'PATH', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'TMPDIR')
 
 
 def no_cli(sub):
@@ -128,7 +128,7 @@ class OpenMixin:
         # tools get it ("env when calling the llm" in aos-spec/agent/llm-self), not ours
         env = {v: os.environ.get(v) for v in SCREEN_ENV}
         env[kernlib.KERNEL_ENV] = self.kernel_env().get(kernlib.KERNEL_ENV)
-        env.update(E.start_env(self.proc, 'eca open', a2a.get('env')))      # the line's --env, before `unset` is worked out
+        env.update(E.start_env(self.proc, 'eca open', a2a.get('env')))      # the line's --env and its TMPDIR, before `unset` is worked out
         # and never a Claude Code session's own names (E.FOREIGN_ENV): taken away on the CLI's own command line, the
         # layer that holds whoever started the tmux server
         unset = [a for v, val in env.items() if val is None for a in ('-u', v)] + \

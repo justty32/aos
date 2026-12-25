@@ -3,6 +3,8 @@ screen_make's own mode reading and the bus address of a screen under a cap (a re
 import io
 import json
 import os
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -143,4 +145,56 @@ try:
     eq(S.tmux(work, 'show-environment', '-g', S.BUS), (0, f'{S.BUS}={bus}\n'), 'later panes bus')
 finally:
     S.tmux(work, 'kill-server')
+
+# ecatmp: what is swept from the temp folder, and when not (now is moved on: a file's change time cannot be set back)
+import ecatmp as TM  # noqa: E402
+
+d, later = os.path.join(work, 'tmpd'), time.time() + 11 * 86400
+
+
+def fill():
+    os.makedirs(os.path.join(d, 'tree/sub'), exist_ok=True)
+    for f in ('a.py', 'tree/sub/b'):
+        with open(os.path.join(d, f), 'w') as fh:
+            fh.write('x')
+    if not os.path.islink(os.path.join(d, 'out')):
+        os.symlink(work, os.path.join(d, 'out'))
+
+
+def left(now=None):
+    TM.sweep(d, now)
+    return sorted(os.listdir(d))
+
+
+def with_job(**how):
+    p = subprocess.Popen(['sleep', '60'], **how)
+    try:
+        return left(later)
+    finally:
+        p.kill()
+        p.wait()
+
+
+fill()
+full = ['a.py', 'out', 'tree']
+eq(left(), full, 'sweep new')
+eq(with_job(env=dict(os.environ, TMPDIR=d)), full, 'sweep: a job with it as TMPDIR')
+eq(with_job(cwd=os.path.join(d, 'tree')), full, 'sweep: a job with its cwd in it')
+with open(os.path.join(d, 'a.py')) as fh:
+    eq(with_job(stdin=fh), full, 'sweep: a job with a file open in it')
+sock = socket.socket(socket.AF_UNIX)
+here = os.getcwd()
+os.chdir(d)      # a short name: the work folder may be deep
+sock.bind('s')
+os.chdir(here)
+fresh = os.path.join(d, 'tree/sub/fresh')
+with open(fresh, 'w'):
+    pass
+os.utime(fresh, (later, later))
+eq(left(later), ['s', 'tree'], 'sweep old: a sock and a tree with one new file stay')
+os.unlink(fresh)
+eq(left(later), ['s'], 'sweep old tree')
+eq(os.path.exists(os.path.join(work, 'f')), True, 'sweep follows no link')
+sock.close()
+eq(len('/tmp/' + S.screen_name('/x' * 500)) <= 30, True, 'a short path for a deep root')
 print('ok', n)

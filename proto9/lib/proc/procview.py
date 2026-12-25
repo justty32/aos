@@ -10,6 +10,7 @@ DEFAULT_TIMEOUT = 5.0       # seconds per request
 REQUEST_TIMEOUT = 124       # aos_req.capture timed out
 TAIL_BYTES = 64 * 1024      # most of the eca ledger to read
 GOAL_CHARS = 120            # most of the goal's first line to keep
+ECA_LLM = ('eca-llm', 'aos-eca-llm')      # an llm line's program that starts a CLI
 WAIT_NOTES = {'waiting': 'llm', 'parked': 'llm', 'compacting': 'compact'}
 
 
@@ -101,6 +102,9 @@ def _saved_facts(path, out):
     if error is not None:
         out['save_error'] = error
         return
+    llm = save.get('llm')
+    if isinstance(llm, list) and llm and all(isinstance(w, str) for w in llm) and os.path.basename(llm[0]) in ECA_LLM:
+        out['eca_slots'] = any(w.split('=', 1)[0] == '--eca-kernel' for w in llm)
     goal = save.get('goal')
     text = goal.get('text') if isinstance(goal, dict) else None
     if isinstance(text, str) and text:

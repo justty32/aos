@@ -6,6 +6,7 @@ import base64, datetime, json, math, re, time
 
 import aos_lib as L
 import aos_later
+import aos_time
 from timerusage import USAGE
 from timerwhen import NO_TIME, dur, when
 
@@ -26,7 +27,7 @@ def back(name):
 
 def local(t):
     """Times in local time ("timer rm and ls" in aos-spec/agent/timer) with the zone; one of NO_TIME when t cannot be printed."""
-    return datetime.datetime.fromtimestamp(t).astimezone().isoformat(timespec='seconds')
+    return aos_time.local_iso(t)
 
 
 def shown(t):

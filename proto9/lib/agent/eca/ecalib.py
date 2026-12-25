@@ -47,15 +47,18 @@ def cli_env():
 
 
 def start_env(root, who, env):
-    """env: the --env of the llm line ({name: value}) -> the env it adds to this start of the CLI, as written; one
-    warning line in X/log when a value starts with "~/" or "$", which nothing expands."""
-    raw = sorted(n for n, v in (env or {}).items() if v.startswith(('~/', '$')))
-    if raw and root:
+    """env: the --env of the llm line ({name: value}) -> the env this start of the CLI gets on top of ours: env as written,
+    and TMPDIR, a folder of this eca (ecatmp.py; none added when a person set one). One warning line in X/log when a
+    value starts with "~/" or "$", which nothing expands."""
+    def warn(text):
         import aos_log
         from aos_time import utc_iso
-        aos_log.append_log(root, f'{utc_iso()} {who}: warning: --env {" ".join(raw)}: a value starting with "~/" or "$" is not '
-                                 'expanded; it is given to the CLI as written\n')
-    return dict(env or {})
+        aos_log.append_log(root, f'{utc_iso()} {who}: warning: {text}\n')
+    import ecatmp
+    raw = sorted(n for n, v in (env or {}).items() if v.startswith(('~/', '$')))
+    if raw and root:
+        warn(f'--env {" ".join(raw)}: a value starting with "~/" or "$" is not expanded; it is given to the CLI as written')
+    return dict(ecatmp.start(root, env or {}, warn), **(env or {}))
 
 
 def line_lines(root, kind, opts, flags=()):

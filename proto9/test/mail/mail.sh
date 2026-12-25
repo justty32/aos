@@ -30,7 +30,10 @@ put "$B" '{"id":1,"from":"/x/y","to":"'"$B"'","title":"plain"}' >/dev/null; rc=$
 chk put-min-rc '^0$' "$rc"
 chk ls-no-at $'^1\tin\tnew\t/x/y\t-\tplain$' "$(mail "$B" ls)"
 chk show-no-at '^title: plain' "$(mail "$B" show --keep 1)"
+chk show-no-at-no-local '^0$' "$(mail "$B" show --keep 1 | grep -c '^at local:')"
 chk show-letter-keys-first '^id: 1$' "$(mail "$B" show --keep 1 | head -1)"
+# help one level up has the flags of send
+chk help-send-flags '^send .*--topic T.*--keep.*-j' "$(aos help "$B" agent mail 2>&1)"
 # (b) put: a letter carrying "status"
 put "$B" '{"id":2,"from":"/x/y","to":"'"$B"'","title":"st","status":"DONE"}' >/dev/null; rc=$?
 chk put-status-rc '^0$' "$rc"
@@ -142,4 +145,13 @@ chk notify-from-no-esc '^0$' "$(printf '%s' "$got" | grep -Fc '\u001b')"
 FAR=/$(printf 'far%.0s/' $(seq 100))end
 chk far-root-whole-in-reply '^1$' "$(mail "$A" send --to "$FAR" far </dev/null 2>&1 | grep -Fc "nothing is at $FAR (no such folder)")"
 chk far-root-whole-in-log '^1$' "$(grep -Fc "to $FAR was not taken" "$A/a.log")"
+# (j) show: the time in local time too, for a time written as aos writes it; the letter and -j unchanged
+at() { put "$B" '{"id":70,"from":"/x/y","to":"'"$B"'","title":"at '"$1"'","at":"'"$1"'"'"${2-}"'}' >/dev/null; mail "$B" ls -n 1 | cut -f1; }
+an=$(at 2026-12-07T14:46:38Z ',"at local":"mine"'); out=$(mail "$B" show --keep "$an")
+want=$(date -d 2026-12-07T14:46:38Z +%Y-%m-%dT%H:%M:%S%:z)
+chk show-at-stored '^at: 2026-12-07T14:46:38Z$' "$out"
+chk show-at-local '^1$' "$(grep -Fxc "at local: $want" <<<"$out")"
+chk show-at-local-own-key '^"at local": mine$' "$out"
+chk show-at-json '"at": "2026-12-07T14:46:38Z", "at local": "mine"' "$(mail "$B" show --keep -j "$an")"
+an=$(at yesterday); chk show-at-odd '^0$' "$(mail "$B" show --keep "$an" | grep -c '^at local:')"
 finish

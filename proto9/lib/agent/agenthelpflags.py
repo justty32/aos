@@ -10,6 +10,6 @@ SEND_FLAGS = [('--to <root>', "the receiving agent's root (absolute)"),
               ('--topic T', 'which matter it is about; a reply keeps it'),
               ('--keep', 'keep a copy in this mailbox'),
               ('-j', 'stdin is a JSON object (title, text, any other keys; "to" instead of --to) instead of the text'),
-              ('stdin', 'the text of the letter, its first line the title when no title words are given; with -j a JSON object (title, text, any keys)'),
+              ('stdin', 'read to its end (none: < /dev/null): the text of the letter, its first line the title when no title words are given; with -j a JSON object (title, text, any keys)'),
               ('stdout', "the letter's number (its id in this mailbox's numbering); a copy is kept under it only with --keep"),
               ('example', 'echo hi | aos req X agent mail send --to /abs/root hello')]

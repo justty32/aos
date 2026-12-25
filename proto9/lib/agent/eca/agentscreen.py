@@ -12,6 +12,7 @@ import time
 import aos_kill as K
 import ecalib as E
 import ecascreen as S
+import ecatmp
 from agentbase import log, reply, short_reason
 
 SCREEN_POLL = 1.0      # seconds: how often a stopped round's watcher looks at the screen and at what its CLI took in
@@ -65,10 +66,12 @@ class ScreenMixin:
             if not getattr(self, 'llm_call', None):      # a call in flight is cancelled by the stop; llm_after sees to its CLI
                 self.kept_end('the agent is stopping', 1.5)
             if not self.screen_up():
+                ecatmp.drop_empty(self.proc)
                 return
             rc, msg = self.screen_shut((1.5, 1.5, 0.5))
             log(f'eca: screen closed with the agent stopping: {self.screen_name()}' if rc == 0 else
                 f'eca: warning: could not close the screen as it stopped: {msg}')
+            ecatmp.drop_empty(self.proc)
         self.screen_stopper = threading.Thread(target=shut, daemon=True)
         self.screen_stopper.start()
 

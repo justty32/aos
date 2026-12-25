@@ -3,6 +3,8 @@
 # Usage: aos-top [-j] [-d DEPTH] [-q] [--eca-kernel K] [--attention U] [--watch PATH] [<kernel>]
 # The kernel defaults to $AOS_KERNEL, or ~/aos/run/root if that is unset.
 # -q reads the eca kernel at --eca-kernel K, else at $AOS_TOP_ECA_KERNEL, else at <kernel>/kernel/srv/eca-kernel.
+# With -q an eca whose llm line names no eca kernel is marked "(no slots)" (-j: "eca_slots": false).
+# IN and OUT are - when no model call said its usage (an eca answering on its screen).
 # The WATCH column is what aos-watch last saw of each proc (- if it does not watch it), and how long ago it looked.
 # It is read from --watch PATH (a state file, or a folder of *.state.json); else from $AOS_WATCH_DIR, else ~/aos/watch.
 # Not in any spec: a tool of this install, like install.
@@ -36,7 +38,8 @@ def args(argv):
     p.add_argument('-h', '--help', action='store_true', help='show this help')
     p.add_argument('-j', action='store_true', help='print one JSON object per proc')
     p.add_argument('-d', metavar='DEPTH', type=int, help='maximum depth (0 lists only the top kernel\'s procs)')
-    p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue, at $AOS_TOP_ECA_KERNEL, else at <kernel>/' + ECA_KERNEL)
+    p.add_argument('-q', action='store_true', help='also read the eca-kernel slot queue, at $AOS_TOP_ECA_KERNEL, else at <kernel>/'
+                   + ECA_KERNEL + '; an eca whose llm line has no --eca-kernel shows "(no slots)" after its AGENT word: it runs outside the queue')
     p.add_argument('--eca-kernel', metavar='K', help='the eca kernel -q reads, instead of the default')
     p.add_argument('--attention', metavar='U', help='also read the open attention items at U')
     p.add_argument('--watch', metavar='PATH', help='read aos-watch state from this file, or from each *.state.json in this folder, for the WATCH '
@@ -195,8 +198,10 @@ def watch_text(entry):
     return f'{word} ({age // size}{unit} ago)'
 
 
-def output_row(row, callers, items, watched=None):
-    out = {k: v for k, v in row.items() if k not in ('notes', 'inbox')}
+def output_row(row, callers, items, watched=None, queue=False):
+    out = {k: v for k, v in row.items() if k not in ('notes', 'inbox', 'eca_slots')}
+    if queue and 'eca_slots' in row:      # -q: does its llm line name an eca kernel
+        out['eca_slots'] = row['eca_slots']
     out['waits'] = procview.row_waits(row)
     path = row['path']
     if os.path.realpath(path) in callers:
@@ -214,9 +219,12 @@ def cells(row):
     goal = row.get('goal') or {}
     goal_text = ' '.join(str(x) for x in (goal.get('status'), goal.get('text', '')[:GOAL_CHARS]) if x)
     spent = row.get('spent') or {}
-    return ('  ' * row['depth'] + row['id'], str(row.get('status', '-')), row.get('agent') or '-',
+    unknown = spent.get('calls', 0) > 0 and spent.get('known') == 0      # no call said its usage: not 0 but not known
+    used = ['-' if unknown else str(spent.get(k, '-')) for k in ('in', 'out')]
+    agent = (row.get('agent') or '-') + (' (no slots)' if row.get('eca_slots') is False and row.get('status') != 'stopped' else '')
+    return ('  ' * row['depth'] + row['id'], str(row.get('status', '-')), agent,
             ','.join(wait['on'] for wait in row['waits']) or '-', goal_text or '-',
-            str(len(row['held'])) if 'held' in row else '-', str(spent.get('in', '-')), str(spent.get('out', '-')))
+            str(len(row['held'])) if 'held' in row else '-', *used)
 
 
 def show(rows, kernel, err, as_json, watching=False):
@@ -260,7 +268,7 @@ def main(argv):
     watched = watch_entries(a.watch, kernel)
     if a.watch is None and watched is not None and not any(watch_key(r['kernel'], r['id']) in watched for r in rows):
         watched = None      # nobody asked and nothing to show
-    show([output_row(row, callers, items, watched) for row in rows], kernel, err, a.j, watched is not None)
+    show([output_row(row, callers, items, watched, a.q) for row in rows], kernel, err, a.j, watched is not None)
     return OK if err is None else NO_ANSWER
 
 

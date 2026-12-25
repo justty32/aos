@@ -85,16 +85,12 @@ Spec: `spec/agent/main/ctl.md#/agent ctl`
 
 - See the last ten entries:
   `aos req X agent history ls -n 10`
-- Add a note at the end:
-  `echo 'the build is green' | aos req X agent history append`
-- Take entries 3 to 5 out:
-  `aos req X agent history rm 3-5`
 - Start a new conversation:
   `aos req X agent clear`
 
-All the words, the range forms (`rm -1`, `rm -3-`, `rm --all`) and `clear`: the page `doc/handbook/agent-history.md`.
+All the words (`append`, `rm`, `set`), ranges and `clear`: the page `doc/handbook/agent-history.md`.
 Mind: pause X first when you change it while it runs. `spec/agent/main/ctl.md#/ctl pause`
-Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation); use `compact`, `clear` or `ctl cancel`. `spec/agent/eca/main.md#/history rm, set and summarize are refused`
+Mind: an eca refuses `rm`, `set`, `summarize`; use `compact`, `clear` or `ctl cancel`. `spec/agent/eca/main.md#/history rm, set and summarize are refused`
 Spec: `spec/agent/main/ctl.md#/history`
 
 ## system
@@ -112,7 +108,7 @@ Spec: `spec/agent/main/ctl.md#/system`
   `aos req X agent llm`
 - Change it, from the next call on:
   `aos req X agent llm set $AOS_HOME/bin/aos req L llm call --model M`
-  (no `--from` is needed: the agent tells L who it is in stdin)
+  (no `--from` needed: the agent tells L who it is)
 - Let one model call take longer:
   `aos req X agent llm timeout 600`
 
@@ -137,13 +133,14 @@ Spec: `spec/agent/tools-call/main.md#/tools call`
 
 ## compact
 
-- Shorten X's long conversation into one summary:
-  `aos req X agent compact`
-- Say what the summary must keep:
-  `aos req X agent compact 'keep file paths and open work'`
-- Shorten your own, a minute from now:
-  `aos req "$AOS_AGENT_SELF" agent timer add --after 1m -t 600 -- $AOS_HOME/bin/aos req "$AOS_AGENT_SELF" agent compact`
+- Shorten X's conversation to a summary:
+  `aos req X agent compact < /dev/null`
+- Say what it must keep:
+  `aos req X agent compact 'file paths, open work'`
+- Your own, a minute from now:
+  `aos req "$AOS_AGENT_SELF" agent timer add --after 1m -t 600 -- $AOS_HOME/bin/aos req "$AOS_AGENT_SELF" agent compact < /dev/null`
 
+Mind: without words, `compact` reads them from stdin; `< /dev/null`: none.
 Mind: holds X first; from inside X's own round (tool, hook) it is refused. `spec/agent/compact/main.md#/compact pauses first`
 Mind: an eca carrying claude (on Claude Code by default) asks the CLI (no -k), and fails while its screen is open. `spec/agent/eca/claude/compact.md#/compact is on by default`
 Spec, its screen open: `spec/agent/eca/claude/compact.md#/No compacting for them while the screen is open`

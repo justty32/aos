@@ -17,14 +17,15 @@ Spec: `spec/agent/timer/main.md#/Missed`
 ## timer add
 
 - Run a program once, ten minutes from now, named check:
-  `aos req X agent timer add --name check --after 10m -- <program> [argv...]`
+  `aos req X agent timer add --name check --after 10m -- <program> [argv...] < /dev/null`
 - Have X told something every hour:
-  `aos req X agent timer add --every 1h -- $AOS_HOME/bin/aos req X agent say --from X 'look at the build'`
+  `aos req X agent timer add --every 1h -- $AOS_HOME/bin/aos req X agent say --from X 'look at the build' < /dev/null`
 - Run a program every day at nine:
-  `aos req X agent timer add --at 09:00 --every 1d -- <program> [argv...]`
+  `aos req X agent timer add --at 09:00 --every 1d -- <program> [argv...] < /dev/null`
 - Wake sleeping agent 3 at nine, from P, the agent that is its kernel:
-  `aos req P agent timer add --at 09:00 -- $AOS_HOME/bin/aos req P kernel wake 3`
+  `aos req P agent timer add --at 09:00 -- $AOS_HOME/bin/aos req P kernel wake 3 < /dev/null`
 
+Mind: `add` reads stdin to its end and gives it to each run. Leave out `< /dev/null` only to pipe something in: with a stdin left open, as in some CLIs' shell tools, it waits. `spec/agent/timer/main.md#/timer add`
 Mind: to send a request, run `aos req` as in the second line, with X as a full path.
 Mind: a timer stops while X is stopped and cannot wake it; wake X from its kernel, as in the last line. `spec/agent/timer/main.md#/It cannot wake itself`
 Spec: `spec/agent/timer/main.md#/timer add`

@@ -5,11 +5,12 @@ import json, re
 
 import aos_json
 import aos_lib as L
+import aos_time
 from mailput import deliver, root_why
 from mailspool import (MAIL_MAX, check_letter, field, field_key, letter_bytes, plain, shown_root, title_ctl_why, too_big_why,
                        topic_shown, topic_why)
 
-SHOWN_HEADS = ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to', 're letter', 'n', 'dir', 'text')      # a line of show's header
+SHOWN_HEADS = ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to', 're letter', 'at local', 'n', 'dir', 'text')      # a line of show's header
 PAINTS = re.compile(r'\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')      # control characters but TAB, newline, the CR of CRLF
 
 
@@ -83,6 +84,8 @@ class MailMixin:
         s = ''
         for k in keys:
             s += f'{field_key(k)}: {field(l[k])}\n'
+            if k == 'at' and aos_time.local_of(l[k]):      # "show and rm" in aos-spec/agent/mail (details)
+                s += f'at local: {aos_time.local_of(l[k])}\n'
             if k == 're' and re_row is not None:      # "show and rm" in aos-spec/agent/mail (details): the letter it answers, still here
                 s += f're letter: #{re_row["n"]} {plain(re_row["letter"].get("title", ""))}\n'
         s += f'n: {row["n"]}\ndir: {row["dir"]}\n'      # ours, after the letter's own keys; the body stays last

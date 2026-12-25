@@ -47,7 +47,7 @@ def field(v):
 
 def field_key(k):
     """A letter's key as show prints it: as JSON when as it is it could break the line or be read as something else."""
-    odd = not k or k != k.strip() or k in ('n', 'dir', 're letter') or any(c in ':"' or breaks(c) for c in k)
+    odd = not k or k != k.strip() or k in ('n', 'dir', 're letter', 'at local') or any(c in ':"' or breaks(c) for c in k)
     return _json_line(k) if odd else k
 
 

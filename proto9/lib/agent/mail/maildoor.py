@@ -280,7 +280,7 @@ def caller_of(stdin):
 PLUG = {'name': 'mail', 'mixins': (MailMixin, DoorMixin),     # this extension's plug (agent_plug.py)
         'calls': {('agent', 'mail'): 'h_mail'},
         'help': {'rows': {('agent',): ('timer', [('mail', 'the mailbox: send, ls, show, rm, put')]),
-                          ('agent', 'mail'): (None, [('send --to <root> | --re <n> [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
+                          ('agent', 'mail'): (None, [('send --to <root> | --re <n> [--topic T] [--keep] [-j] [title...]', 'send a letter, the text on stdin', SEND_FLAGS),
                                                     ('ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j]', 'the letters, one a line'),
                                                     ('show [--keep] [-j] <n>', 'print a letter (gone after reading unless --keep)'),
                                                     ('rm <n>...', 'delete letters'),
