@@ -10,31 +10,41 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-25 16:30（家機，進行中）——main（窗口）
+## 2026-12-25 22:25（家機，今天到這裡）——main（窗口）
 
-寫的人：家機的 main。回覆繁中，白話、短，先講結論；他今天多半在外面用手機看，一次只問一件。換版前的細節看 `git show 49ad5aaa0:wf/HANDOFF.md`。
+寫的人：家機的 main。回覆繁中，白話、短，先講結論；他常用手機看、用語音說，一次只問一件。當天的流水帳在 `~/aos/scratch/upgrade-1225/PLAN.md`（時刻有些是估的）。
 
-### 剛做完
-- **16:21 換版**：家機跑 `2f47aaf68`，停 3 秒。第一次（16:15）沒換成：`abiotic` 留了一支沒人管的 `nvidia-smi`，`aos-shutdown` 退 1。經過與退路在 `~/aos/scratch/upgrade-1225/`（`PLAN.md`、`GUARD.log`）；`home.old`、`run.before` 沒他開口不刪。
-- **`wf/` 換成 `AGENTS/`**（b0de4d360）：家機的舊路徑清到 0。公司機照 `~/aos/scratch/wf-agents-1225/LANDING.md`「公司機」做，最早星期一；兩台都填了日期就直接刪 `wf/`，不用再問。
-- 信箱搬到 `mailboxes/arcagi`；`alt` 改用 opus。
+### 他今天給的許可與規矩
+- **收得回來、又有推薦的小事先做，一行告訴他**；授權、大方向、新名字、不熟的照問。
+- **21:00 後不開工**（美國高峰，額度兩倍；[us-peak-hours](memory/us-peak-hours/memory.md)）。假日只在週日 23:00 推一次（鬧鐘 `push-sunday`）；duet 要跑整套時例外。
+- **派工前先問 pick**，沒照做就記一行（[ask-pick-first](memory/ask-pick-first/memory.md)）。
+- 規範改寫**停了**（「先停吧」）：量出來沒有比較好。紀錄在 `thinking/2026-12/25/spec-slim-1225/`。
 
-### 還在跑的線（都在 `~/aos/scratch/<線名>/`，各有 `STATE.md`）
-- **`test-trim-1225`**（alt）：測試縮到整套三分鐘內，能刪盡量刪；規範底下的測試留、瘦身。他看過成果才進 `main`。
-- **`top-live-1225`**（窗口的子 agent）：`aos-top --live`，第一版他說「不错」；正在加「按資源看」與「正在用哪個工具」，全部收成一種「誰、在用什麼、多久、占多少額度」的列。還沒進 repo。
-- **`agent-cost-1225`**（窗口的子 agent）：把 agent 當函數，估時間與額度、挑最便宜的；他的注意力先不算。拿整理規範的 12 包當範例。
-- **`spec-slim-1225`**：查完停著，等他。1.1 MB 可縮到約 250 KB。要問的兩題（一次一題）：一個夾一頁、最多 12 KB，不再分主線支線細項（建議可以）；手冊 17 頁刪掉、規範當唯一來源（建議刪）。順帶：舊的 `spec-zh` 換的時候先搬到旁邊。`plan.md` 的 token 數估低了，要重算。
+### 方向（他今晚口述，十段在 `thinking/2026-12/25/ask-cost-1225/`）
+以後直接討論藍圖（C 語言那層），樹（組合語言）要除錯才看。團隊、管家是資料結構：用 agent 額度換他的注意力。藍圖先補三個字 `start`、`ask`、`handover`，名字他點頭了，先留 Python。他洗澡時在想的題：藍圖跟樹不一樣時聽誰的；信任點誰記分；模組怎麼切給小團隊；agent 的接口最少要哪幾個動作；減少問他的「第三種方法」。他說了就記，不催。
 
-### 接著做
-- 架 duet 的港口：`aos-peer-setup duet --self manjaro --under <peer kernel>`，只登記 `repo-aos/main`；回它的信（hub 的 `mail/manjaro/duet/…-000034.json`）；第一件派乾淨機器跑整套。
-- `quota-resume-1225`、eca 總記憶體上限等 `2f47aaf68` 之後的改動都還沒裝；下次裝之前整套要在新的 HEAD 上跑一次。
-- 要修：重開後 eca 會再被通知很久以前的未讀信，閒著的會醒來做事（mecha-battle 提的）；`aos-shutdown` 停樹前先說出會擋路的殘留行程。
-- mecha-battle 的三個教訓（它的信 92，摘要在 `PLAN.md`）寫進 `AGENTS/library`。
+### 明早 08:00（鬧鐘 `morning-lines` 會叫）照這個順序
+子 agent 都停著。共用任務書改在 `~/aos/scratch/upgrade-1225/common-brief.md`（舊的在 `/tmp`，21:49 重開機沒了），每條線都要講新路徑。
+1. 寄信給 `alt`，請它接著做：測試精簡（42 秒、966 項）他看過、說可以。順序：duet 用**舊**整套跑最後一次 → 過了寄信給 `alt` 才放進 main → 新套件跑一次 → 問他要不要換版。
+2. `AGENTS/tools/push-main`，再寄 duet 請它在最新的 commit 跑整套。
+3. **three-words-1225**：只有 `brief.md` 與 `STATE.md`，先請 fable 設計一次，再做 `start`、`ask`；`handover` 只做試作。原帶隊 `ac25e6e825497ec6a`（約 11 萬 context）可接。
+4. **bugs-1225**：12 筆進了 main（到 01acf2a7f）。剩 `brief-3.md`、aos-mcp 的 JSON 深度，加兩件照推薦做：被截斷的 openai 回覆不算成功、`aos-fork` 搶輸的清掉自己的 `.forking`。開新的 opus。
+5. **舊信**（進度 `mail-old-again`，他說「明早做」）：重開後只通知沒通知過的；舊未讀只說幾封、不叫醒；加「標成處理完」。
+6. **heavy-queue-1225**：`給他看.md` 寫好了，還沒問他。先問第 1 步（兩個份量設定，不用寫程式），再問他玩時短檢查能不能跑、名字 `job kernel`／`aos-job`。
+
+### 現況
+- 活樹跑 `2f47aaf68`；之後的都沒裝：看板 `aos-top --live`（改成問 kernel）、`readings kernel.use/v1`、額度用完自己接著做、寄信到替身夾、`aos write`、藍圖讀回看得出改過什麼、手冊六處。
+- 21:49 電腦因記憶體爆掉重開，他說是 `abiotic` 的 mod；已寄信給它。活樹自己回來了，畫面都關著，他說不用開。
+- 公司機星期一換 `AGENTS/`：照 `AGENTS/notes/deploy/wf-switch.md`；兩台都填日期就刪 `wf/`，不用再問。
+- `home.old`、`run.before`（在 `upgrade-1225/`）沒他開口不刪。
+
+### 小事，還沒做
+- `kernuse.py` 的 `at` 是寫出時才蓋，該在量的時候蓋；`impl` 的檔案地圖重產。
+- mecha-battle 的三個教訓（它的信 92，摘要在 `PLAN.md`）寫進 `AGENTS/library`；`shutdown-leftover`；換版後把原本開著的畫面開回來，寫進 skill upgrade-install。
 
 ### 等他的（不催）
-- `arcagi` 的網頁由窗口上傳成 artifact：是那邊轉述的，他還沒在這裡點頭。
-- 求解器那邊他叫停了，不要催；`claude-alt` 退場，以 `claude-main` 為主。
-- `abiotic` 的非官方載入器、Lua 世界兩題、grow-prog-1223、方向題、usage.jsonl 缺口、`kernel` 自取的 id 把中文變底線。
+- `arcagi` 的網頁由窗口上傳成 artifact：那邊轉述的，他還沒在這裡點頭。求解器他叫停了；`claude-alt` 退場。
+- 進度 `user-*` 三類裡的舊題，都不急。
 
 ### 他的提醒
-- 他正在用的畫面不要碰；說明要短、白話；勸一次就好，之後照做。高危險的活關起來做。不用樣式挑要殺的行程。
+他正在用的畫面不要碰；說明要短；勸一次就好，之後照做。高危險的活關起來做。不用樣式挑要殺的行程。

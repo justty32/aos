@@ -85,5 +85,15 @@
       "[給他看](../thinking/2026-12/23/tree-text-1223/給他看.md)",
       "桌面 aos-待裁/tree-text-1223.html"
     ]
+  },
+  "heavy-queue-1225": {
+    "title": "重活搶電腦：先讓路，再做專門的 kernel 排隊",
+    "status": "open",
+    "since": "2026-12-25",
+    "what": [
+      "他 12-25「那個核心要有啊」；設計在家機 ~/aos/scratch/heavy-queue-1225/（給他看.md、design.md 的 I 節為準）。",
+      "第 1 步不用寫程式：mbheavy.slice 份量 10、aos.slice 30；假遊戲量過，慢掉的畫面 4～100% 降到 0～10%。"
+    ],
+    "next": "問他三題，一次一題：先做第 1 步嗎；他玩時短檢查能不能繼續；名字 job kernel、aos-job。"
   }
 }

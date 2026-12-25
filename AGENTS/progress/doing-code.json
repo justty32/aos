@@ -226,5 +226,15 @@
       "[關進 namespace 的試驗](../thinking/2026-12/23/ns-eca-1223/README.md)",
       "[接畫面的調查](../thinking/2026-12/23/eca-attach-ns-1223/README.md)"
     ]
+  },
+  "blueprint-words": {
+    "title": "藍圖補三個字：start、ask、handover",
+    "status": "open",
+    "since": "2026-12-25",
+    "what": [
+      "他 12-25「好啊好啊」；方向是以後直接討論藍圖，樹要除錯才看。原話 thinking/2026-12/25/ask-cost-1225/。",
+      "只有題目與狀態：家機 ~/aos/scratch/three-words-1225/。"
+    ],
+    "next": "fable 設計一次，再做 start、ask；handover 只做試作。"
   }
 }
