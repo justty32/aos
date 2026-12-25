@@ -40,6 +40,8 @@ When programs are killed for passing the limit, eca-run counts them. A single ki
 - Not told, only logged: a CLI without these hooks (codex, pi, agy), flags with their own `--settings`, and a round off screen of an eca that does not carry claude.
 - Not counted: kills after the CLI has ended, among programs that outlive it, and kills because the whole computer is out of memory.
 
+When the CLI itself is killed in a round off screen, the round fails, and `ask` and `agent status` say why: `claude exited 137: killed for memory: the limit is 8G for claude and everything it starts together`. The same for codex and pi, and for agy with its own words in front. Killed by signal 9 otherwise, or when the count cannot be read: `killed by signal 9 (SIGKILL)`.
+
 `X/eca/mem-kills` holds the kills of the last hour, the limit, and when the agent was last told; `X/eca/mem-tell` is there while there is something to tell.
 
 ## Under a mem or cpu cap

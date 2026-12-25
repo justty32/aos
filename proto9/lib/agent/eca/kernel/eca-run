@@ -10,7 +10,7 @@
 # the command cannot be run / is not there. SIGTERM and SIGHUP go on to the CLI, and SIGINT, SIGQUIT sent by a process
 # (from the terminal the CLI has its own already); eca-run then ends as the CLI does. X/eca/slot: ecakslotfile.
 # The scope holds the CLI to the memory limit of K's table; running without it is said once in X's log: ecakmem.
-# Kills in that limit are counted for the agent: ecakmemkill.
+# Kills in that limit are counted for the agent, and one of the CLI itself is said on stderr: ecakmemkill.
 import os, signal, sys, threading, time
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
@@ -19,7 +19,7 @@ while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
 sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
 sys.path.insert(0, os.path.join(_L, 'base'))
 import aos_path  # noqa: E402,F401
-from ecakbase import CANNOT_RUN, CLI_RE, HOWS, NOT_FOUND, RUN_FAILED, unnamed  # noqa: E402
+from ecakbase import CANNOT_RUN, CLI_RE, HOWS, MEM_KILLED, NOT_FOUND, RUN_FAILED, unnamed  # noqa: E402
 from ecakhold import Hold  # noqa: E402
 from ecakslotfile import SlotFile  # noqa: E402
 import ecakmem as M  # noqa: E402
@@ -108,8 +108,8 @@ def main(argv):
         M.note(x, written, why)
         watch = MK.watch(x, scope, limit, written, K)
         rc = wait_child(pid)
-        if watch:
-            watch.end(rc)
+        if watch and watch.end(rc):
+            say(f'{MEM_KILLED}the limit is {watch.limit} for {cli} and everything it starts together')      # eca-llm gives it as the reason (ecallmrun.exited)
         return rc
     finally:
         if sf:

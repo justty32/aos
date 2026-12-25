@@ -17,6 +17,7 @@ ENV_OURS = ('CLAUDE_CODE_DISABLE_CRON', 'CLAUDE_CODE_PLUGIN_DIRS')
 ENV_LOAD_PREFIXES = ('LD_', 'DYLD_', 'BASH_FUNC_')
 ENV_LOADS = ('PATH', 'SHELL', 'IFS', 'ENV', 'BASH_ENV', 'SHELLOPTS', 'BASHOPTS', 'ZDOTDIR', 'NODE_OPTIONS', 'NODE_PATH',
              'PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PERL5LIB', 'PERL5OPT', 'RUBYLIB', 'RUBYOPT')
+LINE_FLAGS = ('--env', '--merge-settings', '--eca-kernel', '--a2a', '--no-a2a', '--a2a-wait', '--fresh')      # eca-llm's own that a person writes
 MASK = '***'        # what `agent llm` prints in place of an --env value
 UNLISTED_WHY = 'its eca ext list has no eca-a2a ("X eca ext add eca-a2a" takes it on)'
 
@@ -123,6 +124,19 @@ def env_of(llm):
     return env
 
 
+def misplaced(cli, rest):
+    """Refuse (ValueError, no value in it) one of eca-llm's own flags written among cli's flags, rest: the CLI does not know it
+    and would end at once. codex has an --env of its own, whose word has no "=": left to it."""
+    for i, f in enumerate(rest):
+        name, eq, word = f.partition('=')
+        if f == '--':      # the CLI's flags end here
+            return
+        if name not in LINE_FLAGS or name == '--env' and cli == 'codex' and '=' not in (word if eq else ''.join(rest[i + 1:i + 2])):
+            continue
+        raise ValueError(f'{name} is eca-llm\'s own flag and stands among the flags of {cli}, which does not know it: '
+                         f'write it right after "{cli}", before {cli}\'s own flags')
+
+
 def own_opts(flags, cli=None):
     """eca-llm's own flags, before the CLI's: --no-a2a / --a2a (the last counts; eca-a2a is on where the CLI has an inbox,
     A2A_CLIS, off when the CLI's flags carry their own --settings), --a2a-wait S (T of "Delivered" in aos-spec/agent/eca/eca-a2a), --fresh (a new
@@ -130,7 +144,8 @@ def own_opts(flags, cli=None):
     --env NAME=VALUE (any number: env of the CLI alone, opts "env" {name: value}; env_refused), --merge-settings F (claude: a
     settings file of the person's, merged under aos's own: opts "merge"); and the agent's own, put in by it at each call
     (agentclaude.eca_flags): --a2a-unlisted, --claude-carried (opts "claude": it carries the claude extension),
-    --cli-compact (opts "compact": this call is the CLI's /compact). -> (opts, the CLI's flags); bad value: ValueError."""
+    --cli-compact (opts "compact": this call is the CLI's /compact). -> (opts, the CLI's flags); bad value, or one of them
+    behind a flag of the CLI (misplaced; with cli given): ValueError."""
     opts, i, no, unlisted = {'a2a': True, 'wait': A2A_WAIT, 'off': '', 'fresh': False, 'bin': '', 'kernel': '', 'claude': False,
                              'compact': False, 'env': {}, 'merge': ''}, 0, False, False
     while i < len(flags):
@@ -179,6 +194,8 @@ def own_opts(flags, cli=None):
         else:
             break
     rest = list(flags[i:])
+    if cli is not None:      # None: the line is only looked at or shown
+        misplaced(cli, rest)
     own = any(f == '--settings' or f.startswith('--settings=') for f in rest)
     if own and opts['merge']:
         raise ValueError("--merge-settings and the CLI's own --settings cannot both be there: use one of them")

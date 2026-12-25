@@ -8,14 +8,14 @@ init eca-peek-cli "$1" "$2"
 boot "$W/r"
 
 SEEN=$W/o/all      # every answer about the line, looked through for the --env value at the end
-# --env after --model is among the CLI's flags, so it is on the cli: line, its value masked
-line() { local k=$1 m=$2 v=$3; shift 3; A llm set "$H/bin/aos-eca-llm" "$k" "$m" "$v" --env T_K=sekret --dangerously-skip-permissions "$@" | tee -a "$SEEN"; }
+# --env is eca-llm's own flag, not on the cli: line; its value is nowhere in the answers
+line() { local k=$1 m=$2 v=$3; shift 3; A llm set "$H/bin/aos-eca-llm" "$k" --env T_K=sekret "$m" "$v" --dangerously-skip-permissions "$@" | tee -a "$SEEN"; }
 peek() { OUT=$(E peek status); printf '%s\n' "$OUT" >> "$SEEN"; }
 has_line() { grep -qxF -- "$1" <<< "$OUT"; }
 cli() {   # cli NAME WANT: the cli: line of a fresh peek is exactly WANT
   peek; has_line "cli: $2"; ok "$1" $? "$OUT"
 }
-TAIL='--env T_K=*** --dangerously-skip-permissions'
+TAIL=--dangerously-skip-permissions
 ONE="claude --model one $TAIL" TWO="claude --model two $TAIL"
 agent_pid() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["pid"])' "$R/kernel/registry.json" "$CUR"; }
 

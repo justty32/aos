@@ -48,9 +48,10 @@ def first_run(go, cmd, root, req, sid, text, plain, cl, comp):
 
 
 def why_of(d, out, err):
-    """The reason of a run that failed: its result text, else its errors (stream-json), else the tail of its output."""
+    """What the CLI said of a run that failed: its result text, else its errors (stream-json), else the tail of its output;
+    '' when it is in err alone (R.ended)."""
     if not isinstance(d, dict):
-        return R.tail(err or out)
+        return '' if err.strip() else R.tail(out)
     if d.get('result') is None and isinstance(d.get('errors'), list):
         return '; '.join(str(x) for x in d['errors'])
     return d.get('result')
@@ -77,7 +78,7 @@ def turn(cmd, env, root, req, sid, keep, text, plain, cl, comp, stream=False, st
     summary = CL.compact_end(root) if comp else None      # compact.md details: from its PostCompact hook
     bad = [d for d in ds if d.get('is_error')]
     if rc != 0 or not ds or bad:
-        return 1, f'claude exited {rc}: {str(why_of((bad or ds or [None])[-1], out, err))[:1500]}'
+        return 1, f'claude exited {rc}: {R.ended(rc, why_of((bad or ds or [None])[-1], out, err), err)}'
     if comp:
         if summary is None:
             return 1, ('the CLI did not compact (no PostCompact hook ran: this version does not take '

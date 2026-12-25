@@ -11,6 +11,7 @@ DOMAIN = 'eca-kernel'          # the domain word: K/eca-kernel/, "K eca-kernel .
 OK, NOT_NOW, BAD, BLOCKED = 0, 1, 2, 5      # K's words: done; not now; a bad call; blocked by a limit or dropped
 RUN_NOT_NOW, RUN_FAILED = 75, 125           # eca-run's own: K said not now; K unreachable, blocked, dropped, or itself
 CANNOT_RUN, NOT_FOUND = 126, 127            # eca-run: the command cannot be run / is not there (as a shell says)
+MEM_KILLED = 'killed for memory: '           # how eca-run's line begins, after "eca-run: ", when the CLI itself was killed in its memory limit
 TICK = 1.0                     # ours: seconds between two looks at the orphans and at stopping
 READ_EVERY = 10.0              # seconds between two readings of the scopes ("Measuring" in aos-spec/agent/eca/kernel/impl)
 STOP_WAIT = 3.0                # ours: at ctl stop, how long K waits for the take handlers to close their connections

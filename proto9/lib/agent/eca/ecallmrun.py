@@ -1,5 +1,6 @@
-# ecallmrun.py: where eca-llm starts a CLI process for a turn without the screen (spawn, the one place), a run to its end, and the tail of its output.
+# ecallmrun.py: where eca-llm starts a CLI process for a turn without the screen (spawn, the one place), a run to its end, why it ended, and the tail of its output.
 # agy is the exception: its ACP server is started by ecaagy.py. With an eca kernel in the llm line, behind aos-eca-run (ecallmslot).
+import signal
 import subprocess
 import time
 
@@ -47,6 +48,18 @@ def run(cmd, data, env, cli):
     with spawn(cmd, env, cli) as p:
         out, err = p.communicate(data)
     return p.returncode, out.decode('utf-8', 'replace'), err.decode('utf-8', 'replace')
+
+
+def ended(rc, said, err):
+    """Why a CLI ended with rc, never '': killed for memory (eca-run's line in its stderr err), or by SIGKILL; then said (its
+    own words; '': the tail of err); neither: the signal that ended it, or that it said nothing."""
+    lines = err.splitlines()
+    mem = [x[len(SL.MARK):] for x in lines if x.startswith(SL.MEM)]
+    said = str(said or '').strip() or tail('\n'.join(x for x in lines if not x.startswith(SL.MEM)))
+    n = -rc if rc < 0 else rc - 128      # aos-eca-run in front of it gives 128+N
+    by = f'killed by signal {n} ({signal.Signals(n).name})' if n in list(signal.Signals) else ''
+    why = mem[-1] if mem else by if n == signal.SIGKILL or not said else ''
+    return ('; '.join(x for x in (why, said) if x) or 'it said nothing')[:1500]
 
 
 def tail(text):

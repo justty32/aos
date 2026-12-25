@@ -247,7 +247,9 @@ ask say-five >/dev/null
 
 # the CLI itself is the one killed: its scope goes with it, the count stays; the next round is told
 mk self
-ask "say-one SELF s1" >/dev/null; ask "say-two SELF s2" >/dev/null
+got=$(ask "say-one SELF s1"); grep -q 'claude exited 137: killed for memory: the limit is 96M for claude and everything it starts together' <<< "$got"; ok self-ask-says-memory $? "$got"
+got=$(aos req "$P" agent status 2>&1); grep -q 'killed for memory: the limit is 96M' <<< "$got"; ok self-status-says-memory $? "$got"
+ask "say-two SELF s2" >/dev/null
 ! grep -q SELF-LIVED "$W/log/self.log" && [ "$(told)" = 0 ]; ok self-killed $? "$(why)"
 [ "$(kills)" = 2 ]; ok self-count-survives $? "$(why)"
 aos req "$P" agent ctl cancel >/dev/null 2>&1; ask say-three >/dev/null
@@ -257,6 +259,22 @@ aos req "$P" agent ctl cancel >/dev/null 2>&1; ask say-three >/dev/null
 mkdir -p "$W/fake"; P=$W/fake
 for _ in 1 2 3 4 5 6 7 8 9 10; do AOS_AGENT_SELF=$P timeout 60 aos-eca-run --eca-kernel "$K" claude -- python3 "$W/stub/eat.py" >/dev/null 2>&1; done
 [ "$(kills)" = 10 ]; ok self-ten-of-ten $? "$(cat "$P/eca/mem-kills")"
+
+# killed with -9 by a person, not for memory: said as that, by eca-llm too, for each CLI
+for c in claude codex pi; do
+  mkdir -p "$W/nine"; printf '#!/bin/sh\nkill -9 $$\n' > "$W/nine/$c"; chmod +x "$W/nine/$c"
+  got=$(echo '{"round":[{"text":"hi"}]}' | PATH="$W/nine:$PATH" timeout 60 "$H/lib/agent/eca/eca-llm" $c --eca-kernel "$K" 2>&1)
+  [ "$got" = "error: eca-llm: $c exited 137: killed by signal 9 (SIGKILL)" ]; ok "nine-$c" $? "$got"
+  printf '#!/bin/sh\nexec python3 "%s/stub/eat.py"\n' "$W" > "$W/nine/$c"
+  got=$(echo '{"round":[{"text":"hi"}]}' | PATH="$W/nine:$PATH" AOS_AGENT_SELF=$W/fake timeout 60 "$H/lib/agent/eca/eca-llm" $c --eca-kernel "$K" 2>&1)
+  [ "$got" = "error: eca-llm: $c exited 137: killed for memory: the limit is 96M for $c and everything it starts together" ]; ok "memory-$c" $? "$got"
+  printf '#!/bin/sh\nexit 4\n' > "$W/nine/$c"
+  got=$(echo '{"round":[{"text":"hi"}]}' | PATH="$W/nine:$PATH" timeout 60 "$H/lib/agent/eca/eca-llm" $c --eca-kernel "$K" 2>&1)
+  [ "$got" = "error: eca-llm: $c exited 4: it said nothing" ]; ok "silent-$c" $? "$got"
+done
+printf '#!/bin/sh\nexec python3 "%s/stub/eat.py"\n' "$W" > "$W/nine/agy"; chmod +x "$W/nine/agy"
+got=$(echo '{"round":[{"text":"hi"}]}' | AOS_AGENT_SELF=$W/fake timeout 60 "$H/lib/agent/eca/eca-llm" agy --bin "$W/nine/agy" --eca-kernel "$K" 2>&1)
+grep -q '^error: eca-llm: agy: .*killed for memory: the limit is 96M for agy' <<< "$got"; ok memory-agy $? "$got"
 
 # in the screen
 if command -v tmux >/dev/null; then

@@ -127,7 +127,7 @@ def turn(cli, flags, root, opts, req, text, cl, comp):
             if cli == 'codex':
                 result = codex_reply(root, sid, rc, out, err, last, save_failed=not recapped)
             elif rc != 0:
-                return 1, f'pi exited {rc}: {R.tail(err or out)}'
+                return 1, f'pi exited {rc}: {R.ended(rc, "" if err.strip() else R.tail(out), err)}'
             else:
                 result = 0, {'text': out.strip()}
         if recapped and result[0] == 0:
@@ -158,6 +158,6 @@ def codex_reply(root, sid, rc, out, err, last, save_failed=True):
     if root and not sid and thread and (save_failed or not failed):
         E.write_session(root, 'codex', thread)
     if failed:
-        return 1, f'codex exited {rc}: {R.tail(err)}'
+        return 1, f'codex exited {rc}: {R.ended(rc, "" if err.strip() else R.tail(out), err)}'
     with open(last, encoding='utf-8', errors='replace') as fh:
         return 0, {'text': fh.read().strip()}

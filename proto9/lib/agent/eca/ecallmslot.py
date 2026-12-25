@@ -10,10 +10,11 @@ import shutil
 import sys
 
 import aos_path
-from ecakbase import RUN_FAILED, RUN_NOT_NOW
+from ecakbase import MEM_KILLED, RUN_FAILED, RUN_NOT_NOW
 
 RUN = aos_path.prog('eca-run')      # lib/agent/eca/kernel/eca-run (bin/aos-eca-run)
 MARK = 'eca-run: '                 # how each line eca-run says itself begins
+MEM = MARK + MEM_KILLED            # the one it says last when the CLI was killed for memory
 kernel = ''                        # K, the eca kernel's root from eca-llm's own --eca-kernel; set once by eca-llm (one process per call)
 
 

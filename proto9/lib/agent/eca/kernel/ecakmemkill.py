@@ -11,6 +11,7 @@ from ecakbase import iso
 
 REPEATED = 2           # kills within WINDOW from which on the agent is told
 WINDOW = 3600          # seconds
+JUST = 5               # seconds before the CLI's own end by SIGKILL within which a counted kill is taken to be that one
 AGAIN = 600            # seconds from one message to the next, at least
 TOGETHER = 60          # seconds of kills kept as one entry (and one log line), so the file and the log stay small
 FILE, MARK = 'mem-kills', 'mem-tell'
@@ -34,6 +35,7 @@ class Watch:
     def __init__(self, folder, x, limit, K, fresh):
         self.folder, self.x, self.limit, self.K, self.lock = folder, x, limit, K, threading.Lock()
         self.seen = (0, 0) if fresh else counts(folder) or (0, 0)
+        self.hit = None      # when a kill was last counted here
         self.above = counts(os.path.dirname(folder))      # of the slice: it counts the kills of its scopes too, and outlives them
         threading.Thread(target=self.wait, daemon=True).start()
 
@@ -48,16 +50,21 @@ class Watch:
             # oom_kill counts every kill by the system; only with a new "oom" was it this limit (else the whole computer was out of memory)
             if now and now[1] > self.seen[1]:
                 if now[0] > self.seen[0]:
+                    self.hit = time.time()
                     record(self.x, now[1] - self.seen[1], self.limit, self.K)
                 self.seen = now
 
     def end(self, rc):
-        """The CLI ended with rc. Killed for memory as the last of its scope, the scope may be gone before its count was read:
-        then a kill the slice has seen since the last look is this one."""
+        """The CLI ended with rc -> True when it was itself killed for memory. As the last of its scope, the scope may be gone
+        before its count was read: then a kill the slice has seen since the last look is this one."""
         self.look()
+        if rc != 128 + signal.SIGKILL:
+            return False
         above = counts(os.path.dirname(self.folder))
-        if rc == 128 + signal.SIGKILL and counts(self.folder) is None and above and self.above and above[1] > self.above[1]:
+        if counts(self.folder) is None and above and self.above and above[1] > self.above[1]:
             record(self.x, 1, self.limit, self.K)
+            return True
+        return self.hit is not None and time.time() - self.hit <= JUST
 
     def wait(self):
         libc = ctypes.CDLL(None)

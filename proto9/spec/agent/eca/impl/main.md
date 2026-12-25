@@ -43,7 +43,7 @@ Stopping also kills the server, then waits for the CLI: 1.5 seconds, then SIGTER
 
 ## When the screen is gone
 
-The screen is also gone when something else closed its tmux server. While a round stopped by the screen waits, the agent looks once a second whether the screen is still there; with no such round it does not look.
+The screen is also gone when something else closed its tmux server. While a round stopped by the screen waits, the agent looks once a second whether the screen is still there (not during close); with no such round it does not.
 ## peek
 
 `peek status` prints, after the first line, `cli: <CLI and flags>`, `session: <id, or none yet>`, `screen: …`, for Claude Code `a2a: on, wait T s` or `off (<why>)`, [line.md](line.md)'s, then with an eca kernel `slot: …`.

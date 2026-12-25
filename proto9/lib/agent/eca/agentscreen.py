@@ -29,13 +29,17 @@ class ScreenMixin:
             busy = self.state == 'busy'
         if busy:
             return reply(out, 1, 'eca close: it is answering (agent status: busy); close it after this round')
-        rc, msg = self.screen_shut()
-        if rc != 0:
-            return reply(out, 1, f'eca close: {msg}')
-        log(f'eca: screen closed: {self.screen_name()}')
-        self.yield_close()      # a hold ends with it (agentyield)
-        self.retry_screen_blocked('closed by eca close')
-        return 0
+        self.screen_closing = True      # screen_watch leaves the stopped round to us: it runs again once the CLI has ended
+        try:
+            rc, msg = self.screen_shut()
+            if rc != 0:
+                return reply(out, 1, f'eca close: {msg}')
+            log(f'eca: screen closed: {self.screen_name()}')
+            self.yield_close()      # a hold ends with it (agentyield)
+            self.retry_screen_blocked('closed by eca close')
+            return 0
+        finally:
+            self.screen_closing = False
 
     def screen_shut(self, waits=(5.0, 3.0, 2.0)):
         """Close the screen, the conversation kept (eca close, and the eca stopping): its tmux server ended whole (the
@@ -286,9 +290,10 @@ class ScreenMixin:
                     if self.screen_failed():
                         return
                     if not self.screen_up():
-                        self.retry_screen_blocked('gone (not by eca close)')
-                        return
-                    if self.screen_started():
+                        if not getattr(self, 'screen_closing', False):
+                            self.retry_screen_blocked('gone (not by eca close)')
+                            return
+                    elif self.screen_started():
                         self.retry_screen_blocked('ready (its CLI has started)')
                     elif self.screen_came() and not self.stopping:
                         self.screen_retry([], 'eca: the CLI in the screen took the words in: the round goes on')

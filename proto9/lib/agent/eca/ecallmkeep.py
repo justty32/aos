@@ -377,7 +377,7 @@ def serve(spec, held):
     if call is not None or t.first:
         hand_over(spec, held, call, {'rc': p.returncode, 'results': t.results, 'other': ''.join(t.other), 'err': text_of(err)})
     elif died:
-        CL.log(root, f'the CLI that stayed ended by itself (exit {p.returncode}): {R.tail(text_of(err))}')
+        CL.log(root, f'the CLI that stayed ended by itself (exit {p.returncode}): {R.ended(p.returncode, "", text_of(err))}')
 
 
 def main(argv):

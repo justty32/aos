@@ -135,7 +135,15 @@ line claude --model m --env T_K=after
 chk mask-only-own -- '--model m --env T_K=\*\*\*$' "$(A llm)"
 line claude --model m --env T_K=sekret4 --env=T_J=sekret5
 chk mask-peek-cli '^cli: claude --model m --env T_K=\*\*\* --env=T_J=\*\*\*$' "$(ECA peek status)"
-reset; o=$(llm claude --model m --env T_K=after); chk env-cli-flag-runs '"stub ok"' "$o"
+# one of eca-llm's own flags behind a flag of the CLI: refused with a sentence, nothing started; codex's own --env <ENV_ID> goes to codex
+o=$(ECA open); rc=$?; chk misplaced-open "^1 error: eca open: --env is eca-llm's own flag.*right after \"claude\".*nothing opened" "$rc $o"; ECA close >/dev/null
+for w in '--env T_K=sekret' --env=T_K=sekret --no-a2a '--eca-kernel /x' '--a2a-wait 5' --fresh; do
+  reset; o=$(llm claude --model m $w); rc=$?; f=${w%%[ =]*}
+  chk "misplaced${w%% *}" "^2 0 error: eca-llm: $f is eca-llm's own flag" "$rc $(nstarts) $o"; nohas "misplaced-value${w%% *}" sekret "$o"
+done
+for c in codex pi agy; do reset; o=$(llm $c --model m --env T_K=sekret); rc=$?; chk "misplaced-$c" '^2 0 error: eca-llm: --env is' "$rc $(nstarts) $o"; done
+reset; o=$(llm codex --cloud --env abc); chk env-codex-own 'stub ok' "$o"; chk env-codex-own-argv "'--cloud', '--env', 'abc'" "$(st "s['argv']" codex)"
+reset; o=$(llm claude --model m -- --env T_K=x); chk after-dashes '"stub ok"' "$o"
 chk help-tty-key 'tty \[<rows> <cols> <TERM> \[<key>\]\]' "$(ECA help)"
 
 # ---- CLAUDE_CONFIG_DIR of the line is where the conversation is looked for ----
