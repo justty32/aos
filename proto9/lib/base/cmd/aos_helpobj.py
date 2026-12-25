@@ -58,6 +58,17 @@ def why_line(side, x, rc, text):      # rc TIMED_OUT: no answer in time (a code 
     return '%s %s: help gave exit code %d%s' % (side, x, rc, tail)
 
 
+def silent_line(x, words):
+    """X takes no requests and nothing is attached as X/<first word>: what X is and what to type next."""
+    if not os.path.isdir(x):
+        return '%s takes no requests now and is neither a folder nor a plain file: nothing to call (aos ls %s shows it)' % (x, x)
+    word = words[0] if words else ''
+    at = os.path.join(x, word.lstrip('/'))
+    tail = ('; %s is a file: aos help %s' % (at, at) if word and '/' not in word and os.path.isfile(at)
+            else ' (to look inside: aos ls %s)' % x)
+    return '%s takes no requests now and has no exec metatable: not running, or a plain folder; no program is attached as %s%s' % (x, at, tail)
+
+
 def main(x, words, env, say):
     """aos help X [WORDS...] -> exit code. Groups on stdout; aos's own sentences through say (stderr)."""
     if not os.path.lexists(x):
@@ -106,6 +117,8 @@ def main(x, words, env, say):
         notes.append('%s %s%s (to look inside: aos ls %s)'
                      % (x, what_is, '; what is attached under it runs as aos exec %s <word>' % x if what else '', x))
         listing = head + what if what else ''
+    if not (groups or wrong or notes):      # nothing under X answers these words: never end without saying so
+        say(silent_line(x, words))
     for n in notes:
         say(n)
     if groups:

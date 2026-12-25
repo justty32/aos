@@ -19,13 +19,20 @@ HELP = [('ls', 'what this level carries, one a line'), ('add <name>', 'take one 
 class ExtList(ExtBase):
     """One level's list: ExtBase (its parameters are described there) with the words ls, add, rm, help and a socket."""
 
+    def help_rows(self):
+        """HELP; where no name can be taken on (a kernel's list) the same rows, saying that nothing goes on or off there."""
+        if self.known:
+            return HELP
+        no = f'nothing can be taken on or off here: this level carries {", ".join(self.names()) or "nothing"} and nothing else'
+        return [(u, no if u.split()[0] in ('add', 'rm') else s) for u, s in HELP]
+
     def call(self, argv, out):
         """ls | add <name> | rm <name> (argv after "ext")."""
         try:
             if argv == ['ls']:
                 out.write(''.join(n + '\n' for n in self.names()))
                 return 0
-            rc = L.help_at(argv, HELP, out, 'ext')      # "help" in aos-spec/base/call
+            rc = L.help_at(argv, self.help_rows(), out, 'ext')      # "help" in aos-spec/base/call
             if rc is not None:
                 return rc
             if len(argv) == 2 and argv[0] in ('add', 'rm'):

@@ -54,6 +54,9 @@ class ExtBase:
         if name in self.names():
             return 0, f'it carries {name} already'
         if name in self.fixed:
+            if not self.known:      # "only nothing can" says nothing: say what the level has
+                has = ', '.join(self.names()) or 'nothing'
+                return 1, f'ext add: {name} cannot be taken on: this level carries {has} and nothing else; nothing done'
             return 1, f'ext add: {name} cannot be taken on while running (only {", ".join(self.known) or "nothing"} can); nothing done'
         if name not in self.known:
             return 1, (f'ext add: "{name}" is not known at this level ({self.level}; known: '
