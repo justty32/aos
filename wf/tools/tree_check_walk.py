@@ -12,6 +12,8 @@ TIMEOUT = 10  # 一個請求最多等幾秒
 BUDGET = 60  # 全部請求加起來最多幾秒；用完的寫 unknown、頁照印（鐘的上限 120／180 秒，repo-check 等它 100 秒）
 START = time.monotonic()
 USER_NODE_RE = re.compile(r"^user-node (/.*) \((AOS_USER_KERNEL|nearest kernel/procs/user)\)$")
+UTC = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+ROUND_RE = re.compile(r"round: [^ ,]+(,[^ ,]+)* (llm|tool .+|hook \S+) since %s step [1-9]\d*( deadline %s)?" % (UTC, UTC))
 
 
 def aos(root, *words):
@@ -94,6 +96,11 @@ def user_node(line):
     """status 那行 user-node（aos-spec/agent/attention）：回 (path, how)，不是這個樣子回 None。"""
     m = USER_NODE_RE.match(line.strip())
     return (m.group(1), m.group(2)) if m else None
+
+
+def round_line(line):
+    """忙著的 agent 那行 round:（aos-spec/agent，impl.md「agent status」）：整行照格式才算。"""
+    return ROUND_RE.fullmatch(line.strip()) is not None
 
 
 def check_user_nodes(page):

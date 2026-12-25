@@ -26,7 +26,7 @@ def check_agent(page, path, where, src):
             node = W.user_node(l)
             if node:
                 page.user_nodes.setdefault(node, []).append(where)
-            elif l.strip():
+            elif l.strip() and not W.round_line(l):
                 page.problems.append("%s: status says: %s" % (where, l.strip()))
     out = ask(page, path, where, "agent", "llm")
     if out and out.strip():

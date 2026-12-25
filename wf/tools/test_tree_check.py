@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Unit tests for tree-check's handling of the user-node status line (tree-draw's too); they need no running aos.
+# Unit tests for tree-check's handling of the user-node and round: status lines (tree-draw's too); they need no running aos.
 import importlib.machinery, importlib.util, os, sys, tempfile, unittest
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -103,6 +103,26 @@ class T(unittest.TestCase):
         self.assertEqual(td.collect("/r")["warnings"], [])
         self.stub("user-node %s (%s)\n" % (self.dir, NEAR), extra="warning: x\n")
         self.assertEqual(td.collect("/r")["warnings"], ["status says: warning: x"])
+
+    def test_round_parse(self):
+        at, to = "since 2026-12-25T01:02:03Z", "deadline 2026-12-25T01:07:03Z"
+        for good in ("m1 llm %s step 1" % at, "m1,m2,m3 llm %s step 12 %s" % (at, to), "m1 tool read file %s step 2" % at,
+                     "m1 tool ? %s step 3 %s" % (at, to), "m1 hook before_llm %s step 4" % at):
+            self.assertTrue(W.round_line("  round: %s\n" % good), good)
+        for bad in ("m1 llm %s" % at, "m1 llm %s step 0" % at, "m1, m2 llm %s step 1" % at, "m1 m2 llm %s step 1" % at,
+                    "m1 think %s step 1" % at, "m1 hook a b %s step 1" % at, "m1 llm since 2026-12-25 01:02:03 step 1",
+                    "m1 llm %s step 1 deadline soon" % at, "m1 llm %s step 1 %s x" % (at, to)):
+            self.assertFalse(W.round_line("round: " + bad), bad)
+
+    def test_round_in_report_and_draw(self):
+        good = "round: m1,m2 tool read file since 2026-12-25T01:02:03Z step 2\n"
+        others = ["round: m1 llm since now step 1", "parked: m1 (x)"]
+        self.stub(good)
+        self.assertEqual(tc.report("/r", [])[1], [])
+        self.assertEqual(td.collect("/r")["warnings"], [])
+        self.stub(good, extra="".join(l + "\n" for l in others))
+        self.assertEqual(tc.report("/r", [])[1], ["%s: status says: %s" % (w, l) for w in ("/", "w1") for l in others])
+        self.assertEqual(td.collect("/r")["warnings"], ["status says: %s" % l for l in others])
 
 
 if __name__ == "__main__":
