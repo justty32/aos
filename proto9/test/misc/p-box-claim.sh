@@ -71,11 +71,25 @@ if [ -e "\$AOS_PROC_SELF/orphan" ]; then PBOX_TAG=$TAG.orphan setsid sleep 300 &
 exec sleep 300
 SH
 # liar.sh MODE TAG ROOT...: a sleep that says it is at each ROOT (MODE nested: in a user and mount namespace of its own),
-# one that says nothing (TAG.base, in the box itself), then "up"; it stays as a sleep
+# one that says nothing (TAG.base, in the box itself), then "up"; it stays as a sleep.
+# MODE chroot, graft (one ROOT): it becomes that sleep itself, its root moved, so nobody else in the box can tell whose box it is.
+# chroot: to its own instance, a mount, so its mount table still starts at "/"; graft: to the root of a namespace below, so its root reads "/"
 cat >"$W/liar.sh" <<'SH'
 #!/usr/bin/env bash
 mode=$1 tag=$2; shift 2
 run=()
+P=$AOS_PROC_SELF
+if [ "$mode" = chroot ] || [ "$mode" = graft ]; then
+  export PBOX_TAG=$tag.1 AOS_PROC_SELF=$1 AOS_KERNEL=$1
+  s=$(command -v sleep)
+  for f in "$s" $(ldd "$s" | grep -oE '/[^ ]+\.so[^ )]*'); do mkdir -p "$P${f%/*}" && cp "$f" "$P$f"; done
+  if ! unshare -Ur -m true || ! unshare -Ur chroot "$P" "$s" 0; then touch "$P/nounshare" "$P/up"; exec sleep 300; fi 2>/dev/null
+  touch "$P/up"
+  [ "$mode" = graft ] || exec unshare -Ur chroot "$P" "$s" 300
+  exec unshare -Ur bash -c 'PBOX_TAG=$1.base unshare -m sleep 300 & p=$!
+    until [ "$(cat /proc/$p/comm)" = sleep ]; do sleep 0.05; done
+    exec chroot "/proc/$p/root" sleep 300' graft "$tag"
+fi
 if [ "$mode" = nested ]; then
   if unshare -Ur -m true 2>/dev/null; then run=(unshare -Ur -m); else touch "$AOS_PROC_SELF/nounshare"; fi
 fi
@@ -155,6 +169,32 @@ else
   there_and_back rename-passes-beside-a-nested-liar
 fi
 must kill liar4
+
+# 8, 9: the lying process moved its own root and is the only one in the mount namespace of its box. It is no witness: whose box
+# it is nobody can say ("?"). Were it one, it would name nobody, and its word would count like that of a process in no box
+for mode in chroot graft; do
+  liar "$mode" "$W/open.json" "$mode" "$V"
+  if [ -e "$R/kernel/procs/$mode/nounshare" ]; then
+    ok "rename-passes-beside-a-$mode-liar (skipped: no unshare in the box)" 0
+  else
+    lie=$LIE root=$(readlink "/proc/$LIE/root")
+    case $mode in
+      chroot) [ "$root" = "$(realpath "$R")/kernel/procs/chroot" ] ;;
+      graft) [ "$root" = / ] && [ ! -s "/proc/$lie/mountinfo" ] && wait_for find_sleep "$TAG.graft.base" ;;
+    esac || bad_setup "$mode-root" "pid $lie root=$root"
+    there_and_back "rename-passes-beside-a-$mode-liar"
+    got=$(python3 -I -B -c '
+import sys
+sys.path.insert(0, sys.argv[1] + "/lib/base")
+import aos_boxof, kernold
+there, box = kernold.procs_under(sys.argv[2]), aos_boxof.boxed_in(int(sys.argv[3]))
+print(f"under the victim: {there}; its box: {box!r}")
+sys.exit(bool(there) or box != "?")
+' "$H" "$V" "$lie" 2>&1)
+    ok "a-$mode-liar-is-no-witness" "$?" "lying pid $lie; $got"
+  fi
+  must kill "$mode"
+done
 
 # 5 (control): the victim's own orphan, in no box, still counts
 touch "$V/orphan" || bad_setup orphan-mark
