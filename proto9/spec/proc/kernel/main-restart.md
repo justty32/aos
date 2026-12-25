@@ -79,7 +79,7 @@ If either condition fails, change nothing and return exit code 1 under "Success 
 
 ### sleep and wake
 
-- `sleep <proc id>`: kill the proc now (the same way as `kill`) and record `sleeping`.
+- `sleep <proc id>`: kill the proc now (the same way as `kill`) and record `sleeping`. During a `kill` of that proc it waits, then fails: the proc stays `stopped`.
 - `wake <proc id>`: wake a `sleeping` proc, the same way as `start`. For a proc that is not `sleeping`, return a non-zero exit code; use `start` for a stopped proc.
 
 ### start, sleep, wake only for exec-started procs

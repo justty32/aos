@@ -248,20 +248,26 @@ class KernelCalls:
             return self.fail(out, f'{i} was added, not started by this kernel: it cannot be put to sleep (and woken) here')
         with self.lock:
             waits = kernend.pending(e)      # it ended by itself and is to be started again: it stays asleep instead
+            status = e['status']
+            # tested and marked under one lock: a kill that is going on stays a kill
+            killed = status == 'running' and e.get('ending') == 'stopped'
             if waits:
                 e['by'] = 'sleep'
                 e.pop('late', None)
                 e.pop('unwoken', None)
                 kernreg.stamp(e)      # both that wait to start it see by this that it is no longer theirs
+            elif status == 'running' and not killed:
+                e['ending'] = 'sleeping'
+                e['why'] = 'sleep'
+                p = e.get('popen')
         if waits:
             self.save()
             return 0
-        if e['status'] != 'running':
-            return self.fail(out, f'{i} is {e["status"]}, not running')
-        with self.lock:
-            e['ending'] = 'sleeping'
-            e['why'] = 'sleep'
-            p = e.get('popen')
+        if status != 'running':
+            return self.fail(out, f'{i} is {status}, not running')
+        if killed:
+            self.wait_ended(e)
+            return self.fail(out, f'{i} was not put to sleep: a kill that was already going on stopped it')
         self.terminate(e)
         with self.lock:
             if e.get('popen') is p:      # a newer start owns the entry otherwise
