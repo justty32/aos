@@ -1,0 +1,1 @@
+$AOS_HOME/lib/agent/eca/eca-llm claude --model opus --dangerously-skip-permissions
