@@ -111,5 +111,8 @@ screen "$N" closed; ok bad-key-nothing-opened $? "$(aos req "$N" eca peek status
 got=$(aos req "$N" eca tty 24 80 xterm C-h 2>&1); [ $? = 2 ] && printf '%s' "$got" | grep -qF '[<key>]'; ok tty-bad-key-2 $? "$got"
 got=$(aos req "$N" eca tty 24 80 xterm C-a 2>&1); [ $? = 1 ]; ok tty-key-no-screen-1 $? "$got"
 aos req "$N" eca open >/dev/null 2>&1      # the cases after this use its screen
+drawn() { tmux -L "$(screen_of "$1")" capture-pane -p 2>&1 | grep -q '^? for shortcuts'; }      # the CLI has drawn its input box: eca quota rightly refuses before that
+for i in $(seq 100); do drawn "$N" && break; sleep 0.1; done
+drawn "$N"; ok screen-drawn $? "$(tmux -L "$(screen_of "$N")" capture-pane -p 2>&1)"
 
 . "$HERE/relay-cases.sh"

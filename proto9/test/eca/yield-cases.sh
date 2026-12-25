@@ -51,7 +51,8 @@ done_case
 mk c4c      # a person's turn keeps it held
 held
 screen_type "person SLEEP 9 p1"
-waitfor 10 has '^PROMPT screen .*person'; sleep 6
+waitfor 10 has '^PROMPT screen .*person SLEEP 9'; ok person-turn $? "$(cat "$LG")"      # not "a person opened your screen", the reminder of the yielded round
+sleep 6
 ! in_screen say-first; ok running-turn-holds $? "$(prompts)"
 waitfor 20 in_screen say-first; ok released-after-turn $? "$(cat "$LG"; A status)"
 answered first; ok asker-answered $? "rc=$(rc_of first) $(o first)"

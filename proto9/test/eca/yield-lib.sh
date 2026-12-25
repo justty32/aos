@@ -78,7 +78,9 @@ open_y() {   # open_y: eca open --yield; OUT RC MS
 S() { tmux -L "$SN" "$@" 2>>"$W/tmux.err"; }
 screen_up() { S has-session -t "=$SN"; }
 screen_gone() { ! screen_up; }
-screen_type() { S send-keys -t "$SN" -l -- "$1"; S send-keys -t "$SN" Enter; }      # moves no session activity
+screen_ready() { S capture-pane -p -S - -t "$SN" | grep -q 'stub screen ready'; }
+# the stub drops what was typed before it set its terminal raw (as a real program does): "ready" is written after that. Moves no session activity
+screen_type() { waitfor 15 screen_ready; S send-keys -t "$SN" -l -- "$1"; S send-keys -t "$SN" Enter; }
 screen_exit() { screen_type /exit; waitfor 15 screen_gone || ok screen-exits 1 "$(S capture-pane -p -t "$SN" 2>&1)"; }
 line1() { A status | head -1; }
 yline() { A status | grep -q '^yielded:'; }
