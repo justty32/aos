@@ -3,7 +3,9 @@ webchat	webchat
 webchat	webchat-feat
 proc	webchat
 base	webchat
+base/ext	webchat
 base/req	webchat
 proc	webchat-feat
 base	webchat-feat
+base/ext	webchat-feat
 base/req	webchat-feat
