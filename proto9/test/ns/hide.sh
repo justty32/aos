@@ -131,7 +131,7 @@ rm -f "$R/kernel/ns.json"
 for n in h9 h10; do
   O=$W/out/$n; D=$W/$n.d; mkdir -p "$O" "$D/a/b"; echo original > "$D/a/b/ref"
   rw="\"$O\",\"$D\""; cwd=; what=rw; [ $n = h10 ] && { rw="\"$O\""; cwd=$D; what=cwd; }
-  started=$(run $n "{\"fs\":{$FS,\"rw\":[$rw],\"ro\":[\"$D/a/b\"]}}" "
+  started=$(run $n "{\"fs\":{\"ro\":[\"sys\",\"$D/a/b\"],\"rw\":[$rw]}}" "
 if mv '$D/a' '$D/x' 2>/dev/null; then echo mv=done >> '$O/r'; mkdir -p '$D/a/b'; touch '$D/a/b/ref'; else echo mv=fails >> '$O/r'; fi
 if (echo changed > '$D/a/b/ref') 2>/dev/null; then echo w\$n=done >> '$O/r'; else echo w\$n=fails >> '$O/r'; fi" "$cwd")
   if waitfor "$O/done1"; then

@@ -95,7 +95,7 @@ Requests to visible socks still work.
 
 ### ipc: shared memory outside files
 
-`"ipc": "own"`: none shared with processes outside. `"shared"`: as what starts it. Not written: `"own"` with `rest` `"hidden"`, else `"shared"`.
+`"ipc": "own"`: no memory or keyring shared outside. `"shared"`: as what starts it. Not written: `"own"` with `rest` `"hidden"`, else `"shared"`.
 
 ### mem and cpu: usage limits
 

@@ -5,6 +5,7 @@
 # be done"); command() gives the argv. Paths, fds and what is always given come from the one that starts it (kernns.py).
 import os, shutil, subprocess, sys
 
+import nskeys
 from aos_sdrun import no_expand
 
 PROBE_WAIT = 10          # seconds a probe of bwrap or systemd-run may take
@@ -130,6 +131,8 @@ def what_cannot(m, origin):
     why = limits_cannot(m, origin)
     if why:
         return why
+    if own_ipc(m) and nskeys.filter_why():
+        return f'{origin.get("ipc") or origin.get("fs", "?")}: "ipc" "own": this machine cannot do it: {nskeys.filter_why()}'
     why = _bwrap_why('net' in m, own_pids(m), own_ipc(m))
     if why:
         k = next((k for k in ('fs', 'net', 'ps', 'ipc') if k in m), '')
@@ -222,6 +225,12 @@ def command(m, places, cwd, program, env):
         a += ['--remount-ro', dst]
     if rest == 'hidden':
         a += ['--remount-ro', '/']
+    if own_ipc(m):      # the keyrings are memory outside files too
+        r, w = os.pipe()
+        extra.append(r)
+        with os.fdopen(w, 'wb') as fh:
+            fh.write(nskeys.refusing())
+        a += ['--seccomp', str(r)]
     pre = scope_prefix(m)
     if pre and not env.get('XDG_RUNTIME_DIR'):      # systemd-run needs it; bwrap takes it away again
         a += ['--unsetenv', 'XDG_RUNTIME_DIR']

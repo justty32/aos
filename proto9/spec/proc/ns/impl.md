@@ -30,7 +30,7 @@ With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own)
 
 ## ipc: shared memory outside files
 
-On Linux: an ipc namespace (bwrap `--unshare-ipc`) for `"own"`. With `"shared"` the proc keeps the namespace of what starts it.
+On Linux: an ipc namespace (bwrap `--unshare-ipc`) for `"own"`. With `"shared"` the proc keeps the namespace of what starts it. The keyring calls are refused by a seccomp filter (bwrap `--seccomp`), as container runtimes do by default: a new session keyring alone leaves the user keyring in reach, since its number is in `/proc/keys` and any process of the account can link it into its own. The filter knows the calls of x86_64, aarch64 and riscv64; on another machine `"own"` cannot be done. The new session keyring counts against the account's key quota.
 
 ## mem and cpu: usage limits
 

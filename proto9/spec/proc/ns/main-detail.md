@@ -16,9 +16,7 @@ X is a proc's endpoint.
 ## The list
 
 - The list is a UTF-8 JSON object. `{}` also shuts in, with nothing controlled. Merged with lists that only limit use, the merged list says so with `"fs": {"rest": "open"}`.
-- A list is a regular file of at most 1 MiB. Anything else (a FIFO, a device) is refused without waiting on it.
-- A path that cannot be written in UTF-8, or is longer than the system takes, is refused.
-- A key written twice in one object, at any depth, is refused; the last one is not taken.
+- Refused: a list file that is not a regular file (without waiting on a FIFO) or is over 1 MiB; a key written twice in one object; a path not writable in UTF-8 or longer than the system takes.
 - A list cannot reference another list. What starts it combines lists per "Merging".
 - Without `env`, pass only the default names per "env: environment variables" below.
 
@@ -40,11 +38,13 @@ X is a proc's endpoint.
 - To open it with `rest` `"hidden"`, every list with that `rest` has to say `"shared"`: a list that adds paths cannot open what the shared list closes.
 - An abstract unix socket is closed off only by `"net": "off"`, not by `ipc`.
 - POSIX shared memory is files in `/dev/shm`: `fs` controls it.
+- Linux kernel keyrings too. `"own"`: the key calls fail (`ENOSYS`) inside. `"shared"`: the account's user keyrings are as outside.
+- Every proc shut in starts with a new empty session keyring: keys do not pass, as env. `/proc/keys` may still list their numbers and names.
 
 ## mem and cpu: usage limits
 
 - `mem`: a positive integer in bytes, or a string containing a number followed by `K`, `M`, or `G`, in multiples of 1024. `"2G"` is 2147483648.
-- `cpu`: a finite number of at least 0.01 (less would not get a proc started in time), applied in steps of 0.0001 CPU. `2` means two CPUs' worth; `0.5` means half of one. A smaller number, or one that is not finite (`1e999`), is refused.
+- `cpu`: a number of at least 0.01 (less would not start in time), applied in steps of 0.0001. `2` means two CPUs' worth; `0.5` means half of one. `1e999` is refused.
 - If the system kills a proc for exceeding `mem`, what starts it records its end per its own spec.
 - Only memory and CPU are controlled. Model usage is outside this spec.
 
@@ -109,7 +109,7 @@ Merged:
 - Check everything before starting. On failure, start nothing and leave nothing half done.
 - Do not check absent components: a machine without `mem` support can still start a list without `mem`.
 - The explanation gives only keys and paths, nothing else.
-- Whatever goes wrong while one proc's list is worked out, also an error nobody foresaw, only keeps that proc from starting; the others are not touched.
+- Any error while one proc's list is worked out, also an unforeseen one, keeps only that proc from starting.
 
 ## A proc shut in is still a proc
 

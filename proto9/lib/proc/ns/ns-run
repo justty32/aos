@@ -4,15 +4,19 @@
 # bwrap starts in a process group of its own (the kernel's SIGTERM to this one's group reaches only this one), with the
 # fds the kernel opened for it; SIGTERM and SIGINT go on to the program itself, not to the layer around it (with a pid
 # namespace bwrap's pid 1 passes nothing on; the program is its child); it ends with the program's exit code, or by the
-# same signal. When the program ends, what is left inside is killed: with a pid namespace bwrap does it, without one
-# this kills bwrap's process group and then everything of this account in the box's mount namespace. Killed itself (SIGKILL):
+# same signal. All it starts gets a new empty session keyring (nskeys.py).
+# When the program ends, what is left inside is killed: with a pid namespace bwrap does it, without one this
+# kills bwrap's process group and then everything of this account in the box's mount namespace. Killed itself (SIGKILL):
 # bwrap --die-with-parent takes the program with it, and a reaper in a session of its own (started when there is no pid
 # namespace; it sees this one's end as EOF on a pipe) sweeps the box's mount namespace. The
 # kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
 import json, os, signal, subprocess, sys, threading, time
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import nskeys      # noqa: E402
+
 KILL_WAIT = 5       # the kernel's own wait ("kill lets it stop itself first" in aos-spec/proc/kernel) when it is gone
-FD_OPTS = ('--bind-fd', '--ro-bind-fd', '--ro-bind-data')     # bwrap options followed by an fd the kernel opened
+FD_OPTS = ('--bind-fd', '--ro-bind-fd', '--ro-bind-data', '--seccomp')     # bwrap options followed by an fd the kernel opened
 
 
 def children(pid):
@@ -94,6 +98,10 @@ def main(argv):
     if b is None or '--' not in argv[b:] or len(argv) < b + 3:
         print('usage: ns-run [systemd-run ... --] BWRAP [bwrap options...] -- PROGRAM   (what the kernel runs for a proc shut in)')
         return 2
+    why = nskeys.join_new()
+    if why:
+        print(f'not started: a session keyring of its own cannot be made ({why})')
+        return 1
     parent = os.getppid()
     r, w = os.pipe()
     opts = argv[b + 1:b + argv[b:].index('--')]      # the fds the kernel opened for bwrap (FD after these options)

@@ -17,5 +17,6 @@ kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、�
 - `kernnscwd.py`：工作夾是起它的 kernel、或包著它時給什麼（`judge`）：認得哪些是 kernel 本身的（清單沒點名就不給），其餘一個個放進唯讀的框；上面每一層 kernel 同一條。工作夾就在 kernel 本身裡面的，照要的給。什麼都不擋起動。
 - `kernnsneed.py`：關起來的 proc 要跑起來需要什麼，唯讀給（`needed`）。程式路上的連結（含資料夾的連結）照 execve 那樣一個個走（`link_chain`），連結本身由 kernel 在裡面照原樣做成連結（`nsbwrap` 的 `link`），不是綁上去。
 - `kernnsrec.py`：紀錄 `P/ns/list.json` 與暫存夾 `P/ns/tmp`，寫入與清空都不跟著連結走（`write_record`、`drop_record`、`fresh_tmp`）。
+- `nskeys.py`：Linux 的 keyring：`ns-run` 起箱子前換一個新的空 session keyring（`join_new`）；`ipc` 是 `"own"` 時 `nsbwrap` 交給 bwrap 一段 seccomp，三個金鑰系統呼叫都答 ENOSYS（`refusing`），因為同帳號的 user keyring 只靠換 session 擋不住。
 - `kernmailguard.py`：關起來的 proc 的本體裡，寄信的人會跑或會寫的那幾處（`agent/mail/.exec` 等），kernel 每次起之前在外面重做一份，`kernns` 再把那幾個夾綁回原處、`agent/mail` 唯讀。不管是不是 agent 都做。
 - `nsinner.py`：箱子裡再一層的箱子（給 `shell` 工具用，不是 proc）：cwd、清單 `ro`／`rw` 列的、全新的 `/tmp`、`$AOS_HOME` 與 sys 唯讀，自己的實例永遠不給；先把這些夾看過一遍（`look`，限時），裡面的 kernel 夾與 sock 蓋掉，清單的 `shell` 列了才給（網路也是）；自己的 pid／ipc／uts／cgroup、不能再開 user namespace；`/proc` 先試新的，被拒就不給，絕不綁外面的。`make` 先用無害指令試過才給 argv，做不起來給原因；`limit_self` 在 exec 前設 oom_score_adj、RLIMIT_NPROC、RLIMIT_FSIZE。不用 `kernnsneed.needed`（它會加來源夾）。
