@@ -9,7 +9,13 @@ Spec: `spec/agent/source.md#/Starting as an agent`
 
 ## shipped
 
-`$AOS_HOME/src/` holds `eca-claude`, `fsm-text`, `fsm-image`, `fsm-image-gen`, `human`, `kernel` and `llm`; `$AOS_HOME/src/llm` has only a fake model. They are replaced at each install, so never change them there.
+What `$AOS_HOME/src/` holds; `ls $AOS_HOME/src` shows what this install has.
+- Agents on an llm kernel: `fsm-text`, `fsm-image` (reads pictures), `fsm-image-gen` (draws them).
+- Agents run by Claude Code: `eca-claude`; `eca-butler` (no shell; screens the user's letters); `eca-translator` (no tools; translates for the butler).
+- No model: `human` (a person).
+- Not agents: `kernel` (a kernel), `llm` (an llm kernel; only a fake model), `eca-kernel` (limits how many coding CLIs run at once), `meweb` (web page of the user's attention queue).
+
+They are replaced at each install, so never change them there.
 Spec: `spec/base/home/main.md#/What each folder holds`
 
 ## human
@@ -28,6 +34,7 @@ Spec, for mapping: `spec/base/main-metatable.md#/File names and lookup`
 ## files
 
 Defaults may sit in `S/agent/`: `llm`, `system`, `llm-timeout`, `tools/`, `hooks/<event>/notify/` and `hooks/<event>/blockable/`. A file `<name>.json` next to a hook gives it `{"timeout": <seconds>, "argv": [<word>, ...]}` (60 s and no argv without it).
+Claude Code's own hooks, for an eca: `S/eca/claude/hooks.json` (page hook, "claude code hooks").
 Spec: `spec/agent/source.md#/Folder layout`
 
 ## extensions

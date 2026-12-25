@@ -19,6 +19,27 @@ Spec: `spec/agent/park.md#/Park when the llm returns 3`
 Firing an event of your own name, its content on stdin. It only notifies; `before_` names and built-in names cannot be emitted.
 Spec: `spec/agent/hook.md#/emit`
 
+## claude code hooks
+
+The hooks above never see Claude Code's own tools or turns. For an eca running Claude Code (with its `claude` extension, carried by default), the source S gives Claude Code hooks of its own in `S/eca/claude/hooks.json`: the value of `"hooks"` in a Claude Code settings file, so event names on top. It is read at each CLI start and joined with eca's own. The programs get `AOS_AGENT_SELF`.
+
+```
+{
+  "SessionStart": [{"matcher": "startup|clear|compact",
+    "hooks": [{"type": "command", "command": "cat \"$HOME/notes.md\""}]}],
+  "Stop": [{"hooks": [{"type": "command",
+    "command": "grep -q '\"stop_hook_active\": *true' || echo '{\"decision\": \"block\", \"reason\": \"Update your notes.\"}'"}]}]
+}
+```
+
+- `SessionStart`: stdout goes into the conversation. The matcher `resume` exists too: off screen, a round that continues a conversation is one.
+- `Stop`: that JSON (or exit 2, the reason on stderr) makes it go on. Let go when stdin has `"stop_hook_active": true`, or it blocks again and again (Claude Code gives up after 8 in a row).
+
+Mind: off screen, the round's answer is what it says after the block, not before; word the reason so it repeats the answer.
+Mind: a file that is not JSON, or not event -> list, keeps the CLI from starting; no file is fine.
+Spec: `spec/agent/eca/claude/hook.md#/The CLI's own tools are blocked with the CLI's hooks`
+Claude Code's own: https://code.claude.com/docs/en/hooks
+
 # req
 
 ## hook ls

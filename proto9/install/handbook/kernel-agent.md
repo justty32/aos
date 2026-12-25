@@ -64,3 +64,19 @@ Spec: `spec/proc/ns/kernel.md#/The kernel is a path like any other`, `spec/proc/
 Mind: when you stop, the agents under you stop too, and wake when you start again. `spec/proc/kernel/as-kernel.md#/How to carry it`
 Spec: `spec/proc/kernel/as-kernel.md`
 Spec, which source to start from: `doc/handbook/source.md`
+
+## change source, keep history
+
+An agent K runs can move to another source folder NEW (full path); `$sub`, `$K`, `$id` as in "lines".
+
+```
+aos req "$K" kernel kill "$id"
+aos req "$K" kernel set "$id" -- NEW
+aos req "$K" kernel start "$id"
+aos req "$sub" src diff                        # what NEW has differently
+aos req "$sub" src merge                       # take it; or name items: src merge "agent system"
+```
+
+Before `src merge` it keeps its old llm, system, tools, hooks and extensions. `take` is taken; `keep` and `conflict` (changed on the agent) stay as the agent has them. Tools and hooks that are files in the source show as `take` even when the files are the same. A domain only NEW lists shows as `take ext <name>`.
+Spec: `spec/proc/kernel/set.md#/set`
+Spec: `spec/proc/updatable/main.md#/The three-way rule`

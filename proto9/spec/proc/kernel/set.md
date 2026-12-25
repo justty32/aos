@@ -21,6 +21,7 @@ Change what this proc keeps: env, log, `--ns` lists, cwd, target, arguments, `--
 - `--boot-behavior` replaces what was kept; `wake` is the default.
 - `--end-behavior` replaces what was kept; `stay` is the default. It counts from the next end, so given alone it also works on a running proc.
 - `-- <target> [<argument>...]` replaces the target and all its arguments.
+- A new source for an updatable proc: after the next start `src` names it, the history stays, and the base stays what was taken from the old source. `src diff` lists what differs, and nothing is taken until `src merge` (a tool or hook that is a file in the source differs by its path alone). See aos-spec/proc/updatable.
 
 On success, return exit code 0. stdout is empty except for the warning of "exec --env" and the note of "set on a proc that ran shut in".
 
