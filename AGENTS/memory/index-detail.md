@@ -29,3 +29,7 @@
 ## mail-to-arcagi
 
 他提到 arcagi、要你傳話，或 mailcheck 說有新信時。
+
+## ask-pick-first
+
+家機窗口每次要開子 agent、或叫舊的接著做時；收工時。

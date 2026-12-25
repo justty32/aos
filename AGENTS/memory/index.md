@@ -9,3 +9,4 @@
 - [skip-flow-for-small-fixes](skip-flow-for-small-fixes/memory.md)：小修可以跳流程，工程規矩照守
 - [waiting-goes-to-progress](waiting-goes-to-progress/memory.md)：在等誰決定記在哪
 - [mail-to-arcagi](mail-to-arcagi/memory.md)：「寄信給 arcagi」＝寄給 arcagi 的 claude-main
+- [ask-pick-first](ask-pick-first/memory.md)：家機窗口派工前先問 pick，沒照做或做壞就記一行（試到 01-01）
