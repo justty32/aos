@@ -25,6 +25,8 @@ A line of a call that L knows was never sent to a model also has `"sent": false`
 
 A line with usage also has `"cache_read"` (input read from cache) and `"cache_write"` (input written to cache), each only when the usage gives it as a non-negative integer (see "Five extra usage keys" in aos-spec/agent/tokens). Whether `in` includes them is up to the provider (see "agent reads usage" there).
 
+A caller in a box that comes through the door is named by its box, not by its own word (see [door.md](door.md)).
+
 Append only; never change existing lines. Include no conversation content or keys.
 
 ## llm tokens

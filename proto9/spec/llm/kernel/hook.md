@@ -62,7 +62,7 @@ Return 5: blocked, so retrying will not help, unlike 1, which may succeed later.
 
 A quota hook reads `L llm tokens` and decides whether to block.
 
-Anyone who can call L can register or remove hooks. Names are self-reported (`--from`, or `"agent"` in stdin); changing names bypasses a name-based hook. This guards only against mistakes.
+Anyone who can call L can register or remove hooks. Names are self-reported (`--from`, or `"agent"` in stdin); changing names bypasses a name-based hook. This guards only against mistakes. A caller in a box that has only the door cannot do either (see [door.md](door.md)).
 
 ## When L's hook cannot be called
 

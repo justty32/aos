@@ -1,4 +1,4 @@
-This file is about what an `llm call` may bring to the standard llm kernel: the size and time of stdin, the checks on images, and how much all calls together may hold.
+This file is about what an `llm call` may bring to the standard llm kernel: the size and time of stdin, the checks on images, how much all calls together may hold, and the numbers of the door.
 
 # kernel: implementation (call)
 
@@ -40,6 +40,16 @@ Past 256 MiB, L reads no further and the caller waits for room.
 A call with no room within the 60 s ends: exit code 1, one English line, nothing sent, a ledger line with `"sent": false`. Images have 60 s of their own to find room.
 
 The call that came first among those not ended never waits for room, so there is always one that can go on. The total can go over 256 MiB by what that one call brings.
+
+## Calls through the door
+
+For `L/llm/door` (see aos-spec/llm/kernel/door):
+
+- At most 64 calls at once.
+- The first line is at most 4096 bytes and comes within 10 s.
+- A `name`, a `from`, and a message's `id` given as a string are at most 512 characters.
+
+The size and time of stdin and the total over all calls are the same as on the other sock: there is one total for both.
 
 ## What the checks do not do
 

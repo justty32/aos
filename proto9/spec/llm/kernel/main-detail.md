@@ -66,6 +66,7 @@ Check flag support after combining preset flags and call flags.
 
 - The name has at most 256 characters and no spaces or TABs. It may be a word or the caller's endpoint. This covers `"agent"` in stdin too.
 - An agent's line needs no `--from`: the agent puts its endpoint in stdin as `"agent"`. A line that still has `--from` works, and `--from` wins.
+- A caller in a box that comes through the door is named by its box, whatever it says (see [door.md](door.md)).
 
 ## Images in llm call
 

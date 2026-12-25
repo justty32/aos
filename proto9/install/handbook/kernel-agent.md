@@ -52,6 +52,28 @@ Mind: `ro` and `rw` paths must exist when it starts; a `hide` of what is not the
 Mind: tell it K; its own `$AOS_KERNEL` is itself when it carries kernel. Naming `K/.sock`, `K/kernel/.sock` or a folder above them lets it ask you to start things that are not shut in: you, the parent, decide; leave them out unless you mean that.
 Spec: `spec/proc/ns/kernel.md#/The kernel is a path like any other`, `spec/proc/ns/kernel.md#/A working folder is no way round the list`
 
+# a model for a shut-in agent
+
+To let it call your llm kernel and do nothing else there, name its door; L is that kernel, written out:
+
+```
+{"net": "off", "fs": {"rest": "hidden", "ro": ["L/llm/door"]}}
+```
+
+A short name for the door may stand in the agent's own folder; the list still names the door. `$sub` as in "lines", M a model of `aos req L llm models`:
+
+```
+ln -s L/llm/door "$sub/llm-door"
+aos req "$sub" agent llm set $AOS_HOME/bin/aos req "$sub/llm-door" call --model M      # or L/llm/door itself
+```
+
+Mind: no `llm` before `call`, and no pictures through the door.
+Mind: name the folder, never its `.sock`: the sock is new after L starts again.
+Mind: a symlink that the list names must lie where the agent cannot write, such as beside the list file.
+Mind: L must have run once, or the path is not there.
+Mind: it reaches every model and preset of L. One that acts by itself (a CLI with tools, eca-llm) runs outside the box: give the door only of an L whose list you let it use.
+Spec: `spec/llm/kernel/door.md#/What a namespace list gives`, `spec/llm/kernel/door.md#/What the door does not stop`
+
 # after
 
 - See or change its model:

@@ -18,7 +18,7 @@ llm is a sibling domain at level X (see "Each level manages its own" in aos-spec
 
 X answers `X llm …` and `X/llm/.sock` with the same words, files, and exit codes as an llm kernel that is a proc of its own. Its files are under `X/llm/`.
 
-- `X/llm` is X's llm aspect folder: it opens `X/llm/.sock` and has no `X/llm/.exec`; on removal `X/llm/.sock` is taken away (see "Two spellings of one call" in aos-spec/base/ext).
+- `X/llm` is X's llm aspect folder: it opens `X/llm/.sock` and has no `X/llm/.exec`; on removal `X/llm/.sock` is taken away (see "Two spellings of one call" in aos-spec/base/ext). `X/llm/door/.sock` comes and goes with it ([door.md](door.md)).
 - `X state` and `X ctl stop` belong to X, the object, not to the llm domain or the agent domain. Stopping X stops the llm kernel too.
 - `llm status` and `X/llm/status` stay the llm kernel's own (see "llm status" in main). They do not say whether the agent is in a round (`X agent status`).
 - X has one log. Lines from the llm kernel start with `llm:` (see "The llm kernel's log" in main), as a carried kernel's lines start with `kernel:` in aos-spec/proc/kernel/log.
@@ -35,9 +35,9 @@ X records that it carries llm (see "The list in the instance" in aos-spec/base/e
 
 ## Remove
 
-While running, `X ext rm llm` removes it immediately (see "Remove now: rm" in aos-spec/base/ext), without a restart. This acts as "When the llm kernel stops" in main: queued and new calls get `stopping` with exit code 1, and calls being sent finish. Then `X/llm/.sock` and `X/llm/status` go.
+While running, `X ext rm llm` removes it immediately (see "Remove now: rm" in aos-spec/base/ext), without a restart. This acts as "When the llm kernel stops" in main: queued and new calls get `stopping` with exit code 1, and calls being sent finish. Then `X/llm/.sock`, `X/llm/door/.sock`, and `X/llm/status` go.
 
-- Keep `X/llm/` (the list or its link, hooks, ledger, the hold); do not delete it.
+- Keep `X/llm/` (the list or its link, hooks, ledger, the hold, the folder `door/`); do not delete it.
 - The agent keeps running; its conversation and mailbox are not affected.
 - `X ext add llm` again starts the llm kernel again: it reads its list again, and the ledger goes on.
 - A hold stays across `ext rm llm` and `ext add llm`, as across a restart (see "The hold across a restart" in [queue.md](queue.md)); call numbers start from 1 again.

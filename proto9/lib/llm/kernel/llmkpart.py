@@ -8,7 +8,7 @@
 # model (llmksend). Mixins: llmkdom (the words after "llm"), llmkline (the queue, drop, move_to, llm limit, the notices'
 # points), llmkhold (hold, go), llmkconf (the list, reading a call), llmkreload (the list read again), llmkpick (the model,
 # admit), llmksend (the model's side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is
-# llmklimit; constants in llmkbase.
+# llmklimit; constants in llmkbase. X/llm/door/.sock, for procs shut in a box, is llmkdoor's.
 import json, os, threading, time
 from contextlib import nullcontext
 
@@ -20,6 +20,7 @@ import proclib as P
 from llmkbase import EVENTS, LIMIT, KILL_GRACE, Bad, caller
 from llmkconf import ConfMixin
 from llmkdom import DomMixin
+from llmkdoor import DoorMixin, check_effort, clean, raw_of
 from llmkhold import HoldMixin
 from llmklimit import Limits
 from llmkline import LineMixin, sending
@@ -33,10 +34,10 @@ TICK = 0.2                     # ours: seconds between two ticks of the part (ti
 NOT_FOR_MODELS = ('AOS_PROC_SELF', 'AOS_KERNEL', 'AOS_OBJ', 'AOS_OP')     # the carrier's own; not given to the models it runs
 
 
-class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin, PickMixin, SendMixin, HookMixin):
+class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin, PickMixin, SendMixin, HookMixin, DoorMixin):
     """The llm domain of X. Life: open() (hooks and the model list; '' or why not), up() (status, the log line, the tick),
-    serve() when the carrier wants X/llm/.sock served by the part, dom() for every "llm ..." call; stop() (waiting and new
-    calls answer stopping), wait_done() (the ones in flight finish), close() (status goes, X/llm/.sock goes)."""
+    serve() when the carrier wants X/llm/.sock served by the part (up() opens the door), dom() for every "llm ..." call; stop() (waiting and new
+    calls answer stopping), wait_done() (the ones in flight finish), close() (status, X/llm/.sock, door/.sock go)."""
     DOMAIN = 'llm'
 
     def __init__(self, host, src):
@@ -60,7 +61,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
         self.hook_setup('llm', EVENTS, os.path.join(self.dir, 'hooks.json'), 'llm kernel',   # X/llm/hooks.json
                         flags={'--content': 'content'})      # "A hook that reads the content" in aos-spec/llm/kernel/hook
         self.llm_status = None       # what X/llm/status holds now (idle|busy|stopping); 'ended' once it is taken away
-        self.srv, self.ticker = None, None
+        self.srv, self.door_srv, self.ticker = None, None, None
 
     def log(self, msg):
         self.host.log(msg)
@@ -93,6 +94,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
             if self.ticker is not None:
                 return
             self.ticker = threading.Thread(target=self.tick_loop, daemon=True)
+        self.door_open()
         self.update_state()
         self.log(f'up: {self.root} ({how}src {self.src}{self.conf_note()}; {len(self.models)} models, '
                  f'{len(self.presets)} presets, at most {self.limit} at once)')
@@ -162,7 +164,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
 
     def close(self, wait=2):
         """Ended: X/llm/status goes, as an agent takes X/agent/status away -- the one who wrote a domain's status file takes
-        it away; one left by a kill -9 stays. X/llm/.sock goes when the part served it (the replies in flight get wait s)."""
+        it away; one left by a kill -9 stays. X/llm/.sock goes when the part served it, and the door's .sock (the replies in flight get wait s)."""
         self.hook_tell(self.on_stop)
         with self.cv:
             self.llm_status = 'ended'
@@ -171,9 +173,9 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
         except OSError:
             pass
         self.end.set()
-        srv, self.srv = self.srv, None
-        if srv is not None:
-            L.stop_serving_all([srv], wait)
+        srvs = [s for s in (self.srv, self.door_srv) if s is not None]
+        self.srv = self.door_srv = None
+        L.stop_serving_all(srvs, wait)
 
     # ----- the queue and one call -----
     def unbooked_count(self, model=None, who=None):
@@ -195,12 +197,13 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
                 self.llm_status = s
                 P.write_file(os.path.join(self.dir, 'status'), s + '\n')
 
-    def call(self, argv, stdin, out):
-        """One llm call (call1); what it holds is counted in self.room until it ends, however it ends."""
+    def call(self, argv, stdin, out, door=None):
+        """One llm call (call1); what it holds is counted in self.room until it ends, however it ends. door: None = not through
+        the door; '' = through it from no box; else the name of the caller's box (llmkdoor.box_of)."""
         t0, row = time.time(), {}
         share = self.room.share(lambda: 'stopping' if self.is_stopping() else 'hup' if P.hung_up(out) else '')
         try:
-            return self.call1(argv, stdin, out, share, t0, row)
+            return self.call1(argv, stdin, out, share, t0, row, door)
         except llmkbody.NoRoom as e:
             return self.no_room(e.how, dict(row, size=share.came), t0, share, out)
         finally:
@@ -218,12 +221,15 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
         return P.reply(out, 1, self.fail_text(f'the calls L holds now are too large together (over {share.held.most} bytes): '
                                               'nothing was sent, try again later'))
 
-    def call1(self, argv, stdin, out, share, t0, row):
+    def call1(self, argv, stdin, out, share, t0, row, door=None):
         """The call itself. row: filled as it is learnt, for no_room's ledger line."""
         try:
             with self.cv:       # the call belongs to the list it came in under: its records and keys, taken at once
                 preset, models, merged, frm = self.resolve_call(argv)
                 recs = {m: dict(self.models[m], key=self.keys.get(m)) for m in models}      # holds keys: never kept or shown
+            if door is not None:
+                check_effort(self.parse(argv)[2].get('effort'))
+                frm = door or frm      # a box's name wins over --from
             row.update({'from': frm, 'preset': preset, 'model': models[0]})
             raw = llmkbody.read(stdin, share=share)
             try:
@@ -237,8 +243,11 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
             why = O.shape_why(req)
             if why:
                 raise Bad(why)
+            size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))      # as it came
+            if door is not None:      # from here on the hooks, the queue and the model see only what passed
+                req = clean(req, door)
+                raw = raw_of(req)
             frm = caller(req, frm)       # --from, else "agent" in stdin, else '-' ("llm call --from" in aos-spec/llm/kernel)
-            size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
             row['from'] = frm
             share.start()        # the pictures have a time of their own to find room
             fit, why = self.fits(recs, merged, req, share)       # L asks it itself: an image that cannot go is a bad call
