@@ -50,11 +50,14 @@ class SendMixin(LedgerMixin):
     def openai_msgs(self, m, req):
         """A model L asks itself ("openai"): the messages, converted before the call is queued; images through oaimedia
         when it is recorded as taking them. An image that cannot go raises Bad (2, not in the ledger: tokens.md). None for
-        a model behind another llm."""
+        a model behind another llm: that one gets the paths and opens them itself, so they are only judged here."""
         if not m['openai']:
+            why = M.why_not(req) if 'image' in m['media'] else ''
+            if why:
+                raise Bad(f'model "{m["name"]}": {why}')
             return None
         try:
-            return O.to_messages(req, M.user_content if 'image' in m['media'] else None)
+            return O.to_messages(req, M.contents() if 'image' in m['media'] else None)
         except O.MediaError as e:
             raise Bad(f'model "{m["name"]}": {M.refused(e, 0)}')
 

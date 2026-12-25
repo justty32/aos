@@ -358,12 +358,11 @@ def start(prog, images=None, flags=(), rows=()):
         req = json.load(sys.stdin)
     except (ValueError, UnicodeDecodeError) as e:
         die(f'stdin is not JSON: {e}', 2)
-    if not isinstance(req, dict) or not isinstance(req.get('history') or [], list) \
-            or not all(isinstance(e, dict) for e in req.get('history') or []):
+    if not isinstance(req, dict):
         die('stdin must be {"system", "history": [message, ...], "tools"}', 2)
-    ns = O.textless(req.get('history') or [])
-    if ns:
-        die(O.textless_why(ns), 2)
+    why = O.shape_why(req)
+    if why:
+        die(why, 2)
     if not isinstance(req.get('tools') or [], list) or not all(isinstance(t, dict) for t in req.get('tools') or []):
         die('stdin "tools" must be a list of tool definitions (objects)', 2)
     if images is None:       # the whole history as received, before --fresh trims it (aos-spec/llm main)
@@ -386,7 +385,7 @@ def main(prog, images=None):
     module (openai-image)."""
     a, key, req, off, die = start(prog, images, CHAT_FLAGS, CHAT_ROWS)
     try:
-        msgs = O.to_messages(req, images.user_content if images else None)
+        msgs = O.to_messages(req, images.contents() if images else None)
     except O.MediaError as e:
         die(images.refused(e, off) if images else str(e), 2)
     note = images.media_note(req.get('history') or [], off) if images else ''

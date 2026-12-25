@@ -14,6 +14,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 每列只留第一句，完整說明在 [docs/modules.md](docs/modules.md)。
 
 - `llmkpart.py`：`LLMPart`，llm 那一塊本身。
+- `llmkbody.py`：讀 stdin：大小與時間上限。
 - `llmkline.py`：`LineMixin`，佇列與按鈕：輪到誰、`llm queue` 的字、`drop`、`move_to`、`llm limit ls|set`。
 - `llmkhold.py`：`HoldMixin`，`llm hold`、`llm go`：停線狀態放 `X/llm/hold.json`，重起還在。
 - `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆；表的讀、`snapshot`、`ls`、`set` 在 `aos_limit.LimitTable`）。
@@ -31,7 +32,7 @@ llm kernel：管一份模型名單，排隊、記帳、把一次呼叫交給真�
 - `llmkconf.py`：名單（先 `X/llm/conf.json`、再 `S/llm/conf.json`）、`llm models`、`llm presets`、`llm call` 的參數怎麼讀。
 - `llmkreload.py`：`llm reload`，名單再讀一次。
 - `llmkpick.py`：`PickMixin`，一通去哪個模型、准不准進來：`fits`、`choose`、`admit`、`warn_new`、`hook_again`、`answer_text`。
-- `llmkledger.py`：`LedgerMixin`，帳本（一通一行寫進 `D/ledger/<UTC 日期>`）與 `llm tokens`（把一天加起來）。
+- `llmkledger.py`：`LedgerMixin`，帳本（`D/ledger/<UTC 日期>`）與 `llm tokens`（把一天加起來）。
 - `llmkstat.py`：`llm readings` 的投影：帳列換成 `llm.tokens/v1` 的快照（一對呼叫者與模型一行）、`L/llm/ledger.epoch` 的 epoch 記號（`epoch`、`renew`）。
 - `llmksend.py`：把一次呼叫交給模型：另一支 llm（它的 2、3、5 照傳回），或自己經 `lib/llm/oaicli.py` 問 OpenAI 格式的網址。
 

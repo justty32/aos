@@ -16,6 +16,7 @@ A user message may carry `"media": [item, ...]` for its attached images.
 
 - An item may also carry `"name"` (original file name) and `"bytes"` (size).
 - path identifies a file prepared by the caller. The llm only reads it; it does not change or delete it.
+- Whoever opens the file (the llm, or a tool of its model) does so with its own rights, not the caller's.
 
 ## media cannot be ignored
 
@@ -45,5 +46,5 @@ If the model can read files itself (for example a CLI with a file-reading tool),
 
 ### Do not drop images silently
 
-- Examples of "cannot": the llm or model accepts no images, the mime is unsupported, the file is unreadable, or the file is too large.
+- Examples of "cannot": the llm or model accepts no images, the mime is unsupported, the file is unreadable, or the file is too large. Also: the path is not absolute, it is not a regular file, its first bytes are not one of the four kinds, or they say another kind than `mime`. An llm that reads the file judges the file it opened, not its name.
 - "Which message" means its position in history, counting from 1.

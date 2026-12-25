@@ -1,6 +1,6 @@
 # oailib.py: the llm interface (aos-spec/llm: stdin {"system", "history", "tools"}, stdout {"text", "calls"}, extra "usage")
 # <-> OpenAI chat completions, the text part: walk (the items every vendor format is made from), to_messages (a message with
-# images goes only through the media function given, oaimedia.user_content; without one it raises MediaError), to_tools,
+# images goes only through the media function given, oaimedia.contents(); without one it raises MediaError), to_tools,
 # from_reply. Used by llm/openai-text, llm/openai-image (both through oaicli), llm/openai-image-gen (walk) and llm-kernel (a
 # model with "openai" in its record).
 import json, re
@@ -31,6 +31,27 @@ def textless_why(ns):
     what, verb = ('message', 'has') if len(ns) == 1 else ('messages', 'have')
     return (f'history {what} {", ".join(map(str, ns))} {verb} no "text" '
             '(a message is {"role", "text"}; "content" is not read): nothing was sent')
+
+
+def shape_why(req):
+    """The shape of a call's "system", "history" and "round" ("stdin" in aos-spec/llm/main) -> '' or the English why it is wrong.
+    A "system" or "text" that is no string is refused, not handed on: a vendor's content part can name a file or an address."""
+    if not isinstance(req.get('system'), (str, type(None))):
+        return 'stdin "system" must be a string: nothing was sent'
+    hist = req.get('history') or []
+    if not isinstance(hist, list) or not all(isinstance(e, dict) for e in hist):
+        return 'stdin "history" must be a list of messages (objects): nothing was sent'
+    rnd = req.get('round')
+    for what, entries in (('history message', hist), ('round item', rnd if isinstance(rnd, list) else [])):
+        for n, e in enumerate(entries, 1):
+            if not isinstance(e, dict):
+                continue
+            if not isinstance(e.get('text'), (str, type(None))):
+                return f'{what} {n}: "text" must be a string (a vendor\'s content parts are not taken): nothing was sent'
+            if not isinstance(e.get('calls') or [], list):
+                return f'{what} {n}: "calls" must be a list: nothing was sent'
+    ns = textless(hist)
+    return textless_why(ns) if ns else ''
 
 
 def walk(req, takes_media):
@@ -91,7 +112,7 @@ def raise_bad(bad):
 
 def to_messages(req, media=None):
     """Our minimal format -> OpenAI chat messages (walk's items). A user entry with "media" (a non-empty list) gets
-    media(n, e, text) as its content (oaimedia.user_content: words, then pictures), and an assistant entry's images come in a
+    media(n, e, text) as its content (oaimedia.contents(): words, then pictures), and an assistant entry's images come in a
     user message right after it (and after its tool results): media(n, e, PICS_NOTE). With no media function, or media on
     another role, it raises MediaError after looking at every entry (e.every: all at once)."""
     items, bad = walk(req, media is not None)

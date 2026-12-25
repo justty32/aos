@@ -5,6 +5,7 @@ llm kernel 各模組的完整說明（README 的模組列只留第一句）。
 ← [README](../README.md)
 
 - `llmkpart.py`：`LLMPart`，llm 那一塊本身。不碰本體的 `.sock`、`X/state`、訊號與行程；自己開 `X/llm/.sock`、寫 `X/llm/status`，答 `llm` 後面的字。開（讀名單、上限表、停線狀態）、起、停、收，與一顆 `llm call` 從頭到尾（`call`）都在這。
+- `llmkbody.py`：讀一通 `llm call` 的 stdin：最多 32 MiB、60 秒內到齊，不然是寫錯的呼叫（2）。時間只管讀 stdin 那段，讀完就拿掉（`aos_serve._Raw.end`）。
 - `llmkline.py`：`LineMixin`，佇列與按鈕：輪到誰（`wait_turn`、`my_turn`：停著不送、先到先送除非被挪過、同時送的少於上限、排頭再對一次上限表、模型再挑一次）、`llm queue` 的字、`drop`、`move_to`、`llm limit ls|set`；hook 的環境（`hook_env`）；留給通知的那幾個點（見下）。
 - `llmkhold.py`：`HoldMixin`，`llm hold`、`llm go`：停線狀態放 `X/llm/hold.json`（經暫存檔寫，重起還在；佇列不留），有時間的到點自己放開（`tick` 裡），起來時讀回、關機期間到點的起來就放開。
 - `llmklimit.py`：上限表 `X/llm/limits.json`（`Limits`：判一顆、`llm queue` 第一行的上限與表讀得好不好、這個 kernel 的列檢查；表的讀、`snapshot`（一次挑用的同一份表）、`ls`、`set` 是 `base/aos_limit.py` 的 `LimitTable`，與 eca kernel 共用）；不認得 kernel，只拿夾、「正在送幾顆」與「正在送、帳本還沒記的幾顆」兩個回呼、開始時間與名單上的名字。`calls` 連這一顆一起判（max N 放 N 顆），沒送出去的不算。

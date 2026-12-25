@@ -6,8 +6,8 @@ import aos_lib as L
 from aos_file import write_file     # others call agentbase.write_file / import it from here
 from aos_mt import place_stub
 from agentbaseconst import (ASK_TIMEOUT, BEFORE_EVENTS, COMPACT_ASK, COMPACT_KEEP, ECA_LLM_TIMEOUT, EVENT_RE, EVENTS, GOAL_HOOKS,   # noqa: F401
-                            GOAL_NUDGES, GOAL_TOOL, HOOK_ENV, HOOK_TIMEOUT, LLM_PARKED, LLM_TIMEOUT, MAX_WARNINGS, MEDIA_MAX_BYTES,
-                            MEDIA_MAX_COUNT, PROC_ENV, SELF_ENV, TIMED_OUT, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, TIMERPROC,
+                            GOAL_NUDGES, GOAL_TOOL, HOOK_ENV, HOOK_TIMEOUT, LLM_PARKED, LLM_TIMEOUT, MAX_WARNINGS,
+                            PROC_ENV, SELF_ENV, TIMED_OUT, TIMER_FAILED_START, TIMER_TRIES, TIMER_WAIT, TIMERPROC,
                             TOOL_FAILED, TOOL_TIMEOUT)     # moved to agentbaseconst; callers still reach them as agentbase.X
 from agentbaseconst import LOG, MAIL_EXEC, TAKEN
 from agentbasecheck import not_absolute, check_event, check_hook_event, check_emit, from_check, parse_range, pull_range, count_error   # noqa: F401  moved to agentbasecheck

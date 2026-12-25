@@ -46,6 +46,8 @@ What giving these means (a folder gives all in it):
 | Anything else of X in `rw` | Change what X and others run outside |
 | `X/agent/mail/door`, in `ro`, X an agent | Only send X letters (aos-spec/agent/mail); also read those waiting in `door/spool`, unless in `hide` |
 
+Warning: a sock of an llm kernel L (`L/llm/.sock` or `L/.sock`), also in `ro`, gives all of its `llm` words, not only `call`: `llm hook ... add` runs programs outside the box with L's rights, `hold`, `limit set` and `drop` act on every caller, and `call` has L open image files the proc cannot see. So give it only to a proc trusted with that.
+
 To let it start things itself without X, give it the kernel domain: what it starts lives under P, per "Only narrower" in main.
 
 ## A working folder is no way round the list

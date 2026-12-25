@@ -23,7 +23,9 @@
 import json, os, re, struct, sys, time, zlib
 
 sys.dont_write_bytecode = True      # nothing is cached into the home ("Programs do not write into it" in aos-spec/base/home)
-import llmhelp  # noqa: E402  (next to this file: the script's own folder is on the path)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), 'base'))
+import aos_path  # noqa: E402,F401  (every module folder on the path)
+import llmhelp  # noqa: E402
 import oaimedia  # noqa: E402
 
 args = sys.argv[1:]

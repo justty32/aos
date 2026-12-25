@@ -13,6 +13,7 @@ import json, os, threading, time
 from contextlib import nullcontext
 
 import aos_lib as L
+import llmkbody
 import llmktell
 import oailib as O
 import proclib as P
@@ -199,7 +200,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
             with self.cv:       # the call belongs to the list it came in under: its records and keys, taken at once
                 preset, models, merged, frm = self.resolve_call(argv)
                 recs = {m: dict(self.models[m], key=self.keys.get(m)) for m in models}      # holds keys: never kept or shown
-            raw = stdin.read()
+            raw = llmkbody.read(stdin)
             try:
                 req = json.loads(raw)
             except (ValueError, RecursionError):      # RecursionError: nested too deep
@@ -208,11 +209,9 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
                 raise Bad('stdin is not a JSON object (it is {"system", "history", "tools"})')
             if not isinstance(req.get('tools') or [], list) or not all(isinstance(t, dict) for t in req.get('tools') or []):
                 raise Bad('stdin "tools" must be a list of tool definitions (objects)')      # as a direct llm (oaicli)
-            history = req.get('history')
-            if isinstance(history, list):
-                ns = O.textless(history)
-                if ns:
-                    raise Bad(O.textless_why(ns))
+            why = O.shape_why(req)
+            if why:
+                raise Bad(why)
             frm = caller(req, frm)       # --from, else "agent" in stdin, else '-' ("llm call --from" in aos-spec/llm/kernel)
             size = len(raw) if isinstance(raw, bytes) else len(raw.encode('utf-8', 'surrogateescape'))
             fit, why = self.fits(recs, merged, req)       # L asks it itself: an image that cannot go is a bad call

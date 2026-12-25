@@ -24,5 +24,5 @@
 - `oaistep.py`：小模型那支跟模型說話的部分：訊息、schema、信要不要回的那一問、把答案變成一次工具呼叫。
 - `llmhelp.py`：`help` 這個字（規範 llm/main「help」）：各支 llm 程式共用；`help` 單獨出現在 argv（不是旗標的值）就印旗標清單、不讀 stdin、不呼叫模型、退 0。`fake-llm`、`human-llm`、`openai-*`、`eca-llm`、`webchat-llm` 用。
 - `oaimask.py`：金鑰遮成 `***`：是不是 JSON 看原文（先判再遮）；是的話每個字串照原字與解開跳脫後各看一次，字串外的數字中了就改成遮過的字串，其他地方中了整段不給（太深讀不了的也照樣看，看不清就整段不給）；不是 JSON 原字照換。`oaicli`（上游的錯誤內容，只在出錯時才遮，照 `json.loads` 的解法去 BOM，先遮再截）與 llm kernel 用。
-- `oailib.py`：llm 介面的 JSON 與 chat completions 互換（文字的部分）。
-- `oaimedia.py`：圖：從檔讀出來包成 data URL，送不了時說哪一則、哪一張、為什麼。`openai-image`、`openai-image-gen` 與 llm kernel 用。
+- `oailib.py`：llm 介面的 JSON 與 chat completions 互換（文字的部分）；`shape_why`：`system`、`text` 不是字串等寫錯的呼叫。
+- `oaimedia.py`：圖：從檔讀出來包成 data URL（每張由 `base/aos_pic.py` 檢查開起來的那個檔，一通合計最多 64 MiB），送不了時說哪一則、哪一張、為什麼。`openai-image`、`openai-image-gen` 與 llm kernel 用。

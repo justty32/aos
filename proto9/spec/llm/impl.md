@@ -22,6 +22,10 @@ All three are programs that call endpoints in the OpenAI API format. `openai` in
 - A service with only a chat completions endpoint works with the first two, not with the image generation one.
 - No other kind of image generation endpoint is supported.
 
+## Images are checked before they are sent
+
+`openai-image` and `openai-image-gen` check each image as the image extension does (the limits in aos-spec/agent/image/impl: 5 MiB, 8 a message, 25 million pixels), and take at most 64 MiB of image files in one call. Otherwise: exit code 2, nothing sent.
+
 ## Flags of the direct programs
 
 | Flag | What it is |

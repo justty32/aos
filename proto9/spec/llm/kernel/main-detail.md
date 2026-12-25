@@ -69,6 +69,7 @@ Check flag support after combining preset flags and call flags.
 
 ## Images in llm call
 
+- L opens the files with its own rights, not the caller's, and checks them before it sends (see "Do not drop images silently" in aos-spec/llm/media and aos-spec/llm/impl).
 - When L is confined in a namespace (see aos-spec/proc/ns), L must be able to read the folder where the caller puts images; otherwise the file counts as unreadable. Likewise, a caller confined in a namespace must be able to read images written behind L.
 - A model's record of returning images is only for `llm models`: L always passes back images returned from behind, per "Do not drop returned images silently" in aos-spec/llm, and does not block them by that record.
 - For a model recorded as returning images but not taking them, an assistant message with images in history is still not sent, as for any model not recorded as accepting images.
@@ -84,6 +85,10 @@ Reasons for 2:
 - Neither a preset nor `--model` was given.
 - Unknown or unsupported flag.
 - History has images, but the model is not recorded as accepting images.
+- `"system"` or a `"text"` is not a string.
+- `"history"` is not a list of objects.
+- An image cannot go.
+- stdin is over a size or time limit of the implementation.
 - stdin is not a JSON object.
 - `"agent"` in stdin is present but not a string of 1 to 256 characters with no blanks.
 - A called endpoint returned 2: it says the call is wrong, for example a flag passed to it that it does not know.

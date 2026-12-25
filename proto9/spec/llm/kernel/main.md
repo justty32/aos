@@ -90,7 +90,7 @@ llm call [<preset>] [--model <name>] [flags...] [--from <name>]
 
 Ask the model once. stdin and stdout follow "stdin" and "stdout" in aos-spec/llm.
 
-- Pass extra keys in stdin and messages unchanged; L does not inspect them.
+- Pass extra keys in stdin and messages on unchanged (wrong calls: details).
 - No streaming: one call, one reply.
 
 ### Which model llm call uses

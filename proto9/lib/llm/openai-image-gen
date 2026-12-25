@@ -25,6 +25,7 @@ def to_input(req):
     empty), its calls function_call items, a tool entry a function_call_output (both with the call's id as call_id); a user's
     images, and an assistant's in the user message after it (oailib.walk), are input_image items (the data URL a string).
     Raises MediaError (every message whose images cannot go)."""
+    room = M.Room()
     items, bad = O.walk(req, True)
     out, inst = [], None
     for it in items:
@@ -41,7 +42,7 @@ def to_input(req):
         else:
             text = O.PICS_NOTE if r == 'pics' else it['text']
             try:
-                urls = M.data_urls(it['n'], it['e']) if it['e'] else []
+                urls = M.data_urls(it['n'], it['e'], room) if it['e'] else []
             except O.MediaError as ex:
                 bad.append((ex.n, ex.why))
                 continue

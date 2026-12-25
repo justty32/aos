@@ -1,4 +1,4 @@
-# agentbaseconst.py: the constants every part of the running agent shares: events, env names, exit codes, timeouts, timer, mail, media and compact settings.
+# agentbaseconst.py: the constants every part of the running agent shares: events, env names, exit codes, timeouts, timer, mail and compact settings.
 import re
 
 import aos_path
@@ -29,8 +29,6 @@ MAIL_EXEC = aos_path.prog('mail-exec')      # "The delivery program is always th
 TIMER_WAIT = 15        # ours: a timer command waits at most 15 s for the timer proc to be up ("timer when agent stops and starts" in aos-spec/agent/timer)
 TIMER_TRIES = 3        # "When the timer proc crashes" in aos-spec/agent/timer: three failed starts in a row and it is not started again
 TIMER_FAILED_START = 5     # ours: a timer proc that ends before it says it is up, or within 5 s, did not come up
-MEDIA_MAX_BYTES = 5 << 20     # "Attaching images" in aos-spec/agent/image (the limits are ours): one picture at most 5 MiB ...
-MEDIA_MAX_COUNT = 8           # ... and at most 8 pictures in one message
 COMPACT_WAIT = 300     # "Time limit before the model call" in aos-spec/agent/compact: compact waits for its turn at most min(the llm limit, 300) s before the model call
 COMPACT_KEEP = 6       # "Which part is replaced" in aos-spec/agent/compact: the last K entries stay (6 by default)
 COMPACT_ASK = ('Write a summary of the conversation above. It will replace those entries in the history, so keep what is '

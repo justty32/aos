@@ -150,7 +150,7 @@ i[2]['content'][1]['image_url'].startswith('data:image/png;base64,') and i[3] ==
 gen ok picscall
 bj "[x.get('type') or x['role'] for x in i] == ['user','function_call','function_call_output','user','user'] and i[3]['content'][0] == t(N)"; pf body-assistant-images-after-tool-result $?
 gen ok picsonly; bj "[x['role'] for x in i] == ['user','user','user'] and i[1]['content'][0] == t(N)"; pf body-assistant-only-images-no-empty-message $?
-n=$(sent); gen ok badpic; bad body-bad-assistant-image-2 2 'message 2: image 1 cannot be read'; [ "$(sent)" = "$n" ]; pf body-bad-image-nothing-sent $?
+n=$(sent); gen ok badpic; bad body-bad-assistant-image-2 2 'message 2: image 1: cannot read'; [ "$(sent)" = "$n" ]; pf body-bad-image-nothing-sent $?
 gen ok draw --key-file "$W/key"   # the key: in the header only, masked wherever the upstream says it
 [ "$(cat "$W/d/last.auth")" = "Bearer $KEY" ] && ! grep -q "$KEY" "$W/d/last.body" && ! printf '%s%s' "$OUT" "$ERR" | grep -q "$KEY"; pf key-header-only $?
 for r in r500 leak nores-text; do gen $r draw --key-file "$W/key"; ! printf '%s' "$OUT" | grep -q "$KEY" && printf '%s' "$OUT" | grep -q '\*\*\*'; pf key-masked-$r $?; done
@@ -208,7 +208,7 @@ m[2]['content'][1]['image_url']['url'].startswith('data:image/png;base64,') and 
 chat openai-image picscall
 bj "[x['role'] for x in m] == ['user','assistant','tool','user','user'] and m[1]['tool_calls'][0]['id'] == 'c1' and m[3]['content'][0]['text'] == N"; pf image-assistant-images-after-tool-result $?
 chat openai-image picsonly; bj "[x['role'] for x in m] == ['user','assistant','user','user'] and m[1]['content'] == ''"; pf image-assistant-only-images $?
-n=$(sent); chat openai-image badpic; [ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'message 2: image 1 cannot be read' && [ "$(sent)" = "$n" ]; pf image-bad-assistant-image-2 $?
+n=$(sent); chat openai-image badpic; [ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'message 2: image 1: cannot read' && [ "$(sent)" = "$n" ]; pf image-bad-assistant-image-2 $?
 n=$(sent); chat openai-text pics; [ "$RC" = 2 ] && printf '%s' "$OUT" | grep -q 'history message 1, history message 2 carry images' && [ "$(sent)" = "$n" ]; pf text-assistant-images-2 $?
 
 # --- fake-llm: drawpic [N], badpic, sumpic: finished files in aos-fake-media-<uid>

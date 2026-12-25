@@ -51,6 +51,7 @@ An llm run with the word `help` prints what it accepts and does nothing else. `h
 A message is `{"role": "user|assistant|tool", "text": "..."}`:
 
 - A message without a string `"text"` and without a non-empty `"media"` or `"calls"` list is a wrong call: the llm sends no part of the call, returns a non-zero exit code (not 3), and names the message on stdout (counting from 1). An empty `"text"` is allowed.
+- `"system"` and a message's `"text"` are strings; `null` or a missing key means it is absent. Any other value (for example a list of the vendor's content parts) is a wrong call: the llm sends no part of the call, returns a non-zero exit code (not 3), and names on stdout which one. A vendor's content part can name a file or an address, which would reach the model unseen.
 - An assistant message may also carry `"calls": [{"id", "name", "args"}]`.
 - A tool message must carry `"id"`: the call it answers.
 - A message may also carry `"media"`, its attached images: for a user message see the branch [media.md](media.md), for an assistant message see the branch [image-gen.md](image-gen.md).
@@ -75,6 +76,7 @@ stdin, including history messages, may carry other keys, for example `"round"`, 
 
 - Check the whole history as received, before the llm trims any message.
 - This also applies to copies of the message in caller-added fields, for example `"media"` in an agent's `"round"` item.
+- The rule that `"text"` is a string applies to the copies in a caller's `"round"` too.
 - An llm that takes images follows the branch [media.md](media.md).
 
 ## The reply may carry other keys
