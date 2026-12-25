@@ -39,7 +39,7 @@ files: readme.md 4.0K
 - proto9/spec/spec/ — 12 files, 48.9K — This file explains how the specs in spec are split, laid out, and written: splitting in…
 - proto9/spec/webchat/ — 9 files, 36.2K — This file is the aos webchat interface: wrap a web chat page as a proc to send messages,…
 ## AGENTS/
-files: handoff.md 4.8K, index.md 2.0K, library.md 3.9K, memory.md 1.3K, notes.md 4.9K, progress.json 1.9K, rules.md 4.1K, skills.md 1.1K
+files: handoff.md 4.1K, index.md 2.0K, library.md 3.9K, memory.md 1.3K, notes.md 4.9K, progress.json 1.9K, rules.md 4.1K, skills.md 1.1K
    structure.md 5.5K, tools.md 3.0K, user.md 8.0K
 - AGENTS/inbox/ — 1 files, 165B
 - AGENTS/inbox/done/ — 79 files, 155.4K
@@ -47,19 +47,20 @@ files: handoff.md 4.8K, index.md 2.0K, library.md 3.9K, memory.md 1.3K, notes.md
 - AGENTS/library/models/ — 2 files, 4.7K
 - AGENTS/library/pitfalls/ — 9 files, 30.9K
 - AGENTS/library/wf-table/ — 3 files, 13.7K
-- AGENTS/memory/ — 2 files, 1.2K
+- AGENTS/memory/ — 2 files, 1.4K
 - AGENTS/memory/archive-dont-delete/ — 1 files, 395B
+- AGENTS/memory/mail-to-arcagi/ — 1 files, 673B
 - AGENTS/memory/manage-subagent-context/ — 1 files, 344B
 - AGENTS/memory/pitfalls-only-in-library/ — 1 files, 355B
 - AGENTS/memory/record-decisions-in-thinking/ — 1 files, 401B
 - AGENTS/memory/skip-flow-for-small-fixes/ — 1 files, 398B
 - AGENTS/memory/waiting-goes-to-progress/ — 1 files, 467B
 - AGENTS/notes/aos/ — 3 files, 9.4K
-- AGENTS/notes/deploy/ — 7 files, 27.8K
+- AGENTS/notes/deploy/ — 8 files, 30.1K
 - AGENTS/notes/dev/ — 9 files, 40.6K
 - AGENTS/notes/history/ — 2 files, 8.7K — 根 README 搬出來的開發史：proto9 現況、proto8 的建置與安裝、aos-v1 封存、舊佈局與文件、授權沿革；不在必讀鏈裡。
 - AGENTS/notes/team/ — 18 files, 66.5K
-- AGENTS/progress/ — 11 files, 89.0K
+- AGENTS/progress/ — 11 files, 90.1K
 - AGENTS/skills/ — 2 files, 7.1K
 - AGENTS/skills/ask-user/ — 2 files, 6.2K
 - AGENTS/skills/commit/ — 4 files, 18.6K
@@ -85,8 +86,8 @@ files: handoff.md 4.8K, index.md 2.0K, library.md 3.9K, memory.md 1.3K, notes.md
 - AGENTS/tools/spec-zh/ — 14 files, 54.6K
 - AGENTS/tools/tidy/ — 14 files, 111.4K
 - AGENTS/ws/impl/ — 3 files, 10.8K — Workstation of impl, the program side of proto9: what it owns, which rules hold, where…
-- AGENTS/ws/keep/ — 3 files, 10.3K — Workstation of keep, everything but the code: specs, wf (workflows, progress, tools) and…
-- AGENTS/ws/main/ — 3 files, 4.3K — Workstation of main, the window: takes the user's words, splits them into tasks for impl…
+- AGENTS/ws/keep/ — 3 files, 10.4K — Workstation of keep, everything but the code: specs, wf (workflows, progress, tools) and…
+- AGENTS/ws/main/ — 3 files, 4.5K — Workstation of main, the window: takes the user's words, splits them into tasks for impl…
 ## proto9/install/handbook/ — aos: a strange, Unix-minded OS framework for the age of AI agents.
 files: agent-history.md 3.3K, agent.md 8.0K, attention.md 6.2K, decl.md 2.2K, eca-kernel.md 5.6K, eca.md 8.0K, home.md 4.2K, hook.md 4.6K
    kernel-agent.md 6.4K, kernel.md 8.0K, llm.md 8.0K, mail.md 5.3K, pictures.md 5.9K, proc.md 4.1K, readme.md 4.0K, source.md 5.5K, timer.md 3.2K

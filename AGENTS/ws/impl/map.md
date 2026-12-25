@@ -28,7 +28,7 @@ files: README.md 3.6K
 - proto9/lib/proc/kernel/ — 22 files, 195.4K — kernel：起、停、列 proc 的那支程式與它的模組，還有起停最上層 kernel 的 `aos-boot`、`aos-shutdown`。
 - proto9/lib/proc/ns/ — 12 files, 98.9K — kernel 把它起的 proc 關進命名空間的那一半：讀清單、合併、在 Linux 上照做。
 - proto9/lib/proc/ping/ — 2 files, 13.2K — `aos-ping`：把清單上的 proc 各問一次，不回的寄信給指定的 agent，回了再寄一封；不起也不殺任何東西。
-- proto9/lib/proc/top/ — 1 files, 13.0K
+- proto9/lib/proc/top/ — 7 files, 81.3K
 - proto9/lib/proc/watch/ — 3 files, 41.4K
 - proto9/lib/webchat/ — 8 files, 69.1K — webchat proc：把一個網頁聊天分頁做成一個叫得動的 proc；頁面那半的腳本不在這個 repo（MaiGPT 的在 aos-comp-wsl 那個 repo 的…
 ## proto9/tool/ — proto9 的工具：最小工具包十支（時間、讀 JSON／md、看 index、寄信收信、讀文字檔、列夾、寫檔）加讀宣告、照宣告呼叫兩支（每支照…
