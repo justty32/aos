@@ -4,6 +4,8 @@
 # its procs put to sleep on a stop and woken on a start. agentext.py calls these from the ext switches and ext_load.
 import os
 
+import aos_use
+import extdom
 import kernlib
 import kernold
 import kernreg
@@ -43,6 +45,7 @@ class KernelExtMixin:
         if made:
             with self.cv:
                 k, self.kernel = self.kernel, None
+                self.kernel_sign()
             if k is not None:
                 try:
                     k.shutdown()
@@ -57,6 +60,7 @@ class KernelExtMixin:
         to sleep (up to 5 s); X/kernel/ stays. When stopping it fails it is put back, serving again. -> '' or why not."""
         with self.cv:
             k, self.kernel = self.kernel, None
+            self.kernel_sign()
         if k is None:
             return ''       # not one (an rm at the same time took it off)
         try:
@@ -139,6 +143,15 @@ class KernelExtMixin:
         with self.cv:
             if self.kernel is not None and not self.kernel.servers:
                 self.kernel.serve()
+            self.kernel_sign()
+
+    def kernel_sign(self):
+        """X/meta.json says that X answers the live format while it is a kernel (under self.cv, as every write of that file)."""
+        if self.proc:
+            why = extdom.offer(extdom.meta_path(self.proc, 'X'), aos_use.FORMAT, self.kernel is not None,
+                               os.path.join(self.proc, 'agent'))
+            if why:
+                log('warning: ' + why)
 
     def kernel_wake(self):
         """On a start the procs it started wake before started is sent ("One more step when stopping and starting again"

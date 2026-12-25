@@ -7,7 +7,7 @@ import os
 
 import aos_lib as L
 from extdomlist import ExtBase
-from extdomreg import KEYS, carried, enlist, first_doc, meta_path, names_of, read_meta, unknown, write_json, write_meta   # moved to extdomreg
+from extdomreg import KEYS, carried, enlist, first_doc, meta_path, names_of, offer, read_meta, unknown, write_json, write_meta   # moved to extdomreg
 from extdomsrc import DEFAULT, read_ext      # moved to extdomsrc
 
 USAGE = ('ext ls | ext add <name> | ext rm <name>   (what the level under it carries; add takes one on now and registers it, '

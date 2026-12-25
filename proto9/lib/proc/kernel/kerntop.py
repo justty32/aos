@@ -74,6 +74,12 @@ class Top:
         except OSError as e:
             self.k.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
 
+    def sign(self):
+        """K/meta.json says that K answers the live format: a kernel above asks only those that say so."""
+        why = extdom.offer(extdom.meta_path(self.K, 'X'), aos_use.FORMAT, True, os.path.join(self.K, 'kernel'))
+        if why:
+            self.k.log('warning: ' + why)
+
     def top(self, argv, stdin, out):
         """K/.sock: "kernel ..." goes to the kernel; the top kernel is a proc nobody started, so it also answers the proc calls
         it can (aos-spec/proc): state (= status), log, ctl stop. Anything else: 2, nothing done ("Unknown calls")."""

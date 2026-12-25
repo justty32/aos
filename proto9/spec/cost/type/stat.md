@@ -36,7 +36,7 @@ Bare `readings` keeps the existing flat reply byte for byte where one exists. If
 
 ## Stacked readings
 
-`X readings kernel.use/v1 [-t <seconds>]` at a kernel gives its own lines (aos-spec/proc/kernel/costs). A process belongs to the proc its environment names, else to the nearest above it, and is told once. Lines without `sum` may be added; a line with `sum` is a kernel's own total, never added to them. No line holds a pid, an argument, an environment value or message text.
+A proc lists the live formats its root answers in `meta.json` under `interfaces`. `X readings kernel.use/v1 [-t <seconds>]` at a kernel gives its own lines (aos-spec/proc/kernel/costs), then unchanged those of each running proc it started that lists the format, asked at once with less time than it has. For such a proc without a whole reply in time it writes one line `below` with `null` numbers, and counts all below it as that proc. A process belongs to the proc its environment names, else to the nearest above it, and is told once. Lines without `sum` may be added; a line with `sum` is a kernel's own total, never added to them. No line holds a pid, an argument, an environment value or message text.
 
 ## Merge by labels
 

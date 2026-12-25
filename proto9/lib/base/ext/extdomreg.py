@@ -1,7 +1,9 @@
 # extdomreg.py: the register of one level's ext list: the meta.json the running thing keeps (read, merge, write) and the four keys in it.
 # "The list in the instance", "The list is a record" in aos-spec/base/ext. Knows nothing of ExtList or of source folders.
+# Also the one other key written here: the list of live formats a root answers (offer).
 import os
 
+import aos_use
 from aos_file import write_json      # others call extdom.write_json (re-exported there)
 import aos_json
 
@@ -86,6 +88,32 @@ def write_meta(p, doc, tmpdir=None):
     out = {k: v for k, v in (cur or {}).items() if k not in KEYS}
     out.update({k: doc[k] for k in KEYS if k in doc})
     write_json(p, out, tmpdir)
+
+
+def offer(path, format, on, tmpdir=None):
+    """meta.json's list of the live formats its root answers (aos-spec/proc/kernel/costs): format listed (on) or taken off.
+    The other entries and keys stay; written only on a change; a file that is not JSON is left alone. -> '' or why not."""
+    doc, bad = read_meta(path)
+    if bad:
+        return f'{path}: not a JSON object; "{aos_use.KEY}" is not written'
+    doc = doc or {}
+    old = doc.get(aos_use.KEY, [])
+    if not isinstance(old, list):
+        return f'{path}: "{aos_use.KEY}" is not a list; not written'
+    ours = lambda x: isinstance(x, dict) and x.get('format') == format
+    want = [{'format': format, 'via': 'readings'}] if on else []
+    if [x for x in old if ours(x)] == want:
+        return ''
+    new = [x for x in old if not ours(x)] + want
+    if new:
+        doc[aos_use.KEY] = new
+    else:
+        del doc[aos_use.KEY]
+    try:
+        write_json(path, doc, tmpdir)
+    except OSError as e:
+        return f'{path}: cannot write it ({e.strerror or e})'
+    return ''
 
 
 def unknown(known, level, names):

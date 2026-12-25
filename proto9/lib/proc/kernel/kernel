@@ -102,6 +102,7 @@ srvs, rc = [], 0
 try:
     k.serve()     # K/kernel/... first, K/.sock last: once K/.sock answers, the deeper ones do too ("Order of opening several socks" in aos-spec/base/req)
     top.register()    # K/meta.json: kernel ("Its own list" in aos-spec/proc/kernel)
+    top.sign()        # before K/.sock: whoever sees it answer sees the sign
     srvs.append(top.KEXT.serve(K, 'kernel'))      # K/ext/.sock
     srvs.append(L.serve(os.path.join(K, '.sock'), top.top, 'kernel'))
     k.log(f'up: {K}')
