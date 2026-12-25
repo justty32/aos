@@ -42,7 +42,7 @@ While the screen is open, calls through the llm start no other CLI. Put the mess
 
 Each message names its sender: use its from, if present (see "Where from is recorded" in aos-spec/agent); otherwise, use `aos-notify`. The name is visible on the screen.
 
-The name is text supplied by the side putting in the message, not proof of identity. The CLI treats these messages as not typed by the person at the screen. For anything requiring a person's approval, the person types on the screen.
+The name is text supplied by the side putting in the message, not proof of identity. The CLI treats these messages as not typed by the person at the screen. What needs a person's approval, a person types on the screen.
 
 ### Delivered
 
@@ -62,6 +62,7 @@ When resending a CLI adapter round killed by the time limit (see the branch time
 
 After all messages put in are delivered, use the CLI's final answer for the completed turn as this llm call's reply `{"text"}` (see "stdout" in aos-spec/llm), with exit code 0. If the CLI answers several turns in a row after delivery, join their answers in order until the CLI goes idle, including turns asked by a person on the screen in between.
 
+- A turn that a hook of the CLI makes go on has not ended: see [events.md](events.md).
 - If merged into a turn with a person's question on the screen, return that turn's answer, which may also answer the person.
 - The reply carries no calls (as in eca's "CLI adapter"); include `"usage"` only if available.
 
@@ -73,7 +74,7 @@ A round stopped this way counts among the rounds "stopped because they were bloc
 
 ### No usage record for what is put in
 
-A call put into the screen gets no usage response from the CLI, so record nothing in `X/eca/usage.jsonl` (see the branch ledger of aos-spec/agent/eca).
+A call put into the screen gets no usage from the CLI: record nothing in `X/eca/usage.jsonl` (see the branch ledger of aos-spec/agent/eca).
 
 ## Cannot put in
 

@@ -194,32 +194,38 @@ def put_event(root, row):
     starts it anew, and so does a line that would take it past EVENTS_MAX -- then the last start line goes first (the
     inbox is still told). Before the new line also what became of the messages in PUT (ours): the round that comes back for
     them reads it. All of these marked carried: true (who follows the file has seen them and skips them). Anew = written whole beside it and renamed in, so a reader has either file whole (Tail)."""
+    with locked(root):
+        put_held(root, row)
+
+
+
+def put_held(root, row):
+    """put_event for a caller that holds the lock."""
     f = os.path.join(a2a_dir(root), EVENTS)
     line = (json.dumps(row, ensure_ascii=False) + '\n').encode('utf-8')
-    with locked(root):
-        anew, head = row.get('ev') == 'start', b''
-        if not anew:
-            try:
-                anew = os.stat(f).st_size + len(line) > EVENTS_MAX
-            except OSError:
-                pass
-            if anew:
-                head = last_start(f)
-        if anew:
-            acks = {e['ack'] for e in put_list(root)}
-            for e in ours(rows(f), acks) if acks else []:
-                head += (json.dumps(dict(e, carried=True), ensure_ascii=False) + '\n').encode('utf-8')
-        if anew:
-            tmp = f + '.tmp'
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-        else:
-            fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    anew, head = row.get('ev') == 'start', b''
+    if not anew:
         try:
-            os.write(fd, head + line)
-        finally:
-            os.close(fd)
+            anew = os.stat(f).st_size + len(line) > EVENTS_MAX
+        except OSError:
+            pass
         if anew:
-            os.replace(tmp, f)
+            head = last_start(f)
+    if anew:
+        acks = {e['ack'] for e in put_list(root)}
+        for e in ours(rows(f), acks) if acks else []:
+            head += (json.dumps(dict(e, carried=True), ensure_ascii=False) + '\n').encode('utf-8')
+    if anew:
+        tmp = f + '.tmp'
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    else:
+        fd = os.open(f, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    try:
+        os.write(fd, head + line)
+    finally:
+        os.close(fd)
+    if anew:
+        os.replace(tmp, f)
 
 
 

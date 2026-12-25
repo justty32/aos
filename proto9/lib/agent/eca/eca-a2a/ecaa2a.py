@@ -13,7 +13,7 @@ import aos_path  # noqa: F401
 from aos_file import write_json
 # moved to ecaa2aevents / ecaa2aset; callers still reach them as ecaa2a.<name>
 from ecaa2aevents import (EVENTS, EVENTS_MAX, LOCK, LOCK_S, PUT, WAITING, Tail, a2a_dir, fail_why, fates, keep_answered,  # noqa: F401
-                          last_start, locked, ours, put_change, put_event, put_list, rows,  # noqa: F401
+                          last_start, locked, ours, put_change, put_event, put_held, put_list, rows,  # noqa: F401
                           wanted)
 from ecaa2aset import (HOOK, HOOK_EVENTS, SESSION_ONLY, SESSION_SETTINGS, SETTINGS, STEPS_EVENTS, STEPS_HOOK,  # noqa: F401
                        add_hooks, guard_hooks, steps_hooks, write_session_settings, write_settings)
@@ -22,6 +22,7 @@ STOPPED = 'stopped'            # X/eca/a2a/stopped: a person's Escape stopped th
 BUSY = 'busy'                 # X/eca/busy: a turn of the screen's CLI is running ({"at": <s since the epoch>, "prompt"?}; read by mail_gate)
 BUSY_MAX_S = 3 * 3600          # an older busy mark is a CLI that died or hung in a turn (the number mail_gate uses)
 PERSON = 'person'              # X/eca/a2a/person: the last turn aos did not start ({"prompt": its prompt_id}, none of its words; note_starter)
+STOPPING = 'stopping'          # X/eca/a2a/stopping: a Stop of the CLI not known to be its turn's end yet (ecaa2astop)
 COMPACTING = 'compacting'      # X/eca/a2a/compacting: the screen's CLI is compacting ({"at"}; put at PreCompact: mark_compacting)
 
 
@@ -45,7 +46,8 @@ def reset(root):
     """eca open: what an earlier screen left (its socket, its marks, its receipts) does not count; an answer it gave does
     (keep_answered)."""
     d = a2a_dir(root)
-    gone = [os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(d, COMPACTING), os.path.join(d, PERSON), os.path.join(root, 'eca', BUSY)]
+    gone = [os.path.join(d, WAITING), os.path.join(d, STOPPED), os.path.join(d, COMPACTING), os.path.join(d, PERSON), os.path.join(d, STOPPING),
+            os.path.join(root, 'eca', BUSY)]
     try:
         keep_answered(root)
     except OSError:      # the old socket must not be kept: both go whole
@@ -60,7 +62,7 @@ def reset(root):
 
 def mark_busy(root, on, prompt=None, only=None):
     """Task 004 (builtin/mail_gate): X/eca/busy while a turn of the screen's CLI runs -- put at its UserPromptSubmit
-    ({"at": now}), taken off at its Stop, StopFailure, Interrupt (a turn ended by an Esc) and SessionStart (not a
+    ({"at": now}), taken off at the Stop that ends it (ecaa2astop), StopFailure, Interrupt (a turn ended by an Esc) and SessionStart (not a
     compaction's, source "compact"); an older mark than 3 h counts for none (mail_gate). prompt: the turn's prompt_id, kept so that an Interrupt takes off only
     its own turn's mark: only=that prompt_id (busy_prompt). The put and that check-and-take-off hold X/eca/a2a/.lock, so
     a queued prompt's mark put in between is not taken off. -> whether the mark was taken off (on False)."""
@@ -77,8 +79,22 @@ def mark_busy(root, on, prompt=None, only=None):
                 return False
             mark_busy(root, False)
             return True
-        os.makedirs(os.path.dirname(f), exist_ok=True)
-        write_json(f, dict({'at': round(time.time(), 3)}, **({'prompt': prompt} if prompt else {})), ensure_ascii=True)
+        busy_on(root, prompt, bool(prompt) and busy_prompt(root) == prompt)
+
+
+
+def busy_on(root, prompt, queued=False):
+    """The busy mark put, the lock held. queued: this prompt came while the turn ran, so it may get a turn of its own right after."""
+    f = os.path.join(root, 'eca', BUSY)
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    write_json(f, dict({'at': round(time.time(), 3)}, **({'prompt': prompt} if prompt else {}), **({'queued': True} if queued else {})),
+               ensure_ascii=True)
+
+
+
+def queued(root):
+    """Did a prompt come while the turn of the busy mark ran (busy_on)?"""
+    return _busy(root).get('queued') is True
 
 
 
@@ -101,14 +117,19 @@ def note_starter(root, pid, mine):
 
 
 
-def busy_prompt(root):
-    """The prompt_id kept in the busy mark, or None."""
+def _busy(root):
     try:
         with open(os.path.join(root, 'eca', BUSY)) as fh:
             d = json.load(fh)
-        return d.get('prompt') if isinstance(d, dict) else None
+        return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
-        return None
+        return {}
+
+
+
+def busy_prompt(root):
+    """The prompt_id kept in the busy mark, or None."""
+    return _busy(root).get('prompt')
 
 
 

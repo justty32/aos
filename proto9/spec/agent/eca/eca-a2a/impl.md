@@ -25,7 +25,7 @@ T defaults to 30 seconds. `eca-llm --a2a-wait S` changes it.
 
 The CLI is busy while either mark of its hooks is there:
 
-- `X/eca/busy`, a turn is running: put at `UserPromptSubmit`, taken off at `Stop`, `StopFailure`, `SessionStart` (except the one a compaction causes), and the `Interrupt` of that turn. One older than 3 hours counts for nothing.
+- `X/eca/busy`, a turn is running: put at `UserPromptSubmit`, taken off at the end of the turn (see [impl-turn-end.md](impl-turn-end.md)), `StopFailure`, `SessionStart` (except the one a compaction causes), and the `Interrupt` of that turn. One older than 3 hours counts for nothing.
 - `X/eca/a2a/compacting`, it is compacting: put at `PreCompact`, taken off at `PostCompact` or at the next of the other hooks. Claude Code runs no hook when a compaction fails or is stopped, so one older than 600 seconds counts for nothing; `AOS_A2A_COMPACT_MAX` in the adapter's env changes that number.
 
 A busy spell pauses the count of T; it does not start it again. A command a person types with a leading `/` that runs no turn and does not compact is not seen, and counts as idle.

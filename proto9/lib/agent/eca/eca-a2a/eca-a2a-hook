@@ -5,16 +5,16 @@
 # id; `eca-a2a-hook X session`, the hook of a screen without eca-a2a, does only this) and writes the CLI's inbox
 # socket (CLAUDE_CODE_MESSAGING_SOCKET; '' when its name says it is another Claude Code's, inherited); UserPromptSubmit
 # a receipt when the prompt is one of our envelopes ("person": true when it joined a turn aos did not start; no line for any
-# other prompt), Stop the turn's last answer while
+# other prompt), Stop the turn's last answer, once it is known that the turn ended there and no other Stop hook made it go on (ecaa2astop), while
 # an eca-llm round waits for it (X/eca/a2a/waiting) or it took in words a stopped round comes back for (X/eca/a2a/put); no line otherwise, StopFailure (the CLI's own
 # error ended the turn) a fail line with the CLI's reason, Interrupt (one Escape stopped a turn) an
 # interrupt line on the same terms, with the turn's prompt_id (as the prompt line has it: a person's Escape on the turn
 # that took the round's words in ends that round, ecaa2arun); one JSON line each into
 # X/eca/a2a/events.jsonl, which starts anew at every SessionStart and at its size limit (ecaa2a.put_event; "Hooks
 # write only what is read" in aos-spec/agent/eca/events). For mail_gate (agent/mail): UserPromptSubmit puts the mark
-# X/eca/busy with its prompt_id (not for a prompt starting with "/": a command of the CLI may run no Stop), Stop,
+# X/eca/busy with its prompt_id (not for a prompt starting with "/": a command of the CLI may run no Stop), the Stop that ends the turn,
 # StopFailure, SessionStart (not the one a compaction causes, source "compact": the turn goes on) and an Interrupt of
-# that same prompt_id take it off, and at Stop, StopFailure and that Interrupt the event eca_stop {"event", "agent": X,
+# that same prompt_id take it off, and at that Stop, StopFailure and that Interrupt the event eca_stop {"event", "agent": X,
 # "hook"; "error": true at StopFailure} is emitted on the agent (aos req X agent emit eca_stop; it is not waited for by
 # the agent, and a failure is ignored). PreCompact puts the mark X/eca/a2a/compacting, taken off by PostCompact,
 # SessionStart, UserPromptSubmit, Stop, StopFailure and Interrupt (ecaa2a.working: eca-llm does not count that time
@@ -69,6 +69,12 @@ def ancestors():
     return seen
 
 
+def cli_pid():
+    """The CLI's own pid: what it says in CLAUDE_PID, when that is above this hook (else another Claude Code's, inherited); or None."""
+    pid = os.environ.get('CLAUDE_PID', '')
+    return int(pid) if pid.isdigit() and int(pid) in (ancestors() or ()) else None
+
+
 def moved_away():
     """Is the CLI that runs this hook a copy moved to the background ("/exit", "move to background": Claude Code goes on there under
     a new session id, below its own `claude daemon run`, with the screen's --settings and so with this hook)? Seen with 2.1.357."""
@@ -110,6 +116,10 @@ def main(argv):
         return
     if ev in ('SessionStart', 'UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt'):     # a compaction that was on is over
         compacting(A, argv[0], False)
+    import ecaa2astop as T
+    if not only and ev in ('UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt') or ev == 'SessionStart' and p.get('source') != 'compact':
+        if T.by_hook(argv[0], ev, p):      # a Stop kept until it was known to be its turn's end: it was
+            T.detach(lambda: emit_stop(A, argv[0], 'Stop'))
     if ev == 'SessionStart':
         if p.get('source') != 'compact':      # a compaction's: the turn it interrupted goes on
             mark(A, argv[0], False)      # a CLI just started: no turn of it is running
@@ -145,6 +155,10 @@ def main(argv):
         ended = isinstance(pid, str) and bool(pid) and mark(A, argv[0], False, only=pid)
         row.update(ev='interrupt', prompt_id=pid if isinstance(pid, str) else None)     # whose turn it was
     elif ev in ('Stop', 'StopFailure'):
+        kept = ev == 'Stop' and T.begin(argv[0], p, row['at'], cli_pid())
+        if kept:      # does the turn end here, or did another Stop hook block it: seen from outside, once all of them are done
+            T.detach(lambda: T.watch(argv[0], *kept) and emit_stop(A, argv[0], ev))
+            return
         mark(A, argv[0], False)      # before the stop line: eca-llm's round ends on it, and the agent is free then
         text = p.get('last_assistant_message')
         if ev == 'Stop':

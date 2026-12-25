@@ -124,7 +124,7 @@ def earlier(root, tail, evs, items):
     had = {n: a for n, a in had.items() if done.get(a) != 'fail'}
     old = A.ours(evs, set(had.values()))
     if old and old[-1].get('ev') == 'prompt' and not A.is_busy(root):      # taken in, no end seen, nothing runs
-        time.sleep(IDLE_S)      # the Stop hook takes the busy mark off a moment before it writes its line
+        time.sleep(IDLE_S)      # the busy mark goes off a moment before the stop line is written
         evs += tail.read()
         old = A.ours(evs, set(had.values()))
         if old[-1].get('ev') == 'prompt' and not A.is_busy(root):
@@ -199,7 +199,7 @@ def answer(root, tail, ids, wait, screen_alive, old=()):
     a busy CLI takes words in only when it gets to them, so only an idle one that does not has failed). Once all
     are taken in and a turn has ended, the answers are joined in order until the CLI goes idle: a turn that starts within
     IDLE_S of the last end (a queued word, a person typing in the screen) is waited for and joined too ("Getting the
-    answer"). Idle = no busy mark (X/eca/busy, taken off by the Stop hook before it writes the stop line).
+    answer"). Idle = no busy mark (X/eca/busy, taken off just before the stop line of a turn that truly ended: ecaa2astop).
     old: what became, before now, of those of ids an earlier try put in (earlier). When that is the end of all of ids, it
     is the reply; one whose turn a person stopped then has had its turn: the round is stopped only when no other gave words."""
     want, acked, turns, started, done = set(ids), set(), [], False, False
