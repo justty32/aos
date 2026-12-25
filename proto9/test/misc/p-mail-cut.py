@@ -307,7 +307,8 @@ def unit(H, W):
         v = {'k\x9b': 'a\u2029\x7f\n'}
         need(json.loads(field(v)) == v and len(field(v).splitlines()) == 1 and '\x7f' not in field(v), f'shown as {field(v)!r}')
 
-    for name, fn in (('refused-letter-goes-at-once', refused), ('show-keys-and-values', show_words), ('saved-before-first-delete', save_before_delete), ('200-letters-at-most-2-saves', one_save_a_batch),
+    for name, fn in (('refused-letter-goes-at-once', refused), ('show-keys-and-values', show_words),
+                     ('saved-before-first-delete', save_before_delete), ('200-letters-at-most-2-saves', one_save_a_batch),
                      ('cut-at-first-delete', cut(1)), ('cut-at-second-delete', cut(2)), ('cut-then-full-box-files-go', cut(1, True)),
                      ('failed-save-keeps-files', save_fails), ('same-name-other-file-taken', same_name), ('older-save-does-not-win', older_save)):
         try:
