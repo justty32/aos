@@ -37,6 +37,8 @@ eca-kernel 與 eca-run 自己定的（規劃沒說死、照慣例定的）、`X/
 - 訊號：SIGTERM、SIGHUP 一定轉給 CLI；SIGINT、SIGQUIT 只轉別的行程送的（`si_code` 不是 SI_KERNEL）：終端機的 Ctrl-C 已經送到同一組的 CLI，再轉一次 Claude Code 會當成按兩次而退出。CLI 被訊號 N 結束，eca-run 退 128+N。
 - scope：`systemd-run --user --scope --quiet --collect --slice=aos-eca.slice --unit=aos-eca-<號碼>-<pid>`（systemd 254 起加 `--expand-environment=no`，CLI 參數裡的 `$` 原樣傳），中間夾一小段 sh：在 fd 3 說「進去了」、把真的 stderr（fd 4）還給 CLI；systemd-run 自己的字丟掉。沒說「進去了」＝沒 scope，直接起、不量。上限是 `-p MemoryMax -p MemorySwapMax=0 -p OOMPolicy=continue`（同 `nsbwrap.scope_prefix`）；帶著它失敗就不帶再試一次。設不成照樣起，`X/log` 記一行，同一個原因只記一次（`X/eca/mem-note`）。
 - 超過上限時系統挑 scope 裡佔最多的那個行程（實測，核心 6.18：一個大的子行程被殺，CLI 續跑；十二個 12 MB 的小行程配一個 40 MB 的假 CLI，被殺的是 CLI）。沒有管理權限的行程不能把自己的 `oom_score_adj` 調得比子行程低（子行程照抄），所以沒辦法另外保住 CLI。
+- 被殺的次數：同一小時第二次起才跟 agent 說，說過之後至少隔 10 分鐘、有新的才再說（他 12-25「如果他經常這樣，要給他發一個訊息」）。用自己的 hook，不借 `eca-steps-hook`：那支照舊什麼都不印，`X/eca/steps/off` 也關不掉這件事；沒事時每次工具只多一個 `test -e`。
+  核心把 `memory.events` 的通知壓在 10 ms 一次，所以失敗的工具那次 `test` 不在就等 0.1 秒再看一次。CLI 自己被殺時 scope 可能比 eca-run 讀數字還早消失（實測約十分之一），那時看 `aos-eca.slice` 的總數有沒有多。
 - 頭上已有 `mem`／`cpu` 上限（`aos_cgcap`）：比 CLI 的上限小就留在原地；比較大或只有 cpu、而且是這個 agent 自己的清單（`X/ns/list.json`，只有 `mem`、`cpu`）就另開 scope，記憶體用 CLI 的上限、cpu 照帶；別的情形留在原地、記一行。留在原地而不是一律搬出來：上限可能罩著整棵樹，搬出來就各算各的。環境沒有 `XDG_RUNTIME_DIR` 時只給 systemd-run，CLI 拿不到（同 `nsbwrap`）。
 - 沒有 `--eca-kernel`：不拿名額、不寫 `X/eca/slot`，scope 名字的號碼是 0；上限讀 `X/ns/list.json` 的 `mem`，沒有就 8G。
 - `<cli>`：小寫英數與 `-`，1～64 字。`--from` 照 llm kernel：1～256 字、不能有空白；eca-run 用 `AOS_AGENT_SELF`。

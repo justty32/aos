@@ -1,4 +1,4 @@
-This file is the "mem" branch of the standard eca kernel's implementation file: the memory limit of each CLI and what it starts, how it goes with a `mem` or `cpu` cap that is there already, and when it cannot be set; details are at the end.
+This file is the "mem" branch of the standard eca kernel's implementation file: the memory limit of each CLI and what it starts, how the agent is told of kills, how it goes with a `mem` or `cpu` cap that is there already, and when it cannot be set; details are at the end.
 
 # kernel: the memory limit of a CLI
 
@@ -28,6 +28,19 @@ A limit in `limits.json` with `"then": "kill"` sets it:
 With no eca kernel in the eca's llm line there is no `limits.json`: the limit is the `mem` of the agent's own list (aos-spec/proc/ns) when it has one, else 8G. To raise it there, start the agent with a larger `mem`.
 
 Nothing slows a CLI for its cpu, unless its agent's own list has `cpu`; no limit is set on `aos-eca.slice` itself.
+
+## Telling the agent
+
+When programs are killed for passing the limit, eca-run counts them. A single kill is only a line in X's log. When it happens repeatedly, the agent gets one short English message in its conversation: that programs it started, or the CLI itself, were killed because they used too much memory, not for a bug and not by a person; how often and since when; the limit; and what to do: use less, split the work, or ask for a higher limit, and how one is given.
+
+- Repeatedly: from the second kill within an hour. After a message, the next comes at the earliest 10 minutes later, and only when there were new kills.
+- The message comes through a hook eca registers on the CLI, in the screen and in a round off screen: after a tool ends, else at the beginning of the next turn. Kills after the last tool of a turn, and those that ended the CLI itself, are told at the beginning of the next turn.
+- A subagent of the CLI is not told: the agent is, at its own next step.
+- Under the `mem` of the agent's own list, the kills are counted in that cgroup. In a box where `/sys` is hidden (`rest` `"hidden"`), the count cannot be read, and nothing is told.
+- Not told, only logged: a CLI without these hooks (codex, pi, agy), flags with their own `--settings`, and a round off screen of an eca that does not carry claude.
+- Not counted: kills after the CLI has ended, among programs that outlive it, and kills because the whole computer is out of memory.
+
+`X/eca/mem-kills` holds the kills of the last hour, the limit, and when the agent was last told; `X/eca/mem-tell` is there while there is something to tell.
 
 ## Under a mem or cpu cap
 
@@ -62,4 +75,7 @@ For example, 8G for everyone, 16G for one agent, and none for another:
 
 - Why there is one: without it, one runaway program started by a CLI takes the memory of the whole computer. Limits on `mem` with `wait` do not stop it: they only judge at the door.
 - Why the biggest process and not the whole scope: the runaway is nearly always the biggest, and the CLI lives on to be told. When the CLI itself is the biggest, for example beside many small programs, it is the one killed.
+- Why the agent is told: a killed program often leaves only "Killed" or an exit code 137, so the agent looks for a bug, or runs the same thing again.
+- Why eca-run counts: it is outside the CLI's scope, so it is there after the CLI itself is killed. It waits on the scope's `memory.events` with inotify and never polls.
+- Why no names of the killed programs: they are only in the kernel's journal, which not every account may read.
 - Why no swap: a program past the limit would push the computer into swapping before it is killed.

@@ -62,14 +62,16 @@ def snapshot(root, sid, system, new):
 def start(root, flags, sid, keep, system, compact=False, guard=None, theirs=None):
     """A round off screen (main "Starting the CLI") -> (more argv, more env). Raises C.Blocked (hooks.json unreadable).
     compact: this start runs /compact (WAIT set; any other start clears a WAIT left behind). guard: eca's own hooks for
-    this start (ecaguardstart.offscreen), put in the settings file first. theirs: the --merge-settings file as read
-    (ecaclaudemerge.read), merged under ours."""
+    this start (ecaguardstart.offscreen), put in the settings file first, with the notice of memory kills (ecakmemkill).
+    theirs: the --merge-settings file as read (ecaclaudemerge.read), merged under ours."""
     more = []
     if C.own_settings(flags):      # main "The user's own settings are left alone": theirs, not ours
         C.warn(root, 'eca-llm', "the llm line has its own --settings: claude's settings (memory, hooks, skills, inbox) "
                                 'were not handed over')
     else:
-        doc = C.merge(root, {'hooks': dict(guard)} if guard else {}, False, True, 'eca-llm')
+        import ecakmemkill
+        ours = dict(guard or {}, **({} if compact else ecakmemkill.hooks(root)))      # /compact: nobody reads it there
+        doc = C.merge(root, {'hooks': ours} if ours else {}, False, True, 'eca-llm')
         if theirs:
             doc = MS.lay(root, 'eca-llm', doc, theirs)
         p = C.path(root, SETTINGS)

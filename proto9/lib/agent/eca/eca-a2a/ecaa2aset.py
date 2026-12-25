@@ -38,10 +38,12 @@ def guard_hooks(root):
 
 
 def add_hooks(hooks, root):
-    """The steps' hooks and then the guard's into hooks (a dict of event -> groups)."""
+    """The steps' hooks, then the guard's and the notice of memory kills (ecakmemkill) into hooks (a dict of event -> groups)."""
+    import ecakmemkill
     hooks.update(steps_hooks(root))
-    for ev, groups in guard_hooks(root).items():
-        hooks.setdefault(ev, []).extend(groups)
+    for more in (guard_hooks(root), ecakmemkill.hooks(root)):
+        for ev, groups in more.items():
+            hooks.setdefault(ev, []).extend(groups)
 
 
 

@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+# eca-mem-hook: the Claude Code hook that tells an eca its programs were killed for memory ("Telling the agent" in aos-spec/agent/eca/kernel/impl/mem).
+# Called as `eca-mem-hook X`, the hook's JSON on stdin (UserPromptSubmit, PostToolUse, PostToolUseFailure). Something to tell (ecakmemkill.tell): it
+# prints the additionalContext the CLI puts into the conversation; else nothing. A subagent's step (agent_id) is passed over: the
+# agent itself is told at its own next step. Whatever goes wrong it ends quietly with 0 (an exit 2 would stop the step).
+import json, os, sys
+
+_L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
+while _L != '/' and not os.path.isfile(os.path.join(_L, 'base', 'aos_path.py')):
+    _L = os.path.dirname(_L)
+sys.dont_write_bytecode = True  # nothing is cached into the home, aos_path.py included ("Programs do not write into it" in aos-spec/base/home)
+sys.path.insert(0, os.path.join(_L, 'base'))
+import aos_path  # noqa: E402,F401
+import ecakmemkill as K  # noqa: E402
+
+
+def main(x):
+    p = json.load(sys.stdin)
+    if p.get('hook_event_name') not in K.EVENTS or p.get('agent_id'):
+        return
+    text = K.tell(x)
+    if text:
+        print(json.dumps({'hookSpecificOutput': {'hookEventName': p['hook_event_name'], 'additionalContext': text}}), flush=True)
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1])
+    except BaseException:      # noqa: BLE001 -- a hook that fails must not stop the step nor say anything
+        pass
+    os._exit(0)

@@ -27,6 +27,7 @@ PROGS = {
     'aos-mcp': 'agent/aos-mcp',
     'eca-attach': 'agent/eca',
     'eca-run': 'agent/eca/kernel',
+    'eca-mem-hook': 'agent/eca/kernel',
     'eca-a2a-hook': 'agent/eca/eca-a2a',
     'eca-steps-hook': 'agent/eca/steps',
     'eca-guard-hook': 'agent/eca/guard',

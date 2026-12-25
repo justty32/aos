@@ -159,21 +159,29 @@ if [ -e "$CMDEXE" ]; then
   chk exe-refused "(No such file|not found|rc=1[0-9][0-9]?)" "$out"
 else echo "NOTE exe case skipped: no $CMDEXE on this machine (no PASS counted)"; fi
 
-# 3.6 a memory hog dies, the agent lives and answers the next round (a list with mem needs a cgroup for this account)
-MLIST="{\"fs\":{\"rest\":\"hidden\",\"ro\":[\"sys\"],\"rw\":[\"$W/mem\"]},\"net\":\"off\",\"ps\":\"own\",\"mem\":\"768M\",\"env\":[\"PATH\",\"LANG\",\"AOS_HOME\"]}"
-if XM=$(start memagent "$W/mem" "$MLIST" 2>"$W/mem.err") && aos req "$XM" agent status >/dev/null 2>&1; then
-  HOG=$(cat <<'EOF'
+# 3.6 a memory hog dies, the agent lives, answers the next round and is told why (a list with mem needs a cgroup for this account)
+MLIST="{\"fs\":{\"rest\":\"hidden\",\"ro\":[\"sys\"],\"rw\":[\"$W/mem\"]},\"net\":\"off\",\"ps\":\"own\",\"mem\":\"128M\",\"env\":[\"PATH\",\"LANG\",\"AOS_HOME\"]}"
+HOG=$(cat <<'EOF'
 python3 -c '
 b = []
-while True:
-    b.append("x" * (64 << 20))' 2>&1; echo "rc=$?"
+for i in range(12):      # at most 192 MB, every page touched
+    b.append(b"x" * (16 << 20))' 2>&1; r=$?; echo "rc=$r"; exit $r
 EOF
 )
+if XM=$(start memagent "$W/mem" "$MLIST" 2>"$W/mem.err") && aos req "$XM" agent status >/dev/null 2>&1; then
   out=$(sh "$XM" "$HOG" 60)
-  chk hog-killed "(Killed|rc=137|rc=1[0-9][0-9]|killed by signal 9|MemoryError)" "$out"
+  chk hog-killed "(Killed|rc=137|killed by signal 9)" "$out"
+  chk hog-boxed-note "\[note\] .*probably killed.*memory limit \(\"mem\": \"128M\"\)" "$out"
   eq hog-agent-alive "1" "$(aos req "$XM" agent status >/dev/null 2>&1 && echo 1 || echo 0)"
   chk hog-next-round-answers "^alive" "$(sh "$XM" 'echo alive')"
 else echo "NOTE mem case skipped: $(head -c 200 "$W/mem.err") (no PASS counted)"; fi
+if XL=$(start limagent "$W/mem" '{"mem":"128M"}' 2>"$W/lim.err") && aos req "$XL" agent status >/dev/null 2>&1; then
+  out=$(sh "$XL" "$HOG" 60)
+  chk hog-limit-only-note "\[note\] 1 program was killed .*memory limit of 128M " "$out"
+  out=$(sh "$XL" 'echo ok')
+  chk limit-only-echo-runs "^ok" "$out"
+  nochk limit-only-echo-no-note "\[note\]" "$out"
+else echo "NOTE mem limit-only case skipped: $(head -c 200 "$W/lim.err") (no PASS counted)"; fi
 
 # 3.10 an agent that is not shut in: shell as before (own HOME, its instance visible, writes outside the cwd)
 XP=$(start plain "$W/plain" "") || echo "FAIL start-plain"

@@ -4,12 +4,14 @@
 import json, math, os, stat, time
 
 from aos_box import RECORD_MAX, limits_only
+from aos_cgcap import capped
 from aos_log import append_log
 from ecakbase import iso
 from ecaklimit import Broken, Limits, size
 from ecakslotfile import write_private
 
 DEFAULT_MEM = '8G'
+PAGE = os.sysconf('SC_PAGE_SIZE')      # the kernel keeps memory.max in whole pages
 
 
 def mem_limit(K, cli, how, frm):
@@ -47,6 +49,19 @@ def own_list(x):
         return doc if isinstance(doc, dict) else {}
     except (OSError, ValueError, RecursionError):
         return {}
+
+
+def own_cap(x):
+    """-> (the cgroup folder of the "mem" of X's own list, that "mem" as written), (None, '') when there is none or it is not
+    the nearest cap around this process."""
+    mx = own_list(x).get('mem')
+    folder = capped() if mx and size(mx) else None
+    try:
+        with open(os.path.join(folder or '/', 'memory.max')) as fh:
+            mine = int(fh.read(64)) == size(mx) // PAGE * PAGE
+    except (OSError, ValueError):      # hidden in a box, or a cap on cpu only
+        mine = False
+    return (folder, str(mx)) if mine else (None, '')
 
 
 def plan(cap, x, limit):

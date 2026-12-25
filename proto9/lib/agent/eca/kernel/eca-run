@@ -10,6 +10,7 @@
 # the command cannot be run / is not there. SIGTERM and SIGHUP go on to the CLI, and SIGINT, SIGQUIT sent by a process
 # (from the terminal the CLI has its own already); eca-run then ends as the CLI does. X/eca/slot: ecakslotfile.
 # The scope holds the CLI to the memory limit of K's table; running without it is said once in X's log: ecakmem.
+# Kills in that limit are counted for the agent: ecakmemkill.
 import os, signal, sys, threading, time
 
 _L = os.path.dirname(os.path.realpath(__file__))      # up to the folder holding base/aos_path.py (lib/)
@@ -22,6 +23,7 @@ from ecakbase import CANNOT_RUN, CLI_RE, HOWS, NOT_FOUND, RUN_FAILED, from_ok  #
 from ecakhold import Hold  # noqa: E402
 from ecakslotfile import SlotFile  # noqa: E402
 import ecakmem as M  # noqa: E402
+import ecakmemkill as MK  # noqa: E402
 import ecakspawn as S  # noqa: E402
 
 USAGE = 'usage: aos-eca-run [--eca-kernel <K>] [--nowait] [--how turn|screen] [--adopt <number> <key>] <cli> -- <argv...>'
@@ -100,7 +102,11 @@ def main(argv):
         if h:
             threading.Thread(target=h.keep, args=(scope,), daemon=True).start()
         M.note(x, written, why)
-        return wait_child(pid)
+        watch = MK.watch(x, scope, limit, written, K)
+        rc = wait_child(pid)
+        if watch:
+            watch.end(rc)
+        return rc
     finally:
         if sf:
             sf.remove()

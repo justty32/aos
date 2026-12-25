@@ -10,12 +10,14 @@ the first HEAD and the last TAIL with one line saying how many bytes were left o
 are stopped and killed. When the command has ended but something it left in the background still holds the output
 open, that is ended too after GRACE seconds (the result says so). The tool exits 0 when the command exited 0, else 1:
 the command's own code is in the last line (a tool exit 124 or 130 would read as "the agent stopped the tool").
+When a program was killed for memory under the agent's own "mem" limit, a [note] says so ("probably", where no count can be read).
 
 An agent that is itself shut in (its record ns/list.json names more than mem and cpu: "A proc shut in" in aos-spec/proc/ns) gets the command run one box
 further in (lib/proc/ns/nsinner.py): the cwd and the folders its list names in ro and rw, a fresh /tmp (HOME and TMPDIR),
 $AOS_HOME and sys read only; never the agent's instance; other procs' folders, socks and the network only when the list names them
 ("shell" in the list). What of the list the command does not get is said in a [note]. When that box cannot be made, nothing is run.
 Giving an agent that is not shut in this tool gives it everything this account can do (see tool/docs/03-add-to-agent.md)."""
+import json
 import os
 import re
 import shutil
@@ -129,6 +131,44 @@ def end_all(pid):
         _signal(seen, pid, signal.SIGKILL)
 
 
+def _oom():
+    """-> (the counts oom_kill and oom, memory.max in bytes) of the cgroup this tool is in; None when not readable or it has no limit."""
+    try:
+        with open("/proc/self/cgroup") as fh:
+            d = "/sys/fs/cgroup" + re.search(r"(?m)^0::(.*)$", fh.read()).group(1)
+        with open(d + "/memory.max") as fh:
+            top = int(fh.read())      # "max": ValueError
+        with open(d + "/memory.events") as fh:
+            d = dict(line.split() for line in fh)
+            return int(d["oom_kill"]), int(d["oom"]), top
+    except (OSError, ValueError, KeyError, AttributeError):
+        return None
+
+
+def _mem_notes(before, rc):
+    """The note about a kill for memory, [] for none. before: _oom() from before the command; rc: its code, None on a timeout."""
+    path = os.path.join(nsrecord.me(), "ns", "list.json")
+    try:
+        if not nsrecord.me() or not os.path.isfile(path):
+            return []
+        with open(path, encoding="utf-8") as fh:
+            mem = json.load(fh)["mem"]      # the list the agent was started with; no "mem" in it: never a note
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return []
+    after, more = _oom(), 'a higher limit is a larger "mem" in the list the agent is started with'
+    if before and after:
+        n, top = after[0] - before[0], after[2]
+        if n <= 0 or after[1] == before[1]:      # no new "oom": killed because the whole computer was out of memory, not by this limit
+            return []
+        size = next(("%d%s" % (top >> s, u) for s, u in ((30, "G"), (20, "M")) if top % (1 << s) == 0), "%d bytes" % top)
+        return ["[note] %d %s killed while this ran, because this agent reached its memory limit of %s (not a crash, not a person): "
+                "use less memory or split the work; %s" % (n, "program was" if n == 1 else "programs were", size, more)]
+    if rc not in (137, -9):
+        return []
+    return ['[note] the program was probably killed because this agent reached its memory limit ("mem": %s): use less memory or '
+            "split the work; %s" % (json.dumps(mem), more)]
+
+
 def run(command, timeout, env, rec=None):
     """-> (the text for the model, the command's exit code or None on a timeout). rec: the list of an agent that is shut in
     (nsrecord.read): the command runs inside the inner box, or nothing runs; None: no box."""
@@ -161,6 +201,7 @@ def _run(command, timeout, env, box, tmp, rec):
             toolio.die("BoxFailed", "the box for the command cannot be made: %s; nothing was run" % why)
         pre = box.limit_self
         timeout = max(1, min(timeout, MAX - (time.time() - t0)))      # the box took of the agent's own limit on a tool
+    oom = _oom()
     try:
         p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              env=env, start_new_session=True, preexec_fn=pre)
@@ -174,14 +215,14 @@ def _run(command, timeout, env, box, tmp, rec):
         end_all(p.pid)
         p.wait()
         out.thread.join(GRACE)
-        return _noted(out.text(), notes), None
+        return _noted(out.text(), notes + _mem_notes(oom, None)), None
     out.thread.join(max(0.0, min(GRACE, end - time.time())))
     if out.thread.is_alive():      # it ended, but what it left in the background still holds the output open
         _signal([], p.pid, signal.SIGKILL)
         out.thread.join(GRACE)
         notes.append("[note] the command ended, but processes it left in its group kept the output open: they were "
                      "ended (redirect a background job's output, e.g. > file 2>&1 &, to keep it running)")
-    return _noted(out.text(), notes), p.returncode
+    return _noted(out.text(), notes + _mem_notes(oom, p.returncode)), p.returncode
 
 
 def _noted(text, notes):
