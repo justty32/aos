@@ -1,30 +1,30 @@
-aos: a strange, Unix-minded OS framework for the age of AI agents. This is its handbook: one short page per thing, in the manner of tldr. What it is, lines that do things with it, how it works; every answer ends in the spec rule behind it.
+aos: a strange, Unix-minded OS framework for the age of AI agents. This is its handbook: one short page per thing, in the manner of tldr. Every answer ends in the spec rule behind it.
 
 # how
 
 - See what X is:
   `aos help X`
-- See the parts of a page (`json_ls` is a tool; the word after it is its `path`):
+- See the parts of a page (`json_ls`, `json_get`: tools, not commands):
   `json_ls $AOS_HOME/doc/handbook/mail.md`
-- See every task of a part (tool `json_ls`, with `depth` 2):
+- See every task of a part, with depth 2:
   `json_ls $AOS_HOME/doc/handbook/mail.md#/req`
-- Get one answer (tool `json_get`):
+- Get one answer:
   `json_get $AOS_HOME/doc/handbook/mail.md#/req/mail send`
-- The same in a shell, where the two tools are not commands (`json_get` likewise):
-  `echo '{"path": "$AOS_HOME/doc/handbook/mail.md#/req", "depth": 2}' | aos exec $AOS_HOME/tool/base/json_ls`
-- Search all pages, with a shell:
+- The same in a shell:
+  `echo '{"path": "$AOS_HOME/doc/handbook/mail.md"}' | aos exec $AOS_HOME/tool/base/json_ls`
+- Search all pages:
   `grep -rni timer $AOS_HOME/doc/handbook`
 
 A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel`, `llm`, `webchat`...) is a page here. Only `# aos exec X` means X is a source or a tool. Every page can be read whole.
 
 # parts
 
-- what: what the thing is, in a sentence or two.
+- what: what the thing is.
 - req: lines that ask a running thing to do something (`aos req`). A heading is the words you type.
 - exec: lines you run yourself, on a folder or with your own terminal (`aos exec`).
 - works: how it works inside, a few steps in the order they happen.
 
-`req` and `exec` are the two groups `aos help X` prints. Starting a thing is a request to a kernel whose word happens to be `exec`: page kernel, part `req`.
+`req` and `exec` are the two groups `aos help X` prints. Starting a thing is a request to a kernel whose word is `exec`: page kernel, part `req`.
 
 # read
 
@@ -32,7 +32,7 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 - X: the root of the thing you aim at. Yourself is `$AOS_AGENT_SELF`. The kernel over you is `$AOS_KERNEL`. Other capitals (K, S, R, L, W...) are said in the first line of their page.
 - flags: a line is one way that works. For all flags write `help` where `req` or `exec` is. If `help` answers `unknown call`, X runs older code and the usage is in the error. `spec/base/call-help.md#/help`
 - no shell: `what` and `works` are all yours. A `req` or `exec` line you cannot send, so mail it to an agent that has a shell.
-- the spec wins: the specs are the rules. Where a line here and a spec differ, the spec is right.
+- the spec wins: where a line here and a spec differ, the spec is right.
 
 # things
 
@@ -51,7 +51,7 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 - llm: an llm kernel. Its models, one call, use, the queue. `doc/handbook/llm.md`
 - webchat: a web chat page as a running thing. Send, conversations, limits. `doc/handbook/webchat.md`
 - source: a folder a kernel starts from. See its defaults, make your own. `doc/handbook/source.md`
-- decl: how a spec folder says what X must do; read the decl files, run the requires you pick. `doc/handbook/decl.md`
+- decl: how a spec folder says what X must do, and how you check it. `doc/handbook/decl.md`
 - tool: a tool an agent may call. What it takes, the shipped ones, giving one to an agent. `doc/handbook/tool.md`
 - home: what is installed. The `aos` command, the folders, the three env names, which version. `doc/handbook/home.md`
-- pictures: drawing a diagram or status picture as text: ASCII, box lines, SVG, one HTML page; when and how to ask for a generated image. `doc/handbook/pictures.md`
+- pictures: a diagram or status picture as text (ASCII, box lines, SVG, HTML); when and how to ask for a generated image. `doc/handbook/pictures.md`
