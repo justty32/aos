@@ -42,6 +42,8 @@ In these three cases, write writes nothing and exits with code 2:
 | Is a folder | `aos: <X> is a folder: nothing written` |
 | Does not exist, and its folder has a create metatable | `aos: <X> is not there and its folder has a create metatable: make it first (aos create <X>); nothing written` |
 
+write on a regular file, or a path that does not exist: input stopped before its end (Ctrl-C, a signal, a read error) leaves X as it was, and a missing X is not made. X stays the same file (a link stays a link; mode and hard links are kept). An X that cannot be written is told before stdin is read. Two limits: a program in a pipe that dies gives an ordinary end of input, and the copy into X at the end is not atomic (a full disk or a kill during it leaves part of the content).
+
 ## Several paths at once
 
 When refusing, print:

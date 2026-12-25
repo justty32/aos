@@ -252,8 +252,9 @@ def _run_builtin(p, env):
         if name == 'exec':
             os.execve(a[0], a, aos_mt.exec_env(env, None))
         elif name == 'write':
-            with open(a[0], 'wb') as fh:
-                fh.write(sys.stdin.buffer.read())
+            if sys.stdin is None:
+                return _fail('%s: stdin is closed; nothing written' % a[0], 1)
+            _write(a[0])
         elif name == 'rename':
             os.rename(a[0], os.path.join(os.path.dirname(a[0]), a[1]))
         elif name == 'chmod':
@@ -265,6 +266,50 @@ def _run_builtin(p, env):
             return _fail('cannot run %s: %s' % (a[0], ex.strerror), 126)
         return _fail('%s: %s' % (a[0], ex.strerror), 1)
     return 0
+
+
+def _write(x):
+    """x becomes all of stdin. A regular file, or none yet, is written only after the end of the input, so an input that
+    is stopped (a signal, a read error) leaves it as it was, or not there; the copy at the end is not atomic. It is the
+    same file (link, mode, hard links), and one that cannot be written is told at once. Anything else is opened first."""
+    try:
+        m = os.stat(x).st_mode
+    except FileNotFoundError:
+        m = None
+    if not x or x.endswith('/') or m is not None and not st.S_ISREG(m):
+        with open(x, 'wb') as fh:
+            fh.write(sys.stdin.buffer.read())
+        return
+    probe = None
+    if m is None:
+        d = os.path.dirname(os.path.realpath(x))
+        os.stat(d)
+        if not os.access(d, os.W_OK | os.X_OK):
+            e = errno.EROFS if os.statvfs(d).f_flag & os.ST_RDONLY else errno.EACCES
+            raise OSError(e, os.strerror(e))
+    else:
+        probe = os.open(x, os.O_WRONLY)      # held to the end: nothing is closed after writing before the content is there
+    import select
+    import shutil
+    import tempfile
+    try:
+        with tempfile.SpooledTemporaryFile(max_size=8 << 20) as tmp:
+            fd = sys.stdin.fileno()
+            while True:
+                try:
+                    b = os.read(fd, 65536)
+                except BlockingIOError:
+                    select.select([fd], [], [])
+                    continue
+                if not b:
+                    break
+                tmp.write(b)
+            tmp.seek(0)
+            with open(x, 'wb') as fh:
+                shutil.copyfileobj(tmp, fh, 8 << 20)
+    finally:
+        if probe is not None:
+            os.close(probe)
 
 
 def _cat(a):

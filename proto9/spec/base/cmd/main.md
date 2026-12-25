@@ -88,6 +88,8 @@ For "Default behavior" in main, `aos` does this:
 
 The commands named are the unix ones; for a system without them, see details.
 
+write changes a regular file only after the end of stdin: a stopped input leaves X as it was (see details).
+
 ### Several paths at once
 
 - If none has a metatable, pass the whole list unchanged to the ordinary command. read and cat have no matching ordinary command, so handle each path in turn per "Without a metatable" (a file prints its content, a folder works like ls).
