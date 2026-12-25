@@ -35,7 +35,12 @@ While X is stopped, requests fail; return an error per "Listing tools" and "Call
 
 ### Requests that are not right
 
-A request whose `params` is present and is not an object gets the JSON-RPC error -32602 with its id. A notification like that is ignored. The server goes on with the next message.
+The server answers and goes on with the next message:
+
+- A line that is not UTF-8 or not JSON: the JSON-RPC error -32700, with id null.
+- A message that is not an object, or whose id is not a string or a number: the error -32600, with id null.
+- A request whose `params` is present and is not an object, or a `tools/call` whose name or arguments hold a lone surrogate: the error -32602, with its id. The tool is not called.
+- A notification that is not right is ignored.
 
 ### Listing tools
 

@@ -40,11 +40,14 @@ class Server:
 
     # ----- out -----
     def send(self, *objs):
-        line = ''.join(json.dumps(o, ensure_ascii=False) + '\n' for o in objs)
+        try:      # bytes, so the locale has no say
+            data = ''.join(json.dumps(o, ensure_ascii=False) + '\n' for o in objs).encode()
+        except UnicodeEncodeError:      # a lone surrogate echoed back (an id, a method): \uXXXX says it in ASCII
+            data = ''.join(json.dumps(o) + '\n' for o in objs).encode()
         with self.out_lock:
             try:
-                sys.stdout.write(line)
-                sys.stdout.flush()
+                sys.stdout.buffer.write(data)
+                sys.stdout.buffer.flush()
             except (BrokenPipeError, ValueError):
                 pass
 
@@ -107,7 +110,8 @@ class Server:
         if not isinstance(params, dict):     # checked here for every method: [], "", 0 and false are not objects either
             return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': 'params must be an object'}}
         if method == 'initialize':
-            result = {'protocolVersion': params.get('protocolVersion') or PROTOCOL,
+            asked = params.get('protocolVersion')
+            result = {'protocolVersion': asked if asked and isinstance(asked, str) else PROTOCOL,
                       'capabilities': {'tools': {'listChanged': True}},
                       'serverInfo': {'name': NAME, 'version': '0.1.0'}}
         elif method == 'ping':
@@ -126,13 +130,26 @@ class Server:
                 return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': 'tools/call needs "name"'}}
             if args is None:
                 args = {}
-            rc, out = self.run(['agent', 'tools', 'call', name], json.dumps(args, ensure_ascii=False).encode(), job)
+            try:
+                name.encode()      # it goes into argv
+                data = json.dumps(args, ensure_ascii=False).encode()
+            except UnicodeEncodeError:
+                why = 'name and arguments must be text that UTF-8 can hold (a lone surrogate is in them)'
+                return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32602, 'message': why}}
+            rc, out = self.run(['agent', 'tools', 'call', name], data, job)
             if rc != 0 and not out.strip():
                 out = f'{NAME}: "agent tools call {name}" exited {rc} with nothing on stdout\n'
             result = {'content': [{'type': 'text', 'text': out}], 'isError': rc != 0}
         else:
             return {'jsonrpc': '2.0', 'id': mid, 'error': {'code': -32601, 'message': f'method not supported: {method}'}}
         return {'jsonrpc': '2.0', 'id': mid, 'result': result}
+
+    def answer(self, msg, job=None):
+        """handle, and whatever it raises becomes an error reply: the client waits for this id."""
+        try:
+            return self.handle(msg, job)
+        except Exception as e:
+            return {'jsonrpc': '2.0', 'id': msg.get('id'), 'error': {'code': -32603, 'message': f'{type(e).__name__}: {e}'}}
 
     def spawn(self, msg):
         key = json.dumps(msg['id'])
@@ -142,9 +159,7 @@ class Server:
 
         def go():
             try:
-                reply = self.handle(msg, job)
-            except Exception as e:      # the client waits for this id: a thread that just dies would never answer it
-                reply = {'jsonrpc': '2.0', 'id': msg['id'], 'error': {'code': -32603, 'message': f'{type(e).__name__}: {e}'}}
+                reply = self.answer(msg, job)
             finally:
                 with self.jobs_lock:
                     if self.jobs.get(key) is job:
@@ -169,16 +184,19 @@ class Server:
             p.terminate()        # aos req ends: the connection closes whole ("Cancelling tools call")
 
     def serve(self):
-        for line in sys.stdin:
+        for line in sys.stdin.buffer:      # bytes: a line that is not UTF-8 is refused by itself, it does not end the reading
             if not line.strip():
                 continue
             try:
-                msg = json.loads(line)
-            except ValueError as e:
+                msg = json.loads(line.decode('utf-8'))
+            except (ValueError, RecursionError) as e:      # RecursionError: nested too deep
                 self.send({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32700, 'message': f'not JSON: {e}'}})
                 continue
             if not isinstance(msg, dict):
                 self.send({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'must be a JSON object'}})
+                continue
+            if not isinstance(msg.get('id'), (str, int, float, type(None))):      # not an id: nothing to send back with a reply
+                self.send({'jsonrpc': '2.0', 'id': None, 'error': {'code': -32600, 'message': 'id must be a string or a number'}})
                 continue
             method = msg.get('method')
             if method == 'tools/call' and msg.get('id') is not None:
@@ -187,10 +205,10 @@ class Server:
             if method == 'notifications/cancelled':
                 params = msg.get('params')
                 rid = params.get('requestId') if isinstance(params, dict) else None     # a bad one is dropped: no reply to give
-                if rid is not None:
+                if isinstance(rid, (str, int, float)):
                     self.cancel(rid)
                 continue
-            reply = self.handle(msg)
+            reply = self.answer(msg)
             if reply is not None:
                 self.send(reply)
         for t in list(self.threads):     # stdin closed: every call read gets its reply first
