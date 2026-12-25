@@ -1,0 +1,44 @@
+#!/bin/sh
+# The counter's words as a script folder: the value is the file counter/count beside this script (missing = 0).
+cd "$(dirname "$0")" || exit 1
+
+line() {
+    case $1 in
+    get) printf 'get\tprint the count\n' ;;
+    inc) printf 'inc\tadd one\n' ;;
+    esac
+}
+unknown() { echo 'error: unknown word (nothing done); it takes: get inc help'; exit 2; }
+action() { [ "$1" = get ] || [ "$1" = inc ]; }
+
+if [ $# = 1 ] && [ "$1" = help ]; then
+    printf 'counter\ta counter: get, inc\n'
+    exit 0
+fi
+[ $# -gt 0 ] && [ "$1" = counter ] || unknown
+shift
+
+if [ $# = 1 ] && [ "$1" = help ]; then
+    line get; line inc
+elif [ $# = 2 ] && [ "$1" = help ] && action "$2"; then
+    line "$2"
+elif [ $# = 2 ] && action "$1" && [ "$2" = help ]; then
+    line "$1"
+elif [ $# -gt 1 ] && action "$1"; then
+    echo "error: $1 takes no arguments (nothing done)"; exit 2
+elif [ $# = 1 ] && [ "$1" = get ]; then
+    if [ -e counter/count ]; then cat counter/count; else echo 0; fi
+elif [ $# = 1 ] && [ "$1" = inc ]; then
+    # the lock is on a file that stays; count itself is replaced by each change
+    mkdir -p counter 2>/dev/null
+    if ! (
+        flock 9 || exit 1
+        n=0
+        if [ -e counter/count ]; then n=$(cat counter/count) || exit 1; fi
+        echo $((n + 1)) >counter/.count.tmp && mv -f counter/.count.tmp counter/count
+    ) 2>/dev/null 9>>counter/.lock; then
+        echo 'error: cannot write count (nothing changed)'; exit 1
+    fi
+else
+    unknown
+fi

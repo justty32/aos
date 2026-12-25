@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+# The live counter as a proc on the repo's Proc class: kernel exec runs this with no argv and AOS_PROC_SELF=X; the value is X/counter/count.
+import os, sys
+
+sys.dont_write_bytecode = True      # nothing is cached into the repo or the home
+home = os.environ.get('AOS_HOME', '')
+sys.path.insert(0, os.path.join(home, 'lib', 'base'))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+HINT = 'this is a source folder: start it by "aos req <a kernel> kernel exec <this folder>", then call "<its root> counter ..."'
+
+
+def main(argv):
+    root = os.environ.get('AOS_PROC_SELF', '')
+    if argv == ['help']:
+        print(HINT)
+        return 0
+    if argv or not root.startswith('/'):
+        print('error: nothing done; ' + HINT)
+        return 2
+    import aos_path  # noqa: F401
+    import proclib
+    import counter
+
+    class Counter(proclib.Proc):
+        DOMAIN = 'counter'
+
+        def __init__(self, root):
+            super().__init__(root)
+            self.call = counter.new(self.dir)
+
+        def dom(self, argv, stdin, out):
+            return self.call(argv, stdin, out)
+
+    os.environ.pop('AOS_PROC_SELF', None)
+    return Counter(root).run()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

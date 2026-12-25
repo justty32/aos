@@ -1,0 +1,1 @@
+$AOS_HOME/bin/aos-eca-llm claude --tools "" --strict-mcp-config --model haiku

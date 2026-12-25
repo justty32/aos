@@ -1,0 +1,56 @@
+#!/bin/sh
+# try: starts, uses and removes a small aos tree of its own (one llm kernel, two haiku agents) for the examples and checks of this folder; never the live tree.
+usage() {
+  cat <<'EOF'
+usage: try up                    start the tree (in ~/aos/scratch/lua-try-0000/env): agents bold and careful, an llm kernel
+       try run FILE [ARGS...]    run FILE.lua or FILE.sh against that tree (LUA=<interpreter> picks another Lua)
+       try check                 step 1: compare the three counters
+       try test                  step 2: test client.lua with a fake model, on every Lua found
+       try down                  stop the tree and delete it
+EOF
+}
+case $0 in */*) here=${0%/*};; *) here=.;; esac
+here=$(cd "$here" && pwd) || exit 1
+repo=$(git -C "$here" rev-parse --show-toplevel) || exit 1
+scratch=$repo/wf/tools/scratch
+env=$HOME/aos/scratch/lua-try-0000/env
+procs=$env/r/kernel/procs
+
+inside() {      # run a command in the clean environment of the tree
+  "$scratch" run "$env" -- env ROOT="$env/r" PROCS="$procs" AOS_LLM_KERNEL="$procs/llm" "$@"
+}
+need() { [ -f "$env/scratch.json" ] || { echo "try: the tree is not up: run ./try up first" >&2; exit 1; }; }
+
+start() {       # start NAME: the source folder tree/NAME as a proc, wait until it answers
+  inside aos req "$env/r" kernel exec --name "$1" --log log --cwd "$env/work" "$env/tree/$1" </dev/null >/dev/null || return 1
+  n=0
+  until inside aos req "$procs/$1" state </dev/null >/dev/null 2>&1; do
+    n=$((n + 1)); [ $n -lt 50 ] || { echo "try: $1 does not answer; see $procs/$1/log" >&2; return 1; }
+    sleep 0.2
+  done
+  echo "up: $procs/$1"
+}
+
+up() {
+  [ ! -e "$env" ] || { echo "try: already there: $env (./try down removes it)" >&2; exit 1; }
+  command -v claude >/dev/null || { echo "try: no claude on PATH: the two agents and the model need it" >&2; exit 1; }
+  # everything the tree starts stays in this scope: 4 GB in all, where systemd can do that
+  cap=
+  systemd-run --user --scope -q true 2>/dev/null && cap="systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 --"
+  $cap "$scratch" up --line lua-try-0000 >/dev/null || exit 1
+  mkdir "$env/work" && cp -R "$here/tree" "$env/tree" && start llm && start bold && start careful || { echo "try: not whole; ./try down removes it" >&2; exit 1; }
+}
+
+case ${1-} in
+  up) up;;
+  down) need; "$scratch" down "$env" --rm && rmdir "${env%/*}" && echo "down: removed $env";;
+  check|test) need; inside "$here/$1";;
+  run)
+    shift; [ $# -ge 1 ] || { usage >&2; exit 2; }
+    need; file=$1; shift
+    [ -f "$file" ] || { echo "try: no file $file" >&2; exit 2; }
+    case $file in *.sh) inside sh "$file" "$@"; exit;; esac
+    for l in ${LUA:-lua5.4 lua luajit lua5.1}; do command -v "$l" >/dev/null && { inside "$l" "$file" "$@"; exit; }; done
+    echo "try: no Lua found (${LUA:-lua5.4, lua, luajit, lua5.1})" >&2; exit 1;;
+  *) usage >&2; exit 2;;
+esac

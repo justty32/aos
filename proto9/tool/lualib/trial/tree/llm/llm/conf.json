@@ -1,0 +1,5 @@
+{"models": [
+  {"name": "haiku", "about": "Claude haiku through the claude CLI: text only, no tools", "flags": [],
+   "llm": ["$AOS_HOME/bin/aos-eca-llm", "claude", "--tools", "", "--strict-mcp-config", "--model", "haiku"]}
+ ],
+ "presets": []}

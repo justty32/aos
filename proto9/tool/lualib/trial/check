@@ -1,0 +1,207 @@
+#!/usr/bin/env bash
+# check [KERNEL_ROOT]: the counter made three ways (sh script folder, Python proc, Lua proc), compared byte for byte at "X counter ...".
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+PROTO=$(cd "$HERE/../../.." && pwd)
+ROOT=${1:-${ROOT:-}}
+[ -n "$ROOT" ] && [ -n "${AOS_HOME:-}" ] && command -v aos >/dev/null || { echo 'usage: check [KERNEL_ROOT] (needs AOS_HOME and aos on PATH)' >&2; exit 2; }
+ROOT=$(cd "$ROOT" && pwd) || exit 2
+T=$(mktemp -d) || exit 2
+BACKS='sh py lua'
+declare -A X NAME
+for b in py lua; do NAME[$b]=counter-$b-$$; X[$b]=$ROOT/kernel/procs/${NAME[$b]}; done
+X[sh]=$T/sh
+SAME=0; DIFF=0; N=0
+
+kernel() { timeout 30 aos req "$ROOT" kernel "$@" </dev/null; }
+cleanup() {
+    for b in $BACKS; do chmod u+w "${X[$b]}/counter" 2>/dev/null; done
+    for b in py lua; do kernel rm --kill "${NAME[$b]}" >"$T/rm.out" 2>&1 || echo "warning: ${NAME[$b]} not removed: $(head -c 300 "$T/rm.out")"; done
+    rm -rf "$T"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+mkdir "$T/sh" && cp -p "$HERE/counter-sh/.exec" "$T/sh/" || exit 2
+: >"$T/empty"; echo 'some input' >"$T/small"; head -c 300000 /dev/zero | tr '\0' x >"$T/big"
+
+answers() {      # wait at most 10 s for X to answer
+    local end=$((SECONDS + 10))
+    until timeout 5 aos call "$1" counter get </dev/null >/dev/null 2>&1; do
+        [ $SECONDS -lt $end ] || return 1
+        sleep 0.1
+    done
+}
+for b in py lua; do
+    kernel exec --name "${NAME[$b]}" --log log "$HERE/counter-$b" >"$T/exec.out" 2>&1 && answers "${X[$b]}" ||
+        { echo "cannot start counter-$b: $(cat "$T/exec.out")"; exit 1; }
+done
+
+good() { SAME=$((SAME + 1)); echo "ok        $1"; }
+bad() { DIFF=$((DIFF + 1)); echo "DIFFERENT $1"; }
+show() { head -c 160 "$1" | sed -n l | tr '\n' ' '; }
+call() {         # backing, stdin file, words...: stdout, stderr and exit code kept apart
+    local b=$1 in=$2; shift 2
+    timeout 20 aos call "${X[$b]}" "$@" <"$in" >"$T/$b.out" 2>"$T/$b.err"
+    echo $? >"$T/$b.rc"
+}
+one() {          # label, stdin file, wanted exit code, wanted stdout, words...
+    local label=$1 in=$2 rc=$3 b f same=1
+    printf '%s' "$4" >"$T/want"
+    shift 4
+    for b in $BACKS; do call "$b" "$in" "$@"; done
+    for b in py lua; do for f in out err rc; do cmp -s "$T/sh.$f" "$T/$b.$f" || same=0; done; done
+    if [ $same = 1 ] && [ "$(cat "$T/sh.rc")" = "$rc" ] && cmp -s "$T/want" "$T/sh.out" && [ ! -s "$T/sh.err" ]; then
+        good "$label"
+        return
+    fi
+    if [ $same = 1 ]; then bad "$label (the three agree, but not as wanted: rc $rc)"; else bad "$label"; fi
+    for b in $BACKS; do echo "            $b: rc=$(cat "$T/$b.rc") stdout=$(show "$T/$b.out") stderr=$(show "$T/$b.err")"; done
+}
+
+HELP=$'get\tprint the count\ninc\tadd one\n'
+UNKNOWN=$'error: unknown word (nothing done); it takes: get inc help\n'
+w() {            # wanted rc, wanted stdout, words after "counter"...
+    local rc=$1 out=$2 label
+    shift 2
+    label=' (no word)'
+    [ $# = 0 ] || label=$(printf ' %q' "$@")
+    one "counter${label:0:60}" "$T/empty" "$rc" "$out" counter "$@"
+}
+get() { one "${1:-counter get} -> $N" "${2:-$T/empty}" 0 "$N"$'\n' counter get; }
+inc() { one "${1:-counter inc}" "${2:-$T/empty}" 0 '' counter inc; N=$((N + 1)); }
+
+w 0 "$HELP" help
+w 0 $'get\tprint the count\n' help get
+w 0 $'get\tprint the count\n' get help
+w 0 $'inc\tadd one\n' help inc
+w 0 $'inc\tadd one\n' inc help
+get; inc; get
+for a in get inc; do
+    w 2 "error: $a takes no arguments (nothing done)"$'\n' "$a" x
+    w 2 "error: $a takes no arguments (nothing done)"$'\n' "$a" x y
+    w 2 "error: $a takes no arguments (nothing done)"$'\n' "$a" help x
+done
+w 2 "$UNKNOWN"
+for a in frob 'a b' '' $'a\nb' '"' 'say "hi"' "it's" $'\xf0\x9f\x99\x82' "$(printf 'z%.0s' {1..5000})" $'\xff' -x -- 'get ' 'get x' $'get\t' 'GET'; do
+    w 2 "$UNKNOWN" "$a"
+done
+w 2 "$UNKNOWN" help frob
+w 2 "$UNKNOWN" help help
+w 2 "$UNKNOWN" help get x
+w 2 "$UNKNOWN" frob help
+get 'counter get, small stdin' "$T/small"
+get 'counter get, 300 KB stdin' "$T/big"
+inc 'counter inc, small stdin' "$T/small"
+inc 'counter inc, 300 KB stdin' "$T/big"
+get; inc; inc; get
+
+for b in $BACKS; do chmod a-w "${X[$b]}/counter"; done
+one 'inc, counter/ not writable' "$T/empty" 1 $'error: cannot write count (nothing changed)\n' counter inc
+get 'get after the failed inc'
+for b in $BACKS; do chmod u+w "${X[$b]}/counter"; done
+
+# top level: only exit codes are compared
+top() {          # wanted rc, words...
+    local rc=$1 b got=''
+    shift
+    for b in $BACKS; do call "$b" "$T/empty" "$@"; got="$got $b=$(cat "$T/$b.rc")"; done
+    if [ "$got" = " sh=$rc py=$rc lua=$rc" ]; then good "top level, exit code of: ${*:-(no words)} ($rc)"; else bad "top level, exit code of: ${*:-(no words)}:$got"; fi
+}
+top 0 help
+top 2
+top 2 frob
+top 2 get
+
+counts() { for b in $BACKS; do call "$b" "$T/empty" counter get; printf ' %s=%s' "$b" "$(cat "$T/$b.out")"; done; }
+got=''; fails=0
+for b in $BACKS; do
+    call "$b" "$T/empty" counter get; before=$(cat "$T/$b.out")
+    lost=$(seq 200 | timeout 40 xargs -P 8 -n 1 sh -c 'timeout 20 aos call "$0" counter inc </dev/null >/dev/null 2>&1 || echo failed' "${X[$b]}" | wc -l)
+    call "$b" "$T/empty" counter get; up=$(($(cat "$T/$b.out") - before))
+    got="$got $b=+$up"
+    [ $up = 200 ] && [ "$lost" = 0 ] || fails=1
+done
+if [ $fails = 0 ]; then good "200 inc, 8 at once:$got"; else bad "200 inc, 8 at once:$got"; fi
+N=$((N + 200))
+
+stays() {        # label: get and the bytes of the file count are the same on all three
+    get "get $1"
+    printf '%s\n' "$N" >"$T/want"
+    if cmp -s "$T/want" "${X[sh]}/counter/count" && cmp -s "$T/want" "${X[py]}/counter/count" && cmp -s "$T/want" "${X[lua]}/counter/count"; then
+        good "bytes of count $1"
+    else
+        bad "bytes of count $1:$(for b in $BACKS; do printf ' %s=%s' "$b" "$(show "${X[$b]}/counter/count")"; done)"
+    fi
+}
+for b in py lua; do
+    { kernel kill "${NAME[$b]}" && kernel start "${NAME[$b]}"; } >"$T/k.out" 2>&1 && answers "${X[$b]}" || bad "kernel kill + start of $b: $(cat "$T/k.out")"
+done
+stays 'after kernel kill + start'
+pid_of() { kernel ls -j | python3 -I -c 'import json,sys; print(next((d.get("pid") or "" for d in map(json.loads, sys.stdin) if d["id"] == sys.argv[1]), ""))' "$1"; }
+for b in py lua; do
+    pid=$(pid_of "${NAME[$b]}")
+    # only a process whose environment names this X is killed
+    if [ -n "$pid" ] && tr '\0' '\n' <"/proc/$pid/environ" | grep -qxF "AOS_PROC_SELF=${X[$b]}"; then
+        kill -9 "$pid"
+        end=$((SECONDS + 10))
+        until kernel start "${NAME[$b]}" >"$T/k.out" 2>&1 || [ $SECONDS -ge $end ]; do sleep 0.2; done
+        answers "${X[$b]}" || bad "start of $b after kill -9: $(cat "$T/k.out")"
+    else
+        bad "no process of $b found to kill -9 (pid '$pid')"
+    fi
+done
+stays 'after kill -9 + start'
+
+for b in py lua; do
+    if out=$(timeout 90 python3 -I -B "$PROTO/test/decl/checker/decl-check" "${X[$b]}" --spec "$AOS_HOME/spec/proc" </dev/null); then
+        good "proc spec decl checks on $b: $(echo "$out" | tail -n 1 | cut -f 5)"
+    else
+        bad "proc spec decl checks on $b"
+        echo "$out" | grep -v '^ok' | cut -c 1-190 | sed 's/^/            /'
+    fi
+done
+
+procs() { kernel ls | sort | tr '\n' ' '; }
+left() { ls -A "$HERE/counter-py" "$HERE/counter-lua" | tr '\n' ' '; }
+ran=$(procs); had=$(left)
+for b in py lua; do
+    timeout 20 aos call "$HERE/counter-$b" counter inc </dev/null >"$T/src-$b.out" 2>"$T/src-$b.err"; rc=$?
+    if [ $rc = 2 ] && grep -q 'kernel exec' "$T/src-$b.out" && [ ! -s "$T/src-$b.err" ] && [ "$(procs)" = "$ran" ] && [ "$(left)" = "$had" ]; then
+        good "words on the source folder of $b: exit 2, the hint, nothing started"
+    else
+        bad "words on the source folder of $b: rc=$rc stdout=$(show "$T/src-$b.out") stderr=$(show "$T/src-$b.err")"
+    fi
+    timeout 20 aos call "$HERE/counter-$b" help </dev/null >"$T/src-$b.help"; rc=$?
+    if [ $rc = 0 ] && grep -q 'kernel exec' "$T/src-$b.help"; then good "help on the source folder of $b: exit 0"; else bad "help on the source folder of $b: rc=$rc"; fi
+done
+
+echo
+echo 'known to differ, not compared (measured):'
+declare -A M
+rc_of() { timeout 20 "$@" </dev/null >/dev/null 2>&1; echo $?; }
+for b in $BACKS; do
+    call "$b" "$T/empty" help; cp "$T/$b.out" "$T/$b.top"
+    M[$b]="top help $(wc -c <"$T/$b.top") bytes"
+    [ $b = sh ] || M[$b]+=$(cmp -s "$T/sh.top" "$T/$b.top" && echo ', equal to sh' || echo ', not equal to sh')
+    [ $b = lua ] && M[$b]+=$(cmp -s "$T/py.top" "$T/$b.top" && echo ', equal to py' || echo ', not equal to py')
+    M[$b]+="; aos req counter get -> $(rc_of aos req "${X[$b]}" counter get)"
+    M[$b]+="; aos exec -> $(rc_of aos exec "${X[$b]}" counter get)"
+    M[$b]+="; call X/counter get -> $(rc_of aos call "${X[$b]}/counter" get)"
+    M[$b]+="; call X help counter -> $(rc_of aos call "${X[$b]}" help counter)"
+done
+for b in py lua; do kernel kill "${NAME[$b]}" >/dev/null 2>&1; done
+for b in $BACKS; do M[$b]+="; call when stopped -> $(rc_of aos call "${X[$b]}" counter get)"; done
+for b in py lua; do kernel start "${NAME[$b]}" >/dev/null 2>&1; answers "${X[$b]}"; done
+for b in $BACKS; do
+    echo 1000 >"${X[$b]}/counter/.edit" && mv "${X[$b]}/counter/.edit" "${X[$b]}/counter/count"
+    call "$b" "$T/empty" counter get; first=$(cat "$T/$b.out")
+    call "$b" "$T/empty" counter inc
+    call "$b" "$T/empty" counter get
+    M[$b]+="; count set to 1000 from outside: get $first, inc, get $(cat "$T/$b.out"), file $(cat "${X[$b]}/counter/count")"
+done
+for b in $BACKS; do printf '%-4s %s\n' "$b:" "${M[$b]}"; done | fold -s -w 190
+
+echo
+echo "check: $SAME same, $DIFF different"
+[ $DIFF = 0 ]
