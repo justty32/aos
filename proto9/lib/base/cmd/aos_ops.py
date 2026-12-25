@@ -224,12 +224,19 @@ def _plan_exec(args, env):
         why = aos_mt.shut_why(x, argv, env)
         if why:
             return _shut(why)
-        return _refuse(127 if not os.path.exists(x) else 126, aos_mt.cannot_run_why(x, env))
+        return _refuse(127 if not os.path.exists(x) else 126, aos_mt.cannot_run_why(x, env), _exec_places(x, argv))
     f, obj, words = got
     if obj is None:
-        return _bi('exec', [x] + words, [])
+        return _bi('exec', [x] + words, _exec_places(x, argv))
     attached = len(words) < len(argv)      # the attached program of the domain argv[0], with the words after it
     return _mt(f, obj, 'exec', words, [(x, 'exec'), (obj, 'exec')] if attached else [(x, 'exec')])
+
+
+def _exec_places(x, argv):
+    """The folders looked at for a metatable when exec finds none ("aos which -a")."""
+    w = argv[0] if argv else ''
+    sub = w not in ('', '.', '..') and '/' not in w and os.path.isdir(os.path.join(x, w))
+    return [(x, 'exec')] + ([(os.path.join(x, w), 'exec')] if sub else [])
 
 
 def describe(p):
