@@ -15,3 +15,4 @@
 | [quota-resume-1225](quota-resume-1225/README.md) | quota-resume-1225：eca 的額度用完時，寄過話給它的 agent 會收到一封信；額度重置後一兩分鐘它自己接著做一次，不用人去叫。 |
 | [wf-retired](wf-retired/) | wf-retired：`wf/` 換成 `AGENTS/` 後不再用的 15 個舊索引頁，留著查；現在的入口是 `AGENTS/index.md`。 |
 | [ask-cost-1225](ask-cost-1225/README.md) | ask-cost-1225：他口述的想法，原話照記：怎麼減少 agent 問他的成本（自己記規則、都問管家），把「窗口開發 aos」寫成一份可以評估的程式，小團隊是新的資料結構；還沒討論。 |
+| [spec-slim-1225](spec-slim-1225/README.md) | spec-slim-1225：把規範改寫成薄的，寫了 25 頁後停掉，舊規範留著；用 agent 真的碰到的問題量，新的沒有比較好，讀的也沒有比較少；兩邊都答不好的六題補進了手冊。 |
