@@ -148,10 +148,12 @@ class Submit:
                        hint="drop them from --files")
         held = self.held_by_others(a.line, files + rms)
         if held:
-            raise Stop("BLOCKED", "Claimed", EXIT["BLOCKED"], self.held_msg(held), files=sorted(held), holder=held,
+            raise Stop("BLOCKED", "Claimed", EXIT["BLOCKED"], self.held_msg(held),
+                       files=sorted({c["asked"] for c in held.values()}), holder=held,
                        hint="ask that line (aos mail) to submit or release first; do not commit over it")
         claims = self.claims()
-        unclaimed = [p for p in files + rms if p not in claims]
+        mine = [k for k, c in claims.items() if c["line"] == a.line]
+        unclaimed = [p for p in files + rms if p not in claims and not any(p.startswith(k + "/") for k in mine)]
         if unclaimed:
             self.warnings.append(f"not claimed: {unclaimed}")
 

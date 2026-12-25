@@ -12,6 +12,11 @@ from commit_queue_submit import Submit
 
 # ---------------------------------------------------------------- 處理
 
+def overlap(a, b):
+    """同一個路徑，或一個是另一個的上層夾。"""
+    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+
+
 class Queue(Submit):
     def __init__(self, repo, cache):
         self.repo = os.path.realpath(repo)
@@ -41,7 +46,15 @@ class Queue(Submit):
     def norm(self, p):
         """相對路徑一律從 repo 根算（不管 cwd 在哪，例如 wf/temp/<線>）；連結本身不解開。"""
         ab = p if os.path.isabs(p) else os.path.join(self.repo, p)
-        full = os.path.join(os.path.realpath(os.path.dirname(ab)), os.path.basename(ab))
+        head, base = os.path.split(ab)
+        while base in ("", ".") and head != ab:       # sub/、sub/.
+            ab, (head, base) = head, os.path.split(head)
+        if base == "..":
+            full = os.path.realpath(ab)
+        else:
+            full = os.path.join(os.path.realpath(head), base)     # 最後一段是連結也不解開
+        if full == self.repo:
+            raise Stop("FAILED", "PathBad", EXIT["invalid"], f"{p}: the whole repo; name files or a folder")
         if not full.startswith(self.repo + os.sep):
             raise Stop("FAILED", "PathBad", EXIT["invalid"], f"{p}: outside the repo")
         rel = os.path.relpath(full, self.repo)
@@ -159,24 +172,32 @@ class Queue(Submit):
 
 
     def held_by_others(self, line, paths):
+        """別條線的 claim 跟 paths 重疊的：鍵＝claim 的路徑，asked＝第一個撞到它的要求路徑。"""
         cl = self.claims()
         out = {}
         for p in paths:
-            c = cl.get(p)
-            if c and c["line"] != line:
+            for key, c in cl.items():
+                if key in out or c["line"] == line or not overlap(p, key):
+                    continue
                 age = None
                 try:
                     age = int((datetime.datetime.now().astimezone() - datetime.datetime.fromisoformat(c["at"])).total_seconds() // 60)
                 except (ValueError, TypeError):
                     pass
-                out[p] = dict(c, minutes=age, stale=bool(age is not None and age >= STALE_MIN))
+                out[key] = dict(c, minutes=age, stale=bool(age is not None and age >= STALE_MIN), asked=p)
         return out
 
     @staticmethod
     def held_msg(held):
-        return "; ".join(f"{p} is claimed by {c['line']} since {c['at']} ({c['minutes']} min"
-                         + (", stale: the top level may `release --force`" if c["stale"] else "") + ")"
-                         for p, c in held.items())
+        msgs = []
+        for key, c in list(held.items())[:10]:
+            shown = key if len(key) <= 200 else key[:200] + "…"
+            what = f"{shown} is" if c["asked"] == key else f"{c['asked']} overlaps {shown},"
+            msgs.append(f"{what} claimed by {c['line']} since {c['at']} ({c['minutes']} min"
+                        + (", stale: the top level may `release --force`" if c["stale"] else "") + ")")
+        if len(held) > 10:
+            msgs.append(f"… and {len(held) - 10} more (see `commit-request claims`)")
+        return "; ".join(msgs)
 
     # -- claim
     def claim(self, line, paths, wait):
@@ -185,7 +206,7 @@ class Queue(Submit):
             held = self.held_by_others(line, rel)
             if held:
                 raise Stop("BLOCKED", "Claimed", EXIT["BLOCKED"], self.held_msg(held),
-                           files=sorted(held), holder=held, hint="mail that line to coordinate; nothing was claimed")
+                           files=sorted({c["asked"] for c in held.values()}), holder=held, hint="mail that line to coordinate; nothing was claimed")
             cl = self.claims()
             for p in rel:
                 cl[p] = {"line": line, "at": now()}

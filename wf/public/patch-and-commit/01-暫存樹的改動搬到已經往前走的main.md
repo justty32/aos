@@ -28,7 +28,7 @@
 用 `wf/tools/commit-request` 交，這次有新資料夾、新檔、中文檔名，或要改共用索引時：
 
 - **一定先 `--dry-run`**：列出這次會進 commit 的檔（12-14 晚起排隊不再跑 index_gen、不生 `_index.json`，只提交給的檔）。
-- **claim 檔案本身，不要 claim 資料夾**：claim 資料夾 submit 照樣成功，但出 `not claimed` 警告。submit 後 claim 就用掉了，同一檔下一批要重新 claim；交完資料夾的 claim 可能還在：`commit-request claims` 查，再 `release`。
+- **claim 檔案本身，少 claim 資料夾**：12-25 起資料夾與它底下的檔算重疊，兩個方向都擋（訊息寫出是哪條線、哪個路徑）；claim 一個夾，別條線在裡面就一個檔都 claim、交不了。submit 會用掉檔的 claim，同一檔下一批要重新 claim；資料夾的 claim 交件不會放掉，做完自己 `release`。
 - **新檔也要 claim**：沒 claim 只給 warning、不擋，但別條線不知道你在改。
 - **中文路徑一律用 `git -c core.quotepath=off` 產**（`status`、`diff --name-only`）：直接從 `git status` 抄的是轉義字串，claim 蓋不到真檔，`--files` 也對不上。claim 後看一眼 `commit-request claims`。
 - **日索引、月索引、`wf/progress.json` 只能用 `--op`**（`progress_set`、`progress_append`、`progress_delete`…，寫在 `--ops-file ops.json`；日索引、月索引那列由交上來的線 README 自動寫）；日索引的 README、`progress.json` 放進 `--files` 會 `RequestBad`。progress.json 同一條可能好幾條線共用：用 `progress_set`／`progress_append` 帶 `"field"` 只動自己那個欄位，不整條重送（看那一條：`wf/tools/progress-view <鍵>`；新鍵 op 要加 `"category"`）。
