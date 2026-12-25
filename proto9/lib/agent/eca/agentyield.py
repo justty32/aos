@@ -374,6 +374,10 @@ class YieldMixin:
         h['panes'] = S.panes(root) or h['panes']      # a screen opened again meanwhile has others
         quiet = h['quiet'] = self.quiet_s()      # read at each look: a change counts at once
         if h['a2a']:
+            g = (self.retryq or [{}])[0]
+            if g.get('kind') == 'yielded' and self.screen_came(g):
+                self.yield_end(h, 'the CLI took its words in')
+                return True
             now = time.time()
             working = A2A.working(self.proc, now)
             typed = S.activity(root)      # keys typed, attach, detach; our own send-keys do not move it

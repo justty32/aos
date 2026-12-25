@@ -1,4 +1,4 @@
-This file is the "stopping the turn" branch of the eca-a2a extension: the CLI's turn in the screen when the round that put messages in is cancelled or times out, and when a person stops it; what a round finds of an earlier try; and a round that came before the CLI had started.
+This file is the "stopping the turn" branch of the eca-a2a extension: the CLI's turn in the screen when the round that put messages in is cancelled or times out, and when a person stops it; what a round finds of an earlier try, and when a round that stopped waiting goes on; and a round that came before the CLI had started.
 
 # eca-a2a: stopping the turn
 
@@ -16,11 +16,29 @@ What is in the CLI's inbox cannot be taken back. So when a round stops waiting (
 - Their turn was stopped by a person meanwhile: they give no answer. When none of the round's messages has one, the round is dropped per "A person stops the turn".
 - Their turn ended without an answer (the CLI's own error), or the agent stopped it at the time limit: they are put in again.
 
-Once the screen is gone, none of this holds: the next CLI has its own inbox.
+Once the screen is gone, only what is answered still counts: the next CLI has its own inbox, but the work of an answered message is done.
+
+- A message whose turn ended with an answer keeps it, also after the screen is closed or opened again. The round takes that answer and does not send the message to any CLI again.
+- If only some of the round's messages have their answer, only the others go to the model. The round's answer is the earlier ones and the new one, in order.
+- A message whose turn a person stopped counts as above: it is not sent again.
+- The others are sent again.
+
+## The round goes on when the CLI takes its words in
+
+A round that stopped waiting goes on by itself, as with `X agent ctl retry`, once the CLI has taken in all of its messages that were put in: it waits for their answer, or takes the one already there. Nobody has to speak to the agent.
+
+- This holds whatever made it stop waiting: delivery failed, the time limit, or the agent was killed (then from its next start).
+- It goes on once: if it stops again without anything new from the CLI, it waits as any stopped round does.
+- If the CLI ended the turn without an answer (its own error), the round does not go on by itself; it waits as before.
+- A paused agent takes the answer after `ctl resume`. A round dropped by `ctl cancel` does not come back.
+- A round that gave way to a person and could not be put in goes on the same way, if all of its messages were put in: its hold ends (see "When the hold ends" in aos-spec/agent/eca).
+- If the screen is gone by then, "When the screen is gone" in aos-spec/agent/eca holds, also for a round that stopped for the time limit or because the agent was killed, when all that was put in is answered.
+
+How soon the agent sees it is up to the implementation.
 
 ## The CLI has not started yet
 
-A round may stop only because the CLI has told no inbox yet: it stands on a question of its start, such as whether to trust the folder. Nothing of it was put in then. Once the CLI has started and told its inbox, the round runs again by itself, once, as with `X agent ctl retry`. The reason of that round (status, `ask`) says so. A round stopped for any other reason does not run again this way.
+A round may stop only because the CLI has told no inbox yet: it stands on a question of its start, such as whether to trust the folder. Nothing of it was put in then. Once the CLI has started and told its inbox, the round runs again by itself, once, as with `X agent ctl retry`. The reason of that round (status, `ask`) says so. A round stopped for any other reason does not run again for this.
 
 ## A cancelled round stops its turn
 

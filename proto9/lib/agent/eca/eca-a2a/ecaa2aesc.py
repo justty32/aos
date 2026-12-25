@@ -6,7 +6,7 @@
 # a second one clears a draft or opens the rewind menu; never Ctrl-C or a signal: the CLI exits). Words the CLI has
 # not taken in yet (queued behind another turn, or not yet picked up) get none (an Escape would stop another turn, if
 # any): the CLI may still answer them. dropped() does the same for messages whose round had stopped waiting for them and
-# is then cancelled. The waiting mark is taken away either way; the busy mark goes at the CLI's
+# is then cancelled, or was cancelled before eca-llm wrote its waiting mark. The waiting mark is taken away either way; the busy mark goes at the CLI's
 # Interrupt hook (eca-a2a-hook). stopped() reads the other way a round ends there: a person's Escape on its turn, said by
 # eca-llm in X/eca/a2a/stopped (ecaa2arun). "A cancelled round stops its turn" and "A person stops the turn" in
 # aos-spec/agent/eca/eca-a2a/interrupt.
@@ -75,16 +75,22 @@ def dropped(root, ids):
         forget(root, ids)
 
 
-def interrupt(root, send=True, cancelled=True):
+def interrupt(root, send=True, cancelled=True, rids=()):
     """cancelled: the round is dropped; else (its time limit) it goes again: what the CLI has not taken in yet, or has
     answered, is not put in twice then (ecaa2arun), the words of the turn stopped here are.
     -> one English line for the agent's log, or '' when no round of ours was in the screen. send=False (the agent
-    is stopping: the screen closes with it): only the waiting mark is taken away."""
+    is stopping: the screen closes with it): only the waiting mark is taken away. No mark and cancelled: eca-llm was
+    killed before it wrote one, while an earlier try's words of rids, the round's ids, may be in the CLI (dropped)."""
     mark = os.path.join(root, 'eca', 'a2a', A.WAITING)
     try:
         with open(mark) as fh:
             d = json.load(fh)
         ids = set(d.get('ids') or []) if isinstance(d, dict) else set()
+    except FileNotFoundError:
+        try:
+            return dropped(root, set(rids)) if send and cancelled else ''
+        except OSError as e:
+            return f'its turn in the screen could not be interrupted ({e})'
     except (OSError, ValueError):
         return ''
     try:

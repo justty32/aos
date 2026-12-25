@@ -76,8 +76,9 @@ def speakable(items):
 
 
 def a2a_items(items):
-    """-> [{"text": the sentence's body, "from"?}] for ecaa2arun.run (the body has the picture lines; "from" is the sender)."""
-    return [{'text': body_of(i), 'from': i.get('from')} for i in speakable(items)]
+    """-> [{"id", "text": the sentence's body, "from"?}] for ecaa2arun (the body has the picture lines; "from" is the sender;
+    "id", the agent's, is what a later try and the agent find the message in X/eca/a2a/put by)."""
+    return [{'id': i.get('id'), 'text': body_of(i), 'from': i.get('from')} for i in speakable(items)]
 
 
 def entry_of(req, path):

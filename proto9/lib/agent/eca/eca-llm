@@ -6,7 +6,8 @@
 # sentences (the agent's "round": "round in the llm call" in aos-spec/agent/park) to the CLI on the agent's conversation
 # and answers with the CLI's last answer, no calls (the CLI calls the agent's tools itself, through aos-mcp = X agent
 # tools call). X = $AOS_AGENT_SELF (extension llm-self); none (a one-shot S agent ask): a conversation of its own that is
-# not kept, no tools. The paths: the screen open ("Blocked while the screen is open" in aos-spec/agent/eca): into it by
+# not kept, no tools. Sentences of the round the screen's CLI has answered already are not asked again (ecallmscreen
+# answered_before). The paths: the screen open ("Blocked while the screen is open" in aos-spec/agent/eca): into it by
 # eca-a2a (ecallmscreen.py) or blocked (codex, pi, --no-a2a, --a2a-unlisted [put in by the agent when its source does
 # not list eca-a2a], or the CLI's own --settings in its flags); agy (ecallmturn.agy, ecaagy.py); else one turn without
 # the screen (ecallmturn.py; Claude Code's run in ecallmclaude.py). The agent's other own flags
@@ -102,6 +103,9 @@ def main(argv):
     comp = cl and opts['compact'] and 'round' not in req       # the compact item: the CLI's own /compact (compact.md)
     if comp and E.screen_open(root):              # compact.md "No compacting for them while the screen is open"
         return fail(1, CL.SCREEN_COMPACT)
+    done, rest, earlier = S.answered_before(req, root) if root and 'round' in req else (None, req, [])
+    if done:
+        return answer(*done)
     if root and E.screen_open(root):
         if opts['a2a']:
             return answer(*S.into_screen(cli, req, root, opts['wait']))
@@ -113,9 +117,11 @@ def main(argv):
     exe = opts.get('bin') or cli      # --bin: the CLI's program given by the agent's llm line, not on PATH
     if not (os.access(exe, os.X_OK) if opts.get('bin') else E.found(cli)):
         return fail(1, f'{exe} cannot be run' if opts.get('bin') else f'{cli} is not on PATH')
+    if rest is not req:      # without the screen only the sentences not answered yet go
+        req, text = rest, M.prompt_of(rest)
     if cli == 'agy':      # through agy's ACP server (ecaagy.py): the tools and the system text go with the session
-        return answer(*T.agy(exe, flags, root, opts, req, text))
-    return answer(*T.turn(cli, flags, root, opts, req, text, cl, comp))
+        return answer(*S.after(earlier, *T.agy(exe, flags, root, opts, req, text)))
+    return answer(*S.after(earlier, *T.turn(cli, flags, root, opts, req, text, cl, comp)))
 
 
 if __name__ == '__main__':

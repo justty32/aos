@@ -14,12 +14,16 @@ def short_reason(text):
 
 def screen_way(reason):
     """What becomes of a round that an eca's screen stopped (the reason has ecalib.SCREEN_MARK): it runs again by itself ("When the
-    screen is gone" in aos-spec/agent/eca/main-screen) -> the words, or '' for any other reason."""
+    screen is gone" in aos-spec/agent/eca/main-screen), or, when the CLI has not taken its words in, goes on once it does
+    -> the words, or '' for any other reason."""
     if 'the eca screen closed before' in reason:
         return 'The round runs again by itself now that the screen is gone; do not send it again.'
     if 'the eca screen' in reason:
-        return ('The round runs again by itself once the screen is gone, or goes along with the next message said to the agent '
+        said = ('The round runs again by itself once the screen is gone, or goes along with the next message said to the agent '
                 '(one answer for all of them); do not send it again.')
+        if 'did not take' in reason:
+            said = 'The round goes on by itself once the CLI in the screen takes the words in; ' + said[0].lower() + said[1:]
+        return said
     return ''
 
 

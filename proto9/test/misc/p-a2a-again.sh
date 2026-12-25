@@ -93,6 +93,23 @@ elif CASE == 'failed':      # its turn ended by the CLI's own error, no answer: 
     later(2, lambda: turn(1, 'p2', last_assistant_message='ans again'))
     rc, text, _ = run(('m1', 'one'))
     check('goes-again', (rc, text) == (0, 'ans again') and len(got) == 2, (rc, text, got))
+elif CASE == 'failed-person':      # ... also when a person's turn ended after that: its answer is not theirs
+    turn(0, 'p1', 'StopFailure')
+    hook('UserPromptSubmit', prompt='my own', prompt_id='p5')
+    hook('Stop', prompt_id='p5', last_assistant_message='a person asked this')
+    later(2, lambda: turn(1, 'p2', last_assistant_message='ans again'))
+    rc, text, _ = run(('m1', 'one'))
+    check('goes-again', (rc, text) == (0, 'ans again') and len(got) == 2, (rc, text, got))
+elif CASE == 'reopened':      # its answer outlives eca open, a message without one does not; no old inbox is kept
+    turn(0, 'p1', last_assistant_message='ans one')
+    run(('m2', 'two'))
+    R.A.reset(X)
+    d = os.path.join(X, 'eca', 'a2a')
+    left = [e['id'] for e in R.A.put_list(X)]
+    check('kept', left == ['m1'] and not R.inbox_of(R.A.rows(os.path.join(d, 'events.jsonl'))), left)
+    hook('SessionStart', source='resume', session_id='s2')
+    rc, text, _ = run(('m1', 'one'))
+    check('its-answer', (rc, text) == (0, 'ans one') and len(got) == 2, (rc, text, got))
 elif CASE == 'other':      # the same id with other words (an agent whose saved state was lost) is another message
     later(2, lambda: turn(1, 'p2', last_assistant_message='ans other'))
     rc, text, _ = run(('m1', 'other words'))
@@ -106,7 +123,7 @@ elif CASE == 'refused':      # the inbox does not take it: nothing is remembered
     left = open(os.path.join(X, 'eca', 'a2a', 'put')).read()
     check('forgotten', rc == 1 and 'cannot write' in text and '"m2"' not in left and '"m1"' in left, (rc, text, left))
 PY
-for c in answered joined stopped stopped-new failed other refused; do
+for c in answered joined stopped stopped-new failed failed-person reopened other refused; do
   timeout 40 python3 -I "$W/t.py" "$H" "$W" "$c" > "$W/$c.out" 2> "$W/$c.err" || { fail=$((fail+1)); echo "FAIL $c-ran"; tail -3 "$W/$c.err" | sed 's/^/  | /'; }
   while IFS=$'\t' read -r r n d; do
     if [ "$r" = ok ]; then pass=$((pass+1)); echo "PASS $c-$n"; else fail=$((fail+1)); echo "FAIL $c-$n"; echo "  | $d" | cut -c1-600; fi

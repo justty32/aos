@@ -1,7 +1,8 @@
 # agentscreen.py: the life of an eca's screen after it is open: close it, close it when the agent stops, rerun what it stopped.
 # A mixin of agent.Agent beside agenteca.py. The screen has a tmux server of its own (ecascreen.py), so ending it
 # touches nothing of the user's. "close" and "When the screen is gone" are in aos-spec/agent/eca/main-screen, "When eca
-# is stopped" in aos-spec/agent/eca/as-eca; a round the screen stopped runs again once the screen is gone. After a
+# is stopped" in aos-spec/agent/eca/as-eca; a round the screen stopped runs again once the screen is gone, and a
+# stopped round goes on once the screen's CLI has taken in the words it had put there. After a
 # round's model call, its turn in the screen gets one Escape (cancelled, timed out) or the round is dropped (a person's
 # Escape): aos-spec/agent/eca/eca-a2a/interrupt.
 import os
@@ -13,7 +14,7 @@ import ecalib as E
 import ecascreen as S
 from agentbase import log, reply
 
-SCREEN_POLL = 1.0      # seconds: how often a round the screen stopped looks whether the screen is still there
+SCREEN_POLL = 1.0      # seconds: how often a stopped round's watcher looks at the screen and at what its CLI took in
 
 
 class ScreenMixin:
@@ -74,7 +75,7 @@ class ScreenMixin:
 
     def screen_after_start(self):
         """Started again: no screen is opened (eca open does). A round its screen stopped runs again now ("When eca is
-        stopped" in aos-spec/agent/eca/as-eca), or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it).
+        stopped" in aos-spec/agent/eca/as-eca), one whose words the CLI has answered too, or is watched as before when a screen was left open (the agent cut off with kill -9 could not close it).
         Rounds that gave way (agentyield) hold the loop until here."""
         if self.proc:
             self.kept_start()      # first: a CLI left by an earlier run is ended before a kept round may start
@@ -84,9 +85,14 @@ class ScreenMixin:
         if not self.proc:
             return
         with self.cv:
+            had = set(self.answers)
+        if self.ext_here('eca'):      # killed before screen_let_go: what is answered waits for nothing any more
+            import ecaa2aesc
+            ecaa2aesc.forget(self.proc, had)
+        with self.cv:
+            reason = (self.stalled or {}).get('reason') or ''
             ids = self.screen_blocked()
-            reason = self.stalled.get('reason') if ids else ''
-        if not ids:
+        if not ids and not self.screen_words()[2]:
             return
         if self.screen_up():
             self.screen_watch(reason)
@@ -111,15 +117,54 @@ class ScreenMixin:
         st = self.stalled
         return list(st['ids']) if st and E.SCREEN_MARK in (st.get('reason') or '') else []
 
+    def screen_words(self, g=None):
+        """(self.cv not held) Of the stopped group g (None: the one going with the next message) -> (its ids, its sentences as
+        eca-a2a puts them in, whether X/eca/a2a/put notes one of them)."""
+        with self.cv:
+            g = g or self.stalled
+            ids = tuple(g['ids']) if g else ()
+            said = [dict({k: v for k, v in (g['entries'].get(i) or {}).items() if k in ('text', 'from', 'media')}, id=i)
+                    for i in ids]
+        if not ids or not self.proc:
+            return ids, [], False
+        import ecaa2a as A
+        if not {e.get('id') for e in A.put_list(self.proc)} & set(ids):
+            return ids, [], False
+        import ecamedia as M
+        return ids, M.a2a_items(said), True
+
+    def screen_came(self, g=None, up=True):
+        """(self.cv not held) Has the CLI taken in the words group g put there (ecaa2arun.came; up: the screen is open)? True
+        once for the same state: a round that stops again with nothing new from the CLI waits. A group g given is held for a
+        person at the screen: only when all of its words are there already, so that nothing new goes into their screen."""
+        ids, items, noted = self.screen_words(g)
+        if not noted:
+            return False
+        import ecaa2arun as R
+        key = R.came(self.proc, items, up)
+        if key is None or g is not None and len(key[0]) < len(items) or (ids, key) == getattr(self, 'screen_went', None):
+            return False
+        self.screen_went = (ids, key)
+        return True
+
     def retry_screen_blocked(self, why):
-        """The screen is gone: what it stopped runs again (as agent ctl retry); a round stopped for another reason waits."""
+        """The screen is gone (or its CLI has just started): what it stopped runs again (as agent ctl retry); a round stopped
+        for another reason waits, unless the CLI had answered all it put there."""
         with self.cv:
             ids = self.screen_blocked()
+        said = 'the round it stopped runs again'
         if not ids:
-            return
-        rc, _ = self.ctl('retry', mid=ids[0])
-        if rc == 0:
-            log(f'eca: screen {why}: the round it stopped runs again ({len(ids)} sentences)')
+            if not self.screen_came(up=False):
+                return
+            said = 'the CLI had answered the stopped round, which goes on'
+        self.screen_retry(ids, f'eca: screen {why}: {said}')
+
+    def screen_retry(self, ids, line):
+        """(self.cv not held) ctl retry for the stopped round (ids: as looked at; []: as it is now), then line in X/log."""
+        with self.cv:
+            ids = ids or list(self.stalled['ids'] if self.stalled else [])
+        if ids and self.ctl('retry', mid=ids[0])[0] == 0:
+            log(f'{line} ({len(ids)} sentences)')
 
     def screen_after(self, r, since, timed_out):
         """After a round's model call (agentround; "A cancelled round stops its turn" and "A person stops the turn" in
@@ -143,7 +188,8 @@ class ScreenMixin:
         if why:      # a CLI the call ran in goes with it, also one its killtree does not reach
             self.kept_end(f'round {" ".join(r["ids"])} {why}')
         if why or self.stopping:
-            said = ecaa2aesc.interrupt(self.proc, send=bool(why) and not self.stopping, cancelled=why == 'cancelled')
+            said = ecaa2aesc.interrupt(self.proc, send=bool(why) and not self.stopping, cancelled=why == 'cancelled',
+                                        rids=r['ids'])
             if said:
                 log(f'eca: round {" ".join(r["ids"])} {why} while {said}')
         return False
@@ -190,10 +236,10 @@ class ScreenMixin:
         return True
 
     def screen_watch(self, reason):
-        """A round just stopped. When the screen stopped it, watch (a thread of this agent, polling tmux every
-        SCREEN_POLL s, only while such a round waits) for the screen to go some other way than eca close (tmux killed,
-        the CLI quit), then run it again."""
-        if E.SCREEN_MARK not in (reason or '') or not self.proc:
+        """A round just stopped. When the screen stopped it, or X/eca/a2a/put notes words of it, watch (a thread of this agent,
+        polling every SCREEN_POLL s, only while such a round waits) for the CLI to take those words in, and for the screen to
+        go some other way than eca close (tmux killed, the CLI quit); either way the round runs again."""
+        if not self.proc or E.SCREEN_MARK not in (reason or '') and not self.screen_words()[2]:
             return
         with self.cv:
             if getattr(self, 'screen_watching', False):
@@ -204,13 +250,18 @@ class ScreenMixin:
             try:
                 while True:
                     with self.cv:
-                        if self.stopping or not self.screen_blocked():
+                        if self.stopping or not self.stalled:
                             return
+                        blocked = self.screen_blocked()
+                    if not blocked and not self.screen_words()[2]:
+                        return
                     if not self.screen_up():
                         self.retry_screen_blocked('gone (not by eca close)')
                         return
                     if self.screen_started():
                         self.retry_screen_blocked('ready (its CLI has started)')
+                    elif self.screen_came() and not self.stopping:
+                        self.screen_retry([], 'eca: the CLI in the screen took the words in: the round goes on')
                     time.sleep(SCREEN_POLL)
             finally:
                 with self.cv:

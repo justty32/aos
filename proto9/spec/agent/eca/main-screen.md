@@ -54,9 +54,9 @@ When X's llm line names an eca kernel, the screen's CLI holds a slot of the eca 
 
 ### When the screen is gone
 
-Once the screen is gone, automatically rerun rounds stopped by "Blocked while the screen is open", as with `X agent ctl retry`. Rounds that gave way run too ([yield.md](yield.md)). Leave other stopped and parked rounds alone. close does not wait for the rerun to finish; its exit code only reports whether the screen was closed.
+Once the screen is gone, automatically rerun rounds stopped by "Blocked while the screen is open", as with `X agent ctl retry`. Rounds that gave way run too ([yield.md](yield.md)). What the screen's CLI already answered is not asked again (see aos-spec/agent/eca/eca-a2a/interrupt). Leave other stopped and parked rounds alone. close does not wait for the rerun to finish; its exit code says only whether the screen closed.
 
-The screen is gone when "the screen is open" no longer holds, whether close closed it or something else did (the terminal was closed or the CLI ended itself). If close did not close it, how and how soon this is detected are up to the implementation.
+The screen is gone when "the screen is open" no longer holds, whether close closed it or something else did (the terminal was closed or the CLI ended itself); how and how soon the latter is seen is up to the implementation.
 
 ## watch
 

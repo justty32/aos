@@ -40,13 +40,14 @@ While the hold lasts X starts no round: the yielded round, the messages that wer
 
 - The screen is gone (see "When the screen is gone").
 - It was quiet: no turn ran in the screen and nothing was typed there, for the quiet time. The implementation sets its default; each eca may set its own, or never. A change counts at once, also for a hold that is on. A setting that cannot be read leaves the default.
+- The CLI in the screen took in the yielded round's words, all put in by an earlier try (see "The round goes on when the CLI takes its words in" in aos-spec/agent/eca/eca-a2a/interrupt).
 - `X agent ctl retry` asked for the yielded round, or, with no id, for whatever waits: the hold ends once no turn runs in the screen. If nothing can be put into this screen, retry fails (1), says why, and the hold stays.
 
 ## The yielded round goes first
 
 When the hold ends, the yielded round runs first and alone, taking no other message with it; then what waited.
 
-- With the screen still open it is put into the screen, if X carries eca-a2a. Otherwise, or if it cannot be put in, it is held until the screen is gone.
+- With the screen still open it is put into the screen, if X carries eca-a2a. Otherwise, or if it cannot be put in, it is held until the screen is gone or the CLI takes the words in after all.
 - If a person stops its turn there (for example with Escape), it is not dropped: it is held again, and only leaving the screen or `ctl retry` starts it.
 - When a call was cut, one line of English reminder goes before the round's first message: what was asked may have been partly or wholly done. It is added only to what is sent, not to history, until the round is answered or cancelled. A first message that starts with `/` gets none, so that it stays a command.
 

@@ -13,8 +13,8 @@ This file is the "event file" branch of the eca-a2a extension: the lines in `X/e
 | Line | When it is written | Who reads it |
 |---|---|---|
 | `start` | Whenever the CLI starts a conversation (at start, after `/clear`, after compact) | The CLI adapter, to find the inbox |
-| `prompt` | The CLI has taken in a message put in by the CLI adapter | The round waiting for the receipt |
-| `stop` | The CLI has finished a turn, and a CLI adapter round is waiting, or the turn took in a message of `X/eca/a2a/put` | The round waiting for the answer, or the next one with that message |
+| `prompt` | The CLI has taken in a message put in by the CLI adapter | The round waiting for the receipt; the agent, for a round that stopped waiting |
+| `stop` | The CLI has finished a turn, and a CLI adapter round is waiting, or the turn took in a message of `X/eca/a2a/put` | The round waiting for the answer, the next one with that message, or the agent, for a round that stopped waiting |
 | `interrupt` | The CLI's turn was stopped (one Escape: no turn end comes), and a CLI adapter round is waiting | The round waiting for the answer: when it is the turn that took the round's messages in, the round is dropped (see the branch [interrupt.md](interrupt.md)) |
 
 - The CLI adapter creates `X/eca/a2a/waiting` before putting messages into the inbox and removes it when done waiting. A round counts as waiting only while this file exists.
@@ -27,4 +27,4 @@ This file is the "event file" branch of the eca-a2a extension: the lines in `X/e
 - At a restart, also copy the receipts of the messages in `X/eca/a2a/put` and the end of the turn that took each in, then write the new line. Lines copied get `"carried": true`.
 - To restart, write the whole file alongside the old one, then rename it into place. The writing hook does this only while holding the lock `X/eca/a2a/.lock`.
 - A reader following the file must handle replacement: read the old file to the end, then the new file from the start. Skip `carried` lines, which it has already seen.
-- eca open deletes `events.jsonl`, `waiting`, `put`, and `compacting`.
+- eca open deletes `waiting` and `compacting`. Of `put` and `events.jsonl` it keeps only the messages whose turn has ended, with their lines, marked `carried`; with none, it deletes both.

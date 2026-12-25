@@ -3,7 +3,8 @@
 # "Getting the answer" in aos-spec/agent/eca/eca-a2a). What both sides share (the events file, the busy mark, the
 # receipt id) is in ecaa2a.py. The waiting mark holds the receipt ids, for the agent's Escape when it cancels (ecaa2aesc.py);
 # The messages put in are also kept in X/eca/a2a/put until the agent has their answer (ecaa2a.put_list): a round that
-# stopped waiting and starts again finds its own there and waits for their receipts, it puts none in twice.
+# stopped waiting and starts again finds its own there and waits for their receipts, it puts none in twice. came() and
+# settled() read the same for the agent (does a stopped round go on by itself) and eca-llm (what is answered already).
 # A person's Escape on the turn that took our words in (an interrupt line) ends the wait without an answer and leaves
 # the mark X/eca/a2a/stopped with the round's ids: the agent then drops the round as ctl cancel does ("A person stops
 # the turn" in aos-spec/agent/eca/eca-a2a/interrupt).
@@ -23,6 +24,7 @@ SCREEN_EVERY_S = 1.0       # how often the wait asks tmux whether the screen is 
 IDLE_S = 1.0               # after a turn ends, seconds without a new one before the CLI counts as idle (a queued word
                            # or a person's question starts the next turn within a moment of the Stop hook)
 STOPPED_RC = 4             # answer(): a person stopped our turn (run() returns 1 and leaves the stopped mark)
+STOPPED_WHY = 'a person stopped the turn that took the words in (Escape in the screen): no answer'
 YOUNG_S = 10.0             # a screen younger than this has not yet had time to say its inbox: waited for
 
 
@@ -64,16 +66,49 @@ def last_sha(text):
     return hashlib.sha256(str(text).rsplit('\n', 1)[-1].encode('utf-8', 'surrogatepass')).hexdigest()[:16]
 
 
+def noted(root, items):
+    """Which of items an earlier try put into the inbox (X/eca/a2a/put, by id and last line) -> {item index: receipt id}."""
+    put = {(e.get('id'), e.get('sha')): e['ack'] for e in A.put_list(root)}
+    had = {}
+    for n, it in enumerate(items):
+        ack = put.get((it.get('id'), it.get('sha') or last_sha(it.get('text', '')))) if it.get('id') else None
+        if ack:
+            had[n] = ack
+    return had
+
+
+def came(root, items, up):
+    """For the agent: has the CLI taken in all of the noted words of items, so their stopped round can go on ("The round goes
+    on when the CLI takes its words in" in aos-spec/agent/eca/eca-a2a/interrupt)? -> (their receipt ids sorted, 'taken' or
+    'ended'), else None. 'ended': each one's turn has ended; 'taken' (only when up, the screen open): the others' turn runs
+    now. One taken in with no end while nothing runs is the CLI's own error: None, it is not put in again by itself."""
+    acks = set(noted(root, items).values())
+    if not acks:
+        return None
+    done, running, _ = A.fates(A.rows(os.path.join(A.a2a_dir(root), A.EVENTS)), acks)
+    if set(done) >= acks:
+        return tuple(sorted(acks)), 'ended'
+    if up and running and set(done) | running >= acks and A.is_busy(root):
+        return tuple(sorted(acks)), 'taken'
+    return None
+
+
+def settled(root, items):
+    """For eca-llm: the items whose turn has ended -> (their indexes, the answers in order, whether a person stopped all of
+    those turns)."""
+    had = noted(root, items)
+    if not had:
+        return set(), [], False
+    done, _, answers = A.fates(A.rows(os.path.join(A.a2a_dir(root), A.EVENTS)), set(had.values()))
+    at = {n for n, a in had.items() if a in done}
+    return at, answers, bool(at) and all(done[had[n]] == 'interrupt' for n in at)
+
+
 def earlier(root, tail, evs, items):
     """What an earlier try of this round put in ("Not put in twice" in aos-spec/agent/eca/eca-a2a) -> ({item index: receipt
     id}, the events that tell what became of them). One whose turn ended with no answer (the CLI's own error: no stop
     line) is not in it: it goes in again."""
-    put = {(e.get('id'), e.get('sha')): e['ack'] for e in A.put_list(root)}
-    had = {}
-    for n, it in enumerate(items):
-        ack = put.get((it.get('id'), it.get('sha'))) if it.get('id') else None
-        if ack:
-            had[n] = ack
+    had = noted(root, items)
     old = A.ours(evs, set(had.values()))
     if old and old[-1].get('ev') == 'prompt' and not A.is_busy(root):      # taken in, no end seen, nothing runs
         time.sleep(IDLE_S)      # the Stop hook takes the busy mark off a moment before it writes its line
@@ -172,7 +207,7 @@ def answer(root, tail, ids, wait, screen_alive, old=()):
         if acked == want and turns:
             return 0, joined(turns)
         if acked == want:
-            return STOPPED_RC, 'a person stopped the turn that took the words in (Escape in the screen): no answer'
+            return STOPPED_RC, STOPPED_WHY
     while True:
         new, late = late + tail.read(), []
         for e in new:
@@ -210,7 +245,7 @@ def answer(root, tail, ids, wait, screen_alive, old=()):
         if acked != want and idle >= wait:
             return 1, (f'blocked: put into the CLI\'s inbox, but it did not take {len(want - acked)} of {len(want)} in '
                        f'within {wait:g} s of the CLI being idle ("Delivered" in eca-a2a: no receipt from its UserPromptSubmit '
-                       'hook; it may still answer later)')
+                       'hook; it may still take them in: the round then goes on by itself)')
         if now >= next_screen:
             next_screen = now + SCREEN_EVERY_S
             if not screen_alive():

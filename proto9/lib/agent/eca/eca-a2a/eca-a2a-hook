@@ -144,7 +144,11 @@ def main(argv):
         return
     if only:
         return
-    if ev == 'StopFailure':          # no answer: eca-a2a's events are left as before
+    if ev == 'StopFailure':          # no answer: eca-a2a's events are left as before; the words it took in may go in again
+        try:
+            A.put_failed(argv[0])
+        except OSError:
+            pass
         emit_stop(A, argv[0], ev)
         return
     try:

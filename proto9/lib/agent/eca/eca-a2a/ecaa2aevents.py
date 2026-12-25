@@ -90,6 +90,56 @@ def ours(evs, acks):
 
 
 
+def fates(evs, acks):
+    """What became of the messages acks by the events evs -> ({ack: 'stop' or 'interrupt'} for those whose turn ended, the set
+    of those taken in whose turn has no end line yet, [the answers of the stop lines, in order]). One end line ends all
+    that were taken in since the last one."""
+    done, running, answers = {}, set(), []
+    for e in ours(evs, acks):
+        if e.get('ev') == 'prompt':
+            running.add(e.get('ack'))
+            continue
+        done.update(dict.fromkeys(running, e.get('ev')))
+        running = set()
+        if e.get('ev') == 'stop':
+            answers.append(str(e.get('text') or ''))
+    return done, running, answers
+
+
+
+def put_failed(root):
+    """A turn ended by the CLI's own error (StopFailure; no line is written): the messages it had taken in have no answer to
+    come, so they leave X/eca/a2a/put. Else the end of a person's next turn would count as theirs (ours)."""
+    acks = {e['ack'] for e in put_list(root)}
+    dead = fates(rows(os.path.join(root, 'eca', 'a2a', EVENTS)), acks)[1] if acks else ()
+    if dead:
+        put_change(root, drop=lambda e: e['ack'] in dead)
+
+
+
+def keep_answered(root):
+    """eca open: of X/eca/a2a/put only the messages whose turn has ended stay, and of events.jsonl only the lines that say what
+    became of them, marked carried (no start line: the old inbox is gone); with none, both files go. OSError when it
+    cannot be written."""
+    d = a2a_dir(root)
+    f, p = os.path.join(d, EVENTS), os.path.join(d, PUT)
+    with locked(root):
+        put, evs = put_list(root), rows(f)
+        done = fates(evs, {e['ack'] for e in put})[0]
+        keep = [e for e in put if e['ack'] in done]
+        if not keep:
+            for x in (f, p):
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(x)
+            return
+        with open(f + '.tmp', 'wb') as fh:
+            for e in ours(evs, {e['ack'] for e in keep}):
+                fh.write((json.dumps(dict(e, carried=True), ensure_ascii=False) + '\n').encode('utf-8'))
+        os.replace(f + '.tmp', f)
+        write_json(p, keep, ensure_ascii=True)
+
+
+
 def wanted(root, row):
     """Is this line of the hook read by anyone ("Hooks write only what is read" in aos-spec/agent/eca/events): a start always (the inbox), a
     prompt when it is the receipt of one of our envelopes, a stop or an interrupt while an eca-llm round waits for it (WAITING)
