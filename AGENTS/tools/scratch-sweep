@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+# scratch-sweep：列出 ~/aos/scratch 第一層 N 天沒動、沒被點名、沒有行程在用的項目，照大小排；--apply 才刪（照 thinking/2026-12/17/chores-1217/08）。
+"""scratch-sweep [--days N] [--apply] [-o FILE] [--mail-to ROOT] [--dir D] [--repo R]
+
+Kept (never listed): names mentioned in AGENTS/handoff.md, AGENTS/progress.json or AGENTS/progress/*.json;
+items a process has as cwd or open file; the newest home-backup-*.
+Hand-in files (.files, .msg, .ops.json) are matched by their stem and go as a group.
+Prints the page to stdout; -o FILE also writes it (replaced each run). The page ends with a findings section:
+stale groups listed (one line), unreadable mention sources, failed deletions (--apply).
+--mail-to ROOT mails one short letter, only when there are findings.
+Exit 0 page made (findings or not), 1 page write / mail / deletion failed, 2 usage.
+"""
+import argparse
+import os
+import sys
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import chores_out  # noqa: E402
+from scratch_sweep_scan import human, proc_paths, busy, scan, remove, read_mentions  # noqa: E402
+
+
+def report(d, days, listed, kept, apply_):
+    out = [f"scratch-sweep: {d}, untouched for more than {days} day(s)"]
+    total, failed, fails = 0, 0, []
+    if not listed:
+        out.append("  nothing to list")
+    for size, age, members in listed:
+        line = f"  {human(size):>8}  {age:5.1f}d  {' + '.join(members)}"
+        if apply_:
+            procs = proc_paths()      # 刪前每項再查一次行程
+            if any(busy(os.path.join(d, m), procs) for m in members):
+                out.append(line + "  [skipped: now in use]")
+                continue
+            try:
+                for m in members:
+                    remove(d, m)
+                line += "  [deleted]"
+            except OSError as e:
+                failed += 1
+                fails.append(f"deletion failed: {' + '.join(members)}: {e}")
+                line += f"  [FAILED: {e}]"
+        out.append(line)
+        total += size
+    verb = "deleted" if apply_ else "listed"
+    out.append(f"total {verb}: {human(total)} in {len(listed)} group(s)" + (f", {failed} failed" if failed else ""))
+    for why, ms in kept.items():
+        if ms and why != "recent":
+            out.append(f"kept ({why}): {', '.join(sorted(ms))}")
+    out.append(f"kept (recent): {len(kept['recent'])} item(s)")
+    if not apply_ and listed:
+        out.append("dry run: nothing deleted; rerun with --apply to delete the listed items")
+    return "\n".join(out), failed, fails
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="scratch-sweep", description="List (or delete) stale items in the scratch folder.")
+    ap.add_argument("--days", type=float, default=7, help="untouched for more than N days (default 7)")
+    ap.add_argument("--apply", action="store_true", help="delete the listed items")
+    ap.add_argument("-o", "--out", metavar="FILE", help="write the page to FILE (replaced each run)")
+    ap.add_argument("--mail-to", metavar="ROOT", help="mail ROOT one short letter, only when there are findings")
+    ap.add_argument("--dir", default=os.path.expanduser("~/aos/scratch"), help="scratch folder (default ~/aos/scratch)")
+    ap.add_argument("--repo", default=os.path.dirname(os.path.dirname(HERE)), help="repo to read the mentions from (default: this repo)")
+    a = ap.parse_args()
+    err = chores_out.mail_env_error("scratch-sweep") if a.mail_to else None
+    if err:
+        print(err, file=sys.stderr)
+        return 2
+    d = os.path.realpath(a.dir)
+    if not os.path.isdir(d):
+        print(f"scratch-sweep: no such folder: {d}", file=sys.stderr)
+        return 2
+    if a.apply:   # 只准刪 ~/aos/scratch 或它底下的夾
+        top = os.path.realpath(os.path.expanduser("~/aos/scratch"))
+        if d != top and not d.startswith(top + "/"):
+            print(f"scratch-sweep: --apply only works on {top} or a folder under it, not {d}", file=sys.stderr)
+            return 2
+    mentions, missing = read_mentions(os.path.realpath(a.repo))
+    for m in missing:
+        print(f"scratch-sweep: cannot read mention source {m}", file=sys.stderr)
+    if missing and a.apply:
+        print("scratch-sweep: not deleting anything while a mention source is unreadable", file=sys.stderr)
+        return 2
+    listed, kept = scan(d, a.days, mentions)
+    text, failed, fails = report(d, a.days, listed, kept, a.apply)
+    findings = [f"mention source unreadable: {m}" for m in missing] + fails
+    if listed and not a.apply:
+        total = human(sum(g[0] for g in listed))
+        findings.insert(0, f"{len(listed)} stale group(s), {total} total; look, then scratch-sweep --apply")
+    if missing:
+        text = "\n".join(f"WARNING: cannot read mention source {m}" for m in missing) + "\n" + text
+    text += f"\nfindings: {len(findings)}\n" + "".join(f"- {f}\n" for f in findings)
+    sys.stdout.write(text)
+    rc, page_path = 1 if failed else 0, None
+    if a.out:
+        err = chores_out.write_page(a.out, text)
+        if err:
+            print("scratch-sweep: " + err, file=sys.stderr)
+            rc = 1
+        else:
+            page_path = os.path.abspath(os.path.expanduser(a.out))
+    if a.mail_to and findings:
+        rc = max(rc, chores_out.mail_findings(a.mail_to, "scratch-sweep", findings, page_path))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

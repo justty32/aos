@@ -1,6 +1,6 @@
 # 2026-10-15 布局成長：檔案→資料夾、純值→物件，同一套規則
 
-← [討論紀錄](../../README.md)｜落成：[C-55](../../../proto8/docs/CONCEPTS/01-設計理念.md#布局成長10-15-使用者說原文)｜相關：[C-48 值的雙形](../../../proto8/docs/CONCEPTS/01-設計理念.md)、[C-51 資料夾⇄JSON](../../../proto8/docs/CONCEPTS/01-設計理念.md)、[C-54 命名](../../../proto8/docs/CONCEPTS/01-設計理念.md#命名10-15-使用者說原文)、[同像性](homoiconic.md)、[意見 5～7](opinions-5-7.md)、檔案那邊的既有規矩 [wf/STRUCTURE.md](../../../wf/STRUCTURE.md)（膨脹即拆、四級成長）
+← [討論紀錄](../../README.md)｜落成：[C-55](../../../proto8/docs/CONCEPTS/01-設計理念.md#布局成長10-15-使用者說原文)｜相關：[C-48 值的雙形](../../../proto8/docs/CONCEPTS/01-設計理念.md)、[C-51 資料夾⇄JSON](../../../proto8/docs/CONCEPTS/01-設計理念.md)、[C-54 命名](../../../proto8/docs/CONCEPTS/01-設計理念.md#命名10-15-使用者說原文)、[同像性](homoiconic.md)、[意見 5～7](opinions-5-7.md)、檔案那邊的既有規矩 [wf/STRUCTURE.md](../../../AGENTS/structure.md)（膨脹即拆、四級成長）
 
 ## 原文（10-15，照貼）
 

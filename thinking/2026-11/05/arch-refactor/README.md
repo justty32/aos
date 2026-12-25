@@ -1,6 +1,6 @@
 # 2026-11-05 夜 架構大重構：兩代並存收成一代、proto8 按角色分夾、impls 一次建、code map 改生成（arch-refactor，fable 規劃、未實作）
 
-← [thinking README](../../../README.md)｜日 [2026-11-05](../README.md)｜前情：[10-30 map-review（使用者看現況地圖後的想法）](../../../2026-10/30/map-review/README.md)、[11-04 tests-trim（測試全刪）](../../../2026-11/04/tests-trim.md)、[11-05 stdio-unify § 使用者原則「統一成單一介面」](../stdio-unify/README.md#使用者原則11-05-傍晚)｜規矩：[STRUCTURE](../../../../wf/STRUCTURE.md)、[refactor](../../../../wf/workflows/refactor/README.md)、[C-74 分層](../../../../proto8/docs/CONCEPTS/01-設計理念/02-C-51.md#分層10-22-使用者定)、[C-54 命名](../../../../proto8/docs/CONCEPTS/01-設計理念/04-C-54.md)
+← [thinking README](../../../README.md)｜日 [2026-11-05](../README.md)｜前情：[10-30 map-review（使用者看現況地圖後的想法）](../../../2026-10/30/map-review/README.md)、[11-04 tests-trim（測試全刪）](../../../2026-11/04/tests-trim.md)、[11-05 stdio-unify § 使用者原則「統一成單一介面」](../stdio-unify/README.md#使用者原則11-05-傍晚)｜規矩：[STRUCTURE](../../../../AGENTS/structure.md)、[refactor](../../../../AGENTS/skills/refactor/SKILL.md)、[C-74 分層](../../../../proto8/docs/CONCEPTS/01-設計理念/02-C-51.md#分層10-22-使用者定)、[C-54 命名](../../../../proto8/docs/CONCEPTS/01-設計理念/04-C-54.md)
 
 狀態：**七題已裁（11-05 20:17「七題照推薦」）、今晚開始施工**，排程與實際進度見 [06-工作量與排程](06-工作量與排程.md)。以下規劃原文照留。四個盤點員（opus×3、sonnet×1）實查 impls、Python 層、code map 對實檔、repo 根舊代；數字與行號都在分檔。同時有三隊在改 lib（die 共用模組已 commit `5deb73a6`）、thought 工具、知識庫 K1～K8——他們的檔這裡沒碰，步驟表標 ⏳ 的要等他們收工。
 

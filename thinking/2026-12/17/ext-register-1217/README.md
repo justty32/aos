@@ -4,7 +4,7 @@
 
 ← [12-17](../README.md)
 
-依據：使用者 12-17（公司）選項框選「先派 opus 寫提案」，題目是轉正 10b 留下的往上指的 import（[wf/progress.json](../../../../wf/progress.json) 的 after-promote-fixes 第 6 條；[promote-1217 第 04 份](../promote-1217/04-批次與驗法.md)「第 10 批要理的：往上指的 import」）。
+依據：使用者 12-17（公司）選項框選「先派 opus 寫提案」，題目是轉正 10b 留下的往上指的 import（[wf/progress.json](../../../../AGENTS/progress.json) 的 after-promote-fixes 第 6 條；[promote-1217 第 04 份](../promote-1217/04-批次與驗法.md)「第 10 批要理的：往上指的 import」）。
 
 ## 結論
 

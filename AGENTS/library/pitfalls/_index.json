@@ -1,0 +1,10 @@
+{
+"agent-shell.md": {"description": "shell（Bash 工具）指令沒照預期跑、zsh 吃字、工作區外讀不到時開", "keywords": ["Bash", "zsh", "Read", "Glob", "Edit", "工作區外", "pgrep", "aos-daemon", "暫存樹", "make", "_main"], "basis": "aos@1a339fd02", "verified": "2026-12-17", "evidence": ["unrated"]},
+"clean-copy.md": {"description": "要抄乾淨複本跑測試、或在暫存 git 裡 commit 時開", "keywords": ["乾淨複本", "git archive", "proto8", "lib", "PATH", "暫存 git", ".orig", "__pycache__", "斷言"], "basis": "aos@1a339fd02", "verified": "2026-12-14", "evidence": ["unrated"]},
+"shared-worktree.md": {"description": "好幾條線共用一棵工作樹、要 pull、合併、刪分支或開 worktree 時開", "keywords": ["git", "工作樹", "同一個檔", "autostash", "rebase", "Update", "刪分支", "isolation worktree", "main"], "basis": "aos@1a339fd02", "verified": "2026-12-14", "evidence": ["unrated"]},
+"gate-and-locks.md": {"description": "樹上有 kernel_gate 撞逾時、或要鎖獨佔資源（遊戲、桌面）時開", "keywords": ["kernel_gate", "gate", "逾時", "重試", "aos-lock", "獨佔資源", "鎖"], "basis": "aos@1a339fd02", "verified": "2026-12-22", "evidence": ["unrated"]},
+"process-env.md": {"description": "要收行程、起樹、跑測試前清 AOS_*、數行程或用 nohup 時開", "keywords": ["行程", "stack", "pid", "SIGINT", "aos-exec", "AOS_*", "env.sh", "pgrep", "killpg", "nohup", "setsid", "Monitor"], "basis": "aos@1a339fd02", "verified": "2026-12-14", "evidence": ["unrated"]},
+"permissions-sandbox.md": {"description": "要測換 uid、sudo 身分層或 cgroup 時開", "keywords": ["uid", "subuid", "sudo", "NOPASSWD", "cgroup", "transient scope", "沙箱", "權限"], "basis": "aos@1a339fd02", "verified": "2026-11-18", "evidence": ["unrated"]},
+"windows-wsl.md": {"description": "在公司 Windows 那台或 WSL 碰到路徑、檔名、python3、執行權限的怪事時開", "keywords": ["Windows", "WSL", "git bash", "python3", "大小寫", "中文檔名", "quotepath", "/mnt/c", "+x", "MSYS_NO_PATHCONV"], "basis": "aos@1a339fd02", "verified": "2026-11-17", "evidence": ["unrated"]},
+"cpp-export.md": {"description": "把 C++ 庫匯出給外部用、或寫外部消費測試時開", "keywords": ["C++", "匯出", "target", "LINK_ONLY", "VCPKG_ROOT", "vcpkg", "AOS_API", "連結錯誤"], "basis": "aos@1a339fd02", "verified": "2026-12-14", "evidence": ["unrated"]}
+}

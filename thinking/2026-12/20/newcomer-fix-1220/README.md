@@ -2,7 +2,7 @@
 
 # newcomer-fix-1220：修新人第一輪的卡點
 
-← [12-20](../README.md)｜卡點的來源 [newcomer-run-1220](../newcomer-run-1220/README.md)（[卡點.json](../newcomer-run-1220/卡點.json)）｜站表 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)
+← [12-20](../README.md)｜卡點的來源 [newcomer-run-1220](../newcomer-run-1220/README.md)（[卡點.json](../newcomer-run-1220/卡點.json)）｜站表 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)
 
 依據：派工「修第一輪找到的卡點，修在文件、手冊、錯誤訊息、安裝」；newcomer-run-1220「照 05：先修」。
 

@@ -6,9 +6,9 @@ unfix-do-1223：「不要訂死」的前兩步做完：問他之前先分四類�
 
 | 項 | 改了什麼 | 在哪 |
 |---|---|---|
-| 1 | 先分四類、題目怎麼寫、沒問的要列出來 | [aos-teams/11](../../../../wf/workflows/dispatch/aos-teams/11-問他之前.md)，別頁都指過去 |
+| 1 | 先分四類、題目怎麼寫、沒問的要列出來 | [aos-teams/11](../../../../AGENTS/skills/ask-user/SKILL.md)，別頁都指過去 |
 | 1 | 規範的漏洞：留給我們選的，要寫誰能改、預設、在哪看，或寫「還不能設」 | `proto9/spec/spec/structure-impl.md` 的 Implementation files |
-| 1 | 找 Argon 的舊指令改成今天的做法 | [aos-teams/05](../../../../wf/workflows/dispatch/aos-teams/05-同機session與Argon.md) |
+| 1 | 找 Argon 的舊指令改成今天的做法 | [aos-teams/05](../../../../AGENTS/notes/team/sessions-and-argon.md) |
 | 2 | 今天的規則是出廠上限表的預設；四件事由 kernel 選，寫明哪些還沒做 | `proto9/spec/impl/std/limit/main.md` 的 What a kernel chooses、`ways.md` |
 
 ## 自己選了什麼（沒問他，都能改）

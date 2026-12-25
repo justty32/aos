@@ -2,7 +2,7 @@
 
 ← [kernel-as-bridge](README.md)
 
-送法：照 [aos-teams 05](../../../../wf/workflows/dispatch/aos-teams/05-同機session與Argon.md) 在 /tmp 跑 `agy -p … --model "Gemini 4 Argon (High)" --mode plan`，提示裡貼使用者原話、現況摘要與隊長的初步整理，不給工具。一次就回。
+送法：照 [aos-teams 05](../../../../AGENTS/notes/team/sessions-and-argon.md) 在 /tmp 跑 `agy -p … --model "Gemini 4 Argon (High)" --mode plan`，提示裡貼使用者原話、現況摘要與隊長的初步整理，不給工具。一次就回。
 
 ## 採不採
 

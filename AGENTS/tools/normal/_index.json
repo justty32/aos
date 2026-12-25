@@ -1,0 +1,7 @@
+{
+"doc-run": {"description": "把教學頁裡的指令抽出來實跑，或比對 README 的指令", "writes": "指定的 OUT.sh"},
+"fsm-guard": {"description": "agent-fsm 隊伍的 before_tool 擋寫 hook", "writes": "看 README 的掛法；擋或放行，自己不改檔"},
+"quiet": {"description": "暫時不收通知並自動回信（程式不在這個夾，看 README）", "writes": "none"},
+"scan": {"description": "發佈前掃私密值與金鑰", "writes": "none"},
+"waitdone": {"description": "等 agent-fsm 的 agent 回完話", "writes": "none"}
+}

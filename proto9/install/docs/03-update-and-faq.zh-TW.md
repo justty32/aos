@@ -15,7 +15,7 @@ aos-shutdown R && rm -rf "$AOS_HOME" && proto9/install/install "$AOS_HOME" && ao
 舊的 agent 留著舊的系統提示與工具，要新的就重起一隻。只裝 commit 過的：`git archive HEAD proto9 | tar -x -C <暫存夾>`，跑那份的 `install --commit <雜湊> "$AOS_HOME"`。
 
 開發者附註（在 repo 裡換版的人）：安裝程式末尾若印 `warning: … neither installed nor declared`（結束碼 3），是 `proto9/tool/` 有一套沒歸類，照訊息補進 `install` 的 `tool_installed` 或 `tool_not_installed`。
-再跑 `wf/tools/waiting-reinstall` 列出標了「等換版：」的進度條（條目的 `next` 以「等換版：」起頭），逐條改。
+再跑 `AGENTS/tools/waiting-reinstall` 列出標了「等換版：」的進度條（條目的 `next` 以「等換版：」起頭），逐條改。
 
 ## 常見問題
 

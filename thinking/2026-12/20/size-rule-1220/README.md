@@ -19,7 +19,7 @@
 | 人不看的，三倍 | 給 agent 的英文文件（提示、工具說明、英文 README 與 docs） | README 12 KB、其他 24 KB |
 | 人不看的，三倍 | 工位 `wf/ws/<名>/` | README、now 12 KB；產生的 map 24 KB |
 
-中英怎麼分：end-check 數字，中文字數 ×5 ≥ 英文字母數算中文。正本在 [STRUCTURE 觸發 A](../../../../wf/STRUCTURE/02-結構整理原則.md)。
+中英怎麼分：end-check 數字，中文字數 ×5 ≥ 英文字母數算中文。正本在 [STRUCTURE 觸發 A](../../../../AGENTS/structure.md)。
 
 ## 改了什麼
 

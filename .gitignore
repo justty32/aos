@@ -10,7 +10,7 @@ bin/
 compile_commands.json
 CMakeUserPresets.json
 .lock/
-wf/inbox/.inbox-send.*
+AGENTS/inbox/.inbox-send.*
 .claude/worktrees/
 
 # Python 的位元碼快取：不進版控
@@ -21,16 +21,8 @@ __pycache__/
 archive/proto/play-logs/
 archive/proto/play/home-*
 
-# wf/ 試驗沙盒的執行產物（mktemp 世界、agent 動態狀態）：repro/*.sh 會重生，不進版控
-# sandbox/ 2026-09-25 封存到 trial/archive/sandbox/（repro 腳本仍可能重跑，規則跟著搬）
-wf/workflows/dispatch/trial/archive/sandbox/**/repro-tmp.*/
-wf/workflows/dispatch/trial/archive/sandbox/**/repro-A-01.*/
-wf/workflows/dispatch/trial/archive/sandbox/**/.aos/agents/*/history.json
-wf/workflows/dispatch/trial/archive/sandbox/**/.aos/agents/*/log.md
-wf/workflows/dispatch/trial/archive/sandbox/**/.aos/agents/*/say/
-
 # 頂層分給掛在 repo-aos 底下的 kernel 的工作區（使用者 11-14「你可以在wf弄temp/xxx分給他們」），不進版控
-# 任何一層叫 temp 的資料夾都不進（wf/temp/ 也被這行蓋到；私有地盤 wf/ws/（12-17 整個刪了）裡的 temp/ 同理，使用者 11-22 決定 C「*/temp/就是一律不進」）
+# 任何一層叫 temp 的資料夾都不進（使用者 11-22 決定 C「*/temp/就是一律不進」）
 temp/
 # 使用者專屬區裡不公開的私人那格（要留、只是不公開；換台不會跟著走，使用者 11-22 待裁第 1 題選 a）；wf/user/ 12-17 整個刪了，這行留著防別台還有那一格被 git 收進去
 /wf/user/private/
@@ -43,5 +35,5 @@ temp/
 # proto8 的安裝產物（install.py 產生，不進版控；proto8/bin/ 已被上面的 bin/ 擋掉；lib/ 是 py/ 的抄本加 C++ 函式庫，11-18 S3 起）
 /proto8/include/
 /proto8/lib/
-# 規範中文版：不進版控，要時 wf/tools/spec-zh sync 產生與同步（他 12-20）
+# 規範中文版：不進版控，要時 AGENTS/tools/spec-zh/spec-zh sync 產生與同步（他 12-20）
 /proto9/spec-zh/

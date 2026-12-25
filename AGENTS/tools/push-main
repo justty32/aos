@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+# push-main：拿交件排隊的同一把鎖，把本地 main 推到 origin；遠端有多的只在工作樹乾淨時 rebase，衝突就 abort 停下（照 thinking/2026-12/17/chores-1217/04「硬條件二」）。
+"""push-main [--repo R] [--wait S]
+
+Exit 0: pushed, or nothing to push.  Exit 2: stopped without pushing.
+Never stashes, never --autostash, never --force, only pushes main to origin.
+"""
+import argparse
+import os
+import signal
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+from commit_queue_base import Lock, Stop, default_cache  # noqa: E402  交件排隊的同一把鎖
+
+REMOTE, BRANCH = "origin", "main"
+# 不讓外面的 GIT_DIR 之類把 git 指到別處；GIT_TRACE 這類留著（驗的時候要看）
+NET_TIMEOUT, LOCAL_TIMEOUT = 60, 120   # 秒：fetch／push 與其他 git；逾時算停下（拿著鎖不能無限等）
+DROP_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR")
+
+
+class Halt(Exception):
+    """停下來沒推：原因、要人做什麼、擋著的檔。"""
+
+    def __init__(self, why, todo="", files=()):
+        super().__init__(why)
+        self.why, self.todo, self.files = why, todo, list(files)
+
+
+class G:
+    def __init__(self, repo):
+        self.repo = repo
+        env = {k: v for k, v in os.environ.items() if k not in DROP_ENV}
+        env.update(GIT_TERMINAL_PROMPT="0", GIT_EDITOR="true", GIT_SEQUENCE_EDITOR="true",
+                   GIT_SSH_COMMAND=os.environ.get("GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o ConnectTimeout=15"))
+        self.env = env
+
+    def run(self, *args, timeout=LOCAL_TIMEOUT):
+        # 每次都關掉 autostash，不管使用者的 git config 怎麼設；中文檔名印原字
+        cmd = ["git", "-c", "rebase.autoStash=false", "-c", "merge.autoStash=false",
+               "-c", "core.quotepath=off"] + list(args)
+        # 自己一個行程組：逾時時連 ssh 之類的子行程一起收掉
+        pr = subprocess.Popen(cmd, cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, text=True, start_new_session=True)
+        try:
+            out, err = pr.communicate(timeout=timeout)
+            return subprocess.CompletedProcess(cmd, pr.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            os.killpg(pr.pid, signal.SIGKILL)
+            pr.communicate()
+            raise Halt(f"git {' '.join(args)} timed out after {timeout:.0f}s",
+                       "nothing was pushed; check the remote or the repo, then rerun")
+
+    def out(self, *args, why=None):
+        p = self.run(*args)
+        if p.returncode != 0:
+            raise Halt(why or f"git {' '.join(args)} failed: {p.stderr.strip()}",
+                       "look at the error above; nothing was pushed")
+        return p.stdout.strip()
+
+
+def in_progress(gitdir):
+    return [n for n in ("rebase-merge", "rebase-apply", "MERGE_HEAD") if os.path.exists(os.path.join(gitdir, n))]
+
+
+def dirty_files(g):
+    p = g.run("status", "--porcelain", "--untracked-files=all")
+    if p.returncode != 0:
+        raise Halt(f"git status failed: {p.stderr.strip()}")
+    return [ln for ln in p.stdout.splitlines() if ln.strip()]
+
+
+def count(g, rng):
+    return int(g.out("rev-list", "--count", rng))
+
+
+def short(g, ref):
+    return g.out("rev-parse", "--short", ref)
+
+
+def check_start(g):
+    """第 1 步：在 main 上，而且沒有做到一半的 rebase／merge。"""
+    p = g.run("symbolic-ref", "--quiet", "--short", "HEAD")
+    head = p.stdout.strip() if p.returncode == 0 else "(detached)"
+    if head != BRANCH:
+        raise Halt(f"current branch is {head}, not {BRANCH}", f"switch back to {BRANCH} by hand, then rerun")
+    gitdir = g.out("rev-parse", "--absolute-git-dir")
+    left = in_progress(gitdir)
+    if left:
+        raise Halt(f"unfinished operation in .git: {', '.join(left)}",
+                   "finish or abort it by hand (git rebase --abort / git merge --abort), then rerun")
+    return gitdir
+
+
+def push(g, base, ahead):
+    """推 main；base 是推之前遠端的頭。"""
+    new = short(g, BRANCH)
+    p = g.run("push", REMOTE, BRANCH, timeout=NET_TIMEOUT)
+    if p.returncode != 0:
+        raise Halt(f"git push failed: {p.stderr.strip()}",
+                   "nothing was pushed; check the remote and rerun (never force)")
+    print(f"push-main: pushed {ahead} commit(s) to {REMOTE}/{BRANCH}: {base}..{new}")
+
+
+def main_flow(g, wait):
+    gitdir = check_start(g)
+    cache = default_cache(g.repo)
+    os.makedirs(cache, exist_ok=True)
+    try:
+        lock = Lock(cache, "push-main", wait)
+        lock.__enter__()
+    except Stop as e:
+        raise Halt(f"could not get the commit-queue lock in {wait}s: {e.msg}",
+                   "someone is handing in; rerun later")
+    try:
+        # 拿到鎖之後再看一次，等鎖時可能有人動過
+        check_start(g)
+        p = g.run("fetch", REMOTE, timeout=NET_TIMEOUT)
+        if p.returncode != 0:
+            raise Halt(f"git fetch {REMOTE} failed: {p.stderr.strip()}",
+                       "the remote is unreachable; nothing was pushed, rerun later")
+        rref = f"refs/remotes/{REMOTE}/{BRANCH}"
+        has_remote = g.run("rev-parse", "--verify", "--quiet", rref).returncode == 0
+        if not has_remote:
+            ahead, behind, base = count(g, BRANCH), 0, "(none)"
+        else:
+            ahead, behind = count(g, f"{rref}..{BRANCH}"), count(g, f"{BRANCH}..{rref}")
+            base = short(g, rref)
+        if ahead == 0:
+            extra = f"; {REMOTE} is {behind} ahead (not pulled)" if behind else ""
+            print(f"push-main: nothing to push ({BRANCH} == {base}{extra})")
+            return 0
+        if behind == 0:
+            push(g, base, ahead)          # 第 5 步：不動工作樹，髒的也可以推
+            return 0
+        # 第 6 步：遠端有多的，只有乾淨才 rebase
+        dirty = dirty_files(g)
+        left = in_progress(gitdir)
+        if dirty or left:
+            raise Halt(f"{REMOTE} has {behind} new commit(s) and {BRANCH} has {ahead}; "
+                       f"working tree is not clean, so no rebase",
+                       "hand in or clean these files, then rerun; or pull by hand",
+                       dirty + left)
+        old = g.out("rev-parse", BRANCH)
+        try:
+            p = g.run("rebase", "--no-autostash", rref)
+        except Halt as h:          # rebase 逾時：照衝突那樣 abort
+            p = subprocess.CompletedProcess([], 1, "", h.why)
+        if p.returncode != 0:
+            a = g.run("rebase", "--abort")
+            back = g.run("rev-parse", BRANCH).stdout.strip()
+            state = "restored" if a.returncode == 0 and back == old else "NOT restored, check by hand"
+            conflicts = [ln for ln in p.stdout.splitlines() + p.stderr.splitlines() if "CONFLICT" in ln]
+            raise Halt(f"rebase onto {REMOTE}/{BRANCH} failed; rebase aborted, {BRANCH} {state}",
+                       "resolve by hand: pull --rebase, fix the conflict, then rerun", conflicts)
+        print(f"push-main: rebased {ahead} commit(s) onto {REMOTE}/{BRANCH} ({behind} new from {REMOTE})")
+        push(g, base, count(g, f"{rref}..{BRANCH}"))
+        return 0
+    finally:
+        lock.__exit__(None, None, None)
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="push-main", description="Push local main to origin under the commit-queue lock.")
+    ap.add_argument("--repo", default=os.path.dirname(os.path.dirname(HERE)), help="repository (default: the repo holding this script)")
+    ap.add_argument("--wait", type=float, default=120, help="seconds to wait for the lock (default 120)")
+    a = ap.parse_args()
+    repo = os.path.realpath(a.repo)
+    try:
+        g = G(repo)
+        top = g.out("rev-parse", "--show-toplevel", why=f"not a git work tree: {repo}")
+        if os.path.realpath(top) != repo:
+            raise Halt(f"--repo must be the top of the work tree ({top})")
+        return main_flow(g, a.wait)
+    except Halt as h:
+        print(f"push-main: STOPPED, nothing pushed: {h.why}")
+        for f in h.files:
+            print(f"  blocking: {f}")
+        if h.todo:
+            print(f"push-main: to do: {h.todo}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

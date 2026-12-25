@@ -15,7 +15,7 @@ Coming from an install of commit `6368acd42` or older: there `kernel srv` kept t
 Old agents keep their old system prompts and tools. To get the new ones, start a new agent. To install only committed files: `git archive HEAD proto9 | tar -x -C <tmpdir>`, then run that copy's `install --commit <hash> "$AOS_HOME"`.
 
 Developer note (for those updating from inside the repo): If the installer ends with `warning: … neither installed nor declared` (exit code 3), a tool set in `proto9/tool/` has not been classified. Follow the message and add it to `tool_installed` or `tool_not_installed` in `install`.
-Then run `wf/tools/waiting-reinstall` to list progress entries marked `等換版：` ("waiting for reinstall:"); the entry's `next` starts with `等換版：`. Update them one by one.
+Then run `AGENTS/tools/waiting-reinstall` to list progress entries marked `等換版：` ("waiting for reinstall:"); the entry's `next` starts with `等換版：`. Update them one by one.
 
 ## FAQ
 

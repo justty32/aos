@@ -28,7 +28,7 @@
 - 11-12：「.json比markdown好，有需要的話再做一些輔助工具和程式幫助人看json就好。2.先放着，這是後面一邊玩一邊自然會要做的。…」
 - 11-12：「就是說，沒有硬性缺的了，現在wf/的東西，我們拼拼湊湊就能有了。」「以後一定會比wf/好用，放心。…」
 
-**找不到的**：使用者談「模板 repo 要不要通用／服務別的專案／併進 aos／submodule」的原話，在 `wf/` 與 `thinking`、`proto8/docs`（不含 archive）都沒有；「submodule」只出現在 [dev-env](../../../wf/workflows/dev-env.md)（講 aos 自己是 `simple_tools` 的 submodule）與無關的信裡。wf-agent 是怎麼來的、使用者交代它什麼，repo 裡也只有 agent 的轉述（「13:14 使用者新加的」）。
+**找不到的**：使用者談「模板 repo 要不要通用／服務別的專案／併進 aos／submodule」的原話，在 `wf/` 與 `thinking`、`proto8/docs`（不含 archive）都沒有；「submodule」只出現在 [dev-env](../../../AGENTS/notes/deploy/index.md)（講 aos 自己是 `simple_tools` 的 submodule）與無關的信裡。wf-agent 是怎麼來的、使用者交代它什麼，repo 裡也只有 agent 的轉述（「13:14 使用者新加的」）。
 
 **一句話兩種讀法**（「這個workflow…併入aos」）：
 
@@ -42,10 +42,10 @@
 **aos repo（`~/repo/aos`，main `b374ac376`）**
 
 - 沒有 submodule：`ls .gitmodules` → `No such file or directory`；`git ls-files -s | awk '$1==160000'` 沒有輸出。
-- 這台的 aos 是獨立 clone（`.git` 是資料夾）；[dev-env](../../../wf/workflows/dev-env.md)「git 佈局」寫的是家機：aos 本身是 `simple_tools` 的 submodule。
+- 這台的 aos 是獨立 clone（`.git` 是資料夾）；[dev-env](../../../AGENTS/notes/deploy/index.md)「git 佈局」寫的是家機：aos 本身是 `simple_tools` 的 submodule。
 - 活樹 `~/aos-home` 有 `lib`、`templates`、`knowledge`、`py`（與 `agents`、`daemon`、`root`、`ws`）；今天停樹腳本抄的是五夾：`common.sh` 第 6 行 `ST_COPY_DIRS=${ST_COPY_DIRS:-"lib templates knowledge py kernel"}`，`swap.sh` 第 112 行 `git -C "$ST_REPO" archive "$ST_REF" $(… echo "proto8/$d" …) | tar -x -C "$stage"`。
 - `proto8/install.sh` 不抄檔：只把 `impls/*/bin/*`、`cmd/*/bin/*` symlink 進 `~/.local/bin`，再寫一份 `.pth` 指到 `py/`、`lib/`。
-- 全套測試的基準也是 `git archive <commit> | tar -x`（[testing](../../../wf/workflows/testing.md) 第 51 行、[aos-teams/06](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md) 第 6 條）。
+- 全套測試的基準也是 `git archive <commit> | tar -x`（[testing](../../../AGENTS/skills/testing/SKILL.md) 第 51 行、[aos-teams/06](../../../AGENTS/skills/dispatch/hard-rules.md) 第 6 條）。
 - **`git archive` 不帶 submodule 內容**（暫存夾實測，git 2.43.0）：外層 repo 在 `proto8/knowledge/wf` 掛一個 submodule（裡面有 `tpl.txt`），`git archive HEAD | tar -t` 印 `.gitmodules`、`a.txt`、`proto8/`、`proto8/knowledge/`、`proto8/knowledge/wf/`——有空夾、沒有 `tpl.txt`、沒有警告。不加 `--recurse-submodules` 的 `git clone` 也一樣只有空夾。
 - `proto8/templates/`：`agent-fsm`、`eca-claude`、`daemon-root`、`judge-llm`、`reviewer`、`tool-python`。都是**定義資料夾**（這隻 agent 怎麼跑：`_entry`、`tools.json`、`hooks.json`…），用 `cp -r` 或 `agent_def new` 整夾抄。不是工作區的內容。
 - 掛一隻 agent：`aos-agent ctl add --ws WS …`，工作區「選到的路徑不是資料夾＝`WsMissing`」（`proto8/cmd/aos-agent/README.md` 第 55 行）——要一個已經在的資料夾，不往裡面放任何檔。**沒有鋪初始檔案的機制。**
@@ -169,7 +169,7 @@
 - 【事實】「這個workflow」有兩種讀法（見上），沒先問清楚，後面都是猜。
 - 【事實】wf-agent 的工作區在 `/mnt/c`（Windows 磁碟）；aos 的 `install.sh` 對 `/mnt/` 底下的 repo 會警告「每個檔看起來都可執行」。掛成 submodule 後，aos 這邊的那份 checkout 在 `~/repo/aos` 底下，跟 wf-agent 的工作區是**兩份 checkout**——wf-agent 要繼續在原地做、還是搬到 aos 裡那份做，沒定。
 - 【事實】push 授權：aos 的鐵律 2 是 push 要使用者本人說；submodule 是兩個 repo 兩次 push，順序錯了（先推 aos 的指標）別台會抓不到。
-- 【事實】同一條 main 兩隻 agent（選 (b) 時）：aos 現在靠領地表（[CLAIMS](../../../wf/workflows/dispatch/CLAIMS.md)）與 `git commit -- <點名檔>` 避免互踩，wf-agent 得照同一套。
+- 【事實】同一條 main 兩隻 agent（選 (b) 時）：aos 現在靠領地表（[CLAIMS](../../../AGENTS/notes/team/claims.md)）與 `git commit -- <點名檔>` 避免互踩，wf-agent 得照同一套。
 - 【事實】下游四個導入怎麼升級（版本戳、`wf-init` 重跑會不會蓋掉客製）不因併入而消失。
 - 【事實】`skills/`：eca 的 Skill 放哪（`.claude/skills/`）在 [wf-to-aos/02](../12/wf-to-aos/02-寄信給人與主session.md) 還開著；模板的 `--skills` 會往 `.claude/skills/` 產轉址，兩邊要對一下。
 - 【意見】aos 的 `wf/` 與模板的關係要不要反過來：aos 的 `wf/` 不再是「v0.5 的一份舊導入」，而是模板的第一個試用者——這會改變客製回流的方向，是使用者的題。
@@ -268,7 +268,7 @@
   - 原先列的「兩邊重疊的都不留」不成立。模板那套多查的（反引號引用、跟 `$ref`、忽略表）要不要補進 aos 這支，沒裁；線黃正在拿 wf-agent 的假綠案例測 aos 這支（結果檔會是同夾 `index-check-false-green.md`）。
 - (b)「8kb上限可帶入(但只限.md)」——調度者問「是推薦值還是硬規則」，使用者 14:56 原話：「1.推薦。就是說你知道有拆檔工作流吧，要是AI啟動了這個工作流，他就會按照這個去做。這個就是只限於這個工作流的。」
   - 讀法：8 KB 是**推薦值**、**只限 `.md`**、**只在 AI 跑拆檔工作流的時候照它做**；平常寫檔不受它管，也不是 lint 的硬線。跟他 10-09、11-11 的話不牴觸。
-  - 「拆檔工作流」在 aos 的 `wf/` 是 tidy（[wf/workflows/tidy](../../../wf/workflows/tidy/README.md)，觸發說法含「太大要拆」；拆法在 [STRUCTURE「結構整理原則」](../../../wf/STRUCTURE.md)）。
+  - 「拆檔工作流」在 aos 的 `wf/` 是 tidy（[wf/workflows/tidy](../../../AGENTS/skills/tidy/SKILL.md)，觸發說法含「太大要拆」；拆法在 [STRUCTURE「結構整理原則」](../../../AGENTS/structure.md)）。
 
 **題 2、3 的做法已獲同意**：調度者把下面重估的做法（一次抄進來當正本、舊 repo 凍結、先併組織原則那幾份）拿去問，使用者 14:56 同一句的第 2 點原話：「2.可以」。
 
@@ -280,7 +280,7 @@
 - **抄到哪**：照題 3「也可以都要」分兩處。講「怎麼組織工作區、節點怎麼寫」的說明進知識庫（要跟 `knowledge/docs/01`、`02` 只留一個出處）；骨架與 `wf-init` 進 repo 裡一個不在五夾內的夾，先能用，之後要不要長成「掛 agent 時鋪工作區」的機制再說。知識庫那份在五夾裡，會隨停樹重抄進活樹，這正是要的。
 - **邊用邊併的第一步**：先併最小、最不會壞的一塊——wf-agent 試點出來的組織原則（`wf/knowledge/structure.json` 與它 `$ref` 的幾份）。它本來就是 json 節點、不依賴別的檔，抄進來馬上有 agent 讀得到。之後每次只併一塊，併完那塊在舊 repo 標「已搬走」，不兩邊同時改。aos 自己的 `wf/` 換形態仍然排最後、一個工作流一個工作流換，不整批換。
 - **檢查工具**：（寫這段時題 6 (a) 還沒確認；14:53 已裁，見上——模板那套不帶進來。）
-- **wf-agent 之後的角色**：從「模板 repo 的維護者」變成「把內容搬進 aos 的那隻」——它最清楚哪些檔是流程、哪些是知識、哪些綁 aos。它的工作區現在是舊 repo；搬的過程要改 aos repo 的檔，照規矩得有領地（[CLAIMS](../../../wf/workflows/dispatch/CLAIMS.md)）或由它備料、repo-aos 這邊的線落檔。搬完之後這隻留不留、改管什麼，是使用者的題。它原本的 v0.7 回寫計畫（模板出廠公共 index、開 aos flavor）在「repo 幾乎不再更新」之下不必做了，要跟它講。
+- **wf-agent 之後的角色**：從「模板 repo 的維護者」變成「把內容搬進 aos 的那隻」——它最清楚哪些檔是流程、哪些是知識、哪些綁 aos。它的工作區現在是舊 repo；搬的過程要改 aos repo 的檔，照規矩得有領地（[CLAIMS](../../../AGENTS/notes/team/claims.md)）或由它備料、repo-aos 這邊的線落檔。搬完之後這隻留不留、改管什麼，是使用者的題。它原本的 v0.7 回寫計畫（模板出廠公共 index、開 aos flavor）在「repo 幾乎不再更新」之下不必做了，要跟它講。
 
 ## 搬遷紀錄
 
@@ -376,7 +376,7 @@ wf-agent 對第 2、5、6 條沒表示意見。
 **下一塊建議併什麼**【意見】（第 1 塊時寫的；第 1、2 項已在第 2 塊做完，第 3、4 項改成下面的「第 3、4 塊落檔計畫」）：
 
 1. `wf/knowledge/workflow-template.json`（工作流節點的範本，2.8 KB）——`nodes.json#/workflow_form` 現在只列了固定鍵，範本本體還沒來。
-2. tidy 那一組（`wf/workflows/tidy.json`、`tidy/` 子檔、`tidy-manager-brief.json`、內容精簡的判準）——使用者說 8 KB「只限於這個工作流」，這個工作流本身還沒進來；要先對 aos 現有的 [wf/workflows/tidy](../../../wf/workflows/tidy/README.md)，兩邊是同一套的新舊版。
+2. tidy 那一組（`wf/workflows/tidy.json`、`tidy/` 子檔、`tidy-manager-brief.json`、內容精簡的判準）——使用者說 8 KB「只限於這個工作流」，這個工作流本身還沒進來；要先對 aos 現有的 [wf/workflows/tidy](../../../AGENTS/skills/tidy/SKILL.md)，兩邊是同一套的新舊版。
 3. 其餘工作流節點（`wf/workflows/*.json`）一個一個來；每個先跟 aos `wf/workflows/` 的同名工作流對一次，aos 這邊客製多的以 aos 為準。
 4. 最後才是骨架與 `wf-init`（`template/`、`flavors/`、`tools/`）——要先定放 repo 哪個夾（五夾之外）。
 

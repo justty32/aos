@@ -1,0 +1,5 @@
+{
+"pitfalls": {"description": "踩過的坑：shell、乾淨複本、共用工作樹與 git、gate 與鎖、行程、權限、Windows 與 WSL、C++ 匯出（verified 是舊檔最後一次 commit 的日期，內容沒有重新查證）", "index": "pitfalls/_index.json"},
+"wf-table": {"description": "資料檔契約 wf-table/1：要讀寫 .json／.csv 資料檔或 $fmt 路徑代號時開（verified 是舊檔最後一次 commit 的日期，內容沒有重新查證）", "index": "wf-table/_index.json"},
+"models": {"description": "模型實測的原始資料（verified 是舊檔最後一次 commit 的日期，內容沒有重新查證）", "index": "models/_index.json"}
+}

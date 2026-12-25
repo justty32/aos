@@ -70,7 +70,7 @@
 
 「通常來說，改這種輸出格式，應該是很簡單的，我們人類在手寫程式的時候，都會盡量把這種常見的功能，統一成單一介面，這樣只需要改介面，那就能好。」
 
-所以：錯誤行／提醒行／`--help`／結束碼的產生，每種語言收斂到一個共用介面，各程式不自己拼字串（寫進 [conventions](../../../../wf/workflows/common/conventions.md)）。現況：
+所以：錯誤行／提醒行／`--help`／結束碼的產生，每種語言收斂到一個共用介面，各程式不自己拼字串（寫進 [conventions](../../../../AGENTS/notes/dev/conventions.md)）。現況：
 - C++：`aos-util` 的 `aos::fail`／`aos::warn`（`io.hpp`）、`parse_cli` 的 `--help` 與 `usage_error`（`cli.hpp`）；13 支都走它。例外：aos-daemon 子行程 fork 之後、exec 之前的 5 處 `fprintf`（`child/limits.cpp`、`child/child.cpp`；fork 後不能配記憶體，只能直接印）。
 - Python：`proto8/bin/aos_flags.py`（`die`、`warn`、`error_line`、`split_line`、`run`〔Ctrl-C 130〕、`parse(help=…)`）；bin、extras、demo 的格都走它。lib/agent 的工具走 `lib/agent/agent_tool.py`。
 - sh：install.sh、sandbox 的 setup.sh 各自 echo（獨立跑：裝之前、root 沙箱裡）。

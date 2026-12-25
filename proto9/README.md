@@ -8,7 +8,7 @@ aos 是基於unix哲學的，AI agent時代的奇異作業系統框架；proto9�
 
 | 東西 | 是什麼 |
 |---|---|
-| [spec/](spec/readme.md) | 現行規範（英文正本，12-16 由 spec-new 改名、換掉舊夾）；中文版不在 repo，要時跑 `wf/tools/spec-zh sync` 產生與同步到 `proto9/spec-zh/`。使用者對規範說的原話在 [thinking/quotes/](../thinking/quotes/aos-原話/README.md) |
+| [spec/](spec/readme.md) | 現行規範（英文正本，12-16 由 spec-new 改名、換掉舊夾）；中文版不在 repo，用 `AGENTS/tools/spec-zh/spec-zh sync` 產生到 `proto9/spec-zh/`。使用者對規範說的原話在 [thinking/quotes/](../thinking/quotes/aos-原話/README.md) |
 | [lib/](lib/README.md) | 照規範做的程式（12-17 起原型與 aos 指令都搬進這裡）：夾照規範的領域擺，`spec/<路徑>` 的程式在 `lib/<同一個路徑>`（base、proc、llm、webchat、agent） |
 | [src/](src/) | 出廠原始碼：kernel、human、llm（llm kernel）、eca-kernel（一台電腦同時跑幾個寫程式的 CLI，[規範](spec/agent/eca/kernel/readme.md)，[起法](install/docs/05-eca-kernel.md)）、eca-claude、eca-butler、eca-translator、fsm-text、fsm-image、fsm-image-gen；eca-claude 與兩個 fsm 的 `agent/system.md` 由 `install/` 寫入。eca-claude 與 fsm 帶十支基本工具與新信通知 hook；human 兩樣都沒有（人用 `aos-me`） |
 | [example/](example/) | 不出廠的範例原始碼夾（alice、wca、agy、fsm）與範例工具（`tool/`，安裝成 `tool/demo`） |

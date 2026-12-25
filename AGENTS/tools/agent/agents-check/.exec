@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# agents-check：檢查 AGENTS/ 有沒有守 structure.md 與 rules.md。只讀。
+# 用法：直接執行，不需要參數。有問題時每行一個「路徑: 說明」、退出碼 1。
+import fnmatch, json, os, re, sys, urllib.parse
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import flat, tables
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))   # AGENTS/
+PROJECT = os.path.dirname(ROOT)
+CFG = {"marks": {}, "unmarked": "", "version_fields": {"": "basis"}, "skill_fields": [],   # 專案差異寫在旁邊的 config.json
+       "limits": {"md": [8192, 300], "code": [24576, 900, 200], "json": [24576, 0]}, "code_dirs": ["tools", "source"],
+       "known_over": {}, "size_skip": [], "link_skip": [], "private_skip": [], "private_allow": [], "walk_free": [], "wide_index": []}
+problems, notes = [], []
+
+
+def rel(path):
+    return os.path.relpath(path, ROOT).replace(os.sep, "/")
+
+
+def bad(path, text):
+    problems.append("%s: %s" % (os.path.relpath(path, PROJECT), text))
+
+
+def under(path, patterns):
+    """path（相對 AGENTS/）是不是某個樣式本身、或在它底下。"""
+    r = rel(path)
+    return any(fnmatch.fnmatch(r, p) or fnmatch.fnmatch(r, p + "/*") for p in patterns)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def strip_code(text):
+    text = re.sub(r"^[ \t]*```.*?^[ \t]*```", "", text, flags=re.S | re.M)
+    return re.sub(r"`[^`\n]*`", "", text)
+
+
+def anchors(path):
+    """一個 .md 可以被 # 指到的名字：標題，以及 id= / name=。"""
+    text = re.sub(r"^[ \t]*```.*?^[ \t]*```", "", read(path), flags=re.S | re.M)
+    out, seen = set(re.findall(r"<[^>]*?\b(?:id|name)\s*=\s*[\"']?([^\"'\s/>]+)", text)), {}
+    for h in re.findall(r"^#{1,6} +(.+?)(?: +#+)?[ \t]*$", text, flags=re.M):
+        h = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", h)
+        s = re.sub(r"[^\w\- ]", "", re.sub(r"[`*]", "", h.strip().lower())).replace(" ", "-")
+        out.add(s if s not in seen else "%s-%d" % (s, seen[s]))
+        seen[s] = seen.get(s, 0) + 1
+    return out
+
+
+def links(path):
+    """一個 .md 連出去的 (目標路徑, 錨點)。"""
+    text = strip_code(read(path))
+    found = re.findall(r"\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+[\"'][^)\n]*)?\)", text)
+    for target in found + re.findall(r"^\s*\[[^\]\n]+\]:\s*(\S+)", text, flags=re.M):
+        target = target.strip("<>")
+        if re.match(r"[a-z][a-z0-9+.-]*:", target):
+            continue
+        file, _, anchor = target.partition("#")
+        file, anchor = urllib.parse.unquote(file), urllib.parse.unquote(anchor)
+        yield (os.path.normpath(os.path.join(os.path.dirname(path), file)) if file else path), anchor
+
+
+def load_index(path):
+    try:
+        v = json.loads(read(path))
+        if isinstance(v, dict):
+            return v
+        bad(path, "最外層不是物件")
+    except ValueError as e:
+        bad(path, "JSON 讀不了：%s" % e)
+    return {}
+
+
+config = os.path.join(HERE, "config.json")
+if os.path.isfile(config):
+    CFG.update(load_index(config))
+
+files = []
+for folder, dirs, names in os.walk(ROOT):
+    dirs[:] = [d for d in dirs if d != "__pycache__"]
+    if not dirs and not names:
+        bad(folder, "空資料夾")
+    files += [os.path.join(folder, n) for n in names]
+entry = os.path.join(PROJECT, "AGENTS.md")
+
+
+def kind(path):
+    r = rel(path)
+    top = r.split("/")[0]
+    if top in CFG["code_dirs"] and not (top == "tools" and os.path.basename(r) == "README.md"):
+        return "code"
+    return "md" if r.endswith(".md") else "json" if r.endswith(".json") else None
+
+
+def check_size(p, text):
+    k = "md" if p == entry else kind(p)
+    if not k or under(p, CFG["size_skip"]):
+        return
+    max_bytes, max_lines = CFG["limits"][k][:2]
+    size, lines = os.path.getsize(p), text.splitlines()
+    over = []
+    if size > max_bytes or (max_lines and len(lines) > max_lines):
+        over.append("超標：%d bytes，%d 行（上限 %d bytes%s）" % (size, len(lines), max_bytes, "，%d 行" % max_lines if max_lines else ""))
+    if k == "code" and not p.endswith((".md", ".json")):
+        width = CFG["limits"][k][2]
+        wide = [n for n, line in enumerate(lines, 1) if len(line) > width]
+        if wide:
+            over.append("有 %d 行超過 %d 字元（第一個在第 %d 行）" % (len(wide), width, wide[0]))
+    for text in over:
+        if rel(p) in CFG["known_over"]:
+            notes.append("註：%s: %s；已知：%s" % (os.path.relpath(p, PROJECT), text, CFG["known_over"][rel(p)]))
+        else:
+            bad(p, text)
+
+
+def check_private(p, text):
+    r = rel(p)
+    code = r.startswith("tools/") and not r.endswith((".md", "/_index.json"))
+    if p != entry and (code or under(p, CFG["private_skip"])):
+        return
+    for allowed in CFG["private_allow"]:
+        text = text.replace(allowed, " ")
+    for pattern, what in ((r"(?<![\w.}>-])/(?:home|Users)/[A-Za-z][\w.-]*", "家目錄的完整路徑"),
+                          (r"\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_\w{20,}", "像 token 的字串"),
+                          (r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|dev|tw)\b", "電子郵件")):
+        found = sorted(set(re.findall(pattern, text)))
+        if found:
+            bad(p, "有%s（%s）" % (what, "、".join(found[:4]) + ("…" if len(found) > 4 else "")))
+
+
+# 大小與私密內容
+for p in files + [entry]:
+    if not os.path.exists(p):
+        bad(p, "符號連結壞了" if os.path.islink(p) else "不存在")
+        continue
+    try:
+        with open(p, encoding="utf-8") as f:
+            text = f.read()
+    except UnicodeDecodeError:
+        bad(p, "不是 UTF-8 文字檔")
+        continue
+    check_size(p, text)
+    check_private(p, text)
+    if p.endswith(".json") and p != entry and os.path.basename(p) != "_index.json" and not under(p, ["source", "inbox/done"]):
+        try:
+            json.loads(text)
+        except ValueError as e:
+            bad(p, "JSON 讀不了：%s" % e)
+
+# md 連結
+for p in [f for f in files if f.endswith(".md") and not under(f, CFG["link_skip"])] + [entry]:
+    for target, anchor in links(p):
+        if not os.path.exists(target):
+            bad(p, "連結壞了：%s" % os.path.relpath(target, os.path.dirname(p)))
+        elif anchor and target.endswith(".md") and anchor not in anchors(target) and anchor.lower() not in anchors(target):
+            bad(p, "沒有這個標題：%s#%s" % (os.path.relpath(target, os.path.dirname(p)), anchor))
+
+# _index.json 與資料夾互相對得上
+indexed = tables.check(ROOT, CFG, read, strip_code, load_index, bad)
+
+# skills 與 memory：單層，索引與資料夾對得上
+flat.check(ROOT, read, bad, CFG["skill_fields"])
+
+# index.md 要列出 AGENTS/ 直接底下的每一項
+top_index = os.path.join(ROOT, "index.md")
+listed = {t for t, _ in links(top_index)} if os.path.isfile(top_index) else set()
+for n in sorted(os.listdir(ROOT)):
+    if os.path.join(ROOT, n) not in listed and n != "__pycache__":
+        bad(top_index, "漏了 %s" % n)
+
+# 從 index.md 走得到（walk_free 列的地方不用）
+seen, queue = set(), [top_index]
+while queue:
+    p = queue.pop()
+    if os.path.isdir(p):
+        p = os.path.join(p, "_index.json")
+    if p in seen or not p.startswith(ROOT + os.sep) or not os.path.isfile(p):   # 不走出 AGENTS/
+        continue
+    seen.add(p)
+    if p in indexed:
+        queue += [os.path.join(os.path.dirname(p), k) for k in indexed[p]]
+    elif p.endswith(".md"):
+        queue += [t for t, _ in links(p)]
+for p in sorted(set(files) - seen):
+    if not under(p, CFG["walk_free"]):
+        bad(p, "從 index.md 走不到")
+
+if problems:
+    print("\n".join(problems + notes))
+    sys.exit(1)
+print("\n".join(["OK：%d 個檔案，沒有問題" % len(files)] + notes))

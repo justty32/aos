@@ -93,7 +93,7 @@ $ aos-daemon-ctl ls
 - os-impl 08（11-07）：「aos-agent＝經作業系統（判官），aos-daemon-ctl＝人直接敲板子」——掛 agent 的正門是 `aos-agent ctl add` 或 `aos-exec 定義資料夾`；`aos-daemon-ctl` 是給任意 proc 的低層手把。用它掛 agent，要給的是**身體**（`bob/body.json`）而不是定義資料夾——這就是 `aos-agent ctl add` 自己在做的（`aos-agent/README.md:67`：宣告了 `entry` 時送 `aos-daemon-ctl add --def <定義> <定義>/<entry>`）。
 - `applied` 的語意（`cmd/docs/03:13`）＝信套了；N-28 一次性子項結束不留名單、「表上看不到結束的，結束碼看 log」→ 列消失也**照設計**。
 
-所以每一段都照條文走；問題在於這個組合沒人想過，結果是：回信說好、`ls` 空、錯誤只在 `stderr.txt`、`--name` 被吃掉。按 [user.md](../../../../wf/workflows/common/user.md) 的通則，這屬於「挖出來的邊緣狀況」，攤給使用者判斷。
+所以每一段都照條文走；問題在於這個組合沒人想過，結果是：回信說好、`ls` 空、錯誤只在 `stderr.txt`、`--name` 被吃掉。按 [user.md](../../../../AGENTS/user.md) 的通則，這屬於「挖出來的邊緣狀況」，攤給使用者判斷。
 
 另外一個從程式推出、**沒實測**的連帶：外層 exec 列裡跑的 `aos-agent ctl add` 會繼承 daemon 的環境；若起 daemon 時環境裡有 `AOS_KERNEL`，這封內層的掛子信會**經判官**（`py/daemon_ctl/post.py:28-34`，aos-agent 不帶 `direct`）——也就是「aos-daemon-ctl 永遠直寄」在這條路上其實沒直寄。缺的證據：開判官的模式 2 下用 `--name` 跑一次。
 

@@ -1,0 +1,27 @@
+# memory 索引（詳細）
+
+每則一節：什麼時候用得到。內容在各自的 `memory.md`。
+
+## archive-dont-delete
+
+要封存、移除或改寫舊文件時。
+
+## manage-subagent-context
+
+派多段工作、規劃里程碑時。
+
+## record-decisions-in-thinking
+
+他裁了題，或實作中下了新裁決時。
+
+## pitfalls-only-in-library
+
+記坑、查坑、整理文件時。
+
+## skip-flow-for-small-fixes
+
+接到很小的修正或一次性問題時。
+
+## waiting-goes-to-progress
+
+有事卡住、要等回覆時。

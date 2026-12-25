@@ -93,7 +93,7 @@ arknights-kb 線暫停時寫給 arcagi 的清單（11-08 定稿，含第五輪 v
 | 審視者 R0 | 只出「證據包＋疑點排序」，不自己下處方、不升權限；盲校準一直很低 | `W5/reviewer/`、`W5/review_pack/`、本體 `proto8/lib/aos/review_round`；[23 §6](23-第四輪總結簡報.md) | 對應「自動整理未解題的證據包」給隊長看；要升權限前先有校準數字 | 半成品（R0 能用，升不上去） |
 | 進度看板 | 一句話流水帳；開線、每批、代定、卡住、交棒各送一次；要使用者裁的放 `ask`，照推薦往下走、不停線 | `wf/tools/progress_post.sh`、`progress_answers.sh`；規則 [aos-teams/04](../../../../wf/workflows/dispatch/aos-teams/04-進度回報.md) | arcagi 已用同一個看板與論壇；這條是提醒照時點送、帶 `--round` | 已驗過 |
 | 論壇 | 給使用者讀的整段結論；開頭一兩句 ELI5、`<!-- more -->` 後摺細節；規劃、總結由頂層加精華 | `wf/tools/forum_post.sh`、`forum_admin.sh`；[aos-teams/04](../../../../wf/workflows/dispatch/aos-teams/04-進度回報.md) | 同上，arcagi 已在用 | 已驗過 |
-| gpt／claude 分工 | 設計與架構由 Claude（fable 規劃、opus 設計與審查）；gpt 只照圖紙施工、寫文件、做網頁與雜活；gpt 不寫測試、不產佐證檔；codex 沙箱只寫碼，會 commit 的批由 Claude 隊長在沙箱外跑 | [aos-teams/03](../../../../wf/workflows/dispatch/aos-teams/03-使用者原話.md)；任務書範本 [26 §8](26-第五輪設計.md)；[代定 82](代定清單.md) | 任務書範本可直接照抄（`/goal` 一句完成條件、只照圖紙施工、替圖紙補的細節寫進回報） | 已驗過 |
+| gpt／claude 分工 | 設計與架構由 Claude（fable 規劃、opus 設計與審查）；gpt 只照圖紙施工、寫文件、做網頁與雜活；gpt 不寫測試、不產佐證檔；codex 沙箱只寫碼，會 commit 的批由 Claude 隊長在沙箱外跑 | [aos-teams/03](../../../quotes/aos-teams/README.md)；任務書範本 [26 §8](26-第五輪設計.md)；[代定 82](代定清單.md) | 任務書範本可直接照抄（`/goal` 一句完成條件、只照圖紙施工、替圖紙補的細節寫進回報） | 已驗過 |
 | 定義可抽出重用（kit） | 把演化出的定義整理成一包，換語料可再用 | `PG/export/kb-kit/` | 只是做法可參考；包裡的定義多半是 arknights 文字管線，不適合直接搬 | 已驗過（抽取本身） |
 
 ## 3. 別再踩的坑

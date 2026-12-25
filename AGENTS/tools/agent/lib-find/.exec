@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# lib-find：在 AGENTS/library 的索引裡找葉子。只讀。
+# 用法：echo '{"query": "沙箱", "body": true}' | AGENTS/tools/agent/lib-find/.exec
+import json, os, sys
+
+AGENTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+LIB = os.path.join(AGENTS, "library")
+MAX_HITS = 5                                           # 每篇最多印幾行內文
+
+try:
+    args = json.loads(sys.stdin.read() or "{}")
+except ValueError:
+    args = None
+if not isinstance(args, dict):
+    print('lib-find: stdin 要是 JSON 物件，例如 {"query": "worktree"}')
+    sys.exit(1)
+terms = str(args.get("query", "")).lower().split()
+if not terms:
+    print("lib-find: 要給 query")
+    sys.exit(1)
+body, limit = bool(args.get("body")), int(args.get("limit", 20))
+
+found = []
+for folder, dirs, names in os.walk(LIB):
+    dirs.sort()
+    if "_index.json" not in names:
+        continue
+    with open(os.path.join(folder, "_index.json"), encoding="utf-8") as f:
+        table = json.load(f)
+    for key, item in table.items():
+        if "index" in item:                            # 子資料夾，走到時另外看
+            continue
+        path = os.path.join(folder, key)
+        words = item.get("keywords", [])
+        text = " ".join([key, item.get("description", "")] + (words if isinstance(words, list) else [str(words)])).lower()
+        in_index, hits = all(t in text for t in terms), []
+        if body and os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                hits = ["  %d: %s" % (n, line.strip()[:200]) for n, line in enumerate(f, 1)
+                        if all(t in line.lower() for t in terms)]
+        if in_index or hits:
+            found.append((not in_index, os.path.relpath(path, os.path.dirname(AGENTS)), item.get("description", ""), hits))
+
+found.sort(key=lambda x: x[0])                         # 索引就符合的排前面
+for _, path, description, hits in found[:limit]:
+    print("%s\t%s" % (path, description))
+    print("\n".join(hits[:MAX_HITS]) + ("\n  …還有 %d 行" % (len(hits) - MAX_HITS) if len(hits) > MAX_HITS else "")) if hits else None
+if not found:
+    print("沒有符合的。" + ("" if body else "加 \"body\": true 可以連內文一起找。"))
+elif len(found) > limit:
+    print("…還有 %d 篇" % (len(found) - limit))

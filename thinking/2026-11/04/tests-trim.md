@@ -1,6 +1,6 @@
 # 2026-11-04 測試大刪：proto8/tests、impls 與 core 的 ctest 全刪
 
-← [thinking README](../../README.md)｜月份表 [2026-11](../README.md)｜相關：[testing 工作流](../../../wf/workflows/testing.md)、code map 02-tests、[AGENTS.md 鐵律](../../../AGENTS.md)
+← [thinking README](../../README.md)｜月份表 [2026-11](../README.md)｜相關：[testing 工作流](../../../AGENTS/skills/testing/SKILL.md)、code map 02-tests、[AGENTS.md 鐵律](../../../AGENTS.md)
 
 本檔只記使用者原文（逐字）、決定、使用者裁定、執行結果（[user/03](../../../wf/workflows/common/user/03-討論紀錄與規劃.md)）。11-04 已執行完。
 

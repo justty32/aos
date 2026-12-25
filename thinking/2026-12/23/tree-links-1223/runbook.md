@@ -2,7 +2,7 @@
 
 # 放固定連結、改 llm 行：照做清單
 
-← [tree-links-1223](README.md)｜平常怎麼用在 [dev-env/09](../../../../wf/workflows/dev-env/09-整理活樹.md)
+← [tree-links-1223](README.md)｜平常怎麼用在 [dev-env/09](../../../../AGENTS/skills/reorganize-live-tree/SKILL.md)
 
 **要不要換版**：公司這份清單每一條都在現在裝的 1b5ec4bac 上能用（工具在 repo 的 `wf/tools`，只借安裝裡的 `aos_req`）。只有第 7 步最後一條 `aos-top -q` 要等下次換版（現在裝的那支只看早上搬走前的舊位置，不會說缺，只是永遠看不到誰在等名額；先用 `eca-kernel queue` 看）。順序不能反：先放連結，再改 llm 行。做完第 2 步之前，`wf/tools/spec-zh` 用 sol、sol-high 會停下來說缺連結。
 

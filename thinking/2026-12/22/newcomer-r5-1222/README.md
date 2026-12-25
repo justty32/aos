@@ -2,7 +2,7 @@
 
 # newcomer-r5-1222：新人從零裝起，第五輪
 
-← [12-22](../README.md)｜第四輪 [newcomer-r4-1221](../../21/newcomer-r4-1221/README.md)｜第 1 站重跑 [newcomer-s1-1222](../newcomer-s1-1222/README.md)｜站表 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)
+← [12-22](../README.md)｜第四輪 [newcomer-r4-1221](../../21/newcomer-r4-1221/README.md)｜第 1 站重跑 [newcomer-s1-1222](../newcomer-s1-1222/README.md)｜站表 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)
 
 依據：他的原話（12-22「好，等那兩條交完再跑新人第五輪」）；線 newcomer-r5-1222。
 

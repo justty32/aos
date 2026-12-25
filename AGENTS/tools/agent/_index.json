@@ -1,0 +1,4 @@
+{
+"agents-check": {"description": "改完 AGENTS/ 後跑：查大小、連結、索引、可達、frontmatter、私密內容", "writes": "none"},
+"lib-find": {"description": "在 library 的索引（加 body 則含內文）裡找葉子", "writes": "none"}
+}

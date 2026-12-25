@@ -182,7 +182,7 @@
 
 ## Argon
 
-已送（`agy`、Gemini 4 Argon High、plan 模式，照 [aos-teams/05](../../../wf/workflows/dispatch/aos-teams/05-同機session與Argon.md)），有回。它拿到的是原話與本檔初稿的摘要，沒有讀 repo。
+已送（`agy`、Gemini 4 Argon High、plan 模式，照 [aos-teams/05](../../../AGENTS/notes/team/sessions-and-argon.md)），有回。它拿到的是原話與本檔初稿的摘要，沒有讀 repo。
 
 送去的提示與回覆原文：[metainfo-views/Argon回覆](metainfo-views/Argon回覆.md)。
 

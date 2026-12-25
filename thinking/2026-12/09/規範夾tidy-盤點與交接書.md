@@ -1,6 +1,6 @@
 proto9/spec 整理（tidy＋拆檔）的盤點與交接書（12-09，線 spec-tidy-1209）。已照使用者第 270～274 段定稿，可以直接派。
 
-← [2026-12-09](README.md)｜規矩 [tidy](../../../wf/workflows/tidy/README.md)｜上一次 [12-08 規範線盤點](../../../wf/workflows/tidy/reports/2026-12-08-規範線盤點.md)
+← [2026-12-09](README.md)｜規矩 [tidy](../../../AGENTS/skills/tidy/SKILL.md)｜上一次 [12-08 規範線盤點](../../../wf/workflows/tidy/reports/2026-12-08-規範線盤點.md)
 
 使用者原文（原話檔第 264、265、273、274 段）：「然後proto9/spec裡面感覺有點亂，到一個段落後就開始按照wf規矩，做拆檔+tidy吧。」「全部都要拆，不分原話啥的」「所謂tidy，就是把那些過去的什麼11-27改了啥，通通砍掉，只留下最後結果。我說的原話另外存放。」「對，就是這樣。tidy那塊也要應用到spec那邊」
 

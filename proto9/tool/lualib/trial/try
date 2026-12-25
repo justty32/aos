@@ -12,7 +12,7 @@ EOF
 case $0 in */*) here=${0%/*};; *) here=.;; esac
 here=$(cd "$here" && pwd) || exit 1
 repo=$(git -C "$here" rev-parse --show-toplevel) || exit 1
-scratch=$repo/wf/tools/scratch
+scratch=$repo/AGENTS/tools/scratch
 env=$HOME/aos/scratch/lua-try-0000/env
 procs=$env/r/kernel/procs
 

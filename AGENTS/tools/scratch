@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+# scratch: make, use and tear down a throwaway aos tree (repo copy + install + booted root) under ~/aos/scratch/, without touching the live tree.
+"""scratch up --line L [--name N] [--commit C] [--overlay F...] [--overlay-changed] [--base C2] [--no-boot]
+  up      make ~/aos/scratch/<L>-<MMDD>/<N>/ (or <L>/<N>/ if L ends in -MMDD): repo copy, install, boot; exit 2 if it exists
+scratch run <env> -- <cmd...>   run cmd in the clean env: only the listed names of yours (KEEP in scratch_env.py, LC_*,
+          HEAVY_*), AOS_HOME=<env>/home, its bin first on PATH; up and down use the same env. SCRATCH_KEEP=NAME,...
+          adds names (never AOS_*); `scratch run <env> -- env NAME=value cmd` sets one for that cmd. API keys and model
+          variables are not listed; agents get the env of `up`, so name what they need in SCRATCH_KEEP at `up`
+scratch track <env> <pid>...    record pids (alive and under <env>) so down will stop them
+scratch status <env>            show the state and which recorded pids are alive
+scratch down <env> [--rm]       aos-shutdown, stop recorded pids; --rm removes <env> (folders left without write permission too) if both
+          went well (no process left under it), no process holds it (cwd, root, exe, open file) and nothing is mounted in it. A live process (pgrep before/after)
+          that ended is only a warning: exit 0, no effect on the removal.
+Exit: 0 ok (warnings included), 1 down found problems, 2 bad usage.
+"""
+import datetime
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from scratch_env import *  # noqa: E402,F401,F403
+
+
+def cmd_up(args):
+    o = {"line": None, "name": "env", "commit": "HEAD", "base": None, "overlay": [], "changed": False, "boot": True}
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("--line", "--name", "--commit", "--base") and i + 1 < len(args):
+            o[a[2:]] = args[i + 1]
+            i += 2
+        elif a == "--overlay":
+            i += 1
+            while i < len(args) and not args[i].startswith("--"):
+                o["overlay"].append(args[i])
+                i += 1
+        elif a == "--overlay-changed":
+            o["changed"] = True
+            i += 1
+        elif a == "--no-boot":
+            o["boot"] = False
+            i += 1
+        else:
+            die("bad argument: %s (see -h)" % a)
+    if not o["line"]:
+        die("--line is required")
+    line = o["line"] if re.search(r"-\d{4}$", o["line"]) else "%s-%s" % (o["line"], datetime.date.today().strftime("%m%d"))
+    env = check_env(os.path.join(SCR, line, o["name"]), False)
+    extra_names()  # refuse a bad SCRATCH_KEEP before anything is made
+    if os.path.exists(env):
+        die("%s exists" % env)
+    full = git("rev-parse", o["commit"], text=True).stdout.strip()
+    if not full:
+        die("unknown commit %s" % o["commit"])
+    base = git("rev-parse", o["base"], text=True).stdout.strip() if o["base"] else None
+    if o["base"] and not base:
+        die("unknown commit %s" % o["base"])
+    os.makedirs(env)
+    open(env + "/pgrep-before.txt", "w").write(pgrep())
+    files = list(o["overlay"])
+    if o["changed"]:
+        extra = [f for f in changed_files() if f not in files]
+        print("overlay-changed: %d files" % len(extra), *extra, sep="\n  ")
+        files += extra
+    archive(full, env + "/repo")
+    overlay(env + "/repo", files)
+    st = {"line": line, "name": o["name"], "env": env, "repo_commit": full, "overlay": files, "base_commit": base,
+          "home": env + "/home", "root": env + "/r" if o["boot"] else None, "pids": [],
+          "created": datetime.datetime.now().isoformat(timespec="seconds")}
+    save(env, st)
+    steps = [(env + "/repo", full, env + "/home")]
+    if base:
+        archive(base, env + "/base-repo")
+        steps.append((env + "/base-repo", base, env + "/base-home"))
+    for repo, commit, home in steps:
+        r = sh([repo + "/proto9/install/install", "--commit", commit, home], env, capture_output=True, text=True)
+        open(env + "/install-%s.out" % os.path.basename(home), "w").write(r.stdout + r.stderr)
+        if r.returncode:
+            die("install into %s failed (see install-*.out); env left at %s" % (home, env), 1)
+    if o["boot"]:
+        r = sh(["aos-boot", env + "/r"], env, capture_output=True, text=True)
+        open(env + "/boot.out", "w").write(r.stdout + r.stderr)
+        if r.returncode:
+            die("aos-boot failed (see boot.out); env left at %s" % env, 1)
+        st["pids"] = procs_under(env)
+        save(env, st)
+    print("env: %s\nhome: %s\nroot: %s\nrun: AGENTS/tools/scratch run %s -- <cmd>" % (env, st["home"], st["root"], env))
+
+
+def cmd_run(args):
+    if len(args) < 3 or args[1] != "--":
+        die("usage: scratch run <env> -- <cmd...>")
+    env = check_env(args[0])
+    try:
+        os.execvpe(args[2], args[2:], clean_env(env))
+    except OSError as e:
+        die("cannot run %s: %s" % (args[2], e))
+
+
+def cmd_track(args):
+    if len(args) < 2 or not all(a.isdigit() for a in args[1:]):
+        die("usage: scratch track <env> <pid>...")
+    env = check_env(args[0])
+    st = load(env)
+    for p in map(int, args[1:]):
+        if not pid_under(p, env):
+            die("pid %d is not alive or not under %s" % (p, env))
+        if p not in st["pids"]:
+            st["pids"].append(p)
+    save(env, st)
+    print("pids: %s" % st["pids"])
+
+
+def cmd_status(args):
+    if len(args) != 1:
+        die("usage: scratch status <env>")
+    env = check_env(args[0])
+    st = load(env)
+    print(json.dumps(st, indent=1))
+    alive = [p for p in st["pids"] if pid_under(p, env)]
+    print("alive: %s of %d recorded" % (alive, len(st["pids"])))
+
+
+def kill(pid, sig, env):
+    """Send sig to pid only if it is still under env; a pid that just ended is fine."""
+    try:
+        if pid_under(pid, env):
+            os.kill(pid, sig)
+    except ProcessLookupError:
+        pass
+
+
+def in_use(env, wait=2.0):
+    """Problem lines for what still holds env or is mounted in it; a holder may be a passing command, so look again for a while."""
+    end = time.time() + wait
+    while True:
+        held, mounted = holders(env), mounts_under(env)
+        if not (held or mounted) or time.time() >= end:
+            break
+        time.sleep(0.2)
+    return (["in use, not removed: pid %d (%s): %s" % (p, cmdline(p)[:60], what) for p, what in sorted(held.items())]
+            + ["mounted, not removed: %s" % m for m in mounted])
+
+
+def remove_env(env):
+    """Delete env: rm, then what it leaves (folders without write permission) with the kernel's kernfd.remove (follows no
+    link, crosses no mount point). -> "" or why env is still there."""
+    r = subprocess.run(["rm", "-rf", "--one-file-system", env], capture_output=True, text=True, errors="replace")
+    if not r.returncode:
+        return ""
+    try:
+        sys.path.insert(0, os.path.join(REPO, "proto9", "lib", "base"))
+        import aos_path  # noqa: F401  (puts the module folders on sys.path)
+        import kernfd
+        kernfd.remove(os.path.dirname(env), os.path.basename(env))
+    except Exception as e:
+        return "rm exit %d: %s; removing what was left failed too: %s" % (r.returncode, r.stderr.strip()[:200], str(e)[:200])
+    return ""
+
+
+def cmd_down(args):
+    rm = "--rm" in args
+    args = [a for a in args if a != "--rm"]
+    if len(args) != 1:
+        die("usage: scratch down <env> [--rm]")
+    env = check_env(args[0])
+    st = load(env)
+    problems = []
+    if st.get("root"):
+        r = sh(["aos-shutdown", st["root"]], env, capture_output=True, text=True)
+        if r.returncode:
+            problems.append("aos-shutdown exit %d: %s" % (r.returncode, (r.stdout + r.stderr).strip()[:200]))
+    mine = [p for p in st["pids"] if pid_under(p, env)]
+    for p in mine:
+        kill(p, signal.SIGTERM, env)
+    end = time.time() + 3
+    while time.time() < end and any(pid_under(p, env) for p in mine):
+        time.sleep(0.2)
+    for p in mine:
+        kill(p, signal.SIGKILL, env)
+    time.sleep(0.3)
+    after = pgrep()
+    with open(env + "/pgrep-after.txt", "w") as f:
+        f.write(after)
+    after_pids = {l.split(" ", 1)[0] for l in after.splitlines()}
+    with open(env + "/pgrep-before.txt") as f:
+        before = f.read().splitlines()
+    for l in before:
+        pid = l.split(" ", 1)[0]
+        if SCR + "/" not in l and pid not in after_pids and pid.isdigit() and int(pid) != os.getpid():
+            print("down: warning: live process gone: " + l[:100])
+    left = procs_under(env)
+    if left:
+        problems.append("processes still under env (not killed): %s" % left)
+    if rm and not problems:
+        problems = in_use(env)
+        if not problems:
+            why = remove_env(env)
+            if why:
+                problems.append(why)
+    if problems:
+        print("\n".join("down: " + p for p in problems))
+        if rm:
+            print("kept %s" % env)
+        sys.exit(1)
+    print("down: ok")
+    if rm:
+        print("removed %s" % env)
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return
+    cmds = {"up": cmd_up, "run": cmd_run, "track": cmd_track, "status": cmd_status, "down": cmd_down}
+    if a[0] not in cmds:
+        die("unknown command %s (see -h)" % a[0])
+    cmds[a[0]](a[1:])
+
+
+main()

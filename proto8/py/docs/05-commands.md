@@ -35,7 +35,7 @@ aos 的程式都不動 PATH（ideas § 24）：自己跑時把 `proto8/bin/`（C
 
 ## 分檔目錄
 
-> aos-tools、aos-clock、aos-daemon-ctl、aos-eca 的說明超過 8 KB，依 [STRUCTURE](../../../wf/STRUCTURE.md) 按標題（再按條號／頂層清單項）拆開，各段逐字在下列分檔。
+> aos-tools、aos-clock、aos-daemon-ctl、aos-eca 的說明超過 8 KB，依 [STRUCTURE](../../../AGENTS/structure.md) 按標題（再按條號／頂層清單項）拆開，各段逐字在下列分檔。
 
 | 分檔 | 涵蓋的段 |
 |---|---|

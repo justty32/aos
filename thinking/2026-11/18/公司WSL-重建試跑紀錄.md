@@ -417,7 +417,7 @@ cd ~/aos-home && source env.sh && aos-daemon-ctl -d .stack shutdown
 
 ## 試跑：真模型（API 版接真腦）——沒試
 
-**原因**：當下這台 `http://localhost:4000/v1/models`（LiteLLM）與 `http://localhost:1234/v1/models`（LM Studio）都連不上；而且規矩是公司機真腦走 eca（[02-模型端點](../../../wf/workflows/dev-env/02-模型端點.md)「公司機只用 eca 驗真腦」），上面 eca 已經驗過。
+**原因**：當下這台 `http://localhost:4000/v1/models`（LiteLLM）與 `http://localhost:1234/v1/models`（LM Studio）都連不上；而且規矩是公司機真腦走 eca（[02-模型端點](../../../AGENTS/notes/deploy/model-endpoints.md)「公司機只用 eca 驗真腦」），上面 eca 已經驗過。
 
 要接的時候怎麼換（沒實測）：把 `~/aos-home/agents/ann/llm.json` 的 `{"model": "fake"}` 換成 `~/aos-home/llms/def/kernel.json` 的 `endpoints` 裡的名字，端點要先開著；改完關樹再起。
 
@@ -486,7 +486,7 @@ sed -i '\#^export AOS_HOME=~/repo/aos/proto8$#d' ~/.bashrc
 | 第 4 步 | 目的地已存在時 `cp -r` 會抄進子夾 | 補一句「`~/aos-home` 要先不存在」 |
 | 開頭「install.py 全新約 71 秒」 | 這台 85.5 秒（同時有別的線在編譯） | 寫「約 1～1.5 分鐘」 |
 | 第 2 步工具表 | 在非互動殼裡跑，`claude` 會顯示 `-`（PATH 沒有 `~/.local/bin`） | 不用改；知道就好 |
-| 「要知道的」只開發不起樹那段、[testing](../../../wf/workflows/testing.md) | `proto8/py/tests` 要 `bin/` 在 PATH 上 | 跑測試的寫法補 `source $AOS_HOME/env.sh` |
+| 「要知道的」只開發不起樹那段、[testing](../../../AGENTS/skills/testing/SKILL.md) | `proto8/py/tests` 要 `bin/` 在 PATH 上 | 跑測試的寫法補 `source $AOS_HOME/env.sh` |
 
 ## 實跑時間總表
 

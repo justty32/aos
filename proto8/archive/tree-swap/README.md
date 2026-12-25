@@ -1,6 +1,6 @@
 # tree-swap：停樹後把一棵樹的程式複本換成某個 commit 的版本；C++ 平常樹在跑時就換
 
-← [archive](../README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)｜11-13 晚預演與給使用者的單子：[tree-swap-1113](../../../thinking/2026-11/13/tree-swap-1113.md)
+← [archive](../README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../AGENTS/skills/upgrade-install/stop-and-swap.md#停樹換檔的做法)｜11-13 晚預演與給使用者的單子：[tree-swap-1113](../../../thinking/2026-11/13/tree-swap-1113.md)
 
 11-17 封存（路徑-6 A）：樹裡的程式直接指 repo，不再抄樹；這裡不測、不維護。
 

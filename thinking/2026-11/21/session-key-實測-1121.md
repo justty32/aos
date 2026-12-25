@@ -103,7 +103,7 @@
                    "summary": "LiteLLM gpt-6 astra: images and creative work, about 3x sol's price"},
 ```
 
-`astra` 的 `context` 272000 是代理 `models/chatgpt.yaml` 裡 chatgpt 那組共用的 `max_input_tokens`；沒加 `fixed`（`luna`、`terra` 也沒有）；`summary` 那句價格照 [team-model/grades](../../../wf/workflows/team-model/grades.md)「astra 實際價格約 sol 的 3 倍」。`~/aos-home/llm/kernel.json` 是活樹，沒碰。
+`astra` 的 `context` 272000 是代理 `models/chatgpt.yaml` 裡 chatgpt 那組共用的 `max_input_tokens`；沒加 `fixed`（`luna`、`terra` 也沒有）；`summary` 那句價格照 [team-model/grades](../../../AGENTS/notes/team/grades.md)「astra 實際價格約 sol 的 3 倍」。`~/aos-home/llm/kernel.json` 是活樹，沒碰。
 
 真模型這次共叫 26 次（luna 8、terra 8、astra 6、sol 長句 4）。
 

@@ -41,7 +41,7 @@ The shipped `llm` is a stub that only echoes your input. To use `eca-claude`, in
 | `spec/` | Concepts that don't belong to any one prototype. |
 | `proto8/` | The previous prototype, frozen. |
 | `thinking/` | Discussion notes in Chinese. |
-| `AGENTS.md`, `CLAUDE.md`, `wf/` | Workflow for the AI agents that develop aos; not needed to use aos. |
+| `AGENTS.md`, `CLAUDE.md`, `AGENTS/` | Workflow for the AI agents that develop aos; not needed to use aos. |
 
 ## License
 
@@ -51,4 +51,4 @@ The code and everything else in this repo are under the MIT license ([LICENSE](L
 
 `proto9` is the ninth prototype. The previous prototype, with its C/C++ base layer and Python tools, is in `proto8/`; its code has not changed since December 4. The single-binary `aos-v1` from August and September is gone from the current tree but remains in Git history.
 
-[Full notes (Chinese): wf/readme-history.md](wf/readme-history.md)
+[Full notes (Chinese): AGENTS/notes/history/readme.md](AGENTS/notes/history/readme.md)

@@ -1,6 +1,6 @@
 家機 codex 開著 workspace-write 沙箱也能連 LiteLLM（localhost:4000）：多帶一個 `-c sandbox_workspace_write.network_access=true` 就行，不用改使用者的 config；使用者 11-08 裁 A，已落進派工指令。
 
-← [2026-11-08](../README.md)｜派工指令現況 [aos-teams/02「codex 呼叫與沙箱」](../../../../wf/workflows/dispatch/aos-teams/02-指令沙箱與試玩.md#codex-呼叫與沙箱)
+← [2026-11-08](../README.md)｜派工指令現況 [aos-teams/02「codex 呼叫與沙箱」](../../../../AGENTS/notes/team/codex-sandbox.md#codex-呼叫與沙箱)
 
 ## 使用者原話
 
@@ -29,11 +29,11 @@
 
 ## 使用者裁定
 
-11-08（經頂層轉述）：「codex可以改用沙箱，準備好就可以用」——選 A。已改 [aos-teams/02](../../../../wf/workflows/dispatch/aos-teams/02-指令沙箱與試玩.md#codex-呼叫與沙箱) 的家機 codex 指令。vcpkg 寫不進的事遇到再說（頂層 11-08）。
+11-08（經頂層轉述）：「codex可以改用沙箱，準備好就可以用」——選 A。已改 [aos-teams/02](../../../../AGENTS/notes/team/codex-sandbox.md#codex-呼叫與沙箱) 的家機 codex 指令。vcpkg 寫不進的事遇到再說（頂層 11-08）。
 
 ## 派工指令改寫（已落）
 
-改 [aos-teams/02「codex 呼叫與沙箱」](../../../../wf/workflows/dispatch/aos-teams/02-指令沙箱與試玩.md#codex-呼叫與沙箱)的「家機」那段，改成：
+改 [aos-teams/02「codex 呼叫與沙箱」](../../../../AGENTS/notes/team/codex-sandbox.md#codex-呼叫與沙箱)的「家機」那段，改成：
 
 > 要寫檔用 `-s workspace-write`。**家機**：要連 LiteLLM（localhost:4000）時再加 `-c sandbox_workspace_write.network_access=true`——沙箱照開（只能寫 `-C` 的目錄與 `/tmp`），網路打開（11-08 實測，[codex-sandbox](README.md)）。不要再靠不帶 `-s` 吃使用者 config 的 `danger-full-access`。要在沙箱裡建 impls 碰到 vcpkg 寫不進去，加 `--add-dir ~/dev/vcpkg --add-dir ~/.cache/vcpkg`。
 

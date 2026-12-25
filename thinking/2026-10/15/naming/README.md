@@ -1,6 +1,6 @@
 # 2026-10-15 命名習慣：好懂、結構先行、一次記住
 
-← [討論紀錄](../../../README.md)｜落成：[C-54](../../../../proto8/docs/CONCEPTS/01-設計理念.md#命名10-15-使用者說原文)｜相關：[C-48 JSON 格式族](../../../../proto8/docs/CONCEPTS/01-設計理念.md)、[N-22 鏡射旗標](../../../../proto8/docs/NORMS/06-基礎設施-命令列與指示詞.md)（`timeout_ms` → `--timeout-ms`）、[程式碼慣例](../../../../wf/workflows/common/conventions.md)
+← [討論紀錄](../../../README.md)｜落成：[C-54](../../../../proto8/docs/CONCEPTS/01-設計理念.md#命名10-15-使用者說原文)｜相關：[C-48 JSON 格式族](../../../../proto8/docs/CONCEPTS/01-設計理念.md)、[N-22 鏡射旗標](../../../../proto8/docs/NORMS/06-基礎設施-命令列與指示詞.md)（`timeout_ms` → `--timeout-ms`）、[程式碼慣例](../../../../AGENTS/notes/dev/conventions.md)
 
 ## 原文（10-15，照貼）
 

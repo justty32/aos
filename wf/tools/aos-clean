@@ -1,4 +1,1 @@
-#!/bin/sh
-# aos-clean：清掉環境（只留 HOME、PATH、AOS_HOME）再跑 $AOS_HOME/bin/aos，給窗口對樹發零星請求用。
-[ -n "$AOS_HOME" ] || { echo "aos-clean: AOS_HOME is not set" >&2; exit 2; }
-exec env -i HOME="$HOME" PATH="$PATH" AOS_HOME="$AOS_HOME" "$AOS_HOME/bin/aos" "$@"
+../../AGENTS/tools/aos-clean

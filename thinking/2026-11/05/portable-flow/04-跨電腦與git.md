@@ -19,7 +19,7 @@
 | 4 | **行程 id、`started_at_ticks`、`boot_id`** | 表與每扇 state 窗都有；另一台 boot_id 必不同＝「沒在跑」＝起、wake（實測 E 正常） | 已經正確；說明頁一句「這幾欄是上一台的，別信」 |
 | 5 | **flock、socket、lock** | kernel `mailbox/.flock`（空檔，鎖本身不跟檔走）；eca `tty.sock`（socket，git 不收、cp 過去是死的）、`lock`（fcntl） | `.gitignore` 擋 `*.sock`、`.flock`、`lock`；eca 醒來畫面要重開（`aos-agent open`） |
 | 6 | **時間戳** | 全部 ISO 8601 UTC 字串（`updated_at`、`sent_at`、`served_at`）、信件名稱帶時間；兩台時鐘差只影響排序顯示 | 不管 |
-| 7 | **權限位（+x）** | image 裡**沒有 +x 檔**（實測 E：git 收 32 檔、0 個 755）；定義裡 `lib/base/*/_entry` 是 755、git 記得；**Windows 端 checkout 會丟 +x、`/mnt/c` 又全部 +x**（[dev-env](../../../../wf/workflows/dev-env.md) 已寫） | 說明：只在 Linux 檔案系統 checkout；pull 完 `chmod +x` 一輪（或 `git config core.fileMode`） |
+| 7 | **權限位（+x）** | image 裡**沒有 +x 檔**（實測 E：git 收 32 檔、0 個 755）；定義裡 `lib/base/*/_entry` 是 755、git 記得；**Windows 端 checkout 會丟 +x、`/mnt/c` 又全部 +x**（[dev-env](../../../../AGENTS/notes/deploy/index.md) 已寫） | 說明：只在 Linux 檔案系統 checkout；pull 完 `chmod +x` 一輪（或 `git config core.fileMode`） |
 | 8 | **git 不收空資料夾** | 四個信箱的 `tmp/new/cur/`、工具小格 `tools/<名>/` 共 13 個消失（實測 E）；**全部自癒**：daemon `aos::post::init`、idle.py／wait.py `aos-post init`、aos-tools `makedirs`；aos-agent `say` 在 agent 起來前也會先建 queue | 不改；說明一句「空資料夾會掉、第一圈自己建回」 |
 | 9 | **`.gitignore` 該擋什麼** | 沒有範本 | 範本（放 `ws/.stack/.gitignore` 或 ws 根）：`**/tmp/`、`**/.*`（暫存、`.flock`；但**不要**擋 `.stack` 本身）、`**/stderr.txt`、`**/*.sock`、`**/lock`；**不擋** `state.json`（`paused` 要帶著醒）、`procs_state.json`、`history.jsonl`、`queue/`、`stage.txt`、`think/`、`used.json` |
 | 10 | **兩台同時跑同一份** | 檔案系統各自一份，不會真的同時；會發生的是「A 還在跑、B pull 了舊 image 也起」＝兩個世界各走各的，下次 push 撞；或「有人在跑的 ws 被 pull 蓋掉」＝活的 image 被換底 | 說明：pull 前先 Ctrl-C；同一份 image 一次只在一台醒著（跟 lisp image 一樣） |

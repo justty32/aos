@@ -1,6 +1,6 @@
 # 11-07 五份設計的實作規劃（fable 一次性規劃）
 
-← [impl-plan](README.md)｜原話：[kb-ideas](../kb-ideas/README.md)、[隊形 03](../../../../wf/workflows/dispatch/aos-teams/03-使用者原話.md)｜條文：[C-84](../../../../proto8/docs/CONCEPTS/05-agent/03-C-84.md)、[N-68](../../../../proto8/docs/NORMS/10-基礎設施-定義與工作區/10-N-68.md)
+← [impl-plan](README.md)｜原話：[kb-ideas](../kb-ideas/README.md)、[隊形 03](../../../quotes/aos-teams/README.md)｜條文：[C-84](../../../../proto8/docs/CONCEPTS/05-agent/03-C-84.md)、[N-68](../../../../proto8/docs/NORMS/10-基礎設施-定義與工作區/10-N-68.md)
 
 fable 的規劃已全部施工完（每批做了什麼見 [14 完成總結](14-完成總結.md)）；細節跟[代定](代定.md)不同時以代定為準。這裡只留規劃定下、現在仍有效的結論。
 

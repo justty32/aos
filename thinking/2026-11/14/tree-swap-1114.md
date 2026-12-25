@@ -1,6 +1,6 @@
 # 11-14 晚換樹：各線清單整合成一張步驟表＋暫存樹整套預演（ok-kf 整理；換不換、何時換由使用者定）
 
-← [11-14 日索引](README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)｜腳本：[tree-swap](../../../proto8/extras/tree-swap/README.md)、本次另加的 [extras.sh](tree-swap-1114/extras.sh)、[extras-rollback.sh](tree-swap-1114/extras-rollback.sh)｜上一次：[tree-swap-1113](../13/tree-swap-1113.md)
+← [11-14 日索引](README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../AGENTS/skills/upgrade-install/stop-and-swap.md#停樹換檔的做法)｜腳本：[tree-swap](../../../proto8/extras/tree-swap/README.md)、本次另加的 [extras.sh](tree-swap-1114/extras.sh)、[extras-rollback.sh](tree-swap-1114/extras-rollback.sh)｜上一次：[tree-swap-1113](../13/tree-swap-1113.md)
 
 ## 結論
 

@@ -34,4 +34,4 @@
 
 ## 叫 Argon 時撞到的小事
 
-- 提示約 16 萬位元組，Windows 命令列放不下；`--input-format stream-json` 的訊息格式跟 claude 不同（要 `event` 鍵），沒試出來。改成提示寫成檔放 `--add-dir` 的空夾、`-p` 只寫「只准用 view_file 讀這一個檔」，一次就過。記進 [wf/public/model-notes](../../../../wf/public/model-notes.md) 的 Argon 坑。
+- 提示約 16 萬位元組，Windows 命令列放不下；`--input-format stream-json` 的訊息格式跟 claude 不同（要 `event` 鍵），沒試出來。改成提示寫成檔放 `--add-dir` 的空夾、`-p` 只寫「只准用 view_file 讀這一個檔」，一次就過。記進 [wf/public/model-notes](../../../../AGENTS/notes/team/model-notes.md) 的 Argon 坑。

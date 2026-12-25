@@ -12,7 +12,7 @@ alt-backup-1223：alt 的備援 `alt-backup` 準備好了：平時睡著幾乎�
 | [repo-aos.json](repo-aos.json) | 取代現在那份：看 chores、comp-wsl、alt-backup，信寄給 alt |
 | [check-policy.sh](check-policy.sh) | 三份政策一次試跑，不寄信 |
 
-平時的說明在 [dev-env/10-alt-backup](../../../../wf/workflows/dev-env/10-alt-backup.md)。
+平時的說明在 [dev-env/10-alt-backup](../../../../AGENTS/notes/deploy/alt-backup.md)。
 
 ## 設定與理由
 

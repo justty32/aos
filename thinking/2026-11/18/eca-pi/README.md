@@ -2,7 +2,7 @@
 
 ← [2026-11-18](../README.md)
 
-線 eca-pi-1118，11-18。使用者原話：「幫我研究eca pi coding agent」。前情：11-16「之後還要開線做pi coding agent」（[進度檔 `pi-coding-agent`](../../../../wf/progress.json)，範圍待確認）；10-24 照 pi 做過四支基本工具（[pi-tools](../../../2026-10/24/pi-tools/README.md)）。
+線 eca-pi-1118，11-18。使用者原話：「幫我研究eca pi coding agent」。前情：11-16「之後還要開線做pi coding agent」（[進度檔 `pi-coding-agent`](../../../../AGENTS/progress.json)，範圍待確認）；10-24 照 pi 做過四支基本工具（[pi-tools](../../../2026-10/24/pi-tools/README.md)）。
 
 ## 先講結論
 

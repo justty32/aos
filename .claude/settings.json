@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/wf/tools/compact_reload.sh\""
+            "command": "sh \"$CLAUDE_PROJECT_DIR/AGENTS/tools/compact_reload.sh\""
           }
         ]
       }

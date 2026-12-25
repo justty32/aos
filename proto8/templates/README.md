@@ -28,7 +28,7 @@
 
 **範本不帶測試**（使用者 11-10「啊？範本不該有tests。有的話就跟着抄。」，[tonight-rulings](../../thinking/2026-11/10/tonight-rulings/README.md) 題 5）：範本資料夾裡抄到哪就帶到哪，所以測試一律放 [`tests/`](tests/)——`tests/agent-fsm/`、`tests/reviewer/`、`tests/judge-llm/` 各測一個範本，`tests/` 底下直接放的 `test_daily.py`、`test_paths_move.py` 跨範本。跑法：`python3 -m unittest discover -s proto8/templates/tests/agent-fsm`（資料夾名有 `-`，不能從 `tests/` 一次 discover 下去）。`cp -r` 與 `agent_def new` 也是整夾抄。
 
-**PATH 由呼叫的人放**：aos 的程式都不動 PATH（ideas § 24，使用者「也套用，都不動path吧」），定義裡寫的 `aos-loop`、`aos-exec`、`aos-eca-turn` 要呼叫端事先放進 PATH：C++ 與 Python 的指令都在 `proto8/bin/`（`python3 proto8/install.py` 裝好，見 [testing](../../wf/workflows/testing.md#proto8)；`source $AOS_HOME/env.sh` 或樹裡的 `env.sh` 一次放好）。
+**PATH 由呼叫的人放**：aos 的程式都不動 PATH（ideas § 24，使用者「也套用，都不動path吧」），定義裡寫的 `aos-loop`、`aos-exec`、`aos-eca-turn` 要呼叫端事先放進 PATH：C++ 與 Python 的指令都在 `proto8/bin/`（`python3 proto8/install.py` 裝好，見 [testing](../../AGENTS/skills/testing/SKILL.md#proto8)；`source $AOS_HOME/env.sh` 或樹裡的 `env.sh` 一次放好）。
 
 [`tool-python`](tools/tool-python/README.md) 不是 agent 範本，是**一支工具的骨架**（[tools-def](../../thinking/2026-11/10/tools-def/README.md)）：`_entry.json`（`python3 tool.py`）＋`tool.py`（用 [`aos.py.fn`](../py/aos/py/fn.py) 寫的加法：`@fn.tool` 標一個函數、最後一行 `fn.main(add)`；11-20 起，線 aos-pylib-k1-1120）＋產出來的 `_tooldef.json`、`_metainfo.json`＋給 AI 看的英文 README。腦用 `tools_def new` 複製它、只改 `tool.py` 的下半段；人可以直接 `cp -r`，改完跑 `python3 tool.py --compile`（11-19 起跟 `agent.py` 同一套旗標：`--compile` 編譯＋寫、`--dry-run` 只印不寫，線 aos-defs-rename3-1119）。測試在 `tests/tool-python/`。
 
@@ -44,7 +44,7 @@
 
 ## 分檔目錄
 
-> 超過 8 KB，依 [STRUCTURE](../../wf/STRUCTURE.md) 按 `##` 標題拆開；本檔留前言與表，各段逐字在下列分檔。
+> 超過 8 KB，依 [STRUCTURE](../../AGENTS/structure.md) 按 `##` 標題拆開；本檔留前言與表，各段逐字在下列分檔。
 
 | 分檔 | 涵蓋的段 |
 |---|---|

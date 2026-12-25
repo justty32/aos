@@ -1,0 +1,4 @@
+{
+"contract.md": {"description": "超過 1 KB 的條列要抽成 .json／.csv、或要用 tabledb.py 讀寫時開", "keywords": ["wf-table/1", "資料檔", "檔案格式", "連結", "index.json", "tools/tabledb.py", "json", "csv"], "basis": "aos@1a339fd02", "verified": "2026-12-16", "evidence": ["unrated"]},
+"fmt.md": {"description": "json 裡要寫或解讀路徑代號 $fmt 時開", "keywords": ["$fmt", "路徑代號", "變數", "fmt-vars.json", "tabledb.py fmt --vars", "llmkit"], "basis": "aos@1a339fd02", "verified": "2026-12-14", "evidence": ["unrated"]}
+}

@@ -1,0 +1,3 @@
+{
+"probe-2026-10-09.json": {"description": "2026-10-09 各模型做同一份唯讀審查任務的結果；要比模型時開，樣本只有一題各一次", "keywords": ["probe", "模型", "唯讀審查", "R8-11", "R8-12", "codex", "Claude", "tokens", "秒數"], "basis": "aos@1a339fd02", "verified": "2026-10-22", "evidence": ["unrated"]}
+}

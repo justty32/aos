@@ -1,0 +1,3 @@
+{
+"codemap": {"description": "印資料夾的程式碼地圖，可寫回工作站的 map.md", "writes": "-o 寫指定的檔；--ws 寫該工作站的 map.md", "parts": ["codemap_*.py"]}
+}

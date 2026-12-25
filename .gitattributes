@@ -12,10 +12,5 @@
 *.pyc binary
 
 
-# 以下這個檔案在 git 裡本來就存著 CRLF（全 repo 僅此一例，用
-# `git ls-files --eol` 查得）。標 -text 讓 git 原樣比對，不去動它：
-#   - 試驗留存的終端輸出是證據，含控制字元，改了就不是原始記錄
-# （原本還有 reference/llmkit/proxy/start_litellm.ps1，2026-09-20 隨 llmkit 獨立成 ~/repo/llmkit 一起搬走。）
-wf/workflows/dispatch/trial/sandbox/solo/out/C.stdout.log -text
 
-# 內容 json 的 diff 展開（wf/tools/json_text.py，只套 proto8 知識庫）12-14 晚隨 wf/tools 清 proto8 殘留拿掉；已設 diff.json_text 的 clone 不受影響（沒有檔再點名這個 driver）。
+# 內容 json 的 diff 展開（json_text.py，只套 proto8 知識庫）12-14 晚隨工具夾清 proto8 殘留拿掉；已設 diff.json_text 的 clone 不受影響（沒有檔再點名這個 driver）。

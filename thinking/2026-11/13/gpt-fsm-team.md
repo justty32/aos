@@ -1,6 +1,6 @@
 # gpt 實作隊改走 aos 的 agent-fsm（線隊 11-13 晚設計，未施工）：Claude 隊長起一隻 astra 指揮、astra 用 subagent 開 sol 照工單寫碼；兩份新定義拿掉 self／def／events 包、shell 進 bwrap 沙箱、before_tool 守門 hook 管寫入與 astra 對 sol 的操作；gpt 隊不 commit、不改設計，做完寄信，隊長重驗、審 diff、commit
 
-← [11-13 日索引](README.md)｜相關：[aos-teams/07](../../../wf/workflows/dispatch/aos-teams/07-預設流程與agent-fsm.md)（gpt 系改走 agent-fsm、待補三條）、[team-model](../../../wf/workflows/team-model.md)
+← [11-13 日索引](README.md)｜相關：[aos-teams/07](../../../AGENTS/skills/plan-design/SKILL.md)（gpt 系改走 agent-fsm、待補三條）、[team-model](../../../AGENTS/notes/team/index.md)
 
 > 流程照使用者 11-13 晚定的：opus 帶隊（線隊）→ 四隻 sonnet 唯讀搜集 → opus 匯總成備料 → fable 只讀備料做規劃 → opus 細化對到檔案 → **到此停**。實作（建定義、改活樹、起 agent、叫真腦）要頂層放行後另派。全程沒起任何 aos 行程、沒對 proxy 發請求、沒碰活樹（知識庫唯讀）。
 

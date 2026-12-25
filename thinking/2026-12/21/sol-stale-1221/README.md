@@ -2,7 +2,7 @@
 
 # sol-stale-1221
 
-依據：他 12-21「收工吧，把那些sol摘掉」（選整個移除）；user.md 已在 933a93c2a 改好，這條線只清其他文件裡還像現行指示的 sol。現行規矩以 [user.md「派工的模型」](../../../../wf/workflows/common/user.md#其他偏好) 為準：opus 帶隊、sonnet 做事；sol 要用得重新 exec、先問他。沒有新增任何政策。
+依據：他 12-21「收工吧，把那些sol摘掉」（選整個移除）；user.md 已在 933a93c2a 改好，這條線只清其他文件裡還像現行指示的 sol。現行規矩以 [user.md「派工的模型」](../../../../AGENTS/user.md#其他偏好) 為準：opus 帶隊、sonnet 做事；sol 要用得重新 exec、先問他。沒有新增任何政策。
 
 改了什麼（每檔最小改動：前綴「12-21 前」、一行現況、或換成 sonnet）：
 - `AGENTS.md`：spec-zh 那條改成預設走 llm-proxy 的 sol 模型（不是 sol agent）、`--model sonnet|haiku` 走 Claude CLI、`--via <根>` 給 spec-translator；原話「乾脆上fsm sol好了」留著。

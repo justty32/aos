@@ -14,7 +14,7 @@ case $0 in */*) here=${0%/*};; *) here=.;; esac
 here=$(cd "$here" && pwd) || exit 1
 repo=$(git -C "$here" rev-parse --show-toplevel) || exit 1
 trial=$here/../trial
-scratch=$repo/wf/tools/scratch
+scratch=$repo/AGENTS/tools/scratch
 env=$HOME/aos/scratch/lua-world-try-0000/env
 procs=$env/r/kernel/procs
 five="bold careful thrifty curious doubter"

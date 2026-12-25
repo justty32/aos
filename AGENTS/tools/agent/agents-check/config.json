@@ -1,0 +1,15 @@
+{
+"marks": {"實測": "tested", "讀碼": "code", "讀到": "web", "推測": "guess", "沒試過": "untested"},
+"unmarked": "unrated",
+"version_fields": {"": "basis"},
+"skill_fields": ["walked"],
+"limits": {"md": [8192, 300], "code": [24576, 900, 200], "json": [24576, 0]},
+"code_dirs": ["tools", "source"],
+"known_over": {"tools/normal/fsm-guard/tests/test_guard.py": "guard 的案例測試，一個案例表加斷言，拆開不好對照，先照原樣"},
+"size_skip": ["inbox/done"],
+"link_skip": ["inbox/done", "source", "tools/spec-zh/spec_zh_system.md"],
+"private_skip": ["inbox/done", "progress", "source"],
+"private_allow": ["/mnt/c/Users/", "noreply@anthropic.com", "git@github.com"],
+"walk_free": ["inbox", "progress", "source", "ws/*/map.md", "tools"],
+"wide_index": ["tools/_index.json"]
+}

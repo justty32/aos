@@ -1,0 +1,45 @@
+{
+  "_description": [
+    "進度（骨架）：只放還沒完成的事，一鍵一條，完成就刪。categories 是正在進行的，freeze 是凍結的（暫停、以後、凍結）；每類一個分類檔 AGENTS/progress/<類>.json，用 {\"$ref\": \"progress/<類>.json\"} 指過去，類名在兩組間不重複。",
+    "分類檔是一個 JSON 物件：小寫英數與 - 的鍵是條目，_ 開頭的鍵是備註（_title 是中文類名，可省）。條目的值想寫啥就寫啥（物件、陣列、字串都行），沒有必填欄位；日期可以不寫，不寫就是上次。",
+    "看：AGENTS/tools/progress-view（正在進行的摘要）、progress-view freeze（凍結的）、progress-view <類|鍵>。改：只走 commit-request 的 op：progress_set（整條或一個欄位）、progress_append（往陣列加一筆）、progress_delete（整條或一個欄位）；新鍵給 category。共用的條目（如 next-reinstall）只改自己那個欄位，不整條重送。",
+    "11-17 瘦身前的全文在 [留底](../thinking/2026-11/17/session-log-瘦身留底.md)（條目裡「留底 N」＝其中第 N 條）。連結一律從 AGENTS/ 算起。"
+  ],
+  "categories": {
+    "doing-eca": {
+      "$ref": "progress/doing-eca.json"
+    },
+    "doing-llm": {
+      "$ref": "progress/doing-llm.json"
+    },
+    "doing-spec": {
+      "$ref": "progress/doing-spec.json"
+    },
+    "doing-code": {
+      "$ref": "progress/doing-code.json"
+    },
+    "user-decide": {
+      "$ref": "progress/user-decide.json"
+    },
+    "user-do": {
+      "$ref": "progress/user-do.json"
+    },
+    "user-talk": {
+      "$ref": "progress/user-talk.json"
+    },
+    "chores": {
+      "$ref": "progress/chores.json"
+    }
+  },
+  "freeze": {
+    "paused": {
+      "$ref": "progress/paused.json"
+    },
+    "later": {
+      "$ref": "progress/later.json"
+    },
+    "frozen": {
+      "$ref": "progress/frozen.json"
+    }
+  }
+}

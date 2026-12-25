@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+# tree-check：只發讀的請求走遍一棵 aos 樹，印一頁樹況（每隻狀態、記著的路徑在不在、裝的版本、網址通不通）；規格見 thinking/2026-12/17/chores-1217/08-施工步驟.md。
+import argparse, datetime, json, os, subprocess, sys, urllib.error, urllib.request
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, HERE)
+import chores_out  # noqa: E402
+import tree_check_walk as W  # noqa: E402
+from tree_check_walk import Page, aos, ask, split_words  # noqa: E402
+
+DESC = ("Walk every kernel under the tree root with read-only requests in a cleaned env "
+        "(HOME, PATH, AOS_HOME only) and print one page; its findings are the 'problems:' lines. "
+        "-o FILE also writes the page; --mail-to mails one short letter only when there are problems. "
+        "Exit 0 when the page is made (problems or not), 1 when writing the page or sending the letter failed, "
+        "2 on usage errors.")
+
+
+def check_agent(page, path, where, src):
+    out = ask(page, path, where, "agent", "status")
+    if out is not None:
+        lines = out.rstrip("\n").splitlines() or ["(empty)"]
+        state, odd = W.odd_status(lines)
+        if state is not None:  # paused（不是在 compact）、stopping 也列出來
+            page.problems.append("%s: state %s" % (where, state))
+        for node in filter(None, map(W.user_node, lines[1:])):
+            page.user_nodes.setdefault(node, []).append(where)
+        page.problems += ["%s: status says: %s" % (where, l) for l in odd]
+    out = ask(page, path, where, "agent", "llm")
+    if out and out.strip():
+        # 相對路徑只會來自原始碼夾的 agent/llm 檔，從那個檔所在的夾算
+        base = os.path.join(src, "agent") if src and os.path.isabs(src) else None
+        page.target(where, "llm", split_words(out.strip().splitlines()[0]), base)
+    for l in (ask(page, path, where, "agent", "hook", "ls", "-a") or "").splitlines():
+        f = l.split("\t", 3)
+        if len(f) == 4:
+            page.target(where, "hook %s/%s" % (f[0], f[1]), split_words(f[3]))
+    out = ask(page, path, where, "agent", "tools", "ls")
+    if out:
+        # tools ls 不印路徑；看得到 save.json 就照它查（實作的檔，讀不到就算了）
+        try:
+            with open(os.path.join(path, "agent", "save.json")) as f:
+                tools = json.load(f).get("tools") or {}
+        except (OSError, ValueError, AttributeError):
+            tools = {}
+        for n in [l.split("\t")[0] for l in out.splitlines() if l.strip()]:
+            t = tools.get(n)
+            if t and isinstance(t, (str, list)):
+                page.target(where, "tool " + n, [t] if isinstance(t, str) else [str(x) for x in t])
+    for l in (ask(page, path, where, "agent", "timer", "ls", "-j") or "").splitlines():
+        try:
+            t = json.loads(l)
+        except ValueError:
+            page.unknown.append("%s: timer line not JSON: %s" % (where, l[:80]))
+            continue
+        name = t.get("name", "?")
+        page.target(where, "timer " + name, [t.get("target", "")] + list(t.get("argv") or []))
+        # 鐘叫不起來時實作把 last 記成 None，跟還沒叫過分不開；叫不起來的靠上面查目標與 timer_failed 的 hook
+        if t.get("last") not in (None, 0, "-"):
+            page.problems.append("%s: timer %s last exit %s" % (where, name, t.get("last")))
+
+
+def installed_line():
+    try:
+        with open(os.path.join(W.AOS_HOME, "doc", "installed-from")) as f:
+            info = dict(l.strip().split(" ", 1) for l in f if " " in l.strip())
+    except OSError as e:
+        return "installed: unknown (%s)" % e.strerror
+    c = info.get("commit", "")
+    s = "installed: %s%s" % (c[:12] or "unknown", "" if info.get("dirty") in (None, "no") else " (dirty)")
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # AGENTS/tools 的上兩層
+    try:
+        p = subprocess.run(["git", "-C", repo, "rev-list", "--count", c + "..HEAD"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        p = None
+    ok = c and p and p.returncode == 0
+    return s + (", %s commits behind %s HEAD" % (p.stdout.strip(), repo) if ok else ", behind repo: unknown")
+
+
+def url_line(url):
+    try:
+        urllib.request.urlopen(url, timeout=3).close()
+        return "url %s: ok" % url, True
+    except urllib.error.HTTPError as e:
+        return "url %s: ok (HTTP %d)" % (url, e.code), True
+    except Exception as e:  # 連不上、逾時、網址寫錯都算不通
+        return "url %s: NOT reachable (%s)" % (url, getattr(e, "reason", e)), False
+
+
+def report(root, urls):
+    page = Page()
+    rc, out = aos(root, "ext", "ls")
+    lines = ["tree-check %s at %s" % (root, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))]
+    if rc != 0:
+        page.unknown.append("/: ext ls: %s" % out)
+    else:
+        ext = out.split()
+        if "agent" in ext:
+            page.agents += 1
+            check_agent(page, root, "/", "")
+        if "kernel" in ext:
+            W.walk(page, root, "", check_agent)
+    lines.append("kernels %d, procs %d (running %d), agents %d, targets checked %d"
+                 % (page.kernels, page.procs, page.running, page.agents, page.targets))
+    lines.append(installed_line())
+    nodes = W.check_user_nodes(page)
+    for u in urls:
+        s, ok = url_line(u)
+        lines.append(s)
+        if not ok:
+            page.problems.append(s)
+    lines += nodes
+    lines.append("problems: %d" % len(page.problems))
+    lines += ["- " + p for p in page.problems]
+    lines.append("unknown: %d" % len(page.unknown))
+    lines += ["- " + u for u in page.unknown]
+    return "\n".join(lines) + "\n", list(page.problems)
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="tree-check", description=DESC)
+    ap.add_argument("--url", action="append", default=[], help="check this URL answers (repeatable)")
+    ap.add_argument("-o", "--out", metavar="FILE", help="write the page to FILE (replaced each run)")
+    ap.add_argument("--mail-to", metavar="ROOT", help="mail ROOT one short letter, only when there are findings")
+    ap.add_argument("root", help="the tree root (top kernel), e.g. ~/aos/run/root")
+    a = ap.parse_args()
+    if not W.AOS_HOME:
+        print("tree-check: AOS_HOME is not set", file=sys.stderr)
+        return 2
+    err = chores_out.mail_env_error("tree-check") if a.mail_to else None
+    if err:
+        print(err, file=sys.stderr)
+        return 2
+    text, findings = report(os.path.abspath(os.path.expanduser(a.root)), a.url)
+    sys.stdout.write(text)
+    sys.stdout.flush()
+    rc, page_path = 0, None
+    if a.out:
+        err = chores_out.write_page(a.out, text)
+        if err:
+            print("tree-check: " + err, file=sys.stderr)
+            rc = 1
+        else:
+            page_path = os.path.abspath(os.path.expanduser(a.out))
+    if a.mail_to and findings:
+        rc = max(rc, chores_out.mail_findings(a.mail_to, "tree-check", findings, page_path))
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

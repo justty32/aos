@@ -222,7 +222,7 @@ agent 起來時另起一支 `aos-kernel P` 當子行程（不是寫進 agent 的
 
 **位置**：`proto9/experiments/quad-1206/`（`quad-agent`、`func-client`、`defs/`、`iface/`、`run.sh`、`out.txt`、`README.md`）。`proto9/py/` 只動第 1 刀那兩行。
 
-**每刀共同的規矩**：`run.sh` 開頭 unset 所有 `AOS_*`；暫存樹起在 `~/.aos/scratch/quad-1206/run-*`；只 kill 自己記下的 PID、不用 `pkill`；活樹（`~/aos-home`）不碰；假模型、不連網；交件走 `commit-request`、不 push。任務書照 [06](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md) 貼九條硬規則。
+**每刀共同的規矩**：`run.sh` 開頭 unset 所有 `AOS_*`；暫存樹起在 `~/.aos/scratch/quad-1206/run-*`；只 kill 自己記下的 PID、不用 `pkill`；活樹（`~/aos-home`）不碰；假模型、不連網；交件走 `commit-request`、不 push。任務書照 [06](../../../AGENTS/skills/dispatch/hard-rules.md) 貼九條硬規則。
 
 | 刀 | 做什麼 | 驗什麼 | 等誰 |
 |---|---|---|---|

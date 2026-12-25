@@ -1,6 +1,6 @@
 # 11-17 公司 WSL 換樹紀錄：把 ~/aos-home 的程式複本從 11-13 版換成 main d5f47c890（C++ 九支重編、五夾換掉），附帳格式查核與起樹前後待改清單
 
-← 規格：[aos-teams/06「停樹換檔的做法」](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)｜腳本：[tree-swap](../../../proto8/extras/tree-swap/README.md)｜家機上一次：[tree-swap-1114](../14/tree-swap-1114.md)
+← 規格：[aos-teams/06「停樹換檔的做法」](../../../AGENTS/skills/upgrade-install/stop-and-swap.md#停樹換檔的做法)｜腳本：[tree-swap](../../../proto8/extras/tree-swap/README.md)｜家機上一次：[tree-swap-1114](../14/tree-swap-1114.md)
 
 ## 結論
 

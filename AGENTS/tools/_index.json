@@ -1,0 +1,20 @@
+{
+"agent": {"description": "agent 可以直接呼叫的工具：agents-check、lib-find", "index": "agent/_index.json"},
+"spec-zh": {"description": "把英文 spec 頁翻成中文樹", "index": "spec-zh/_index.json"},
+"tidy": {"description": "整理用：找提到某 proc 路徑的地方、搬 proc、改連結、資料檔", "index": "tidy/_index.json"},
+"codemap": {"description": "印資料夾的程式碼地圖", "index": "codemap/_index.json"},
+"normal": {"description": "可以拿去別處用的獨立小工具", "index": "normal/_index.json"},
+"commit-request": {"description": "要交件（commit）時用：把申請排進佇列", "writes": "git commit、wf-table 的進度檔與日索引、佇列的暫存", "parts": ["commit_queue*", "test_commit_queue_*.py"]},
+"hand-in": {"description": "讀 ~/aos/scratch/NAME.files 與 NAME.msg，檢查過才交件", "writes": "透過 commit-request 寫 git；系統暫存檔"},
+"push-main": {"description": "拿交件的鎖，把本地 main 推到 origin", "writes": "origin 的 main；需要時 rebase 本地 main"},
+"progress-view": {"description": "看進度條目，一條一行或整條", "writes": "none", "parts": ["progress_lib.py", "test_progress_view.py"]},
+"end-check": {"description": "做完工作時檢查自己改過的檔", "writes": "none", "parts": ["end_check_rules.py"]},
+"repo-check": {"description": "印一頁 repo 現況", "writes": "git fetch（不拉）", "parts": ["repo_check_parts.py", "chores_out.py", "wf_left.py"]},
+"scratch": {"description": "在 ~/aos/scratch/ 起、用、拆一棵拋棄用的 aos 樹", "writes": "~/aos/scratch/ 底下", "parts": ["scratch_env.py", "test_scratch_env.py"]},
+"scratch-sweep": {"description": "列出 ~/aos/scratch 裡很久沒動的項目，--apply 才刪", "writes": "加 --apply 刪 ~/aos/scratch 的項目；-o 寫報告檔；--mail-to 寄信", "parts": ["scratch_sweep_scan.py"]},
+"aos-clean": {"description": "清掉環境再跑 $AOS_HOME/bin/aos，對樹發零星請求", "writes": "看轉給 aos 的指令"},
+"compact_reload.sh": {"description": "compact 後的 hook：印使用者偏好與交接", "writes": "none"},
+"tree-check": {"description": "只讀走遍一棵 aos 樹，印樹況", "writes": "-o 寫指定的檔；--mail-to 寄信", "parts": ["tree_check_walk.py", "test_tree_check.py"]},
+"tree-draw": {"description": "把 aos 樹畫成 ASCII，可另出 HTML", "writes": "--html 寫指定的檔", "parts": ["tree_draw_html.py", "test_tree_draw.py"]},
+"waiting-reinstall": {"description": "列出等下次換版的進度條目", "writes": "none"}
+}

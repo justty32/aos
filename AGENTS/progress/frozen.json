@@ -1,0 +1,129 @@
+{
+  "_title": "凍結",
+  "arknights-kb": {
+    "title": "arknights-kb",
+    "status": "凍結",
+    "what": [
+      "原說到至少 2026-12-14 `~/code/playground-ak5` 不刪。",
+      "12-20 查：家機那個夾已不在，公司那台沒查。"
+    ],
+    "next": "公司那台若還在，問他要不要刪。",
+    "see": [
+      "[user](user.md)"
+    ],
+    "since": "2026-11-17"
+  },
+  "org-1123": {
+    "title": "wf/org 工作室分工 11-23 定案後的尾巴",
+    "status": "凍結",
+    "what": [
+      "12-12 凍結：公司改成帽子制（第 438 段，見 wf/company），wf/org 的位子（kb、templates、core、frontend）是 proto8 那一代的；",
+      "③ 規矩卡 12-12 量是 10711 bytes，12-12 對齊現況後仍超過 8 KB（管家 12-12 建議，董事長看過清單說「改」）。",
+      "以下是凍結前的內容：11-23 使用者答七題（1、2、4～7 照推薦，第 3 題改成開 py／cpp 的核心程式位子），`wf/org` 已定稿、舊文件十個檔已對齊。",
+      "剩：① 打雜工在公司 WSL 掛得起來前的四關（真模型端點、`sol-high` 包名、配給包 `.env` 的 `AOS_LLM_KERNEL`、eca-aos 要先有 `subagent` 與 `agent_def` 工具），打通前蒐集雜活實際由 sonnet 的 Claude 子 agent 做；",
+      "② `AGENTS/library.md`（recipes、活樹旁邊、改文件與知識庫、patch-and-commit、sol-crew、等隊員與讀信、README）、`common/user/03`、`aos-teams/04` 還寫「部長」，沒改；",
+      "③ 規矩卡 9206 bytes，超過它自己說的 8 KB（改之前 8919），要砍哪些沒定；",
+      "④ `aos-teams.md` 與 07 檔頭說舊隊形原文在「本夾 `archive/`」，那個夾不在；",
+      "`AGENTS.md` 的 `archive/README.md`、`user/01` 的 proto7-2 連結原本就是斷的；",
+      "⑤ 位子的定義夾一份都還沒做（kb、templates、core、frontend 現在都靠 eca-aos 派 Claude 子 agent 代班），每次真的要掛人照鐵律 2 先問使用者；",
+      "⑥ `wf/org` 裡還標〔提案〕的幾條（子 agent 不算成員、位子之間直接寄信、任務書與回信多要求的兩件、各卡的模型級別與交接表）使用者沒看過。",
+      "12-17：規矩卡併進短版 workflows/common/user.md、舊檔刪了，③ 不用再做。"
+    ],
+    "next": [
+      "11-24 對過：② 「部長」已改（1f742a69e），剩的都是講歷史的句子（「11-23 起沒有部長」那類），不用再改；",
+      "④ AGENTS.md、user/01 的斷連結 11-23 晚已拿掉（b51f8745c 等），aos-teams.md 與 07 檔頭的「本夾 archive/」11-24 派 sonnet 改中；",
+      "① 打雜工 11-23 已在公司機跑通兩次（eca-aos-sol-1、-2，stack 11-24 已刪）。",
+      "還開著：⑤ 位子定義夾、⑥ 標〔提案〕的幾條使用者沒看。"
+    ],
+    "see": [
+      "eca-aos 筆記：wf/ws/eca-aos/notes.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
+    ],
+    "since": "2026-11-23"
+  },
+  "proto8-tails": {
+    "title": "proto8 時期的尾巴 28 條（12-08 收進留底）",
+    "status": "凍結",
+    "what": [
+      "12-12 改成凍結（proto8 的程式 12-04 後沒改，方向都在 proto9；管家 12-12 建議，董事長看過清單說「改」）。",
+      "方向轉 proto9 後沒動；",
+      "回 proto8 時從留底挑回來；",
+      "含 mine_arena／ops 的回信對象"
+    ],
+    "see": [
+      "[留底](../thinking/2026-12/08/progress-proto8尾巴留底.md)"
+    ],
+    "since": "2026-12-08"
+  },
+  "wca-agent-1214": {
+    "title": "wca 正規調查（線 p9-wca-1214）：規劃走完、給他看過，等他說做不做；沒動程式",
+    "status": "closed",
+    "what": [
+      "他 12-14 第 653～655 段：wca 要符合 agent 介面（say／listen／ask／寄信）、不要每次開一段網頁對話；",
+      "預設接舊對話、--conv 改名；",
+      "追加工具、模型與 effort、compact、goal；",
+      "context 一律 30 萬字。",
+      "照正統規劃流程走完：蒐集 01、01a～01i；",
+      "匯總 02；",
+      "fable 設計 03、03a～03m；",
+      "審查三輪 04、06、07；",
+      "設計者回應 05、05a；",
+      "最後一版 f144ae118。",
+      "新名字三輪審過定案（--session 取代 --conv 等，03e）。",
+      "第 662 段他定：不管員工那套，wca 不當員工、兩行起。",
+      "全程沒碰真頁面與 41319。"
+    ],
+    "next": "12-23 收掉：他說「1、2、4 收掉，免重貼併進 Windows 的工作」（comp-wsl 對照 Windows 現況的表見窗口信 #535）。實情：五步 12-14、12-15 都交過（d5275a0f9 起），Windows 的 wca 今天幾乎都有；沒做的兩小項（wca-maigpt-win 加 goal 擴充、llm 行寫明 --model/--effort）他沒交代，要做再說。",
+    "see": [
+      "線的地盤：wf/ws/cmain/p9-wca-1214/03-設計.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）",
+      "上一條線：wf/ws/eca-aos/p9-wca-1210/05-實作.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
+    ],
+    "since": "2026-12-14",
+    "closed": "2026-12-23"
+  },
+  "wca-real-page": {
+    "title": "wca（網頁聊天 agent）：wca-maigpt 起給他了；他第一次用就撞到「叫工具沒被認出來」，在查",
+    "status": "closed",
+    "what": [
+      "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+      "他裁 ~/aos9/persist「故意不要了」。 ",
+      "wca-maigpt、webchat-maigpt 的原始碼夾在 persist 裡，跟著沒了；",
+      "~/repo/aos-maigpt 這台也不在。",
+      "以下是之前的：12-15 16:28 換版後起了 wca-maigpt（root 底下、原始碼夾 ~/aos9/persist/src/wca-maigpt、Haiku 5.5 思考「低」、擴充 llm-self／compact、四支工具 mail_ls／mail_show／mail_send／now 是起來後加的、沒掛收信通知）。",
+      "W 的原始碼夾搬到 ~/aos9/persist/src/webchat-maigpt，conf 的 features 加了 model、effort。",
+      "他 16:33 問兩句，模型都寫了叫工具的程式碼框，但回到 aos 的字沒有圍欄（只剩標題一行「Aos-calls」＋JSON），轉接程式（wcllmtext.py 的 FENCE）認不出，當成回答印出來、工具沒叫。",
+      "今天真頁面三回叫工具 4 次都成（分頁在背景）。",
+      "0.4.2 沒驗到的三樣照舊：30 萬上限的真長對話、摘要很長截信的中間、一輪只壓一次。"
+    ],
+    "next": "12-23 收掉：他說「1、2、4 收掉，免重貼併進 Windows 的工作」（comp-wsl 對照 Windows 現況的表見窗口信 #535）。實情：沒圍欄的格式已認得（765b29fb9，wca 0.4.3），活的 wca 真的叫過工具；沒叫工具時回答尾會明講。",
+    "see": [
+      "28 步驟單：wf/ws/cmain/p9-wca-1214/28-起一隻給他試用.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）",
+      "34 第五回：wf/ws/cmain/p9-wca-1214/34-真頁面第五回.md（12-17 隨 wf/ws 刪了，看 git 歷史，最後一版在 09c5f54eb）"
+    ],
+    "since": "2026-12-15",
+    "closed": "2026-12-23"
+  },
+  "maigpt-private-repo": {
+    "title": "maigpt 與整隻網頁聊天程式搬到私有 repo ~/repo/aos-maigpt，公司本機安裝腳本放 ~/aos9/tool/：擴大後的範圍還沒審、還沒動手",
+    "status": "closed",
+    "what": [
+      "12-16 早上（公司）：~/aos9 整個不在、換成 ~/aos（根 ~/aos/run/root，底下 repo-aos（只有 alt）、guanyu（ops））；",
+      "他裁 ~/aos9/persist「故意不要了」。 ",
+      "計畫裡的 ~/aos9/tool/ 與 ~/repo/aos-maigpt 這台都不在。",
+      "以下是之前的：使用者 12-15（第 709 段）：maigpt 相關的「都放在公司本機」，~/repo/aos-maigpt 一份、/mnt/c/code/mine/aos-maigpt 一份，push 成 GitHub private repo；",
+      "aos 裡原本那幾份「搬走，從 aos 刪掉」；",
+      "aos-maigpt 以後的 push 跟 aos 一起推、桌面那兩份不留（第 711 段）。",
+      "之後他定 ~/repo/aos 的安裝不附帶「整隻網頁聊天程式」，公司本機的安裝腳本先放 ~/aos9/tool/（第 711、712 段）；",
+      "換版 rm 只刪 home、run，~/aos9/tool 要小心（第 713 段；原寫在 user.md，12-17 併檔後不在，f543ab94e）。",
+      "計畫在 thinking/2026-12/15/maigpt搬私有repo-1215/（01～08 擬、09 審、10 任務書），09 審的是舊範圍（只搬 maigpt 與頁面那半）；",
+      "擴大到整隻網頁聊天程式與 ~/aos9/tool/ 安裝腳本之後還沒審、還沒動手。"
+    ],
+    "next": "12-23 收掉：他說「1、2、4 收掉，免重貼併進 Windows 的工作」（comp-wsl 對照 Windows 現況的表見窗口信 #535）。實情：頁面腳本與原始碼夾已在 aos-comp-wsl；W 本體、轉接、spec、測試還在 aos。他 12-15 說過 aos 的安裝不附帶整隻網頁聊天程式，這個願望隨本條放下；還要的話在 aos 這邊另開。",
+    "see": [
+      "[計畫](../thinking/2026-12/15/maigpt搬私有repo-1215/README.md)",
+      "[09 審查](../thinking/2026-12/15/maigpt搬私有repo-1215/09-審查.md)",
+      "[10 任務書](../thinking/2026-12/15/maigpt搬私有repo-1215/10-動手任務書與交接.md)"
+    ],
+    "since": "2026-12-15",
+    "closed": "2026-12-23"
+  }
+}

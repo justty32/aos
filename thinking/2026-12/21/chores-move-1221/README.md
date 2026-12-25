@@ -48,4 +48,4 @@ $T/aos-clean req $C agent hook timer_failed ls </dev/null   # mail-window
 
 ## 公司
 
-公司活樹拉到含本線的 aos 與 aos-private（兩邊都還沒 push）後，照 [03-換機「這台該有的鐘」](../../../../wf/workflows/dev-env/03-換機.md#這台該有的鐘) 那一行 exec（`K=~/aos/run/root/kernel/procs/repo-aos`、`W=$K/kernel/procs/alt`、`AOS_CHORES_TREE=$HOME/aos/run/root`、夾 `chores-wsl`）。已有 `chores` 就照上面先存頁、`rm --kill` 再起。安裝要含 timer-src-1220（`agent timer ls -j` 有 `"source"` 才算）；沒有就先換版。暫存樹只驗了 `chores-wsl` 起得來、三個鐘（含 `--url`、wrapup 16:30）與 hook 都在，沒在公司那台跑過。
+公司活樹拉到含本線的 aos 與 aos-private（兩邊都還沒 push）後，照 [03-換機「這台該有的鐘」](../../../../AGENTS/skills/setup-machine/SKILL.md#這台該有的鐘) 那一行 exec（`K=~/aos/run/root/kernel/procs/repo-aos`、`W=$K/kernel/procs/alt`、`AOS_CHORES_TREE=$HOME/aos/run/root`、夾 `chores-wsl`）。已有 `chores` 就照上面先存頁、`rm --kill` 再起。安裝要含 timer-src-1220（`agent timer ls -j` 有 `"source"` 才算）；沒有就先換版。暫存樹只驗了 `chores-wsl` 起得來、三個鐘（含 `--url`、wrapup 16:30）與 hook 都在，沒在公司那台跑過。

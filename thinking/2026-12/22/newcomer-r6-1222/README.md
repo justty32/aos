@@ -2,7 +2,7 @@
 
 # newcomer-r6-1222：新人第 10 站複查
 
-← [12-22](../README.md)｜第五輪 [newcomer-r5-1222](../newcomer-r5-1222/README.md)｜站表 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)
+← [12-22](../README.md)｜第五輪 [newcomer-r5-1222](../newcomer-r5-1222/README.md)｜站表 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)
 
 依據：他的原話（12-22 選新人流程第 10 站複查）；線 newcomer-r6-1222。
 

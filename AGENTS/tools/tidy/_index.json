@@ -1,0 +1,7 @@
+{
+"aos-refs": {"description": "列出所有寫著某 proc 路徑的地方，--to NEW --do 才改", "writes": "加 --do 改 llm 行與連結", "parts": ["aos_refs_*.py"]},
+"aos-mv": {"description": "把一個 proc 搬到別的 kernel 或改名，--dry 只印", "writes": "活樹的 proc 資料夾、kernel 條目、連結", "parts": ["aos_mv_checks.py"]},
+"tabledb.py": {"description": "讀寫 wf-table/1 資料檔", "writes": "指定的資料檔", "parts": ["tabledb_*.py", "fmt-vars.json"]},
+"fix_moved_links.py": {"description": "搬檔後照對照表改相對連結", "writes": "加 --apply 改 md 與資料檔", "parts": ["fix_moved_links_fmt.py"]},
+"find_big_lists.py": {"description": "找 markdown 裡太大的表格或清單", "writes": "none"}
+}

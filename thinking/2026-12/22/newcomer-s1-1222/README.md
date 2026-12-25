@@ -2,7 +2,7 @@
 
 # newcomer-s1-1222：新人第 1 站，新根 README
 
-← 前一輪 [newcomer-r4-1221](../../21/newcomer-r4-1221/README.md)｜交辦 [readme-zh-check-1221](../../21/readme-zh-check-1221/README.md) 第 2 件｜站表 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)
+← 前一輪 [newcomer-r4-1221](../../21/newcomer-r4-1221/README.md)｜交辦 [readme-zh-check-1221](../../21/readme-zh-check-1221/README.md) 第 2 件｜站表 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)
 
 依據：他的原話（12-22「兩件都派出去」）；線 newcomer-s1-1222。
 

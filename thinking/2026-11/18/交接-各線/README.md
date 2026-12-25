@@ -1,6 +1,6 @@
 # 11-18 關機前各線交接
 
-← [18 日索引](../README.md)｜主交接 [wf/HANDOFF.md](../../../../wf/HANDOFF.md)
+← [18 日索引](../README.md)｜主交接 [wf/HANDOFF.md](../../../../AGENTS/handoff.md)
 
 使用者 17:00 關機，五條線被打斷。公司機工作樹上沒交的改動全部存成一個補丁，換機器（家機）也接得上：
 
@@ -17,5 +17,5 @@ git apply --index "thinking/2026-11/18/交接-各線/工作樹未交改動-1118.
 ## 家機 11-18 晚已分件
 
 - 總補丁已套、分件：rm-treestart-1118（`93e0acc0c`）、cooldown-1118（`2b4320644`）已交；前面一筆修補 `dc4218e8a` 讓 main 裝得起來（aos-kit 先拿回、entries.json 拿掉 aos-tree-start、codemap_lib 檔頭判讀）。
-- kit-merge-1118、eca-pi-bc-1118、eca-lab-1118 程式或文件寫到一半、沒交：改動留在家機工作樹，另各存一份 `<線名>-未交.patch`（同夾，對 `2b4320644` 之後的 main，`git apply` 套得上；kit-merge 那份含 aos-kit 19 檔的刪除）。各剩什麼見 [wf/HANDOFF.md](../../../../wf/HANDOFF.md) 與各線交接檔。
+- kit-merge-1118、eca-pi-bc-1118、eca-lab-1118 程式或文件寫到一半、沒交：改動留在家機工作樹，另各存一份 `<線名>-未交.patch`（同夾，對 `2b4320644` 之後的 main，`git apply` 套得上；kit-merge 那份含 aos-kit 19 檔的刪除）。各剩什麼見 [wf/HANDOFF.md](../../../../AGENTS/handoff.md) 與各線交接檔。
 - 總補丁 `工作樹未交改動-1118.patch` 已用完、留底；別再整份套（會跟已交的撞）。

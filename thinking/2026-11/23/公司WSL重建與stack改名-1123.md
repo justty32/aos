@@ -1,6 +1,6 @@
 # 公司 WSL 重建 aos、repo aos 的樹改用第二個 Claude 帳號、`_stack` 改名 `.stack` 不跟機器搬（11-23 上午定）
 
-← [這天的索引](README.md)｜每台怎麼設、怎麼起樹 [03-換機](../../../wf/workflows/dev-env/03-換機.md)｜前一天的規劃 [工作區與stack-1122](../22/工作區與stack-1122/README.md)｜進度 `wf/progress.json` 的 `workspace-stack-alloc`、`company-wsl-1123-verify`、`sol-high-pack`
+← [這天的索引](README.md)｜每台怎麼設、怎麼起樹 [03-換機](../../../AGENTS/skills/setup-machine/SKILL.md)｜前一天的規劃 [工作區與stack-1122](../22/工作區與stack-1122/README.md)｜進度 `wf/progress.json` 的 `workspace-stack-alloc`、`company-wsl-1123-verify`、`sol-high-pack`
 
 ## 使用者原話（逐字，照時間）
 

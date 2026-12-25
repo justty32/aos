@@ -2,7 +2,7 @@
 
 # newcomer-r4-1221：新人從零裝起，第四輪
 
-← [12-21](../README.md)｜第三輪 [newcomer-r3-1221](../newcomer-r3-1221/README.md)｜站表 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)
+← [12-21](../README.md)｜第三輪 [newcomer-r3-1221](../newcomer-r3-1221/README.md)｜站表 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)
 
 依據：alt 轉派，他今天同意；線 newcomer-r4-1221。
 

@@ -2,7 +2,7 @@
 
 # newcomer-r3-1221：新人從零裝起，第三輪
 
-← [12-21](../README.md)｜第二輪 [newcomer-r2-1220](../../20/newcomer-r2-1220/README.md)｜站表 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)
+← [12-21](../README.md)｜第二輪 [newcomer-r2-1220](../../20/newcomer-r2-1220/README.md)｜站表 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)
 
 依據：他 12-20 晚選項框裁 K11「照做」；12-21「新人測試繼續」。
 

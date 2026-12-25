@@ -21,7 +21,7 @@ aos-mv-flaky-1223：aos-mv 的測試不再搶快，修好後連跑 8 次全過�
 
 ## 一直有信的 agent 怎麼搬
 
-現有的 `aos req OLD agent ctl pause -t 600` 就夠，沒有加旗標。試過：一隻約八成時間在忙的 agent，暫停後停著，信照收；搬過去 146 封一封不少、一封不重；起來不是暫停的，沒看的信它自己會接著看。aos-mv 的拒絕訊息、`-h` 和 [整理活樹](../../../../wf/workflows/dev-env/09-整理活樹.md) 都寫上了。
+現有的 `aos req OLD agent ctl pause -t 600` 就夠，沒有加旗標。試過：一隻約八成時間在忙的 agent，暫停後停著，信照收；搬過去 146 封一封不少、一封不重；起來不是暫停的，沒看的信它自己會接著看。aos-mv 的拒絕訊息、`-h` 和 [整理活樹](../../../../AGENTS/skills/reorganize-live-tree/SKILL.md) 都寫上了。
 
 兩件事要知道：
 

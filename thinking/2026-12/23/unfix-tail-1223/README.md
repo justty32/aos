@@ -2,11 +2,11 @@ unfix-tail-1223：「不要訂死」留下的四處字收掉了：新名字他�
 
 # unfix-tail-1223
 
-← [12-23](../README.md)｜依據：[aos-teams/11](../../../../wf/workflows/dispatch/aos-teams/11-問他之前.md)、[agreed](../unfix-1223/agreed.md)、[他的裁決](../direction-1223/rulings.md)｜上一條：[unfix-do-1223](../unfix-do-1223/README.md)
+← [12-23](../README.md)｜依據：[aos-teams/11](../../../../AGENTS/skills/ask-user/SKILL.md)、[agreed](../unfix-1223/agreed.md)、[他的裁決](../direction-1223/rulings.md)｜上一條：[unfix-do-1223](../unfix-do-1223/README.md)
 
 | 項 | 現在怎麼寫 | 在哪 |
 |---|---|---|
-| 1 | 他會看到的新名字，審過之後先問他才用；他看不到的（內部識別字、線夾裡的檔名、測試名）不問 | [aos-teams/07/01](../../../../wf/workflows/dispatch/aos-teams/07-預設流程與agent-fsm/01-正統規劃流程.md)，指到 user.md |
+| 1 | 他會看到的新名字，審過之後先問他才用；他看不到的（內部識別字、線夾裡的檔名、測試名）不問 | [aos-teams/07/01](../../../../AGENTS/skills/plan-design/SKILL.md)，指到 user.md |
 | 2 | 送的順序由 kernel 選，先來先送是我們的預設，現在不改程式還不能換；不管什麼順序都答應的：還連著的呼叫者一定拿到回覆，或非 0 返回碼加原因；不答應多久之內輪到 | `proto9/spec/llm/kernel/main.md` 的 Queue |
 | 3 | 頂上加一段 12-23 的註：型別只說兩個值哪個大，要壓低還是拉高由做決定的一方說；原文沒動 | [types.md](../../22/resource-futures-1222/types.md) |
 | 4 | 順序是預設、還不能設；`wait` 當成 `refuse` 是 attention 自己現在的選擇；有哪幾條規則這一版固定，寬度、檔案大小、語言規則由節點自己的 `standard.json` 設 | `proto9/spec/agent/attention/standard.md` |

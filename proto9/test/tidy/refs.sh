@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# refs.sh: harness aos-refs: wf/tools/aos-refs finds every class on a made-up tree, and repoints llm lines on a real scratch root.
+# refs.sh: harness aos-refs: AGENTS/tools/tidy/aos-refs finds every class on a made-up tree, and repoints llm lines on a real scratch root.
 # Part 1 boots nothing (--outside points into <work>, a fake crontab is first on PATH). Part 2 boots a root at <work>/r.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init aos-refs "$1" "$2"
 rm -rf "$W"; mkdir -p "$W"; W=$(realpath "$W")
-REFS=$(realpath "$HERE/../../../wf/tools/aos-refs")
+REFS=$(realpath "$HERE/../../../AGENTS/tools/tidy/aos-refs")
 R=$W/r; SLEEPER=
 trap '[ -n "$SLEEPER" ] && kill "$SLEEPER" 2>/dev/null; aos-shutdown "$R" >/dev/null 2>&1' EXIT
 die() { echo "FAIL $1"; shift; printf '%s\n' "$*" | sed 's/^/  | /'; echo "$NAME: $pass pass, $((fail+1)) fail"; exit 1; }

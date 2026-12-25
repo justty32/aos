@@ -2,7 +2,7 @@
 
 # newcomer-run-1220：新人從零裝起，第一輪
 
-← [12-20](../README.md)｜站表正本 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)｜卡點表 [卡點.json](卡點.json)（10 列）
+← [12-20](../README.md)｜站表正本 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)｜卡點表 [卡點.json](卡點.json)（10 列）
 
 依據：他 12-17 的裁定（[newcomer-user-1217/08](../../17/newcomer-user-1217/08-待裁題.md) 第 1 題甲、第 2 題丙、第 3 題甲、第 4、5 題甲、第 9 題甲＝這個夾名）；今天「點子清單能派就派」；計畫 [ideas-plan-1220](../ideas-plan-1220/fable.md) A2 與 [review](../ideas-plan-1220/review.md) 第 5 點（用 `--commit c2710b86d` 釘住，因為 HEAD 正在退 `.decl` v1）。線名 `newcomer-r1-1220`。
 

@@ -102,7 +102,7 @@
 
 ## Argon
 
-照 [aos-teams/05](../../../wf/workflows/dispatch/aos-teams/05-同機session與Argon.md) 用 `agy`（Gemini 4 Argon High、plan 模式）送了原話＋上面的初步整理，當場有回。
+照 [aos-teams/05](../../../AGENTS/notes/team/sessions-and-argon.md) 用 `agy`（Gemini 4 Argon High、plan 模式）送了原話＋上面的初步整理，當場有回。
 
 送去的提示與回覆原文：[ref-index-unify/Argon回覆](ref-index-unify/Argon回覆.md)。
 

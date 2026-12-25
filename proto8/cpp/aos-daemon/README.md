@@ -41,7 +41,7 @@ AOS_STACK=$PWD/.stack/ aos-daemon --enable-logs daemon.json     # 慣例用法�
 
 ## 分檔目錄
 
-> 超過 8 KB，依 [STRUCTURE](../../../wf/STRUCTURE.md) 按標題拆開；本檔留前言與表，各段逐字在下列分檔。
+> 超過 8 KB，依 [STRUCTURE](../../../AGENTS/structure.md) 按標題拆開；本檔留前言與表，各段逐字在下列分檔。
 
 | 分檔 | 涵蓋的段 |
 |---|---|

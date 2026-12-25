@@ -2,7 +2,7 @@
 
 ← [kernel-as-bridge](README.md)
 
-照 [aos-teams/05](../../../../wf/workflows/dispatch/aos-teams/05-同機session與Argon.md) 用 `agy`（Gemini 4 Argon High、plan 模式）送出；下面兩段原樣照抄、沒改寫（是 Argon 的意見，不是使用者的）。回覆原文在 [04 § 原文](04-Argon審查.md#原文)，逐字相同、這裡不重抄。
+照 [aos-teams/05](../../../../AGENTS/notes/team/sessions-and-argon.md) 用 `agy`（Gemini 4 Argon High、plan 模式）送出；下面兩段原樣照抄、沒改寫（是 Argon 的意見，不是使用者的）。回覆原文在 [04 § 原文](04-Argon審查.md#原文)，逐字相同、這裡不重抄。
 
 ## 送去的提示
 

@@ -2,7 +2,7 @@
 
 # newcomer-r2-1220：新人從零裝起，第二輪
 
-← [12-20](../README.md)｜第一輪 [newcomer-run-1220](../newcomer-run-1220/README.md)｜修法 [newcomer-fix-1220](../newcomer-fix-1220/README.md)｜站表 [testing/04](../../../../wf/workflows/testing/04-新人從零走一遍.md)｜卡點表 [卡點.json](卡點.json)
+← [12-20](../README.md)｜第一輪 [newcomer-run-1220](../newcomer-run-1220/README.md)｜修法 [newcomer-fix-1220](../newcomer-fix-1220/README.md)｜站表 [testing/04](../../../../AGENTS/skills/newcomer-walkthrough/walkthrough.md)｜卡點表 [卡點.json](卡點.json)
 
 依據：窗口派工「第二輪，看第一輪的修好了沒」；testing/04 與第一輪的做法照舊。
 

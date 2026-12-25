@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# mv.sh: harness aos-mv: wf/tools/aos-mv moves agents and sub-kernels on a scratch root (fake models): letters, cuts, refusals, --dry.
+# mv.sh: harness aos-mv: AGENTS/tools/tidy/aos-mv moves agents and sub-kernels on a scratch root (fake models): letters, cuts, refusals, --dry.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
 init aos-mv "$1" "$2"
 rm -rf "$W"; mkdir -p "$W/outside"; W=$(realpath "$W")
-R=$W/r; MV=$HERE/../../../wf/tools/aos-mv; exec </dev/null
+R=$W/r; MV=$HERE/../../../AGENTS/tools/tidy/aos-mv; exec </dev/null
 trap 'touch "$W/stop"; wait; aos-shutdown "$R" >/dev/null 2>&1' EXIT
 die() { echo "FAIL $1"; shift; printf '%s\n' "$*" | sed 's/^/  | /'; echo "$NAME: $pass pass, $((fail+1)) fail"; exit 1; }
 chk() {   # chk NAME WANT-REGEX GOT

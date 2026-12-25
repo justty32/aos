@@ -8,7 +8,7 @@
 
 ## copy_tree.py：抄五夾，每夾記下抄自哪個 commit
 
-活樹的 `lib`／`templates`／`knowledge`／`py`／`kernel` 是 repo 的複本，原本看不出抄自哪一版（[agents-feedback T05](../../../thinking/2026-11/13/agents-feedback-1113-題目.md#t05-知識庫複本落後正本看不出新舊)）。這支照 [aos-teams/06 停樹換檔的做法](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)抄（來源是 `git archive <commit>`，不抄工作樹；每夾先解到樹裡的暫存夾、寫好來源檔，再改名換上），每夾留一份 `.aos-source.json`：
+活樹的 `lib`／`templates`／`knowledge`／`py`／`kernel` 是 repo 的複本，原本看不出抄自哪一版（[agents-feedback T05](../../../thinking/2026-11/13/agents-feedback-1113-題目.md#t05-知識庫複本落後正本看不出新舊)）。這支照 [aos-teams/06 停樹換檔的做法](../../../AGENTS/skills/upgrade-install/stop-and-swap.md#停樹換檔的做法)抄（來源是 `git archive <commit>`，不抄工作樹；每夾先解到樹裡的暫存夾、寫好來源檔，再改名換上），每夾留一份 `.aos-source.json`：
 
 ```json
 {"description": "Where this folder was copied from: ...", "commit": "<完整 hash>", "ref": "HEAD", "copied_at": "2026-11-13T22:03:36+08:00", "from": "/home/…/repo/aos/proto8/knowledge", "how": "git archive"}

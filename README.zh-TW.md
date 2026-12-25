@@ -41,7 +41,7 @@ aos-shutdown ~/aos/run/root
 | `spec/` | 不屬於任何一版原型的概念。 |
 | `proto8/` | 上一版原型，已停止更新。 |
 | `thinking/` | 中文討論紀錄。 |
-| `AGENTS.md`、`CLAUDE.md`、`wf/` | 給開發 aos 的 AI agent 使用的工作流程；使用 aos 不需要讀。 |
+| `AGENTS.md`、`CLAUDE.md`、`AGENTS/` | 給開發 aos 的 AI agent 使用的工作流程；使用 aos 不需要讀。 |
 
 ## 授權
 
@@ -51,4 +51,4 @@ aos-shutdown ~/aos/run/root
 
 `proto9` 是第九版原型。上一版原型在 `proto8/`，有 C/C++ 基礎層和 Python 工具；程式碼從 12 月 4 日起就沒再改過。8、9 月的單一執行檔版 `aos-v1` 已不在目前的檔案樹裡，但 Git 歷史裡還找得到。
 
-[完整紀錄：wf/readme-history.md](wf/readme-history.md)
+[完整紀錄：AGENTS/notes/history/readme.md](AGENTS/notes/history/readme.md)

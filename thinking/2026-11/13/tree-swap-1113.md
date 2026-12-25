@@ -1,6 +1,6 @@
 # 家機活樹停樹換檔（線換，11-13 晚）：腳本 `proto8/extras/tree-swap/`、暫存樹預演六輪（釘最終 commit `54789088d` 的第六輪全綠）、會換／不會動的清單、換後收尾清單、給使用者的單子
 
-← [11-13 日索引](README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)｜腳本：[tree-swap](../../../proto8/extras/tree-swap/README.md)｜要換進去的內容：[ref-path-rules](ref-path-rules.md)、[sandbox-sender-fix](sandbox-sender-fix.md)、[wake-timer](wake-timer.md)、[user-zone-plan](user-zone-plan.md)、[gpt-fsm-team](gpt-fsm-team.md)
+← [11-13 日索引](README.md)｜規格：[aos-teams/06「停樹換檔的做法」](../../../AGENTS/skills/upgrade-install/stop-and-swap.md#停樹換檔的做法)｜腳本：[tree-swap](../../../proto8/extras/tree-swap/README.md)｜要換進去的內容：[ref-path-rules](ref-path-rules.md)、[sandbox-sender-fix](sandbox-sender-fix.md)、[wake-timer](wake-timer.md)、[user-zone-plan](user-zone-plan.md)、[gpt-fsm-team](gpt-fsm-team.md)
 
 ## 使用者原話（11-13 晚，頂層轉）
 
@@ -118,5 +118,5 @@ bash ~/repo/aos/proto8/extras/tree-swap/rollback.sh
 - **第一次被 `swap.sh` 擋下（RED）**：使用者先 `aos-daemon-ctl -d ~/aos-home/.stack shutdown` 停了樹，但 `aos-agent open -t <名>` 開的 agent 畫面（tmux、裡面的 claude、aos-mcp）是獨立行程，停 daemon 不會關，`check` 看到它們還活著就 RED（退 3、什麼都沒改）。手冊原本只寫「兩個畫面會跟著退出」，這句是錯的。
 - **第二次成功**：停樹 → 每個開著的畫面 `tmux -S /run/user/1000/aos-tty-1000/<sock> kill-server`（sock 名由 RED 列的行程或 `ls /run/user/1000/aos-tty-1000/` 看到）→ `swap.sh --ref 54789088d check` 沒 RED → `swap.sh ... all` → 起樹 → `aos-agent open -t repo-aos`、`aos-agent open -t eca_main` 重開畫面。
 - **備份位置**：`~/.aos/saves/tree-swap/20261113-225536`；四夾章 `54789088d`。
-- **補進**：桌面手冊（第 2 步加關畫面、第 3 步拆成先 `check` 再 `all`、第 5 步重開畫面）、[tree-swap README](../../../proto8/extras/tree-swap/README.md)、[aos-teams/06](../../../wf/workflows/dispatch/aos-teams/06-公司WSL活樹與任務書硬規則.md#停樹換檔的做法)。
+- **補進**：桌面手冊（第 2 步加關畫面、第 3 步拆成先 `check` 再 `all`、第 5 步重開畫面）、[tree-swap README](../../../proto8/extras/tree-swap/README.md)、[aos-teams/06](../../../AGENTS/skills/upgrade-install/stop-and-swap.md#停樹換檔的做法)。
 - 剩換後收尾清單（見上）。

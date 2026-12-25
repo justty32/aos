@@ -14,7 +14,7 @@ wf/tools/aos-mv --dry --stop OLD NEW        # 只看：檢查、印出整個搬�
 wf/tools/aos-mv --stop OLD NEW              # 真搬；搬回來是 aos-mv --stop NEW OLD
 ```
 
-手工清單在 [dev-env/09](../../../../wf/workflows/dev-env/09-整理活樹.md)（計畫寫 07，那個號碼已被換版用掉）。根、樹外要看的地方、暫時的名字都是可以蓋掉的預設值。
+手工清單在 [dev-env/09](../../../../AGENTS/skills/reorganize-live-tree/SKILL.md)（計畫寫 07，那個號碼已被換版用掉）。根、樹外要看的地方、暫時的名字都是可以蓋掉的預設值。
 
 ## `--staging` 的順序
 

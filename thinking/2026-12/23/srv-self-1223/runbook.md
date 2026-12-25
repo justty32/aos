@@ -2,7 +2,7 @@
 
 # 讓三個服務自己掛門牌：照做清單
 
-← [srv-self-1223](README.md)｜[設計](design.md)｜平常怎麼用：[dev-env/09](../../../../wf/workflows/dev-env/09-整理活樹.md)
+← [srv-self-1223](README.md)｜[設計](design.md)｜平常怎麼用：[dev-env/09](../../../../AGENTS/skills/reorganize-live-tree/SKILL.md)
 
 **換版前後都不會壞**：沒給角色之前，新的 kernel 不碰任何門牌。三條手放的門牌與寫著它們的 llm 行照舊能用，這份清單哪天做都行。
 
