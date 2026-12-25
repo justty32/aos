@@ -41,7 +41,7 @@ class TimerClock:
                     t['next'] = next_on_grid(t['anchor'], t['period'], now)
                     if t['missed'] == 'once':
                         log(f'{name} missed {k} time(s); calling it once now (--missed once)')
-                        if name in self.running:
+                        if id(t) in self.running:
                             log(f'{name} skipped: its last call has not ended')
                         else:
                             fire.append(t)
@@ -49,12 +49,12 @@ class TimerClock:
                         log(f'{name} missed {k} time(s); not calling it (--missed skip)')
                     continue
                 t['next'] = next_on_grid(t['anchor'], t['period'], max(now, t['next']))
-                if name in self.running:      # "Due": the last call has not ended -> skip this time
+                if id(t) in self.running:      # "Due": the last call has not ended -> skip this time
                     log(f'{name} skipped: its last call has not ended')
                     continue
                 fire.append(t)
             for t in fire:
-                self.running.add(t['name'])
+                self.running.add(id(t))
         if fire or startup:
             self.save_log()
         self.calls = [c for c in self.calls if c.is_alive()]
@@ -89,9 +89,8 @@ class TimerClock:
         if ns.get('why'):      # "Failed" in aos-spec/agent/timer: cannot be called -> "exit" null, the English in "output"
             rc, out = None, L.err_text(f'cannot be called: {ns["why"]}')
         with self.cv:
-            self.running.discard(name)
-            if name in self.timers:      # "exit" null alone would read as not yet called in ls: kept apart
-                self.timers[name].update(last=rc, cannot_call=bool(ns.get('why')))
+            self.running.discard(id(t))
+            t.update(last=rc, cannot_call=bool(ns.get('why')))      # "exit" null alone would read as not yet called in ls: kept apart
         if self.quit.is_set() and rc == 130:      # the timer proc is stopping: the call was ended ("timer when agent stops and starts")
             return
         self.save_log()

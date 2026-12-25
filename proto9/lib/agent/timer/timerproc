@@ -52,7 +52,8 @@ class Timers(TimerCmds, TimerClock):
         self.cwd = os.getcwd()
         self.quit = threading.Event()
         self.calls = []         # the threads of calls running
-        self.running = set()    # names with a call running ("Due": skip the next time while one runs)
+        self.running = set()    # id() of each timer with a call running ("Due": skip the next time while one runs); not its name: after an
+        #                         rm, that name may be another timer's. The call holds the timer, so its id is not given out again meanwhile
 
     # ----- kept ("timer is carried on" in aos-spec/agent/timer) -----
     def load(self):

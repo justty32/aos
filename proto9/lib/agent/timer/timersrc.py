@@ -2,7 +2,7 @@
 # File: a JSON object, name -> {"run": string | [words], "every"|"after"|"at": string (every, after: also a positive int),
 # "missed": once|skip, "timeout": seconds > 0, "stdin": string, any other key ignored}. A timer added from it keeps its
 # normalised definition as "source" in list.json: the same definition again leaves the timer alone (grid, next, last).
-import json, os
+import json, math, os
 
 import aos_lib as L
 import aos_later
@@ -10,6 +10,17 @@ from timerclock import log
 from timercmds import NAME_RE, DEFAULT_T
 
 REL = os.path.join('agent', 'timer', 'timers.json')
+
+
+def _keep(v, key):
+    """v as it is, when it can be kept in list.json (UTF-8) and given to a program (no NUL): a JSON string may hold neither."""
+    try:
+        v.encode('utf-8')
+    except UnicodeEncodeError:
+        raise ValueError(f'"{key}" has half of a surrogate pair, which is not text') from None
+    if '\0' in v:
+        raise ValueError(f'"{key}" has a NUL character')
+    return v
 
 
 def _text(v, key):
@@ -36,19 +47,20 @@ def normalise(e, folder):
             words[0] = os.path.normpath(os.path.join(folder, words[0]))
     else:
         raise ValueError('"run" is missing or is not a string or a non-empty array of strings')
-    d = {'run': words}
+    d = {'run': [_keep(w, 'run') for w in words]}
     for k in ('every', 'after', 'at'):
         d[k] = _text(e[k], k) if e.get(k) is not None else None
     d['missed'] = e.get('missed', 'once')
     if d['missed'] not in ('once', 'skip'):
         raise ValueError('"missed" must be "once" or "skip"')
     t = e.get('timeout', DEFAULT_T)
-    if isinstance(t, bool) or not isinstance(t, (int, float)) or not t > 0:
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not 0 < t < math.inf:
         raise ValueError('"timeout" must be a number of seconds above 0')
     d['timeout'] = t
     d['stdin'] = e.get('stdin', '')
     if not isinstance(d['stdin'], str):
         raise ValueError('"stdin" must be a string')
+    _keep(d['stdin'], 'stdin')
     return d
 
 
@@ -58,6 +70,12 @@ def _argv(name, d):
         if d[k] is not None:
             a += ['--' + k, d[k]]
     return a + ['--'] + d['run']
+
+
+def skipped(path, name, why):
+    """The warning for an entry left out: one line of text that can be printed, whatever the file holds."""
+    s = L.one_line(f'{path}: {json.dumps(name, ensure_ascii=False)} skipped: {why}')
+    return s.encode('utf-8', 'backslashreplace').decode('utf-8')
 
 
 def apply_source(T, S):
@@ -73,7 +91,7 @@ def apply_source(T, S):
             raise ValueError('not a JSON object')
     except FileNotFoundError:
         data, there = {}, False
-    except (OSError, ValueError) as x:
+    except (OSError, ValueError, RecursionError) as x:      # RecursionError: nested too deep
         return [f'{path}: not read, the timers are left as they are: {x}']
     warns, done = [], set()
     with T.cv:
@@ -83,11 +101,11 @@ def apply_source(T, S):
         if name in T.removed:       # taken out with rm in this instance: not added, whatever the definition is now
             continue
         try:
-            if not NAME_RE.match(name):
+            if not NAME_RE.fullmatch(name):
                 raise ValueError('the name may have only letters, digits, _ and -')
             d = normalise(e, folder)
         except ValueError as x:
-            warns.append(f'{path}: "{name}" skipped: {x}')
+            warns.append(skipped(path, name, x))
             continue
         with T.cv:
             old = T.timers.get(name)
@@ -103,8 +121,7 @@ def apply_source(T, S):
         except L.UsageError as x:
             rc, out = 2, str(x)
         if rc != 0:
-            why = ' '.join(out.replace('error: ', '', 1).split())
-            warns.append(f'{path}: "{name}" skipped: {why}')
+            warns.append(skipped(path, name, out.replace('error: ', '', 1)))
             if old is not None and 'source' not in old:      # one added by hand stays when the file's cannot be added
                 with T.cv:
                     T.timers[name] = old
