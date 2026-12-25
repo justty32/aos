@@ -13,19 +13,21 @@ kernel：起、停、列 proc 的那支程式與它的模組，還有起停最�
 
 ## 模組
 
-- `bootsays.py`：`aos-boot` 在 `up:` 之後說的：沒醒的 proc、上次留下沒人認的行程。
-- `kernlib.py`：一個根上的 kernel（`Kernel`）：服務 `K/kernel/.sock`、起一個 proc、收掉它。`kernel` 與帶 kernel 領域的 agent 共用。
-- `kerntop.py`：最上層 kernel 在 `K/.sock` 答的（state、log、ctl stop、ext）與寫在 K 的（`K/state`、`K/meta.json`）；`kernel` 用。
-- `kerncalls.py`：kernel 答的呼叫（exec、set、kill、add、rm、ls、start、sleep、wake、procs、rename、help），`Kernel` 的 mixin。
-- `kernwake.py`：kernel 起來時叫醒睡著的 proc；關起來的 proc 清單一時套不上就在背景再試，最多 600 秒。`Kernel` 的 mixin。
+- `bootsays.py`：`aos-boot` 在 `up:` 後說的：沒醒的 proc、沒人認的行程。
+- `kernlib.py`：一個根上的 kernel（`Kernel`）：服務 `K/kernel/.sock`、起與收 proc；帶 kernel 的 agent 共用。
+- `kerntop.py`：最上層 kernel 在 `K/.sock` 答的（state、log、ctl stop、ext）與寫在 K 的（`K/state`、`K/meta.json`）。
+- `kernuse.py`：`readings` 答的：每個行程歸誰、用多少 CPU、記憶體。
+- `kerncalls.py`：kernel 答的呼叫（exec、set、kill、rm、ls、start、sleep、wake、procs、rename、help），`Kernel` 的 mixin。
+- `kernadd.py`：`kernel add`，收請求的物件收進來。
+- `kernwake.py`：起來時叫醒睡著的 proc；關起來的清單一時套不上就在背景再試（最多 600 秒）。mixin。
 - `kernend.py`：自己結束的照 `--end-behavior` 再起；kernel 收到 SIGTERM 時一起結束的算睡著。
-- `kernexec.py`：`exec` 的旗標檢查（`set` 共用的那幾個也在這）與起動；被拒不留東西。
+- `kernexec.py`：`exec` 的旗標檢查（`set` 也用）與起動；被拒不留東西。
 - `kernset.py`：`kernel set`，改停著的 proc 的設定，下次起才算。
-- `kernmv.py`：`kernel rm --mv <夾> <id>`，本體整個搬去那裡；關過的留記號 `ns/kept`（`aos_box` 認）。
-- `kernenv.py`：`--env` 的檢查；訊息裡只說名字，不說值。
-- `kernfacts.py`：只讀 proc 的狀態檔、怎麼結束、log 尾巴、是不是 kernel。
+- `kernmv.py`：`kernel rm --mv`，本體整個搬走；關過的留記號 `ns/kept`（`aos_box` 認）。
+- `kernenv.py`：查 `--env`；訊息只說名字，不說值。
+- `kernfacts.py`：讀 proc 的狀態檔、結束方式、log 尾巴、是不是 kernel。
 - `kernreg.py`：名冊 `K/kernel/registry.json`（只有擁有者讀寫，因為存著 `--env` 的值）；起來時讀回，把斷掉的 rename 收尾。
-- `kernrename.py`：`kernel rename`，全做或全不做，靠 `kernreg` 的紀錄。
+- `kernrename.py`：`kernel rename`，全做或全不做（靠 `kernreg`）。
 - `kernuser.py`：`K/kernel/user.json`（使用者節點、誰回話）。
 - `kernold.py`：根上的鎖（`take_root`），與上一次跑的 proc 還活不活著。
 - `kernclean.py`：proc 結束時從本體拿掉收請求的入口（`.sock`、`.in`、`.out`）。

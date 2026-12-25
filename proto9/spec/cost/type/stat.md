@@ -34,6 +34,10 @@ A proc may offer `readings <format>`, where `<format>` is one of the live format
 
 Bare `readings` keeps the existing flat reply byte for byte where one exists. If there is no such reply, it exits 2 and names the formats offered.
 
+## Stacked readings
+
+`X readings kernel.use/v1 [-t <seconds>]` at a kernel gives its own lines (aos-spec/proc/kernel/costs). A process belongs to the proc its environment names, else to the nearest above it, and is told once. Lines without `sum` may be added; a line with `sum` is a kernel's own total, never added to them. No line holds a pid, an argument, an environment value or message text.
+
 ## Merge by labels
 
 Group stats of one type by the caller's list of labels. Drop the other labels before merging each group and return one stat per group, in the order the groups first appear. If a label marked `keep` is not in the list, return `invalid` instead of dropping it.

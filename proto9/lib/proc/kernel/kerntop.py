@@ -4,12 +4,16 @@ import os, threading
 import aos_lib as L
 import aos_file
 import extdom
+import aos_use
+import kernuse
 
 TOP_HELP = [('kernel', 'the kernel domain: start, stop and list procs'), ('ext ls', 'what this kernel carries (only kernel)'),
             ('src', 'the source folder this kernel was started from (empty: started by hand or by aos-boot)',
              [('diff', 'what src merge would do (this kernel copied nothing from its source: prints nothing)'),
               ('merge', 'take what the source changed (nothing to take here)')]),
             ('state', 'this proc\'s state'), ('status', 'the same as state'), ('log', 'the last lines of its log'),
+            ('readings <format> [-t <seconds>]', 'what runs below this kernel and what it uses, one JSON snapshot a line; the format: '
+             + aos_use.FORMAT),
             ('ctl stop', 'stop this kernel; the procs it runs are put to sleep'), L.HELP_ROW]
 
 
@@ -20,6 +24,7 @@ class Top:
         self.K, self.k, self.src = K, k, src      # src: S when run as S/.exec, else '' ("src" in aos-spec/proc)
         self.STATE = os.path.join(K, 'state')
         self.done = threading.Event()
+        self.use = kernuse.Use(k)
         # K ext: the domains on K ("Each level manages its own" in aos-spec/base/ext)
         self.KEXT = extdom.ExtList('X', (), list, base=lambda: ['kernel'], fixed=('agent', 'eca'))
         self.KEXT.why_fixed['kernel'] = 'this is a kernel: it is that domain itself'     # K ext rm kernel ("Remove now: rm" in aos-spec/base/ext)
@@ -77,6 +82,8 @@ class Top:
             return rc
         if argv[:1] == ['kernel']:
             return self.k.cmd(argv[1:], stdin, out)
+        if argv[:1] == ['readings']:
+            return self.use.readings(argv[1:], out)
         if argv[:1] == ['ext']:
             return self.KEXT.call(argv[1:], out)
         if argv[:1] == ['src']:      # "src" in aos-spec/proc; "src diff" and "src merge" in aos-spec/proc/updatable

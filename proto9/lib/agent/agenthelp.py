@@ -20,7 +20,7 @@ class HelpMixin:
 
     def word_here(self, lv, w):
         """Whether help lists w at lv: what this agent does not carry is not listed."""
-        if lv == () and w == 'kernel':
+        if lv == () and w in ('kernel', 'readings'):
             return self.kernel is not None
         if lv == ('agent', 'tools') and w == 'call':
             return self.has_ext('tools-call')

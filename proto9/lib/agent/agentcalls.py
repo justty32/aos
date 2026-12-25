@@ -21,6 +21,9 @@ class CallsMixin:
         agent's, nothing to save, so it is answered while a round runs, a call from that round too."""
         m = method(self.PLUGS, 'calls_unlocked', tuple(argv[:1]))
         if m: return getattr(self, m)(argv[1:], stdin, out)
+        k = self.kernel      # read once: "ext rm kernel" sets None
+        if argv[:1] == ['readings'] and argv[1:2] != ['help'] and k is not None:
+            return k.use.readings(argv[1:], out)      # it only reads: nothing to save, no wait for our lock
         try:
             return self.handle1(argv, stdin, out)
         finally:

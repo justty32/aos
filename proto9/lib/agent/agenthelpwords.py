@@ -2,6 +2,7 @@
 # X's own levels are here; the agent domain's levels are agenthelpagent's, laid in at their place.
 # The plugs' rows are laid in by agent_plug.words into Agent.WORDS.
 from agenthelpagent import AGENT_WORDS, EVENT
+from aos_use import FORMAT
 
 # level (the words from X down to it) -> [(usage, sentence[, details])]; the order is the order help prints.
 WORDS = {
@@ -13,6 +14,8 @@ WORDS = {
          ('cwd [set <absolute folder>]', 'print the folder the agent works in; cwd set changes it'),
          ('ext ls | add <name> | rm <name>', 'what this level carries'),
          ('kernel', 'the kernel domain: the procs this agent started as a kernel'),
+         ('readings <format> [-t <seconds>]', 'what runs below this agent\'s kernel and what it uses, one JSON snapshot a line; '
+          'the format: ' + FORMAT),
          ('agent', 'the agent domain: talk to it, steer it, its conversation, model, tools, hooks, timer, mail')],
     ('src',): [('diff', 'what src merge would do now, one line each: take, keep or conflict, then the item (changes nothing)'),
                ('merge ["<item>" ...]', 'take what the source changed since this agent took it, keep what was changed here; with '

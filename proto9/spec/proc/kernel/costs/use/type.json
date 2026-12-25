@@ -1,0 +1,16 @@
+{
+  "format": "kernel.use/v1",
+  "fields": {
+    "kernel": {"kind": "label"},
+    "who": {"kind": "label"},
+    "what": {"kind": "label"},
+    "state": {"kind": "label"},
+    "note": {"kind": "label"},
+    "unit": {"kind": "label", "keep": true},
+    "sum": {"kind": "label", "keep": true, "enum": ["who", "held"]},
+    "since": {"kind": "floor", "unit": "s", "decimal": 3},
+    "used": {"kind": "gauge"},
+    "spent": {"kind": "counter"},
+    "max": {"kind": "last"}
+  }
+}

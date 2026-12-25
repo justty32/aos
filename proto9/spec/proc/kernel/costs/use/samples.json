@@ -1,0 +1,5 @@
+[
+  {"op": "sub", "request": {"earlier": {"format": "kernel.use/v1", "value": {"kernel": "/r", "who": "/r/kernel/procs/a", "what": "cpu", "unit": "usec", "spent": 1000}}, "later": {"format": "kernel.use/v1", "value": {"kernel": "/r", "who": "/r/kernel/procs/a", "what": "cpu", "unit": "usec", "spent": 2500}}}, "exit": 0, "reply": {"format": "kernel.use/v1", "value": {"kernel": "/r", "who": "/r/kernel/procs/a", "what": "cpu", "unit": "usec", "spent": 1500}}},
+  {"op": "merge", "request": {"items": [{"format": "kernel.use/v1", "value": {"what": "mem", "unit": "B", "used": 4096}}, {"format": "kernel.use/v1", "value": {"what": "mem", "unit": "B", "used": 8192}}]}, "exit": 0, "reply": {"format": "kernel.use/v1", "value": {"what": "mem", "unit": "B", "used": 12288}}},
+  {"op": "merge", "request": {"items": [{"format": "kernel.use/v1", "value": {"what": "mem", "unit": "B", "used": 4096}}, {"format": "kernel.use/v1", "value": {"what": "mem", "unit": "B", "used": null}}]}, "exit": 0, "reply": {"format": "kernel.use/v1", "value": {"what": "mem", "unit": "B", "used": null}}}
+]

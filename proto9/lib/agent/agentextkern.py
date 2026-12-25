@@ -7,6 +7,7 @@ import os
 import kernlib
 import kernold
 import kernreg
+import kernuse
 import kernuser
 from agentbase import log
 
@@ -126,7 +127,9 @@ class KernelExtMixin:
                     self.kernel_kept, k.closed = None, False
                     self.kernel = k
                 else:
-                    self.kernel = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
+                    k = kernlib.Kernel(self.proc)     # makes X/kernel/procs/
+                    k.use = kernuse.Use(k)      # "readings" at X
+                    self.kernel = k
                 return True
         return False
 

@@ -1,4 +1,4 @@
-This file is the aos kernel spec: the kernel starts procs, kills procs, takes existing procs under its management, keeps track of every proc under it, and can start them again after they stop.
+This file is the aos kernel spec: the kernel starts and kills procs, takes existing procs under its management, keeps track of every proc under it, and can start them again after they stop.
 
 # kernel: kernel spec
 
@@ -12,7 +12,7 @@ Read this if you build a kernel or ask one to start, kill, or list procs.
 
 ## Why
 
-aos-spec/proc leaves how a proc is started, killed, and started again after a stop to the spec of what starts it. The kernel is one kind of what starts it, and this spec describes it: start, kill, and list procs with one set of requests, keep track of every proc under it, and start them again after they stop.
+aos-spec/proc leaves how a proc is started, killed, and started again after a stop to the spec of what starts it. The kernel is one kind of what starts it: one set of requests starts, kills, and lists procs.
 
 ## Contents
 
@@ -31,6 +31,7 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 | Branch | [ls.md](ls.md) | `ls` paging (`-c`, `-p`) and `-j` |
 | Branch | [link.md](link.md) | Links at fixed places: `X/kernel/links.json` and `aos-link` |
 | Branch | [user.md](user.md) | The user node, who answers |
+| Branch | [costs/](costs/readme.md) | What `X readings` tells |
 | Branch | [as-kernel.md](as-kernel.md) | as-kernel: level X carries one more domain, kernel; an agent that carries it is also a kernel |
 | Declaration | [decl.json](decl.json) | Read-only requires of a kernel (root, nested, or an agent that carries it): `kernel ls` (plain, `-l`, `-j`, paging and its refusals), unknown words and stderr, `procs` and its 127, refused `exec`/`add` forms that start nothing, the `X/kernel/` layout, `meta.json` ext; `_note` names the heading of each |
 | Declaration | [test/](test/main.json) | Checks that change things, run only with `--test`, one file per page (main, main-detail, exec, registry, rename, log, as-kernel, endfacts, stopped), on children they start and remove; `kernel-lib.sh` is shared |
@@ -38,4 +39,4 @@ aos-spec/proc leaves how a proc is started, killed, and started again after a st
 
 A branch's details are at the end of its file.
 
-Runnable files: none. The implementation is outside the folder: the kernel in `proto9/lib/proc/kernel`.
+Runnable files: none. The implementation is outside: `proto9/lib/proc/kernel`.
