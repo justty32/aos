@@ -42,7 +42,7 @@ The system and implementation determine what "not seen" looks like. All these co
 
 ## What fs always gives
 
-- The temp folder is `X/ns/tmp`, emptied before each start. On unix, `/tmp` inside points to it. On Windows, `TEMP` and `TMP` point to it.
+- The temp folder is `X/ns/tmp`, emptied before each start, also of what the proc made read only. On unix, `/tmp` inside points to it. On Windows, `TEMP` and `TMP` point to it.
 - With `rest` `"hidden"` or `"ro"`, a listed or needed path below the temp path is there too. The temp path itself in `ro` or `rw` is refused: list a path below it. So with `"ro"`, what else is in the outside temp folder is not seen.
 - With `rest` `"open"`, give no separate temp folder; use the outside one.
 - Use the cwd given by what starts it for this run. If that is the home folder, the home folder is given; hiding a folder above it does not take it away.

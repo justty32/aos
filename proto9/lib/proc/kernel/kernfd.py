@@ -1,4 +1,4 @@
-# kernfd.py: the kernel never follows a link inside a proc's root: open_path() and walk() give an O_PATH fd of the very thing checked.
+# kernfd.py: the kernel never follows a link inside a proc's root: open_path() and walk() give an O_PATH fd of the very thing checked, remove() deletes.
 # A proc (one shut in by a namespace too) can write its own root, so a link, a FIFO or a folder it put there must not make the
 # kernel, which runs outside, write, delete or bind something else: bwrap binds that fd (nothing changes between the check
 # and the use), following links only outside the roots of the kernel's procs; real() is where an fd really is.
@@ -123,3 +123,86 @@ def open_path(p, procs, last_dir=True, links=None):
     except BaseException:
         os.close(fd)
         raise
+
+
+def _mount(fd):
+    """The id of the mount fd is on (a bind mount of the same file system has its own)."""
+    with open(f'/proc/self/fdinfo/{fd}') as f:
+        return next(line.split()[1] for line in f if line.startswith('mnt_id:'))
+
+
+def _own_folder(parent, name):
+    """A read fd of the folder name in the folder parent (an fd), not through a link; one of ours first gets u+rwx.
+    A mount point is refused (OSError EBUSY) before anything in it is changed."""
+    fd = os.open(name, PATH_FLAGS | os.O_DIRECTORY, dir_fd=parent)
+    try:
+        if _mount(fd) != _mount(parent):
+            raise OSError(errno.EBUSY, f'{real(fd)} is a mount point')
+        st = os.fstat(fd)
+        here = f'/proc/self/fd/{fd}'      # the opened folder itself, not a name
+        if st.st_uid == os.getuid() and st.st_mode & 0o700 != 0o700:
+            os.chmod(here, stat.S_IMODE(st.st_mode) | 0o700)
+        return os.open(here, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    finally:
+        os.close(fd)
+
+
+def _is_dir(fd, name):
+    return stat.S_ISDIR(os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode)
+
+
+def _empty(top):
+    """Delete all in the folder top (a read fd). No recursion, a few fds at any depth: each pass moves the folders two
+    levels down that are not empty up into top."""
+    n = 0
+    while True:
+        names = os.listdir(top)
+        if not names:
+            return
+        for e in names:      # each one is gone after this, or an OSError is out
+            if not _is_dir(top, e):
+                os.unlink(e, dir_fd=top)
+                continue
+            d = _own_folder(top, e)
+            try:
+                for f in os.listdir(d):
+                    if not _is_dir(d, f):
+                        os.unlink(f, dir_fd=d)
+                        continue
+                    sub = _own_folder(d, f)      # u+rwx: moving a folder writes in it
+                    try:
+                        bare = not os.listdir(sub)
+                    finally:
+                        os.close(sub)
+                    if bare:
+                        os.rmdir(f, dir_fd=d)
+                        continue
+                    while True:      # a name not in top
+                        n += 1
+                        try:
+                            os.stat(f'.rm{n}', dir_fd=top, follow_symlinks=False)
+                        except FileNotFoundError:
+                            break
+                    os.rename(f, f'.rm{n}', src_dir_fd=d, dst_dir_fd=top)
+            finally:
+                os.close(d)
+            os.rmdir(e, dir_fd=top)
+
+
+def remove(parent, name):
+    """Delete name in the folder parent (a path, opened as it is, or an fd, kept open) and everything under it, also what
+    was made read only. No link is followed and below parent only folder fds are used (a proc wrote the tree). A mount
+    point is not crossed (OSError). FileNotFoundError when name is missing."""
+    fd = os.open(parent, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC) if isinstance(parent, str) else os.dup(parent)
+    try:
+        if not _is_dir(fd, name):
+            os.unlink(name, dir_fd=fd)
+            return
+        top = _own_folder(fd, name)
+        try:
+            _empty(top)
+        finally:
+            os.close(top)
+        os.rmdir(name, dir_fd=fd)
+    finally:
+        os.close(fd)

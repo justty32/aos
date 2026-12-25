@@ -1,5 +1,5 @@
 # kernnsrec: the record P/ns/list.json and the temp folder P/ns/tmp, written and emptied without following a link.
-import os, shutil, stat
+import os, stat
 
 import kernfd
 import nslist
@@ -9,17 +9,13 @@ NS_DIR, RECORD, TMP = 'ns', 'list.json', 'tmp'     # P/ns/list.json, P/ns/tmp ("
 
 
 def fresh_tmp(nfd, ns):
-    """P/ns/tmp emptied (what is in it deleted without following a link) and made again. -> an O_PATH fd of it."""
+    """P/ns/tmp emptied (also what was made read only; no link followed) and made again. -> an O_PATH fd of it."""
     path = os.path.join(ns, TMP)
     try:
-        st = os.stat(TMP, dir_fd=nfd, follow_symlinks=False)
-    except FileNotFoundError:
-        st = None
-    try:
-        if st is not None and stat.S_ISDIR(st.st_mode):
-            shutil.rmtree(TMP, dir_fd=nfd)
-        elif st is not None:
-            os.unlink(TMP, dir_fd=nfd)
+        try:
+            kernfd.remove(nfd, TMP)
+        except FileNotFoundError:
+            pass
         os.mkdir(TMP, 0o700, dir_fd=nfd)
         return kernfd.walk(nfd, [TMP])
     except (kernfd.LinkError, OSError) as x:

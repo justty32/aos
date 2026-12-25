@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# proc.sh: harness ns-proc: rest hidden has its own /proc; `kernel kill` takes a setsid child too (also after a SIGKILL escalation); rest ro hides the session bus.
+# proc.sh: harness ns-proc: rest hidden has its own /proc; `kernel kill` takes a setsid child; rest ro hides the session bus; the temp folder is emptied.
 # Boots a kernel of its own at <work>/r. Sleepers carry a name made for this run and are only ever stopped by the pid they wrote.
 HERE=$(dirname "$(realpath "$0")")
 . "$HERE/../decl/lib.sh"
@@ -77,4 +77,60 @@ else
   aos req "$R" kernel kill bus >/dev/null 2>&1
   systemctl --user list-units --all --no-legend 2>/dev/null | grep -Ec 'run-[ur][0-9a-f]+\.' | sed 's/^/  (transient units left: /;s/$/)/'
 fi
+
+# 4. the temp folder is emptied before the next start, also what the program made read only; a link out of it is not followed
+X=$W/outside; mkdir -p "$X"; echo keep > "$X/f"; chmod 555 "$X"
+mk tmpro "if [ ! -e \"$O/tmp.first\" ]; then
+  mkdir -p /tmp/cache/sub /tmp/cache/none/in && touch /tmp/cache/f /tmp/cache/sub/f /tmp/cache/none/in/f && ln -s '$X' /tmp/link && ln -s '$X' /tmp/cache/sub/link
+  chmod 000 /tmp/cache/none && chmod 555 /tmp/cache/sub /tmp/cache && echo y > \"$O/tmp.first\"
+else ls -A /tmp > \"$O/tmp.left\"; echo y > \"$O/tmp.second\"; fi
+exec sleep 300"
+run tmpro "{\"fs\":{$FS},\"net\":\"off\"}" >/dev/null
+if waitfor "$O/tmp.first"; then
+  aos req "$R" kernel kill tmpro >/dev/null 2>&1; out=$(aos req "$R" kernel start tmpro 2>&1)
+  if waitfor "$O/tmp.second"; then ok tmp-read-only-emptied-at-start $([ -e "$O/tmp.left" ] && [ ! -s "$O/tmp.left" ] && echo 1 || echo 0) "$(cat "$O/tmp.left")"
+  else ok tmp-read-only-emptied-at-start 0 "$out"; fi
+  ok tmp-link-out-not-followed $([ "$(cat "$X/f")" = keep ] && [ "$(stat -c %a "$X")" = 555 ] && echo 1 || echo 0) "$(ls -ld "$X"; ls "$X")"
+else ok tmp-read-only-ran 0 "$(cat "$R/kernel/procs/tmpro/tmpro.log" 2>/dev/null)"; fi
+aos req "$R" kernel kill tmpro >/dev/null 2>&1; chmod 755 "$X"
+
+# 5. kernfd.remove alone, with 64 fds: a deep tree, folders without any permission, links out, a missing name
+mkdir -p "$W/unit"
+while read -r st nm why; do if [ "$st" = PASS ]; then ok "$nm" 1; else ok "${nm:-$st}" 0 "$why"; fi
+done < <(ulimit -n 64; PYTHONPATH="$H/lib/proc/kernel:$H/lib/base" python3 - "$W/unit" 2>&1 <<'PY' || echo "FAIL unit-script-ran"
+import os, sys
+import kernfd
+W = sys.argv[1]
+os.chdir(W)
+os.mkdir('out'); open('out/f', 'w').write('keep'); os.chmod('out', 0o555)
+os.mkdir('t'); os.chdir('t')
+for i in range(3000):      # far deeper than the fds; now and then a file, a link out, closed side folders
+    if i % 100 == 0:
+        open('.rm1', 'w').close(); os.symlink(W + '/out', 'ln'); os.makedirs('side/x'); os.chmod('side/x', 0); os.chmod('side', 0)
+    os.mkdir('d'); os.chdir('d')
+    if i % 7 == 0:
+        os.chmod('..', 0o500 if i % 2 else 0)
+os.chdir(W)
+os.symlink(W + '/out', 'top')
+
+def say(name, good, why=''):
+    print(('PASS ' if good else 'FAIL ') + name + ' ' + str(why)[:300].replace('\n', ' '))
+
+before = len(os.listdir('/proc/self/fd'))
+for n in ('t', 'top'):
+    try:
+        kernfd.remove(W, n)
+        say(f'unit-remove-{n}', not os.path.lexists(n))
+    except Exception as x:
+        say(f'unit-remove-{n}', False, repr(x))
+say('unit-remove-links-out-not-followed', open('out/f').read() == 'keep' and os.stat('out').st_mode & 0o777 == 0o555)
+try:
+    kernfd.remove(W, 'missing')
+    say('unit-remove-missing', False, 'no error')
+except Exception as x:
+    say('unit-remove-missing', isinstance(x, FileNotFoundError), repr(x))
+say('unit-remove-no-fd-left', len(os.listdir('/proc/self/fd')) == before)
+os.chmod('out', 0o755)
+PY
+)
 finish
