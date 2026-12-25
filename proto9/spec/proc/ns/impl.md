@@ -18,6 +18,8 @@ Before each command it looks through the cwd and the listed folders, what is nea
 
 What a probe for bwrap or `systemd-run` finds is remembered only when it succeeds; a failure is tried again at the next start.
 
+What is mounted outside later (`rest` `"hidden"`): the binds bwrap makes still receive the mounts made outside, writable whatever the bind is. So the program is started through `unshare --user --map-current-user --mount --propagation private` inside the box; a mount made outside while the box is being made (some milliseconds) still gets in. Around bwrap instead, or with `rest` `"ro"`, it would keep every mount of the machine in use for as long as the proc runs. Needs util-linux's `unshare` in the system folders and one more level of user namespaces.
+
 ## net: network
 
 On Linux: a network namespace. On Windows: the system sandbox, for example AppContainer, blocks connections outside this machine.

@@ -70,18 +70,30 @@ def _cgroup_why(m):
             else 'the cgroup given to this account does not have the memory or cpu controller')
 
 
-def _bwrap_why(net, ps, ipc=False):
-    key = ('bwrap', net, ps, ipc)
+def fixed_mounts(m):
+    """The words before the program that keep what is mounted outside later away from it (rest "hidden"): one more mount namespace, private,
+    made from inside the box. Not around bwrap: its outer process would then keep every mount of the machine in use. [] with another rest,
+    None when there is no unshare in the system folders (the only ones sure to be there inside)."""
+    if m.get('fs', {}).get('rest', 'open') != 'hidden':
+        return []
+    u = next((p for p in ('/usr/bin/unshare', '/bin/unshare') if os.access(p, os.X_OK)), None)
+    return u and [u, '--user', '--map-current-user', '--mount', '--propagation', 'private', '--']
+
+
+def _bwrap_why(net, ps, ipc=False, fixed=()):
+    key = ('bwrap', net, ps, ipc, bool(fixed))
     if key in _probed:
         return ''
     bw = bwrap_path()
     if not bw:
         return 'there is no bwrap (bubblewrap) on the PATH'
+    if fixed is None:
+        return 'there is no /usr/bin/unshare (util-linux)'
     a = [bw, '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc']
     a += ['--unshare-net'] if net else []
     a += ['--unshare-pid'] if ps else []
     a += ['--unshare-ipc'] if ipc else []
-    why = run_probe(a + [sys.executable, '-c', ''])
+    why = run_probe(a + [*fixed, sys.executable, '-c', ''])
     if not why:
         _probed.add(key)
         return ''
@@ -133,7 +145,7 @@ def what_cannot(m, origin):
         return why
     if own_ipc(m) and nskeys.filter_why():
         return f'{origin.get("ipc") or origin.get("fs", "?")}: "ipc" "own": this machine cannot do it: {nskeys.filter_why()}'
-    why = _bwrap_why('net' in m, own_pids(m), own_ipc(m))
+    why = _bwrap_why('net' in m, own_pids(m), own_ipc(m), fixed_mounts(m))
     if why:
         k = next((k for k in ('fs', 'net', 'ps', 'ipc') if k in m), '')
         return (f'{origin.get(k, "?")}: "{k}": ' if k else 'a proc shut in (its record and mail door are made read only inside): ') + \
@@ -235,5 +247,5 @@ def command(m, places, cwd, program, env):
     if pre and not env.get('XDG_RUNTIME_DIR'):      # systemd-run needs it; bwrap takes it away again
         a += ['--unsetenv', 'XDG_RUNTIME_DIR']
         env = dict(env, XDG_RUNTIME_DIR=runtime_env()['XDG_RUNTIME_DIR'])
-    a += ['--chdir', cwd, '--', *program]
+    a += ['--chdir', cwd, '--', *fixed_mounts(m), *program]
     return pre + a, extra, env

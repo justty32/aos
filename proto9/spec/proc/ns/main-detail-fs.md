@@ -34,6 +34,11 @@ Names of places:
 - `"ro"` and `"open"` do not block requests to visible socks. Use `"hidden"` to keep other procs inaccessible.
 - Only `rest` `"hidden"` with `"net": "off"` holds a proc in. `"ro"`, `"open"`, and a list without `fs` do not: a visible sock, such as the user's session bus (`systemd-run --user`), runs commands outside every limit. `"ro"` therefore covers the session bus and manager socks (on Linux `/run/user/<uid>/bus` and `/run/user/<uid>/systemd`, and a `unix:path=` in `DBUS_SESSION_BUS_ADDRESS`) unless the list names them; that does not make it containment.
 
+What is mounted outside after the start:
+
+- With `rest` `"hidden"` it is not seen, neither below `ro` nor below `rw`: the folder it was mounted on is seen as it was. Start the proc again to give it. What was mounted at the start in a given folder stays there until the proc ends, also when it is unmounted outside, and is in use until then: stop the proc before taking a disk out. A file system that the system mounts only at first use has to be used once before the start.
+- With `"ro"` or `"open"` it is seen, and unmounts are followed, as outside. It can be written there if it can be outside, also below a path in `ro`: nothing holds a later mount read only without keeping every file system of the machine in use. Use `"hidden"` where `ro` has to hold against that.
+
 The system and implementation determine what "not seen" looks like. All these count:
 
 - The path does not exist.
