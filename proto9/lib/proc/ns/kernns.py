@@ -214,10 +214,15 @@ def _build(pl, m, origin, k, P, cwd, m_target, args, env, files):
     seen = lambda p: any(see.above(rq, p) for rq in given)
     ran = []      # the real paths of the needs given read only
     if fs is not None:      # "What fs always gives": the cwd; what it needs to run, read only
-        if not no_cwd and got.top != rcwd and (rest != 'open' or covered(cwd)):
+        # rest "open": the cwd is there by itself, unless the deepest entry above it says "ro"
+        above = [(len(rq), kind == 'rw') for kind, _, rq, _ in listed if rq != rcwd and under(rcwd, rq)]
+        lifted = bool(above) and not max(above)[1] and rest == 'open' and not ro_cwd and not under(rcwd, rP)
+        if not no_cwd and got.top != rcwd and (rest != 'open' or lifted or covered(cwd)):
             pl.put('ro' if ro_cwd else 'rw', cfd, rcwd)
+        # what it needs in a cwd made writable over an "ro" stays read only, unless an entry in the cwd gives it writable
+        relit = lambda p: lifted and under(p, rcwd) and not any(k_ == 'rw' and under(p, q) and under(q, rcwd) for k_, _, q, _ in listed)
         for _, rp in needs:      # not over what the list gives already (it may give it writable)
-            if covered(rp) or (see.gone(rp) and not seen(rp)):
+            if covered(rp) or (see.gone(rp) and not seen(rp)) or relit(rp):
                 pl.put('ro', None, rp)
                 ran.append(rp)
         for lp, content in links:      # the links on the way to the program, as the same links inside
