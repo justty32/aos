@@ -229,9 +229,15 @@ eq(len(holds) <= uses / 5000, True, ('holds of 2 s for a person who only types',
 from ecatty import LEAVE_KEY, leave_key
 
 for text, want in [('C-a', 'C-a'), ('c-A', 'C-a'), ('C-]', 'C-]'), ('C-\\', 'C-\\'), ('C-d', 'C-d'), ('C-h', None), ('C-i', None), ('C-J', None), ('C-m', None),
+                   ('C-g', None), ('c-g', None), ('C-G', None), ('c-G', None),      # C-g is also BEL, which ends a string: a screen could keep the person in
                    ('C-[', None), ('C-1', None), ('C-ab', None), ('a', None), ('^a', None), ('C-a\n', None), ('M-a', None)]:
     eq(leave_key(text), want, ('leave_key', text))
 eq(LEAVE_KEY, 'C-]', 'default key')
+# the line "eca open -a" prints for a refused key: C-g says why (BEL), another refused key gets the generic line
+from ecatty import leave_why
+for named in ('C-g', 'c-g', 'C-G', 'c-G'):
+    eq('BEL' in leave_why(named) and 'is not a leave key' in leave_why(named), True, ('C-g refused with the BEL line', named))
+eq('BEL' in leave_why('C-h'), False, 'another refused key: the generic line, no BEL')
 
 
 def keyed(key, *chunks):

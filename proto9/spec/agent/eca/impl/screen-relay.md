@@ -21,7 +21,7 @@ Nothing here is required by the spec. The request, the records and what the call
 
 ## The leave keys
 
-- The person chooses the first key with their own env, `AOS_ECA_LEAVE_KEY=C-x`: x a letter other than `h i j m` (a terminal sends those for Backspace, Tab and Enter), or `]` or `\`; letters in any case. Unset or empty: `C-]`. `eca-attach` alone reads it.
+- The person chooses the first key with their own env, `AOS_ECA_LEAVE_KEY=C-x`: x a letter other than `g h i j m` (a terminal sends `h i j m` for Backspace, Tab and Enter; `C-g` is also BEL, which ends a string: with a reported 8-bit title cut inside a character, no try would leave), or `]` or `\`; letters in any case. Unset or empty: `C-]`. `eca-attach` alone reads it; a key it turns down opens nothing (exit 2) and says why.
 - Below, Ctrl-] stands for the chosen key; the d stays.
 - Ctrl-] is also taken as CSI u (`ESC [ 93 ; m u`), modifyOtherKeys (`ESC [ 27 ; m ; 93 ~`) and win32-input, with the ctrl bit; d likewise. A sequence may be split over reads. Another key has its own numbers there: the letter in either case, or 92 for `\`.
 - The screen's prefix, send-prefix and status line (`detach: Ctrl-A d`) follow the key of the last attach. Relayed, two persons with different keys each leave with their own, which their own side sees.
@@ -38,7 +38,6 @@ Nothing here is required by the spec. The request, the records and what the call
 - Exceptions, where the person may be kept in:
   - an answerback text of one character: it looks like a key;
   - an answer that ends in the leave key's own byte (1D for Ctrl-]): with the person's own after it that is Ctrl-] twice, which counts as no spoiled leave. An answerback text may end in any. C-s and C-q (XON/XOFF) and C-f (ACK, for ENQ) are weaker choices, as some terminals send these bytes by themselves; no such terminal was tried;
-  - C-g as the leave key. It is also the BEL that ends a string: when a reported 8-bit title was cut inside a character, the person's C-g only ends that string, no spoiled leave is counted, and no try leaves. Choose another key;
   - a terminal over a minute behind with its answers. The screen can bring that about on a slow link, by asking for more than the link carries;
   - a terminal the screen can make stand still, sending nothing, for over 2 s between Ctrl-] and d;
   - the keyboard lock (`CSI 2 h`), in terminals that have it: not tried.

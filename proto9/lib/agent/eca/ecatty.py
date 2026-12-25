@@ -70,10 +70,20 @@ LEAVE_KEY = 'C-]'                    # the first leave key when the person names
 
 
 def leave_key(text):
-    """'C-x' (x a letter other than h i j m, which a terminal sends for Backspace, Tab and Enter, or ] or \\; letters in any
-    case) -> the same in tmux's spelling, C-a or C-]; anything else: None."""
-    m = re.fullmatch(r'[Cc]-([a-gk-ln-zA-GK-LN-Z\]\\])', text)
+    """'C-x' (x a letter other than g h i j m; the last four a terminal sends for Backspace, Tab and Enter, or ] or \\; letters in any
+    case) -> the same in tmux's spelling, C-a or C-]; anything else: None. C-g too: its byte, BEL, ends a string the terminal
+    sends (a reported title), so a screen could keep the person in."""
+    m = re.fullmatch(r'[Cc]-([a-fk-ln-zA-FK-LN-Z\]\\])', text)
     return 'C-' + m.group(1).lower() if m else None
+
+
+def leave_why(named):
+    """The line "eca open -a" prints for AOS_ECA_LEAVE_KEY=named when leave_key gave None."""
+    if named in ('C-g', 'c-g', 'C-G', 'c-G'):
+        why = 'C-g is also BEL (0x07), with which a screen could keep you in; choose another key'
+    else:
+        why = 'give C-x, x a letter other than g h i j m, or ] or \\'
+    return clean(f'eca open -a: {LEAVE_ENV}={named[:40]!r} is not a leave key: {why}; nothing opened')
 
 
 def old_agent(X):

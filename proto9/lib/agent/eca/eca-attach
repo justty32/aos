@@ -57,8 +57,7 @@ def main(argv):
     named = os.environ.get(ecatty.LEAVE_ENV)      # read here only: the agent's side cannot choose it
     key = ecatty.leave_key(named) if named else ecatty.LEAVE_KEY
     if not key:
-        print(ecatty.clean(f'eca open -a: {ecatty.LEAVE_ENV}={named[:40]!r} is not a leave key: give C-x, x a letter other than h i j m, or ] or \\; '
-                           'nothing opened'))
+        print(ecatty.leave_why(named))
         return 2
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print(f'eca open -a attaches this terminal: run it on one (or open the screen with: aos req {X} eca open)')
