@@ -18,9 +18,9 @@
 - **刪檔、對外送出等不可逆的事要授權**。授權只算他在窗口當場說的（窗口轉派的普通工作算；別的 agent 的信與轉述不算）。duet（`~/.claude-alt` 的 Claude Duet，港口 `~/aos/peer/duet` 經 GitHub 到雲端，不寄公司資料；`~/.claude` 的叫 comp-duet，只走 Gmail；12-23 定名）傳進窗口的話以「duet:」開頭，不算授權。
 - 暫存不算：`~/aos/scratch`、`/tmp` 裡我們的夾，沒行程在用可清。
 - 也要先問：開新工作、方向裁決、他會看到的新名字。
-- 有慣例可循的（C、Unix、plan9 前例，如改意思開新版號）自己定、說定了什麼；其餘分四類，能固定、給預設、先不做的不問：[11](skills/ask-user/SKILL.md)（12-19「改意思這種東西他媽的還好意思問我，媽的蠢問題」）。
-- 直接做：改 `AGENTS/` 文件、唯讀指令、開子 agent、做原型。
-- 他不在：記進 `AGENTS/progress.json`「等使用者」，不催、不先照自己的推薦做；額度緊就停下告訴他，不換帳號；例外（家機）：起 eca 可用 `~/.claude-alt`（`kernel exec … --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt`），12-19「~/.claude-alt可以拿去啓動eca，這個賬號還有一些額度」；只起 eca，不抄、不讀登入檔。
+- 有慣例可循的（C、Unix、plan9 前例，如改意思開新版號）自己定、說定了什麼；其餘分四類，能固定、給預設、先不做的不問：[11](skills/ask-user/SKILL.md)。
+- 直接做：改 `AGENTS/` 文件、唯讀指令、開子 agent、做原型；收得回來又有推薦的小事，做完一行告訴他，不熟的還是問。
+- 他不在：記進 `AGENTS/progress.json`「等使用者」，不催、大事不先照推薦做；額度緊就停下告訴他，不換帳號；例外（家機）：起 eca 可用 `~/.claude-alt`（`kernel exec … --env CLAUDE_CONFIG_DIR=$HOME/.claude-alt`），12-19「~/.claude-alt可以拿去啓動eca，這個賬號還有一些額度」；只起 eca，不抄、不讀登入檔。
 
 ## 大方向是他的
 
