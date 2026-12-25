@@ -10,3 +10,4 @@
 | [lua-steps-1225](lua-steps-1225/README.md) | lua-steps-1225：Lua 計畫的第 1、2 步做好了，可以自己試：同一個計數器三種做法，叫的人分不出來；用 Lua 直接叫 agent 與模型也能用，但一段簡單的程式只比 shell 好一點。 |
 | [timer-lazy-1225](timer-lazy-1225/README.md) | timer-lazy-1225：沒有計時的 agent 不再起計時器行程；30 隻閒著的 agent 從 811 MB 降到 570 MB，用起來沒有別的不同。 |
 | [py-host-1225](py-host-1225/README.md) | py-host-1225：一個 Python 行程裝很多小物件，做出來了、測過；aos 裡沒有一群「小物件」在等它，真正成群又閒著的是 agent，11 個閒置 agent 從 204 MB 降到 32 MB，代價是一起死；建議先停在試作。 |
+| [lua-world-1225](lua-world-1225/README.md) | lua-world-1225：常駐的 Lua 世界做好了，可以自己試：一個行程，裡面很多支 Lua 程式同時等很多個 agent；五隻一起問 5 秒答完，十支在等時它多半不到一毫秒就回話，砍掉重起說得出誰在等誰。 |
