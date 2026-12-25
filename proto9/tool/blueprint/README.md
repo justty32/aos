@@ -17,7 +17,7 @@ proto9/tool/blueprint/aos-blueprint build   work.py ~/aos/run/root --var work=/a
 proto9/tool/blueprint/aos-blueprint build   work.py ~/aos/run/root --var work=/abs/dir --skip-stopped        # 停著或睡著的不碰、底下不建，其他照建
 proto9/tool/blueprint/aos-blueprint destroy work.py ~/aos/run/root --src /data/src --var work=/abs/dir   # 拿掉藍圖的 proc 與 src() 夾（只拿空的、是藍圖的）
 proto9/tool/blueprint/aos-blueprint destroy work.py ~/aos/run/root --var work=/abs/dir --force               # 藍圖的 holder 連裡面別的一起拿掉
-proto9/tool/blueprint/aos-blueprint read    ~/aos/run/root > tree.py                                      # 從跑著的樹寫出藍圖
+proto9/tool/blueprint/aos-blueprint read    ~/aos/run/root > tree.py                                      # 從跑著的樹寫出藍圖，起來後被改過的也列
 ```
 
 `--var 名字=值` 可重複（`show`、`build`、`destroy` 用，`read` 不收）：藍圖裡 `var('名字')` 就是那個值；藍圖讀了沒給、或給了沒讀，都是藍圖的錯（退 2）。`--src` 只有藍圖用到 `src()` 才要，那個夾要先建好。
@@ -33,3 +33,4 @@ proto9/tool/blueprint/aos-blueprint read    ~/aos/run/root > tree.py            
 | [docs/01-functions-and-files](docs/01-functions-and-files.md) | 藍圖裡的五個函式；檔 |
 | [docs/02-how-it-works](docs/02-how-it-works.md) | 怎麼做的：載入、建、原始碼夾、讀回 |
 | [docs/03-destroy](docs/03-destroy.md) | destroy 與 `--force` |
+| [docs/04-changed-after-start](docs/04-changed-after-start.md) | 起來後被改過的：`read` 怎麼寫、`build` 怎麼報 |

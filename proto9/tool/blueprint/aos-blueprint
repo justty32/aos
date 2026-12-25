@@ -12,12 +12,15 @@
          one there under the same id that is not the blueprint's (added with kernel add, or another target) is
          reported: no ext call is sent to it and nothing under it is built. A proc started now gets, once its agent
          answers, its ext calls, then its goal and its letters (proc(goal=, mail=)); one that was there gets neither.
+         a running agent changed after it was started (llm line, prompt, tools, hooks, timers, ext, cwd, goal) is reported with
+         the names of what changed;
          nothing there is changed or removed, so build can run again. Each line is show's line after: done | there (nothing needed) | differs (reported)
   destroy  take away what the blueprint lists, last first, only a proc that is the blueprint's (same id, kernel exec, target, cwd, env names,
          log, args, ns lists) and holds nothing else (its kernel/procs is empty; see --force), then each src() folder if it is what the
          blueprint writes and no proc was kept;
          anything else is kept and reported (differs); sends no goal or mail, never touches <root>. Each line: done | not there | differs
-  read   print a blueprint of the running tree under <root> (stdout)
+  read   print a blueprint of the running tree under <root> (stdout). Of what was changed on an agent after it was started, its
+         cwd and a short goal are written; the rest is a comment that names it and the request that prints it, never the text
   <root>      the root of a running top kernel (aos-boot <root>)
   --src       where the blueprint's own source folders (src()) are written: <folder>/<name>; the folder must be there; no default; once
   --var       name=value (split at the first =; the value is the next word, even one starting with -): what var('name') gives
@@ -33,7 +36,7 @@
               unlisted folder stay only where no holder above them is removed; an edited src() folder stays
   options     are read left to right; any other word starting with - is a mistake; read takes no option
   env         AOS_HOME (required): every call is $AOS_HOME/bin/aos; the env names a blueprint lists come from here
-  exit        0 done | 1 build or destroy stopped part way or kept something, or read could not read a level | 2 bad use, bad blueprint, check failed"""
+  exit        0 done | 1 build or destroy stopped part way or kept something, or read could not read a level or an agent | 2 bad use, bad blueprint, check failed"""
 import os
 import sys
 

@@ -3,19 +3,21 @@
 What it reads, level by level: 'kernel ls -j' (id, target, cwd, env names, log, args, ns lists) and the instance's meta.json of each level
 (ext-added, ext-deleted) that the proc rebuilt from its source will have, down to X/eca/claude: a level its parent lists
 now, or claude carried by default when the source's llm line is eca-llm claude (llm_cli; build does not carry the llm
-line) and not taken off. Targets inside the install are written as '$AOS_HOME/...'. It does not write what changed
-after start (llm line, tools, goals, timers; a changed llm line gets a comment that says so), env values (only names: the shell gives them at build), or procs added
+line) and not taken off. Targets inside the install are written as '$AOS_HOME/...'. What was
+changed on a running agent after start (aos_blueprint_changed asks it): its cwd now and a short goal are written; the llm
+line, prompt, tools, hooks, timers, a long goal and what is new in its source are one comment each that names them and the
+request that prints them. It does not write env values (only names: the shell gives them at build), or procs added
 with 'kernel add', or a kernel's shared list (K/kernel/ns.json; a comment names it). A list that only limits use and
 that 'kernel ls -j' does not name becomes a comment, so does a proc never started (its lists are not known). A level it cannot read (a stopped kernel) becomes a comment in the
-text. Reads only; sends only 'kernel ls -j'.
+text. Reads only; sends only requests that read.
 """
 import json
 import os
 import re
 
 from aos_blueprint import LEVEL_RE, ROOT_LEVEL, expand, unexpand
-from aos_blueprint_diff import limited_only, never_started, own_lists
-from aos_blueprint_run import kernel_ls, read_meta
+from aos_blueprint_changed import carries_agent, changed, how_to_see, kernel_ls, read_meta, short_goal, words_of
+from aos_blueprint_diff import cwd_changed, limited_only, never_started, newer_line, own_lists
 
 INDENT = '    '
 # levels a parent may carry without listing them in "ext" ("Claude Code ecas carry claude by default" in
@@ -30,7 +32,8 @@ def read(root, home):
     """-> (lines of the blueprint text, list of why for the parts that could not be read)."""
     missing = []
     body = [_one_line(t) if t.lstrip().startswith('#') else t for t in _level(root, home, 1, missing)]
-    head = [f'"""Read back from {root} by aos-blueprint read; env values come from the shell that builds it."""',
+    head = [f'"""Read back from {root} by aos-blueprint read; env values come from the shell that builds it.',
+            "X in a comment is that proc's root: <root>/kernel/procs/<id>, one such step a level.\"\"\"",
             'from aos_blueprint import blueprint, proc', '', 'blueprint({']
     return head + body + ['})'], missing
 
@@ -55,19 +58,26 @@ def _level(k, home, depth, missing):
         if entry.get('kind') == 'add':
             out.append(f"{pad}# {proc_id}: added with kernel add ({entry.get('target')}); a blueprint does not write it")
             continue
-        args = [repr(unexpand(entry.get('target', ''), home))] + _kwargs(entry, k, x, home)
+        c, agent = None, carries_agent(x)
+        if agent and entry.get('status') == 'running':
+            c = changed(home, x, entry.get('target') or '')
+            if c.why:
+                missing.append(f"{x}: '{c.why}' failed; what was changed on it is not known")
+        args = [repr(unexpand(entry.get('target', ''), home))] + _kwargs(entry, k, x, home, c)
         if limited_only(entry, k, x) and not os.path.lexists(shared):
             out.append(f"{pad}# {proc_id}: started with an --ns list that only limits use; 'kernel ls -j' does not name it")
         if never_started(entry, k, x):
             out.append(f'{pad}# {proc_id}: it was never started; its --ns lists are not known')
         top = read_meta(x, ROOT_LEVEL)          # an agent that carries kernel says so; a plain kernel has no meta.json
-        if _llm_changed(x):
-            out.append(f"{pad}# {proc_id}: its llm line was changed after start; a blueprint does not write it "
-                       f"('aos req {x} agent llm' prints it)")
+        if c:
+            out += [f'{pad}# {one}' for one in _since(proc_id, c)]
         kernel = os.path.isdir(os.path.join(x, 'kernel')) and (top is None or 'kernel' in (top.get('ext') or []))
         if entry.get('status') != 'running' and kernel:
-            out.append(f"{pad}# {proc_id} is {entry.get('status')}: what is under it is not read")
+            out.append(f"{pad}# {proc_id} is {entry.get('status')}: what is under it is not read" +
+                       (', nor what was changed after start' if agent else ''))
             missing.append(f"{x} is {entry.get('status')}: what is under it is not read")
+        elif agent and not c and not never_started(entry, k, x):
+            out.append(f"{pad}# {proc_id} is {entry.get('status')}: what was changed after start is not read")
         children = []
         if entry.get('status') == 'running' and kernel:
             children = _level(x, home, depth + 1, missing)
@@ -80,21 +90,31 @@ def _level(k, home, depth, missing):
     return out
 
 
-def _llm_changed(x):
-    """-> whether the agent's llm line now is another than the one it was started with (both in X/agent/save.json).
-    The line itself is not printed: it may name a key file."""
-    try:
-        with open(os.path.join(x, 'agent', 'save.json'), encoding='utf-8') as f:
-            saved = json.load(f)
-        return 'llm' in saved['original'] and saved.get('llm') != saved['original']['llm']
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
+def _since(proc_id, c):
+    """-> the comments on what was changed on an agent after it was started and no word of proc() holds (c: Changed). The
+    items are named, never printed: an llm line or a hook may name a key file."""
+    out, names = [], words_of(c)
+    if 'llm' in c.names:
+        rest = names.removeprefix('llm').removeprefix(', ')
+        out.append(f"{proc_id}: its llm line was changed after start; a blueprint does not write it"
+                   f"{', nor these: ' + rest if rest else ''} ({how_to_see(c)})")
+    elif names:
+        out.append(f'{proc_id}: changed after start; a blueprint does not write it: {names} ({how_to_see(c)})')
+    if c.goal is not None and not short_goal(c.goal):
+        out.append(f"{proc_id}: it has a goal of {len(c.goal)} characters, not written here ('aos req X agent goal' prints it)")
+    if c.newer:
+        out.append(f'{proc_id}: {newer_line(c)}')
+    if c.why:
+        out.append(f"{proc_id}: what was changed after start is not known: '{c.why}' failed")
+    return out
 
 
-def _kwargs(entry, k, x, home):
+def _kwargs(entry, k, x, home, c):
+    """c: Changed of a running agent, else None."""
     out = []
-    if entry.get('cwd'):
-        out.append(f"cwd={entry['cwd']!r}")
+    cwd = c.cwd if c and cwd_changed(entry, c, x) else entry.get('cwd')
+    if cwd:
+        out.append(f'cwd={cwd!r}')
     if entry.get('env'):
         out.append(f"env={sorted(entry['env'])!r}")
     if entry.get('log'):
@@ -109,6 +129,8 @@ def _kwargs(entry, k, x, home):
         out.append(f'ext_add={add!r}')
     if rm:
         out.append(f'ext_rm={rm!r}')
+    if c and c.goal is not None and short_goal(c.goal):
+        out.append(f'goal={c.goal!r}')
     return out
 
 

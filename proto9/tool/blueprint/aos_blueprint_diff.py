@@ -1,7 +1,7 @@
 """aos_blueprint_diff: what a proc already there differs in from what the blueprint says of it, for build, destroy and read.
 
-Compares only: the line of 'kernel ls -j', the proc's record ns/list.json and the blueprint's list files are read, nothing is
-changed. The kernel's shared list (<k>/kernel/ns.json) is the kernel's own, never a difference.
+Compares only: the line of 'kernel ls -j', the proc's record ns/list.json, the blueprint's list files and an agent's own
+answers (aos_blueprint_changed) are read, nothing is changed. The kernel's shared list (<k>/kernel/ns.json) is the kernel's own, never a difference.
 """
 import json
 import os
@@ -9,6 +9,7 @@ import sys
 
 import aos_blueprint_src as bsrc
 from aos_blueprint import Src, expand
+from aos_blueprint_changed import aos, carries_agent, changed, how_to_see, short_goal, words_of
 
 sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..', 'lib', 'base'))
 from aos_box import RECORD_MAX, limits_only  # noqa: E402
@@ -69,7 +70,7 @@ def _differs(entry, p, home, src_dir, k, x):
     other = os.path.normpath(entry.get('target') or '') != os.path.normpath(want)
     if other:
         out.append(f"target is {entry.get('target')}, the blueprint says {want}")
-    if _norm(entry.get('cwd')) != _norm(p.cwd):
+    if _norm(entry.get('cwd')) != _norm(p.cwd) and not _moved_to(entry, p, home, x):
         out.append(f"cwd is {entry.get('cwd')}, the blueprint says {p.cwd}")
     names = sorted(list(p.env) + list(p.env_set))
     if sorted(entry.get('env', [])) != names:
@@ -79,6 +80,49 @@ def _differs(entry, p, home, src_dir, k, x):
     if entry.get('args', []) != list(p.args):
         out.append(f"args are {entry.get('args', [])!r}, the blueprint says {list(p.args)!r}")
     return out + _ns_differs(entry, p, home, k, x), other
+
+
+def _moved_to(entry, p, home, x):
+    """-> True when the agent x now has the blueprint's cwd, given to it after it was started ('cwd set'): the kernel lists
+    the one it was started with."""
+    if not p.cwd or entry.get('status') != 'running' or not carries_agent(x):
+        return False
+    rc, now = aos(home, ['req', x, 'cwd'])
+    return rc == 0 and _norm(now) == _norm(p.cwd)
+
+
+def changed_since(entry, p, home, src_dir, x):
+    """-> what was changed on the running agent x after it was started and the blueprint does not say, a line each. For build
+    only: destroy still takes such a proc for the blueprint's. A goal the blueprint gives and x has no more (reached,
+    cleared) is not a difference: that is how a goal ends."""
+    c = changed(home, x, target_of(p, home, src_dir))
+    said = {(level, n) for table in (p.ext_add, p.ext_rm) for level, names in table.items() for n in names}
+    ext = [f"{'+' if there else '-'}{n}" + ('' if level == '.' else f' ({level})') for level, n, there in c.ext if (level, n) not in said]
+    out = []
+    if c.names:
+        out.append(f'changed after start: {words_of(c)} ({how_to_see(c, x)})')
+    if ext:
+        out.append(f"changed after start: ext {', '.join(ext)}")
+    if cwd_changed(entry, c, x) and _norm(c.cwd) != _norm(p.cwd):
+        out.append(f'cwd is now {c.cwd}, the blueprint says {p.cwd}')
+    if c.goal is not None and c.goal.strip() != (p.goal or '').strip():
+        now = repr(c.goal) if short_goal(c.goal) else f"{len(c.goal)} characters ('aos req {x} agent goal' prints it)"
+        out.append(f"goal is now {now}, the blueprint {'has another' if p.goal else 'gives none'}")
+    if c.newer:
+        out.append(newer_line(c, x))
+    if c.why:
+        out.append(f"what was changed after start is not known: '{c.why}' failed")
+    return out
+
+
+def newer_line(c, x='X'):
+    """-> the words for items only the source changed: a proc started anew has them, this one not until 'src merge'."""
+    return f"its source has {c.newer} newer item(s) it did not take ('aos req {x} src diff' names them)"
+
+
+def cwd_changed(entry, c, x):
+    """-> whether the agent's cwd (Changed.cwd) is another than the one the kernel started it with (none: its own folder)."""
+    return c.cwd is not None and os.path.realpath(c.cwd) != os.path.realpath(entry.get('cwd') or x)
 
 
 def _ns_differs(entry, p, home, k, x):

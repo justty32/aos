@@ -53,6 +53,7 @@ blueprint({'w': proc('$AOS_HOME/src/human', ns=['/data/box.json'], log='log.txt'
 | `aos-blueprint` | 入口：show、build、destroy、read；`--src`、`--var`、`--start`、`--skip-stopped`、`--force` 左到右讀 |
 | `aos_blueprint.py` | 藍圖用的字（`blueprint`、`proc`、`src`、`ref`、`var`）、信與鬧鐘的檢查、載入一個藍圖檔 |
 | `aos_blueprint_run.py` | 看、檢查、建、送目標與信 |
+| `aos_blueprint_changed.py` | 問跑著的樹：叫 `aos`、`kernel ls -j`、各級 `ext`，以及一隻 agent 起來後被改了什麼（只問、只取名字） |
 | `aos_blueprint_diff.py` | 已經在的 proc 跟藍圖哪裡不一樣（`build`、`destroy`、`read` 共用） |
 | `aos_blueprint_destroy.py` | 拿掉 |
 | `aos_blueprint_src.py` | 做自己的原始碼夾、跟已經在的比、寫 `timers.json` |

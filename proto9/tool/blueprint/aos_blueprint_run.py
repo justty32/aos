@@ -2,72 +2,25 @@
 
 Every call goes through $AOS_HOME/bin/aos (stdin is the text given, never the caller's). show prints the whole plan and looks at nothing; build prints the same
 lines, each after a word saying what happened ('done', 'there' when nothing was needed, 'differs' when what is there
-is not what the blueprint says: reported, never changed). build never changes or removes a proc or a folder already
+is not what the blueprint says, or was changed on an agent after it was started: reported, never changed). build never changes or removes a proc or a folder already
 there. Failures: check() returns why; build() raises Stop when it has to stop part way (what was done stays).
 """
 import json
 import os
-import subprocess
 import time
 
 import aos_blueprint_src as bsrc
 from aos_blueprint import ROOT_LEVEL, Ref, Src, expand, refs_of, root_of, walk
-from aos_blueprint_diff import _differs, ns_files, target_of
+from aos_blueprint_changed import aos, carries_agent, kernel_ls, read_ext, read_meta
+from aos_blueprint_diff import _differs, changed_since, ns_files, target_of
 
-CALL_TIMEOUT = 60      # s: one 'aos req' call; 'kernel exec' answers once the proc has started
 READY_WAIT = 30        # s: how long build waits for a proc just started to answer its first request
 READY_STEP = 0.1       # s: between two such questions
-NO_ANSWER = 124        # exit code given back when aos did not answer within CALL_TIMEOUT (as timeout(1) does)
 HIDDEN = '...'         # printed instead of an env value that may be a secret
 
 
 class Stop(Exception):
     """build stopped part way; the message says where and what to do. What was done before stays."""
-
-
-def aos(home, words, stdin=''):
-    """Run $AOS_HOME/bin/aos with words, stdin as given (never the caller's). -> (exit code, stdout and stderr joined, stripped)."""
-    try:
-        r = subprocess.run([os.path.join(home, 'bin', 'aos')] + list(words), capture_output=True, text=True,
-                           timeout=CALL_TIMEOUT, input=stdin)
-    except subprocess.TimeoutExpired:
-        return NO_ANSWER, f'no answer in {CALL_TIMEOUT} s'
-    return r.returncode, (r.stdout + r.stderr).strip()
-
-
-def kernel_ls(home, k):
-    """-> ({proc id: the object of 'kernel ls -j'}, '') or (None, why): the procs under the kernel at root k."""
-    rc, out = aos(home, ['req', k, 'kernel', 'ls', '-j'])
-    if rc != 0:
-        return None, f'{k}: kernel ls -j failed (exit {rc}): {out}'
-    procs = {}
-    for line in out.splitlines():
-        try:
-            o = json.loads(line)
-        except json.JSONDecodeError:
-            return None, f'{k}: kernel ls -j printed a line that is not JSON: {line}'
-        i = o.get('id') if isinstance(o, dict) else None
-        if not isinstance(i, str) or i in ('', '.', '..') or '/' in i or not i.isprintable():      # the reply may be anyone's: an id is one folder
-            return None, f'{k}: kernel ls -j named a proc whose id is not one plain folder name: {json.dumps(i)[:200]}'
-        procs[i] = o
-    return procs, ''
-
-
-def read_meta(x, level):
-    """-> the object in the instance's meta.json of that level ('.' or a domain), or None when not there or unreadable."""
-    path = os.path.join(x, 'meta.json') if level == ROOT_LEVEL else os.path.join(x, *level.split('/'), 'meta.json')
-    try:
-        with open(path, encoding='utf-8') as f:
-            meta = json.load(f)
-    except (OSError, json.JSONDecodeError):
-        return None
-    return meta if isinstance(meta, dict) else None
-
-
-def read_ext(x, level):
-    """-> the "ext" list of that level's meta.json in the instance, or None."""
-    ext = (read_meta(x, level) or {}).get('ext')
-    return ext if isinstance(ext, list) else None
 
 
 def env_words(p, root, show):
@@ -317,6 +270,11 @@ def _level(procs, proc_ids, root, home, src_dir, say, started, left, stopped):
             _calls(p, x, root, home, say, new)
         else:
             _ext(p, x, False, home, say)
+        if not new and carries_agent(x):
+            if entry['status'] != 'running':
+                _wait_ready(x, home, ['req', x, 'agent', 'status'], 'agent status')
+            for d in changed_since(entry, p, home, src_dir, x):
+                say(f'differs {x}: {d}')
         if p.procs:
             _level(p.procs, proc_ids + (proc_id,), root, home, src_dir, say, started, left, stopped)
 
