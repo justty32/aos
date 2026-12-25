@@ -19,6 +19,8 @@ Spec: `spec/agent/main/detail.md#/Ranges`
 - `ls`: print entries with their numbers; a range or `-n 10` picks which:
   `aos req X agent history ls -n 10`
   `aos req X agent history ls -3-`
+- What another agent X did last, each tool call with what it was given and gave back (without `--tools full`: one line a call):
+  `aos req X agent history ls -n 10 --tools full`
 - `append`: add one entry at the end, the text read from stdin (in a terminal it waits until Ctrl-D):
   `echo 'the build is green' | aos req X agent history append`
 
@@ -34,7 +36,7 @@ Spec: `spec/agent/main/ctl.md#/history`
   `aos req X agent history rm --all`
 
 Mind: pause X first when you change it while it runs. `spec/agent/main/ctl.md#/ctl pause`
-Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation). `spec/agent/eca/main.md#/history rm, set and summarize are refused`
+Mind: on an eca, `rm`, `set` and `summarize` are refused (its CLI keeps the conversation); use `agent compact`, `agent clear` or `agent ctl cancel`. `spec/agent/eca/main.md#/history rm, set and summarize are refused`
 Spec: `spec/agent/main/ctl.md#/When history is changed`
 
 ## history set, summarize

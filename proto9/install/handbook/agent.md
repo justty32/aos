@@ -1,4 +1,4 @@
-Agent: a running agent, you or another. You talk to it and steer it with requests to its root X; yourself is `$AOS_AGENT_SELF`. Mail, timers, hooks: own pages.
+Agent: a running agent, you or another. You talk to it and steer it with requests to its root X; yourself is `$AOS_AGENT_SELF`. Mail, timers, hooks, starting one: own pages.
 
 # what
 
@@ -83,14 +83,13 @@ Spec: `spec/agent/main/ctl.md#/agent ctl`
 
 ## history
 
-- See the last ten entries:
+- See what X did last, its tool calls too (there is no `agent log`):
   `aos req X agent history ls -n 10`
 - Start a new conversation:
   `aos req X agent clear`
 
 All the words (`append`, `rm`, `set`), ranges and `clear`: the page `doc/handbook/agent-history.md`.
 Mind: pause X first when you change it while it runs. `spec/agent/main/ctl.md#/ctl pause`
-Mind: an eca refuses `rm`, `set`, `summarize`; use `compact`, `clear` or `ctl cancel`. `spec/agent/eca/main.md#/history rm, set and summarize are refused`
 Spec: `spec/agent/main/ctl.md#/history`
 
 ## system
@@ -106,12 +105,15 @@ Spec: `spec/agent/main/ctl.md#/system`
 
 - See which model X uses:
   `aos req X agent llm`
+- See it for every running agent of the tree:
+  `$AOS_HOME/bin/aos-top -j "${AOS_KERNEL%%/kernel/procs/*}" | jq -r 'select(.agent).path' | while read -r X; do echo "$X $(aos req "$X" agent llm < /dev/null)"; done`
 - Change it, from the next call on:
   `aos req X agent llm set $AOS_HOME/bin/aos req L llm call --model M`
   (no `--from` needed: the agent tells L who it is)
 - Let one model call take longer:
   `aos req X agent llm timeout 600`
 
+Mind: `set` replaces the whole line. After `aos-eca-llm claude`, `--model` goes to Claude Code as it is: a short name (`opus`) may mean an older version there, so write the full model id.
 Mind: a failed call stops the round, and it is not tried again by itself. `spec/agent/main/llm.md#/Failed llm call`
 Spec: `spec/agent/main/llm.md#/llm`
 Spec: `spec/agent/timeout.md#/llm timeout`
@@ -170,19 +172,6 @@ Spec: `spec/agent/goal/main.md#/goal set`
   `aos req X agent ext add compact`
 
 Spec: `spec/agent/ext.md#/Two levels of ext`
-
-## timer, hook, mail
-
-- Run something later:
-  the page `doc/handbook/timer.md`
-- Run something when an event happens:
-  the page `doc/handbook/hook.md`
-- Write to another agent:
-  the page `doc/handbook/mail.md`
-- Start an agent under you:
-  the page `doc/handbook/kernel-agent.md`
-
-Spec: `spec/agent/index.md`
 
 # works
 

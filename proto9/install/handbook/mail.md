@@ -12,6 +12,11 @@ Spec: `spec/agent/mail/readme.md`
 A letter is a JSON object. Only `id`, `from`, `to` and `title` are required; everything else is optional, and any key may be added with `-j` (except `id`, `from`, `at`, which `send` sets itself). There is no status field. Write the title as one sentence that says the point; no word is read from it. To ask the user, use `attention ask`; a letter to the user arrives as an open ask anyway.
 Spec: `spec/agent/mail/main/main.md#/Letters`
 
+## a folder with no agent
+
+A part of a project that runs outside aos can get letters too: make its folder R a mailbox, `mkdir -p R/agent/mail/door/spool`, as the same user. `mail send --to R` then puts each letter there as one JSON file, and says R is not running. Nothing wakes anybody: that part must look in the spool now and then, and delete what it has read. It cannot send; an agent sends for it. An R without that folder is refused (`has no mail door`).
+Spec: `spec/agent/mail/main/main.md#/Delivery`
+
 ## topic
 
 A short mark for which matter a letter is about. An answer keeps the topic of the letter it answers, so one matter can be listed alone.
@@ -26,7 +31,7 @@ Spec: `spec/agent/mail/main/main.md#/Delivery`
 
 ## mail send
 
-- Write to another agent R:
+- Write to another agent R (its root not known: page kernel, `ls`):
   `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --to R 'the title'`
 - Answer letter 3:
   `echo 'the body' | aos req "$AOS_AGENT_SELF" agent mail send --re 3 'tests pass'`

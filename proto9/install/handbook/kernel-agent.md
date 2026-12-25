@@ -34,7 +34,7 @@ K=${AOS_AGENT_SELF%/kernel/procs/*}             # next to you
 
 Mind: when you are shut in, the `shell` tool cannot do this (it sends no aos requests); an eca's own shell can, for "under you", and for "next to you" only if your list names the kernel over you.
 Mind: the copy does not know what you want of it; tell it with `say`, as in step 5.
-Mind: an eca adds `--recap FILE` to either line: write in that file, first, all the copy must know; it sees nothing else of your conversation, which stays in your CLI. `spec/agent/fork.md#/--recap`
+Mind: an eca adds `--recap FILE` to either line: write in that file, first, all the copy must know; it sees nothing else of your conversation, which stays in your CLI. `spec/agent/fork.md`, "--recap"
 Spec: `spec/agent/fork.md#/Finished rounds only`
 
 # mail from a shut-in agent
@@ -51,6 +51,19 @@ Mind: give it a `--cwd` that is not K, in K or above K. Your own `$PWD` may be y
 Mind: `ro` and `rw` paths must exist when it starts; a `hide` of what is not there yet hides nothing.
 Mind: tell it K; its own `$AOS_KERNEL` is itself when it carries kernel. Naming `K/.sock`, `K/kernel/.sock` or a folder above them lets it ask you to start things that are not shut in: you, the parent, decide; leave them out unless you mean that.
 Spec: `spec/proc/ns/kernel.md#/The kernel is a path like any other`, `spec/proc/ns/kernel.md#/A working folder is no way round the list`
+
+# let a shut-in agent see one more folder
+
+A list is read at each start only. Add the folder to the list file it was started with (`kernel ls -j` names it under `"ns"`), such as `"ro": ["/abs/folder"]`, with a `hide` for parts it must not see. Then start it again; `$K` and `$id` as in "lines":
+
+```
+aos req "$K" kernel sleep "$id" && aos req "$K" kernel wake "$id"
+```
+
+Mind: the sleep breaks off its round and closes its screen; its conversation stays. When `$id` is a kernel, all under it sleep and wake with it.
+Mind: a symlink put where it can see does not help: the target stays hidden until the list names it.
+Mind: it gets no more than the kernel over it. When that kernel is shut in, add the folder to that kernel's list too, and sleep and wake that kernel.
+Spec: `spec/proc/ns/kernel.md#/Shutting in again on a start after a stop`
 
 # a model for a shut-in agent
 
@@ -96,9 +109,9 @@ aos req "$K" kernel kill "$id"
 aos req "$K" kernel set "$id" -- NEW
 aos req "$K" kernel start "$id"
 aos req "$sub" src diff                        # what NEW has differently
-aos req "$sub" src merge                       # take it; or name items: src merge "agent system"
+aos req "$sub" src merge                       # take it
 ```
 
-Before `src merge` it keeps its old llm, system, tools, hooks and extensions. `take` is taken; `keep` and `conflict` (changed on the agent) stay as the agent has them. Tools and hooks that are files in the source show as `take` even when the files are the same. A domain only NEW lists shows as `take ext <name>`.
+Before `src merge` it keeps its old llm, system, tools, hooks and extensions. `take` is taken; `keep` and `conflict` (changed on the agent) stay as the agent has them; naming a `conflict` overwrites the agent's own (page proc, `src merge`). Tools and hooks that are files in the source show as `take` even when the files are the same. A domain only NEW lists shows as `take ext <name>`.
 Spec: `spec/proc/kernel/set.md#/set`
 Spec: `spec/proc/updatable/main.md#/The three-way rule`

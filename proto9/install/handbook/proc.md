@@ -61,6 +61,22 @@ Spec: `spec/proc/main.md#/state`
 
 Spec: `spec/proc/main.md#/src`
 
+## src diff, src merge
+
+- After a new install or a change in its source, see what X has not taken:
+  `aos req X src diff`
+- Take what only the source changed (`take`); what X changed (`keep`, `conflict`) stays as X has it:
+  `aos req X src merge`
+- Get the new text of a `conflict agent system`: read both, write one text with X's own lines and the new ones, and set it:
+  `aos exec "$(aos req X src)" agent system`
+  `aos req X agent system`
+  `aos req X agent system set < both.md`
+
+Mind: `src merge "agent system"` (a conflict named) puts the source's text over X's own: what was added on X is lost, and no copy is kept. The same for `"agent llm"`: the model and flags set on X.
+Mind: after a plain `src merge` a conflict shows as `keep`, so read the source's text before it.
+Spec: `spec/proc/updatable/main.md#/The three-way rule`
+Spec: `spec/proc/updatable/main.md#/src merge`
+
 ## log
 
 - See the last lines of X's log:
@@ -68,6 +84,7 @@ Spec: `spec/proc/main.md#/src`
 - Read all of it:
   `cat X/log`
 
+Mind: what an agent said and did is not in its log: `aos req X agent history ls -n 10`.
 Mind: a proc a kernel started writes no log unless started with `--log`. `spec/proc/kernel/log.md#/No log by default`
 Spec: `spec/proc/log.md#/How to read it`
 Spec, which file: `spec/proc/log.md#/Finding the file`

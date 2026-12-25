@@ -8,12 +8,12 @@ exec, metatable, `AOS_MTPP`: see aos-spec/base. log: see aos-spec/proc. start, w
 
 ## Sender and recipient
 
-Sender and recipient must both be agent instances that follow aos-spec/agent.
+Sender and recipient must both be agent instances that follow aos-spec/agent (a recipient: or a folder, last item).
 
 - The sender is always the mailbox owner: a letter sent by `X agent mail send` has X's endpoint as `"from"`, regardless of who called send (its brain through a tool, a hook, timer, tools call). send does not accept `--from`.
 - A non-agent (a script, a kernel…) cannot be a sender itself. It must use an agent's send, making that agent the sender.
 - The recipient does not verify the sender: for a letter received by `put`, do not check whether `"from"` is an agent or actually called `put`.
-- A recipient may be a folder that stands for an agent elsewhere: it has a mail door for that agent and takes letters for it, and something else carries them on. Sending to it is the same as sending to an agent; such a folder takes nothing but letters.
+- A recipient may be a folder that is no agent but has a mail door ("Delivery"): something else reads its letters or carries them on. Sending to it is as sending to a stopped agent; it takes nothing but letters.
 
 ## Letters
 

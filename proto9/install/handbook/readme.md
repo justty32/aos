@@ -37,7 +37,7 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 # things
 
 - agent: a running agent, you or another. Talk to it, pause and cancel, compacting, goals, its model and tools. `doc/handbook/agent.md`
-- agent-history: the conversation: list, change, clear. `doc/handbook/agent-history.md`
+- agent-history: what an agent said and did: list, change, clear. `doc/handbook/agent-history.md`
 - mail: letters between agents. Send, read, answer. `doc/handbook/mail.md`
 - timer: run a program for an agent later or again and again. `doc/handbook/timer.md`
 - hook: run a program when something happens; the events. `doc/handbook/hook.md`
@@ -45,9 +45,9 @@ A word that `aos help X` lists under `# aos req X` as a domain (`agent`, `kernel
 - eca-kernel: the slots for coding CLIs on one computer. Who holds, who waits, the limits. `doc/handbook/eca-kernel.md`
 - wca: an agent whose model is a web chat. `doc/handbook/wca.md`
 - attention: the queue in front of the user. Ask the user, tell the user, get the answer. `doc/handbook/attention.md`
-- kernel: what starts things and keeps them. Start, kill, list, sleep, wake; an agent under you. `doc/handbook/kernel.md`
+- kernel: what starts things and keeps them. Start, kill, list, sleep, wake; find an agent's root. `doc/handbook/kernel.md`
 - kernel-agent: start an agent under you or next to you, give it work, stop it. `doc/handbook/kernel-agent.md`
-- proc: any running thing. Stop, state, log, what it may see. `doc/handbook/proc.md`
+- proc: any running thing. Stop, state, log, ns, `src merge`. `doc/handbook/proc.md`
 - llm: an llm kernel. Its models, one call, use, the queue. `doc/handbook/llm.md`
 - webchat: a web chat page as a running thing. Send, conversations, limits. `doc/handbook/webchat.md`
 - source: a folder a kernel starts from. See its defaults, make your own. `doc/handbook/source.md`

@@ -67,6 +67,8 @@ Passwords, keys, the whole env, and conversation content (messages, answers, sys
 
 Read the file directly to see all of it or follow it: `cat X/log`, `tail -f X/log`.
 
+What an agent said and did is not in its log: that is its history, `X agent history ls -n 10` (aos-spec/agent).
+
 ## Suggestions
 
 ### Logs of subdomains

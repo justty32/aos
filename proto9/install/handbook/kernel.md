@@ -50,8 +50,7 @@ Spec: `spec/proc/kernel/main.md#/AOS_KERNEL`
   `aos req K kernel exec --end-behavior on-failure S`
 - Give it 60 seconds to stop by itself before it is killed:
   `aos req K kernel exec --grace-wait 60 S`
-- Start an agent under you and give it work, step by step:
-  the page `doc/handbook/kernel-agent.md`
+- Start an agent under you, step by step: `doc/handbook/kernel-agent.md`
 
 Mind: the last line it prints is the id, and the new root is `K/kernel/procs/<id>`. S is a full path.
 Spec: `spec/proc/kernel/main.md#/exec`
@@ -72,7 +71,7 @@ Spec, the list: `spec/proc/ns/main.md#/The list`
 - Take its list away:
   `aos req K kernel set <id> --ns ''`
 
-Mind: stopped or sleeping only (`--end-behavior` alone: running too); it counts from the next start. One that ran shut in, if not shut in next, runs with all it wrote while shut in.
+Mind: stopped or sleeping only (`--end-behavior` alone: running too); it counts from the next start. To change a list in use: page kernel-agent. One that ran shut in, if not shut in next, runs with all it wrote while shut in.
 Spec: `spec/proc/kernel/set.md#/set`
 Spec: `spec/proc/kernel/set.md#/set on a proc that ran shut in`
 
@@ -103,19 +102,21 @@ Spec: `spec/proc/kernel/main-restart.md#/sleep and wake`
 - Wake a sleeping one now:
   `aos req K kernel wake <id>`
 
-Mind: a stopped one is started with `start`; `wake` refuses it.
+Mind: it refuses a stopped one; use `start`.
 Spec: `spec/proc/kernel/main-restart.md#/sleep and wake`
 
 ## ls
 
 - List the ids:
   `aos req K kernel ls`
-- See each one's state and source:
+- See states and sources:
   `aos req K kernel ls -l`
 - Get one JSON a line:
   `aos req K kernel ls -j`
-- See them twenty at a time, page 2:
+- Twenty at a time, page 2:
   `aos req K kernel ls -l -c 20 -p 2`
+- Find an agent's root (`path`) by its project's name, in the whole tree:
+  `$AOS_HOME/bin/aos-top -j "${AOS_KERNEL%%/kernel/procs/*}" | grep NAME`
 
 Spec: `spec/proc/kernel/main-restart.md#/ls -l`
 Spec: `spec/proc/kernel/ls.md#/ls paging and -j`
@@ -153,7 +154,6 @@ Spec: `spec/proc/kernel/main.md#/procs`
 - Give a stopped or sleeping one a new id:
   `aos req K kernel rename <id> <new id>`
 
-Mind: a running one must be stopped or put to sleep first.
 Spec: `spec/proc/kernel/rename.md#/rename`
 
 ## link
@@ -173,8 +173,6 @@ Spec: `spec/proc/kernel/link.md#/links.json`
   `aos req "$AOS_AGENT_SELF" ext add kernel`
 - Stop being one, your procs put to sleep:
   `aos req "$AOS_AGENT_SELF" ext rm kernel`
-- See whether X is one:
-  `aos req X ext ls`
 
 Spec: `spec/proc/kernel/as-kernel.md#/How to carry it`
 Spec: `spec/proc/kernel/as-kernel.md#/Remove`

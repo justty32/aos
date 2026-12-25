@@ -61,10 +61,10 @@ An item X dropped stays dropped while S does not change it. There is no mask: a 
 
 `X src merge`: do what `src diff` prints, then make the base of each item what S has now.
 
-`X src merge <item>...`: the same for the named items only. An item is named by its words as `src diff` prints them, one argument per item: `src merge "agent tools x" "agent system"`. An item not named keeps its value and its base, so `src diff` still shows it. Naming a `conflict` means "take S's": X takes s. Naming a `keep` changes nothing. A name `src diff` does not print is exit 2, nothing done. An X with no base writes none while an unnamed item is left.
+`X src merge <item>...`: the same for the named items only. An item is named by its words as `src diff` prints them, one argument per item: `src merge "agent tools x" "agent system"`. An item not named keeps its value and its base, so `src diff` still shows it. Naming a `conflict` means "take S's": X takes s, and what was changed on X is lost, with no copy kept; to have both, set the item on X by its own word (`agent system set`) instead. Naming a `keep` changes nothing. A name `src diff` does not print is exit 2, nothing done. An X with no base writes none while an unnamed item is left.
 
 - Each `take` is done the way the item's own word does it (`ext add`, a tool added or set, the system text set). It takes effect from the next call; a call in progress finishes as usual.
-- After the merge, X prints the lines `src diff` would have printed before it (with items, those of the named ones). A `conflict` not named keeps X's value; S's value is read on S itself (`S agent system`).
+- After the merge, X prints the lines `src diff` would have printed before it (with items, those of the named ones). A `conflict` not named keeps X's value; S's value is read on S itself (`S agent system`). With no items named its base is now what S has, so the next `src diff` says `keep`.
 - A `take` that fails prints `failed`, one space, the item's words, then why, in English, on the same line. The item keeps its old value and its old base, so the next merge tries again. The exit code is then 1.
 - With no decision to make, only the bases are written (an X with no base gets one). Exit code 0.
 - `X src merge` takes no flags: a flag, like any name that is no item, is exit 2, nothing done. A proc with no items takes no names.
