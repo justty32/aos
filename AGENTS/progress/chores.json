@@ -1,3 +1,19 @@
 {
-  "_title": "小事雜物"
+  "_title": "小事雜物",
+  "wf-retire": {
+    "title": "`wf/` 退場：兩台的舊路徑都清掉就刪連結",
+    "status": "open",
+    "since": "2026-12-25",
+    "dates": {
+      "家機": "2026-12-25",
+      "公司機": null
+    },
+    "what": [
+      "12-25 b0de4d360 換成 AGENTS/，wf/ 只剩連結。家機 `AGENTS/tools/repo-check --wf-left` 是 0。",
+      "他 12-25「都按照推薦」：兩台都填了日期就直接 git rm -r wf，不用再問；最早星期一。"
+    ],
+    "next": [
+      "公司機：步驟在家機 ~/aos/scratch/wf-agents-1225/LANDING.md「公司機」；先拉 aos 再拉 aos-private。"
+    ]
+  }
 }

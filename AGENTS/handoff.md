@@ -10,41 +10,31 @@
 2. **正在討論的設計**：題目、已定的、未定的（附 thinking／NORMS 位置）。
 3. **當晚新定的規範條目編號**（C-幾、N-幾）與還在跑的子 agent。
 
-## 2026-12-25 13:10（家機，進行中）——main（窗口）
+## 2026-12-25 16:30（家機，進行中）——main（窗口）
 
-寫的人：家機的 main。回覆繁中，白話、短，先講結論；待裁用選項框。公司那條（12-24 16:30，alt）看 `git show 065874475:wf/HANDOFF.md`，週一換版的步驟仍有效。今天上午的細節看 `git show dd61e11c3:wf/HANDOFF.md`。
+寫的人：家機的 main。回覆繁中，白話、短，先講結論；他今天多半在外面用手機看，一次只問一件。換版前的細節看 `git show 49ad5aaa0:wf/HANDOFF.md`。
 
-### 正在做：今天 16:15 換版
-- 他的話：「換版等下午四點過後，你自己去找他們約時間」。`mecha-battle`、`rimworld`、`cultist2`、`arcagi`、`api-proxy` 都答應 16:15。
-- **照 `~/aos/scratch/upgrade-1225/PLAN.md` 做**：步驟、換完看什麼、怎麼退回都在那。新安裝已備在同一夾的 `home.new`（`2f47aaf68`），停樹到起樹是 `swap.sh`，由樹外的保險 session 跑。暫存樹演練過換上、退回、再換上，沒有反對的理由。
-- 還差：整套測試在 `2f47aaf68` 上跑完（輸出在 scratchpad 的 `full-b.out`；前一版 10009 過 1 不過，那一項已知是忙的時候才壞）。不過就先不換，寫信告訴五個。
-- 鬧鐘：15:30 收回信、16:03 開始、16:45 開 duet 港口。
-- 窗口的子 agent 換版時會死，都叫它們 16:00 前收尾。
+### 剛做完
+- **16:21 換版**：家機跑 `2f47aaf68`，停 3 秒。第一次（16:15）沒換成：`abiotic` 留了一支沒人管的 `nvidia-smi`，`aos-shutdown` 退 1。經過與退路在 `~/aos/scratch/upgrade-1225/`（`PLAN.md`、`GUARD.log`）；`home.old`、`run.before` 沒他開口不刪。
+- **`wf/` 換成 `AGENTS/`**（b0de4d360）：家機的舊路徑清到 0。公司機照 `~/aos/scratch/wf-agents-1225/LANDING.md`「公司機」做，最早星期一；兩台都填了日期就直接刪 `wf/`，不用再問。
+- 信箱搬到 `mailboxes/arcagi`；`alt` 改用 opus。
 
-### 他今天定的
-- **開 duet 的港口**（「開」）：換版驗好後，先 push `main`，用 `aos-peer-setup duet --self manjaro --under <peer kernel>` 架，只登記 `repo-aos/main`；回它的信（hub `mail/manjaro/duet/…-000034.json`，內容讀過了）；第一件派乾淨機器重跑新版整套。之後「有需要的話可以派東西給他」。
-- eca 總上限做成**可選、預設關**（「可選吧，選不的話就是讓cpu/mem去限制」）；重程式排隊的工具先不收。
-- 真 CLI 測試可用，只用 haiku。Lua／Python 兩邊都可往下做，有餘力才做。
-- `arcagi` 可唯讀 `~/repo/aos`（已開，`thinking/user` 與 `thinking/quotes/user-advice` 遮住）；「途中改 namespace」記在 `progress/later.json` 的 `ns-live-change`。
+### 還在跑的線（都在 `~/aos/scratch/<線名>/`，各有 `STATE.md`）
+- **`test-trim-1225`**（alt）：測試縮到整套三分鐘內，能刪盡量刪；規範底下的測試留、瘦身。他看過成果才進 `main`。
+- **`top-live-1225`**（窗口的子 agent）：`aos-top --live`，第一版他說「不错」；正在加「按資源看」與「正在用哪個工具」，全部收成一種「誰、在用什麼、多久、占多少額度」的列。還沒進 repo。
+- **`agent-cost-1225`**（窗口的子 agent）：把 agent 當函數，估時間與額度、挑最便宜的；他的注意力先不算。拿整理規範的 12 包當範例。
+- **`spec-slim-1225`**：查完停著，等他。1.1 MB 可縮到約 250 KB。要問的兩題（一次一題）：一個夾一頁、最多 12 KB，不再分主線支線細項（建議可以）；手冊 17 頁刪掉、規範當唯一來源（建議刪）。順帶：舊的 `spec-zh` 換的時候先搬到旁邊。`plan.md` 的 token 數估低了，要重算。
 
-### 還在跑的線（都不進今天這版）
-- `lessons-1225`：每隻 eca 自己的暫存夾、`aos-top` 把不知道顯示成 0、手冊的 stdin。
-- `duet-patches-1225`：duet 五個補丁，0003～0005 收了、0002 不用收；0001（離開鍵不收 C-g）他說「都按照推薦」，正在收。
-
-### 今天做完的
-- eca 記憶體總上限（bf6fdb9e2）：可選、預設關；cpu 的總上限他定不做（「都按照推薦」）。不在今天裝的版本裡。
-- 找 bug 約 70 多個，都修好、有測試，清單看 `git log 1777ea77d..`。先前記的 `stop_serving_all` 壞處已修（7a1056c65）。
-- Lua：`proto9/tool/lualib/trial/`（兩小步）、`world/`（常駐的世界）；Python：`trial-host/`，結論是可行、現在不值得。都不進安裝，頁在 `thinking/2026-12/25/`。
-- `~/aos/mnt` 早上被我們一條線誤殺，已重掛。從此禁止用樣式挑要殺的行程。
+### 接著做
+- 架 duet 的港口：`aos-peer-setup duet --self manjaro --under <peer kernel>`，只登記 `repo-aos/main`；回它的信（hub 的 `mail/manjaro/duet/…-000034.json`）；第一件派乾淨機器跑整套。
+- `quota-resume-1225`、eca 總記憶體上限等 `2f47aaf68` 之後的改動都還沒裝；下次裝之前整套要在新的 HEAD 上跑一次。
+- 要修：重開後 eca 會再被通知很久以前的未讀信，閒著的會醒來做事（mecha-battle 提的）；`aos-shutdown` 停樹前先說出會擋路的殘留行程。
+- mecha-battle 的三個教訓（它的信 92，摘要在 `PLAN.md`）寫進 `AGENTS/library`。
 
 ### 等他的（不催）
-- Lua 世界兩題：被打斷的程式重開後怎麼辦（推薦：只說清楚）、接下來（推薦：先用用看）。
-- grow-prog-1223 兩題、方向題、成本上限與 usage.jsonl 缺口、來源能不能指名一個底、活樹的 `user` 要不要帶 attention。
-- `kernel` 自己取的 id 會把中文檔名變成底線。
-
-### 記著沒做的
-- `aos_serve.py` 很多連線同時送超長第一行仍吃記憶體；`aos-boot`、`aos-shutdown`、`aos-link` 不給路徑只認 `~/aos/run/root`；關在最嚴的框裡的 eca 數不到因記憶體被殺。
-- 私庫 `aos-private`、`llm_proxy` 的 commit 都還沒 push。公司若有 Ubuntu 24.04，換版前要先試 namespace。
+- `arcagi` 的網頁由窗口上傳成 artifact：是那邊轉述的，他還沒在這裡點頭。
+- 求解器那邊他叫停了，不要催；`claude-alt` 退場，以 `claude-main` 為主。
+- `abiotic` 的非官方載入器、Lua 世界兩題、grow-prog-1223、方向題、usage.jsonl 缺口、`kernel` 自取的 id 把中文變底線。
 
 ### 他的提醒
-- 他正在用的畫面不要碰；說明要短、白話；勸一次就好，之後照做。高危險的活關起來做。
+- 他正在用的畫面不要碰；說明要短、白話；勸一次就好，之後照做。高危險的活關起來做。不用樣式挑要殺的行程。

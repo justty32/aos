@@ -8,3 +8,4 @@
 - [pitfalls-only-in-library](pitfalls-only-in-library/memory.md)：坑只寫在公用知識庫一處
 - [skip-flow-for-small-fixes](skip-flow-for-small-fixes/memory.md)：小修可以跳流程，工程規矩照守
 - [waiting-goes-to-progress](waiting-goes-to-progress/memory.md)：在等誰決定記在哪
+- [mail-to-arcagi](mail-to-arcagi/memory.md)：「寄信給 arcagi」＝寄給 arcagi 的 claude-main

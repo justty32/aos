@@ -176,5 +176,21 @@
     "see": [
       "[ns 規範](../../proto9/spec/proc/ns/main.md)"
     ]
+  },
+  "mail-old-again": {
+    "title": "重開後 eca 又被通知很久以前的未讀信，閒著的會醒來做事",
+    "status": "open",
+    "since": "2026-12-25",
+    "what": [
+      "mecha-battle 12-25 換版後提的：只通知重開後的新信會比較好。"
+    ]
+  },
+  "shutdown-leftover": {
+    "title": "aos-shutdown：停樹前先說出會擋路的殘留行程",
+    "status": "open",
+    "since": "2026-12-25",
+    "what": [
+      "12-25 16:15 換版因 agent 留下的一支 nvidia-smi 沒換成：樹停了才退 1。"
+    ]
   }
 }

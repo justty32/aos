@@ -25,3 +25,7 @@
 ## waiting-goes-to-progress
 
 有事卡住、要等回覆時。
+
+## mail-to-arcagi
+
+他提到 arcagi、要你傳話，或 mailcheck 說有新信時。
