@@ -1,6 +1,7 @@
 # procown: what a proc adds to carry its own list (X/meta.json, "X ext ...").
 # Proc (proclib) takes OwnPart as a base; nothing here imports proclib.
 import aos_lib as L
+import aos_use
 import extdom
 
 
@@ -66,6 +67,12 @@ class OwnPart:
         except OSError as e:
             self.log(f'warning: {p}: cannot write it ({e.strerror or e}); this run goes on')
 
+    def sign(self):
+        """X/meta.json says that X answers the live format kernel.use (aos-spec/proc/kernel/costs)."""
+        why = extdom.offer(extdom.meta_path(self.root, 'X'), aos_use.FORMAT, True, self.dir)
+        if why:
+            self.log('warning: ' + why)
+
     def top_rows(self):
         """X's own top-level words ("help" in aos-spec/base/call): handle's help prints them."""
         rows = [('ctl stop', 'stop this proc'), ('state', 'this proc\'s state'), ('status', 'the same as state'),
@@ -74,5 +81,7 @@ class OwnPart:
             rows.append(('src', 'the source folder this proc was started from',
                          [('diff', 'what src merge would do (this proc copied nothing from its source: prints nothing)'),
                           ('merge', 'take what the source changed (nothing to take here)')]))
+        if getattr(self, 'use_lines', None):
+            rows.append(('readings <format> [-t <seconds>]', 'who uses what here, one JSON snapshot a line; the format: ' + aos_use.FORMAT))
         rows += [('ext ls', f'what this proc carries (only {self.DOMAIN})')] if self.ext else []
         return rows + [L.HELP_ROW]

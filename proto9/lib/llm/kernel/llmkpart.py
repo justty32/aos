@@ -9,7 +9,7 @@
 # points), llmkhold (hold, go), llmkconf (the list, reading a call), llmkreload (the list read again), llmkpick (the model,
 # admit), llmksend (the model's side, the ledger), prochook (hooks), llmknmix (the notices); the limit table is
 # llmklimit; constants in llmkbase. X/llm/door/.sock, for procs shut in a box, is llmkdoor's.
-import json, os, threading, time
+import json, os, secrets, threading, time
 from contextlib import nullcontext
 
 import aos_lib as L
@@ -53,6 +53,7 @@ class LLMPart(NoteMixin, DomMixin, LineMixin, HoldMixin, ConfMixin, ReloadMixin,
         self.reload_lk = threading.Lock()     # one llm reload at a time
         self.q = []                  # the calls in the queue: dicts (llmkline: n, state, t, sent, model, models, frm, ...)
         self.n = 0                   # the last call number given (from 1 at each start of the part)
+        self.use_epoch = secrets.token_hex(4)      # of the kernel.use lines (llmkstat): the numbers start anew with it
         self.hold, self.limits, self.started = None, None, None
         self.children = set()
         self.ledger_lock = threading.Lock()

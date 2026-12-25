@@ -2,8 +2,11 @@
 # Without it: no X/kernel, its tools ask the kernel over it. KernelExtMixin (a mixin of agent.Agent): taking kernel on
 # and off while running ("X ext add|rm kernel"), making it once, serving X/kernel/*.sock, AOS_KERNEL for its tools, and
 # its procs put to sleep on a stop and woken on a start. agentext.py calls these from the ext switches and ext_load.
+# Also "X readings kernel.use/v1" of an agent: its kernel part's lines and those of each part a plug has that tells some
+# (llm), and the sign in X/meta.json that says X answers it.
 import os
 
+import agent_plug
 import aos_use
 import extdom
 import kernlib
@@ -45,7 +48,7 @@ class KernelExtMixin:
         if made:
             with self.cv:
                 k, self.kernel = self.kernel, None
-                self.kernel_sign()
+                self.use_sign()
             if k is not None:
                 try:
                     k.shutdown()
@@ -60,7 +63,7 @@ class KernelExtMixin:
         to sleep (up to 5 s); X/kernel/ stays. When stopping it fails it is put back, serving again. -> '' or why not."""
         with self.cv:
             k, self.kernel = self.kernel, None
-            self.kernel_sign()
+            self.use_sign()
         if k is None:
             return ''       # not one (an rm at the same time took it off)
         try:
@@ -143,15 +146,30 @@ class KernelExtMixin:
         with self.cv:
             if self.kernel is not None and not self.kernel.servers:
                 self.kernel.serve()
-            self.kernel_sign()
+            self.use_sign()
 
-    def kernel_sign(self):
-        """X/meta.json says that X answers the live format while it is a kernel (under self.cv, as every write of that file)."""
+    def use_parts(self):
+        """The parts besides the kernel's that have lines now: what the plugs at use_part say (llm; taken off and still
+        finishing its calls: its lines still)."""
+        return [p for p in agent_plug.call(self, self.PLUGS, 'use_part') if p is not None]
+
+    def use_sign(self):
+        """X/meta.json says that X answers the live format while it is a kernel or carries such a part (under self.cv, as
+        every write of that file)."""
         if self.proc:
-            why = extdom.offer(extdom.meta_path(self.proc, 'X'), aos_use.FORMAT, self.kernel is not None,
-                               os.path.join(self.proc, 'agent'))
+            on = self.kernel is not None or any(not p.stopping for p in self.use_parts())
+            why = extdom.offer(extdom.meta_path(self.proc, 'X'), aos_use.FORMAT, on, os.path.join(self.proc, 'agent'))
             if why:
                 log('warning: ' + why)
+
+    def use_readings(self, k, parts, argv, out):
+        """X readings ...: k (the kernel part, or None) and parts as they were when the call came."""
+        t = aos_use.timeout(argv)
+        res = k.use.now(t) if k is not None else []
+        for p in parts:
+            res += p.use_lines()
+        out.write(''.join(res))
+        return 0
 
     def kernel_wake(self):
         """On a start the procs it started wake before started is sent ("One more step when stopping and starting again"

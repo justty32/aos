@@ -1,4 +1,4 @@
-This spec defines the lines a kernel writes about itself and each of its procs.
+This spec defines the lines a kernel writes about who uses what there.
 
 # use: kernel use
 
@@ -8,7 +8,7 @@ This spec defines the lines a kernel writes about itself and each of its procs.
 
 ## Fields
 
-A line always has `kernel` (the root of the kernel that tells it), `who` (a proc's root, or the kernel's own) and `what`. The others are there as needed.
+A line always has `kernel` (the root of the kernel that tells it), `who` (a proc's root, the kernel's own, a caller's name, or `null` for a total) and `what`. The others are there as needed.
 
 - `state`: of a `proc` line: `running`, `stopped`, `sleeping` or `added`.
 - `since`: unix seconds: when the state last changed; for the kernel itself, when it started. An added proc has none.
@@ -17,6 +17,18 @@ A line always has `kernel` (the root of the kernel that tells it), `who` (a proc
 - A value that was not measured is `null`, never 0.
 
 A process kernel writes for itself and for each proc a `proc` line (`state`, `since`), a `cpu` line (`spent`, `usec`) and a `mem` line (`used`, `B`: resident less shared). An ended proc has the last two only while processes of it are left; an added proc has the `proc` line only.
+
+## Kernels of other kinds
+
+An eca kernel and an llm kernel start no proc, so they write no `proc` line. A caller's name is `who` as `queue` prints it; `state` is `held`, `orphan` or `waiting` at an eca kernel, `running` or `waiting` at an llm kernel; `since` is when the slot was given or the call sent, else when it came.
+
+| `what` | At | Lines |
+|---|---|---|
+| `slot <cli>` | eca | a total (`who` `null`, `sum: "who"`, `max` if a limit for everyone together stops); one for each holder and waiter (`used` 1 or 0, `note` = how). `slot` alone: the total for a limit without `cli` |
+| `mem` | eca | the bytes of the held slots (`sum: "held"`), per holder and a total (`max` likewise) |
+| `call` | llm | a total (`who` `null`, `sum: "who"`, `max` calls sent at once); one for each call running or waiting (`used` 1 or 0, `note` = the model) |
+
+An agent that carries llm answers these `call` lines, with those of its kernel when it carries kernel too. Without a `proc` line for its own root its processes are counted whole by the kernel above.
 
 ## Kernels below
 

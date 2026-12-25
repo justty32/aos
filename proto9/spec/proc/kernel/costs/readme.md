@@ -4,7 +4,7 @@ This folder defines what a kernel tells about what runs below it and how to read
 
 ← [kernel](../readme.md)
 
-A kernel, plain or carried by an agent, answers at its root:
+A kernel of any kind (a process kernel, plain or carried by an agent; an llm kernel; an eca kernel) answers at its root:
 
 ```json
 [{"format":"kernel.use/v1","via":"readings"}]

@@ -1,5 +1,5 @@
-# ecakstat.py: projects eca ledger rows and reads fresh typed snapshots of held slots.
-# See "Scope snapshots" and "Load snapshot" in aos-spec/agent/eca/kernel/impl/stat.
+# ecakstat.py: projects eca ledger rows; reads fresh typed snapshots of held slots; the eca kernel's lines of kernel.use (use_lines).
+# See "Scope snapshots" and "Load snapshot" in aos-spec/agent/eca/kernel/impl/stat; "Kernels of other kinds" in aos-spec/proc/kernel/costs/use.
 import json
 import os
 import secrets
@@ -8,8 +8,12 @@ from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_EVEN, localcontext
 from math import isfinite
 
+import aos_use
 from aos_args import UsageError
+from aos_limit import Broken
 from ecakbase import NOT_NOW, OK, say
+import ecakmeasure
+from ecaktotal import in_force
 
 LOAD, SCOPE = FORMATS = ('eca.load/v1', 'eca.scope/v1')
 BOOT_ID_FILE = '/proc/sys/kernel/random/boot_id'
@@ -135,6 +139,42 @@ def snapshots(part, fmt, now):
             epoch, value = reading
             rows.append(_snapshot(SCOPE, path, epoch, now, {**value, 'cli': cli, 'how': how, 'from': frm}))
     return rows
+
+
+def use_lines(part):
+    """kernel.use of the eca kernel: for each CLI a total of the slots, a line for each holder and waiter, and the memory
+    the held slots use. Copies under the lock; the table and the cgroups are read outside it."""
+    rows = part.limits.snapshot()
+    with part.cv:
+        q = [(e['n'], e['frm'], e['cli'], e['how'], e['state'], e['got'] or e['t'], e['scope']) for e in part.held() + part.waiting()]
+    K, ep, line = part.root, LOAD_EPOCH, aos_use.line
+    # the limits for everyone together that stop a caller; of the slots by CLI, None: of all CLIs
+    stops = [] if isinstance(rows, Broken) else [r for r in rows if r['who'] == 'all' and r['then'] != 'warn' and 'how' not in r]
+    slots = {}
+    for r in stops:
+        if r['cost'] == 'running':
+            slots[r.get('cli')] = min(r['max'], slots.get(r.get('cli'), r['max']))
+    held = [x for x in q if x[4] != 'waiting']
+    res = []
+    for cli in sorted({x[2] for x in q} | (slots.keys() - {None})) + ([None] if None in slots else []):
+        used = sum(cli is None or x[2] == cli for x in held)
+        res.append(line(ep, K, None, 'slot' if cli is None else f'slot {cli}', sum='who', used=used, unit='slot',
+                        **({'max': slots[cli]} if cli in slots else {})))
+    folders, mems = {}, []
+    for n, frm, cli, how, state, since, scope in q:
+        res.append(line(ep, K, frm, f'slot {cli}', n, state=state, since=int(since), used=int(state != 'waiting'), unit='slot', note=how))
+        if state == 'waiting':
+            continue
+        r = ecakmeasure.read(scope) if scope else None
+        mem = None if r is None else r['mem']
+        mems.append(line(ep, K, frm, 'mem', n, sum='held', used=mem, unit='B'))
+        folders[scope or n] = mem      # two slots of one folder count it once
+    total = None if None in folders.values() else sum(folders.values())
+    most = [r['max'] for r in stops if r['cost'] == 'mem' and r['then'] == 'wait' and 'cli' not in r]
+    kill = in_force(part.root)      # the limit on all ecas together, when the system has it
+    most += [] if kill is None else [kill]
+    res.append(line(ep, K, None, 'mem', sum='held', used=total, unit='B', **({'max': min(most)} if most else {})))
+    return res + mems
 
 
 def readings(part, argv, out):

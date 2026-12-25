@@ -1,4 +1,4 @@
-# llmkstat.py: typed token snapshots from the llm kernel's ledger, one series per caller and model.
+# llmkstat.py: typed token snapshots from the llm kernel's ledger, one series per caller and model; its lines of kernel.use (use_lines).
 # "llm readings" in aos-spec/llm/kernel/tokens; the kernel's ledger lock protects the epoch file, not the scan of day files.
 import json
 import os
@@ -7,6 +7,7 @@ import tempfile
 from contextlib import nullcontext
 from datetime import datetime, timezone
 
+import aos_use
 from llmkbase import DAY_RE
 
 FORMAT = 'llm.tokens/v1'
@@ -124,6 +125,19 @@ def snapshots(llm_dir, now, lock=None):
     rows = [{'format': FORMAT, 'series': json.dumps([caller, model], ensure_ascii=False), 'epoch': token, 'at': at, 'value': value}
             for (caller, model), value in totals.items()]
     return sorted(rows, key=lambda row: row['series'])
+
+
+def use_lines(part):
+    """kernel.use of the llm part: a total of the calls being sent and a line for each call running or waiting, as llm queue
+    has them. Copies under the lock."""
+    most = part.max_running()[0]
+    with part.cv:
+        q = [(e['n'], e['frm'], e['state'] != 'waiting', e['sent'] or e['t'], e['model']) for e in part.q]
+    K, ep, line = part.root, part.use_epoch, aos_use.line
+    res = [line(ep, K, None, 'call', sum='who', used=sum(x[2] for x in q), unit='call',
+                **({} if most == float('inf') else {'max': int(most) if most == int(most) else most}))]
+    return res + [line(ep, K, frm, 'call', n, state='running' if run else 'waiting', since=int(t), used=int(run), unit='call',
+                       note=model) for n, frm, run, t, model in q]
 
 
 def readings(llm_dir, argv, now, lock):

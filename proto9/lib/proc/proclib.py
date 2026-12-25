@@ -3,11 +3,13 @@
 # through a temp file in its domain folder, X/.sock (all words) and X/<domain>/.sock (the words after "<domain>") served,
 # the proc's own calls (ctl stop, state, status, log, help; anything else: exit 2, "Unknown calls" in aos-spec/proc),
 # SIGTERM / SIGINT = the kernel's kill, the hang-up watch, and its log lines "<time> <domain>: ..." on stderr. A proc
-# that calls own_list() (all four above do) also has its own list: X/meta.json and "X ext ..." (OwnList).
+# that calls own_list() (all four above do) also has its own list: X/meta.json and "X ext ..." (OwnList). One that defines
+# use_lines() answers "X readings kernel.use/v1" at its root and says so in X/meta.json (the llm and eca kernels).
 # The own list (OwnList) lives in procown.py; Proc takes it from OwnPart.
 import os, select, signal, threading
 
 import aos_lib as L
+import aos_use
 from aos_file import write_file     # others call P.write_file
 from procown import OwnList, OwnPart     # moved to procown; callers still reach OwnList as proclib.OwnList
 
@@ -41,6 +43,7 @@ class Proc(OwnPart):
     """The proc part. A subclass sets DOMAIN and answers dom(argv, stdin, out) (the argv after the domain name); it may
     override stopping_now() (called once, when ctl stop or SIGTERM comes) and wait_done(kill) (blocks until it can end)."""
     DOMAIN = ''
+    use_lines = None      # () -> the lines of kernel.use (aos_use.FORMAT), for a kernel of its kind
 
     def __init__(self, root):
         self.root = os.path.abspath(root)
@@ -72,6 +75,10 @@ class Proc(OwnPart):
         rc = L.help_at(argv, rows, out, '', lambda a: self.handle(a, stdin, out), levels.__contains__)
         if rc is not None:      # "help" in aos-spec/base/call: help <domain> ... goes down to the domain
             return rc
+        if argv[0] == 'readings' and self.use_lines:
+            aos_use.timeout(argv[1:])      # it asks nobody: -t is only checked
+            out.write(''.join(self.use_lines()))      # made under the part's lock, written outside it
+            return 0
         if argv[0] == 'ext' and self.ext:    # "Each level manages its own" in aos-spec/base/ext
             return self.ext.call(argv[1:], out)
         if argv[0] == 'src' and self.src is not None:      # "src" in aos-spec/proc; "src diff", "src merge" in aos-spec/proc/updatable
@@ -142,6 +149,8 @@ class Proc(OwnPart):
             self.register()
             self.srvs += [self.ext.serve(self.root, self.DOMAIN),
                           L.serve(os.path.join(self.root, '.sock'), self.handle, self.DOMAIN)]
+            if self.use_lines:      # answered now: the kernel above may ask
+                self.sign()
         else:
             self.srvs = [L.serve(os.path.join(self.root, '.sock'), self.handle, self.DOMAIN),
                          L.serve(os.path.join(self.dir, '.sock'), self.dom, self.DOMAIN)]

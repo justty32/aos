@@ -45,6 +45,8 @@ The last line is `total TAB - TAB count TAB in TAB out`. Recalculate totals from
 
 ## llm readings
 
+The calls running and waiting are not here: `L readings kernel.use/v1` at the root gives them (aos-spec/proc/kernel/costs).
+
 ```
 llm readings <format>
 ```

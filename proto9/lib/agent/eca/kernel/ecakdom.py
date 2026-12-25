@@ -21,6 +21,9 @@ class DomMixin:
         except UsageError as e:
             return say(out, BAD, self.fail_text(str(e)))
 
+    def use_lines(self):
+        return ecakstat.use_lines(self)
+
     def dom1(self, argv, stdin, out):
         if not argv:
             raise L.unknown_word('', HELP, 'eca-kernel')

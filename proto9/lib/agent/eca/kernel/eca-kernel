@@ -33,6 +33,9 @@ class EcaKernel(P.Proc):
     def dom(self, argv, stdin, out):
         return self.part.dom(argv, stdin, out)
 
+    def use_lines(self):
+        return self.part.use_lines()
+
     def up(self):
         self.set_state('running')    # "state" in aos-spec/proc
         self.part.up()

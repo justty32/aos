@@ -20,8 +20,10 @@ class HelpMixin:
 
     def word_here(self, lv, w):
         """Whether help lists w at lv: what this agent does not carry is not listed."""
-        if lv == () and w in ('kernel', 'readings'):
+        if lv == () and w == 'kernel':
             return self.kernel is not None
+        if lv == () and w == 'readings':
+            return self.kernel is not None or bool(self.use_parts())
         if lv == ('agent', 'tools') and w == 'call':
             return self.has_ext('tools-call')
         if lv == ('agent', 'history') and w in ECA_REFUSED:      # refused on an eca (agenthist)

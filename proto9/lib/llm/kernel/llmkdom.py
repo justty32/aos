@@ -28,6 +28,9 @@ class DomMixin:
         except L.UsageError as e:
             return P.reply(out, 2, self.fail_text(str(e)))
 
+    def use_lines(self):
+        return llmkstat.use_lines(self)
+
     def dom1(self, argv, stdin, out):
         if not argv:
             raise L.unknown_word('', HELP, 'llm')

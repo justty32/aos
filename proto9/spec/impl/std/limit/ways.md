@@ -79,4 +79,4 @@ Managers can be stacked, one before another.
 - Each counts only what passes through it. A call must satisfy every level's limits.
 - Return an upper level's block with its exit code unchanged.
 - Caller-supplied names are unverified. To enforce a unit's limit, give it its own manager and use a namespace to prevent it reaching the upper manager.
-- A kernel sees a child kernel as one proc. To count everything below it, obtain the child kernel's readings or enforce limits through the system.
+- A kernel sees a child kernel as one proc. To count everything below it, obtain the child kernel's readings (`readings kernel.use/v1`, aos-spec/proc/kernel/costs) or enforce limits through the system.

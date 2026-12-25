@@ -81,6 +81,10 @@ class LLMExtMixin:
         p = getattr(self, 'llmk', None)
         return None if p is None or p.end.is_set() else p
 
+    def llm_use_part(self):
+        """The part whose lines "X readings kernel.use/v1" gives (agentextkern), or None."""
+        return self.llm_part()
+
     def llm_open(self):
         """Make the part and read its list, once: a start whose list has llm (agentext.ext_load), or ext add llm. A part
         taken off and still finishing is waited for (DRAIN_WAIT s at most). -> '' or why not."""
@@ -115,7 +119,11 @@ class LLMExtMixin:
     def llm_take_on(self):
         """X ext add llm (on_add, before it is registered): the part made, its list read, served now -> '' or why not."""
         with SWITCH:
-            return self.llm_take_on1()
+            why = self.llm_take_on1()
+        if not why:
+            with self.cv:
+                self.use_sign()
+        return why
 
     def llm_take_on1(self):
         why = self.llm_open()
@@ -139,6 +147,8 @@ class LLMExtMixin:
             if p is None or p.stopping:
                 return ''
             p.stop()
+        with self.cv:
+            self.use_sign()      # not carried any more: the kernel above does not ask
         n = p.in_flight()
         p.log(f'stopping (ext rm llm; {n} call(s) in flight finish first)')
         threading.Thread(target=self.llm_finish, args=(p,), daemon=True).start()
@@ -182,6 +192,7 @@ class LLMExtMixin:
 PLUG = {'name': NAME, 'mixins': (LLMExtMixin,),     # this plug (agent_plug.py)
         'calls': {('llm',): 'h_llm'},
         'calls_unlocked': {('llm',): 'h_llm'},
+        'at': {'use_part': 'llm_use_part'},
         'ext': {'names': {'X': ('attention', ('llm',))},
                 'switch': {('X', 'llm'): {'add': 'llm_take_on', 'rm': 'llm_take_off', 'load': 'llm_open', 'serve': 'llm_serve'}}},
         'help': {'rows': {(): ('attention', [('llm', 'the llm kernel this object is too: models, call, queue, hold, drop, limit, tokens, hook')])},

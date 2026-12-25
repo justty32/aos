@@ -14,7 +14,7 @@ WORDS = {
          ('cwd [set <absolute folder>]', 'print the folder the agent works in; cwd set changes it'),
          ('ext ls | add <name> | rm <name>', 'what this level carries'),
          ('kernel', 'the kernel domain: the procs this agent started as a kernel'),
-         ('readings <format> [-t <seconds>]', 'what runs below this agent\'s kernel and what it uses, one JSON snapshot a line; '
+         ('readings <format> [-t <seconds>]', 'who uses what at this agent (its kernel, its llm part), one JSON snapshot a line; '
           'the format: ' + FORMAT),
          ('agent', 'the agent domain: talk to it, steer it, its conversation, model, tools, hooks, timer, mail')],
     ('src',): [('diff', 'what src merge would do now, one line each: take, keep or conflict, then the item (changes nothing)'),

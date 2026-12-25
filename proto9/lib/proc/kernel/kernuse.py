@@ -326,10 +326,13 @@ class Use:
 
     # ----- the answer -----
     def readings(self, argv, out):
-        t = aos_use.timeout(argv)
-        rows = [(i, dict(e)) for i, e in list(self.k.procs.items())]      # no kernel lock: launch and rm --kill hold it long
-        out.write(''.join(self.lines(sorted(rows), t)))
+        out.write(''.join(self.now(aos_use.timeout(argv))))
         return 0
+
+    def now(self, t):
+        """-> the lines, with t seconds for the kernels below."""
+        rows = [(i, dict(e)) for i, e in list(self.k.procs.items())]      # no kernel lock: launch and rm --kill hold it long
+        return self.lines(sorted(rows), t)
 
     def lines(self, rows, t):
         """rows: [(proc id, a copy of its entry)] -> the lines: the kernel's own, each proc's, then those of the kernels below.
