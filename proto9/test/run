@@ -15,7 +15,7 @@ HARNESSES = [('check', 'check.sh'), ('ns-exec-link', 'ns/exec-link.sh'), ('ns-so
              ('mail-pointer', 'mail/pointer.sh'), ('portable-move', 'portable/move.sh'), ('updatable-follow', 'updatable/follow.sh'),
              ('kernel-race', 'base/kernel-race.sh'), ('hook-robust', 'base/hook-robust.sh'), ('agent-cli', 'base/agent-cli.sh'), ('agent-save', 'base/agent-save.sh'),
              ('audit-misc', 'misc/misc.sh'),
-             ('eca-guard', 'eca/guard.sh'), ('eca-usage-mask', 'eca/usage-mask.sh'), ('eca-usage-panel', 'eca/usage-panel.sh'),
+             ('eca-guard', 'eca/guard.sh'), ('eca-usage-mask', 'eca/usage-mask.sh'), ('eca-usage-panel', 'eca/usage-panel.sh'), ('eca-reset', 'eca/reset.sh'),
              ('ns-widen', 'ns/widen.sh'), ('ns-proc', 'ns/proc.sh'), ('ns-hide', 'ns/hide.sh'), ('ns-outside', 'ns/outside.sh'),
              ('blueprint-link', 'base/blueprint-link.sh'), ('blueprint-cli', 'base/blueprint-cli.sh'), ('blueprint-tree', 'base/blueprint-tree.sh'),
              ('blueprint-ids', 'base/blueprint-ids.sh'),

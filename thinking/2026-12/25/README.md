@@ -12,3 +12,4 @@
 | [py-host-1225](py-host-1225/README.md) | py-host-1225：一個 Python 行程裝很多小物件，做出來了、測過；aos 裡沒有一群「小物件」在等它，真正成群又閒著的是 agent，11 個閒置 agent 從 204 MB 降到 32 MB，代價是一起死；建議先停在試作。 |
 | [lua-world-1225](lua-world-1225/README.md) | lua-world-1225：常駐的 Lua 世界做好了，可以自己試：一個行程，裡面很多支 Lua 程式同時等很多個 agent；五隻一起問 5 秒答完，十支在等時它多半不到一毫秒就回話，砍掉重起說得出誰在等誰。 |
 | [lessons-1225](lessons-1225/README.md) | lessons-1225：每隻 eca 的 CLI 有自己的暫存夾（TMPDIR）；aos-top 不再把沒人報的用量印成 0，並標出不排名額的 eca；手冊、help、mail show 的幾處補齊。 |
+| [quota-resume-1225](quota-resume-1225/README.md) | quota-resume-1225：eca 的額度用完時，寄過話給它的 agent 會收到一封信；額度重置後一兩分鐘它自己接著做一次，不用人去叫。 |

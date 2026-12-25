@@ -7,6 +7,18 @@ import stat
 CONF_MAX = 1 << 20        # bytes of X/eca/conf.json read
 
 
+def plain(path):
+    """The bytes of a plain file (at most CONF_MAX), opened without waiting; OSError, or ValueError when it is something else."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):      # the bare fd: open() on a folder would not close it
+            raise ValueError('not a plain file')
+        with open(fd, 'rb', closefd=False) as f:
+            return f.read(CONF_MAX)
+    finally:
+        os.close(fd)
+
+
 def read(root, default):
     """X/eca/conf.json {"quiet_s": N or null} -> (the seconds of quiet that end a hold, None: never, what is wrong or None).
     No file or no key: default; a wrong file: default too. What is wrong is (the bytes read, the sentence). The file is
@@ -14,14 +26,7 @@ def read(root, default):
     path = os.path.join(root, 'eca', 'conf.json')
     data = b''
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-        try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):      # the bare fd: open() on a folder would not close it
-                raise ValueError('not a plain file')
-            with open(fd, 'rb', closefd=False) as f:
-                data = f.read(CONF_MAX)
-        finally:
-            os.close(fd)
+        data = plain(path)
         conf = json.loads(data)
         if not isinstance(conf, dict):
             raise ValueError('not a JSON object')

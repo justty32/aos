@@ -13,6 +13,7 @@ This file lists the contents of the eca spec folder.
 | Branch | [background.md](background.md) | Background work after the answer: the CLI stays, the next round goes into it, its own turns, what ends it, what refuses meanwhile |
 | Branch | [yield.md](yield.md) | Giving way to a person: `open -a` stops the running round and keeps it, the hold while the person has the screen, what runs first after |
 | Branch | [timeout.md](timeout.md) | The llm time limit: the CLI adapter has a longer default of its own |
+| Branch | [usage-limit.md](usage-limit.md) | At a used-up usage limit: one letter to each sender, going on by itself once after the reset |
 | Branch | [ledger.md](ledger.md) | The usage record: `X/eca/usage.jsonl` |
 | Branch | [restart.md](restart.md) | A new conversation every round |
 | Branch | [clear.md](clear.md) | `clear` on an eca: the CLI's conversation is forgotten and the next round starts a new one; refused while the screen is open |
@@ -23,6 +24,6 @@ This file lists the contents of the eca spec folder.
 | Subdomain | [claude/](claude/readme.md) | The claude extension: when the CLI is Claude Code, which duties its own features take over and how aos stays in charge |
 | Subdomain | [kernel/](kernel/readme.md) | The eca kernel: one per computer, how many coding CLIs run at once and their cpu and memory; take a slot before starting a CLI |
 | Declaration | [decl/](decl/check-main) | Read-only checks of an eca: a program a page (`check-main`, `check-main-screen`, `check-as-eca`, `check-eca-usage`, `check-ledger`) and [events.json](decl/events.json); optional files and lines pass when absent. The probe is `eca help` (on base call-help). Calls that open or close the screen, need a round or a real CLI (so all of background.md) are not asked |
-| Implementation | [impl/](impl/readme.md) | Not required by the spec, the standard eca's choices: the screen is a tmux session (name, keys, env), closing it and noticing it gone, peek's lines, how a message joins a running turn (`X/eca/interject/`), `aos-eca-run` in front of each CLI and the screen's slot handed to it, the default time limits, what it reads from Claude Code's replies, the `--fresh` flag, how `eca-usage` reads the screen, how the guard is attached |
+| Implementation | [impl/](impl/readme.md) | Not required by the spec, the standard eca's choices: the screen is a tmux session (name, keys, env), closing it and noticing it gone, peek's lines, how a message joins a running turn (`X/eca/interject/`), `aos-eca-run` in front of each CLI and the screen's slot handed to it, the default time limits, how a usage limit's reset time is read, what it reads from Claude Code's replies, the `--fresh` flag, how `eca-usage` reads the screen, how the guard is attached |
 
 Runnable files: none. The implementation is outside this folder: the eca in `proto9/lib/agent/eca` (eca-llm and others).

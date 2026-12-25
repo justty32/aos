@@ -174,6 +174,7 @@ class ScreenMixin:
             log(f'eca: round {" ".join(ids)}: {why}')
             self.update_state()
             self.save()
+            self.reset_stop(f'llm failed: {why}')      # a usage limit: its senders are told (agentreset)
         return True
 
     def retry_screen_blocked(self, why):

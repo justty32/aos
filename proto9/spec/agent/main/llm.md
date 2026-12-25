@@ -52,7 +52,7 @@ The llm reply may carry other keys (see "The reply may carry other keys" in aos-
 
 ### No automatic retry
 
-The agent does not retry model calls on its own. A failed call follows "Failed llm call": the round stops and is sent again with the next message or when someone calls `ctl retry`.
+The agent does not retry model calls on its own. A failed call follows "Failed llm call": the round stops and is sent again with the next message or when someone calls `ctl retry`. The one exception is eca's: a round stopped by a used-up usage limit goes on once after the reset (see "Go on by itself once" in aos-spec/agent/eca).
 
 The agent itself does not distinguish between non-zero llm exit codes (for example 1 and 5 from the llm kernel). The round stops per "Failed llm call" and is sent again with the next message as usual.
 

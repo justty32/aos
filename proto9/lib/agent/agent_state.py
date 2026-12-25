@@ -35,6 +35,11 @@ def yield_note(r):
     return r.get('yielded')
 
 
+def wake_text(t):
+    """The time t (epoch seconds) as status and letters show it: local, to the minute, with the zone."""
+    return time.strftime('%Y-%m-%d %H:%M %z', time.localtime(t))
+
+
 class StateMixin:
     """The agent's own fields, status and warnings: a mixin of agent.Agent."""
 
@@ -64,7 +69,8 @@ class StateMixin:
         self.media_pending, self.media_tmp = {}, None     # agentmedia: pictures being taken in (name -> how many messages), a one-shot's folder
         self.round = None
         self.phase = None
-        self.stalled = None       # "Failed llm call" in aos-spec/agent: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked)
+        self.stalled = None       # "Failed llm call" in aos-spec/agent: {"ids", "added", "reason"} of a round that stopped (llm failed / before_llm blocked);
+                                  # 'wake': a plug runs it again by itself then (epoch seconds, agentreset), void once anything else takes the round
         self.stall_notes = {}     # id -> the reason (as it is) its round last stopped or was parked (an ask without -k ends on it, 3)
         self.parked = []          # "Park when the llm returns 3" in aos-spec/agent/park: the parked rounds (llm exit 3), each {"ids", "added", "reason", "entries", "seq"}
         self.retryq = []          # "ctl retry" in aos-spec/agent: stopped rounds put back by ctl retry, run before new messages
@@ -139,8 +145,9 @@ class StateMixin:
             for got in agent_plug.call(self, self.PLUGS, 'status_lines'):      # the plugs' lines after line 1 (compact: "compacting:")
                 lines += got
             if self.stalled:
-                lines.append(f'waiting: {" ".join(self.stalled["ids"])} (their round stopped: {self.stalled["reason"]}; '
-                             'they go to the model with the next message, or agent ctl retry; agent ctl cancel drops them)')
+                lines.append(f'waiting: {" ".join(self.stalled["ids"])} (their round stopped: {self.stalled["reason"]}; they go to the model '
+                             + (f'by themselves at {wake_text(self.stalled["wake"])}, ' if self.stalled.get('wake') else '') +
+                             'with the next message, or agent ctl retry; agent ctl cancel drops them)')
             for g in self.parked:      # "Park when the llm returns 3" in aos-spec/agent/park (this line is ours)
                 lines.append(f'parked: {" ".join(g["ids"])} (the model took the round, no answer yet: '
                              f'{short_reason(g["reason"])}; agent ctl retry reruns it)')
@@ -187,6 +194,8 @@ class StateMixin:
         st['reason'] = g.get('reason') or st['reason']
         if g.get('cut'):        # "Reminder when sent again" in aos-spec/agent/timeout: a round cut off by the time limit goes again with the reminder
             st['cut'] = g['cut']
+        if g.get('wake'):      # read back at a start (agentsave)
+            st['wake'] = g['wake']
         if g.get('yielded'):    # likewise the reminder of one that gave way
             st['yielded'] = g['yielded']
 

@@ -22,7 +22,7 @@ CLAUDE_MEMORY = os.path.join('eca', 'claude', 'memory')
 GUARD = os.path.join('eca', 'guard')
 RESET = {'usage': {'last': None, 'calls': 0, 'known': 0, 'in': 0, 'out': 0},
          'groups': [], 'inbox': [], 'known': [], 'answers': {}, 'heard': []}
-OMIT = ('goal', 'mail', 'forked', 'log')
+OMIT = ('goal', 'mail', 'limit', 'forked', 'log')
 
 
 def _checked(fd, path, kind=stat.S_ISREG, what='a regular file'):

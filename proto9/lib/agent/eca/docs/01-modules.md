@@ -39,5 +39,7 @@ agent 那邊（`agent.Agent` 的 mixin，`agenteca.PLUG` 列出）：
 - `agentecaslot.py`：畫面的名額（只在 eca 的 llm 行寫了 `--eca-kernel <K>` 時，K 取自 `open_line` 的 `a2a_of`）：`eca open` 開 tmux 前自己向 K `take … --how screen`、窗格的指令前面套 `aos-eca-run --eca-kernel <K> --adopt`、等 K 以 0 結束這條請求（交棒）、沒等到就還名額關畫面；`peek status` 的 `slot:` 那行（讀 `X/eca/slot`）。對 K 的連線用 `kernel/ecakconn.Conn`。
 - `agentinterject.py`：中途插話的 agent 那邊：一輪畫面外問模型時（`llm_begin('round')`）起一條執行緒，把這時說的、可以接的話交到 `X/eca/interject/`，看到 CLI 收進去的標記才把它從收件匣搬進這一輪；問完（`llm_end`）最後看一次再清掉這夾。
 - `agentscreen.py`：關畫面交給 `ecascreen.close`；agent 停時也關，畫面不在時重跑被它停下的那輪；一輪取消或逾時就送 Escape，人按 Escape 停了那輪就丟掉（`eca-a2a/ecaa2aesc.py`）。
+- `agentreset.py`：額度用完停下的那輪：告訴寄話的人、重置後自己接著做一次。自己一個 plug（不在 `agenteca.PLUG`），掛點 `round_end`、`reply`、`up`。
+- `ecareset.py`：純文字的那半：是不是額度用完、幾點重置（各家 CLI 的寫法）、`resume_at_reset` 怎麼讀。
 - `agentclaude.py`：agent 那邊（eca 的 `PLUG` 列出的 mixin）：llm 照現在跑的樣子（`llm_seen`，`eca_cli`／`eca_a2a`／claude 的預設都看它）、帶不帶 claude 的唯一判斷 `claude_on`、叫 llm 的 argv 裡 eca-llm 的旗標（`eca_flags`，掛點 `llm_argv`：先拿掉行裡手寫的我們的旗標，再由 agent 自己加；本體的 `agentext.llm_run_argv` 在 agent 的鎖裡讀同一行再交給它）。
 - `eca_ext.py`：agent 那邊（eca 的 `PLUG` 列出的 mixin）：帶 eca 對 ext 清單、llm argv 與呼叫的影響：`X ext add eca` 放 `X/eca/`（`eca_take_on`）、起來時放 `X/eca/.exec`（掛點 `ext_loaded`）、`ext rm eca` 與 `agent ext rm llm-self` 的提示、eca-llm 沒有 `AOS_AGENT_SELF` 時拒絕（掛點 `llm_selfless`）、eca-a2a 帶不帶（`a2a_on`、`ext_a2a`）。

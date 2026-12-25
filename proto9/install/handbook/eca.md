@@ -17,7 +17,6 @@ Spec: `spec/agent/eca/main.md#/Same conversation`
 Which jobs the CLI does and which aos does, carrying claude (every eca on Claude Code, unless taken off): notes, instructions, tools, hooks, compacting, timing.
 Spec: `spec/agent/eca/claude/main.md#/Claude Code ecas carry claude by default`
 Spec: `spec/agent/eca/claude/main.md#/The duty table`
-Spec: `spec/agent/eca/claude/main.md#/Which duty is done by whom`
 
 ## eca-a2a
 
@@ -25,7 +24,6 @@ An eca extension that puts messages into the open screen instead of failing the 
 A round put in and then cancelled or cut by the time limit gets one Escape in the screen while its turn runs.
 Spec: `spec/agent/eca/eca-a2a/readme.md`
 Spec: `spec/agent/eca/eca-a2a/interrupt.md#/A cancelled round stops its turn`
-Spec: `spec/agent/eca/eca-a2a/interrupt.md#/A person stops the turn`
 
 ## left alone
 
@@ -58,6 +56,11 @@ Spec: `spec/agent/eca/restart.md#/No compacting without AOS_AGENT_SELF`
 `X/eca/usage.jsonl` records the model's use and `X/eca/steps/` what hooks write. Carrying claude, `X/eca/claude/` holds what Claude Code is handed.
 Spec: `spec/agent/eca/as-eca.md#/Where eca's things are`
 Spec: `spec/agent/eca/claude/main.md#/Where claude's things are`
+
+## usage limit
+
+At a usage limit messages are kept, senders get a letter; X goes on once after the reset (see `agent status`). Reset by hand: `aos req X agent ctl retry`.
+Spec: `spec/agent/eca/usage-limit.md#/Go on by itself once`
 
 ## slot
 
@@ -92,13 +95,13 @@ Spec: `spec/agent/eca/main-screen.md#/No open while running outside the screen`
 - Close the screen, keeping the conversation:
   `aos req X eca close`
 
-Mind: it is refused while the CLI is answering.
+Mind: refused while the CLI is answering.
 Spec: `spec/agent/eca/main-screen.md#/close`
 Spec, what runs again after: `spec/agent/eca/main-screen.md#/When the screen is gone`
 
 ## watch
 
-- Follow what it does until this round is answered:
+- Follow it until this round is answered:
   `aos req X eca watch`
 
 Spec: `spec/agent/eca/main-screen.md#/watch`
@@ -127,7 +130,6 @@ Spec: `spec/agent/eca/main-screen.md#/peek`
   `aos req X eca claude ext add compact`
 
 Spec: `spec/agent/eca/as-eca.md#/Which eca extensions it carries`
-Spec: `spec/agent/eca/claude/main.md#/Claude Code ecas carry claude by default`
 Spec: `spec/agent/eca/claude/main.md#/Items at the claude level`
 
 ## ext add eca

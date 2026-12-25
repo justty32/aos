@@ -14,7 +14,7 @@ import aos_lib as L
 import agentcalls, agentctl, agenthist, agenthook, agentmedia, agentround, agenttalk, agenttools, agentusage
 import agentext, agentextkern, agentfollow, agenthelp, agentsave, agenttimeout, agenthelpwords
 import agent_state
-import agentcompact, agenteca, agentgoal, agenttimer, agentwca, maildoor
+import agentcompact, agenteca, agentgoal, agentreset, agenttimer, agentwca, maildoor
 import agentextllm, attention_plug
 import agent_plug
 from agent_plug import mixins
@@ -29,7 +29,7 @@ CORE = (agent_state.StateMixin, agenthook.HookMixin, agenttalk.TalkMixin, agentr
         agentmedia.MediaMixin, agentext.ExtMixin, agentextkern.KernelExtMixin, agentsave.SaveMixin, agenthelp.HelpMixin,
         agentfollow.FollowMixin)
 # at a point (PLUG 'at', agent_plug.call) the plugs go in this order: ctl stop closes eca's screen before it stops the timer
-PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentwca, agenttimer, attention_plug, agentextllm)      # the plug modules, in this order
+PLUGGED = (agentcompact, agentgoal, maildoor, agenteca, agentreset, agentwca, agenttimer, attention_plug, agentextllm)      # the plug modules, in this order
 
 
 class Agent(*CORE, *mixins(m.PLUG for m in PLUGGED)):
@@ -128,6 +128,7 @@ def run(S, proc):
         t = threading.Thread(target=a.loop, daemon=True)
         t.start()
         a.screen_after_start()   # "When eca is stopped" in aos-spec/agent/eca/as-eca: no screen comes back; a round its screen stopped runs again
+        agent_plug.call(a, a.PLUGS, 'up')      # the plugs at up: a round that waits for a usage limit's reset (agentreset)
         while t.is_alive():
             t.join(0.2)
     finally:      # a bug above, or in one of these: the rest is done all the same, so that nothing it runs is left alive

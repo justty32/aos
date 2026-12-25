@@ -59,6 +59,7 @@ class SaveMixin:
                 'reason': g.get('reason', ''), 'seq': g.get('seq', 0), 'where': where,
                 **({'yielded': yield_note(g)} if yield_note(g) else {}),     # it gave way to a person at the screen
                 **({'escaped': True} if g.get('escaped') else {}),     # its hold has no quiet release
+                **({'wake': g['wake']} if g.get('wake') and g is self.stalled else {}),     # it goes on by itself then (agentreset)
                 **({'cut': g['cut']} if g.get('cut') else {})}      # it was cut off by the time limit (aos-spec/agent/timeout)
 
     def group_in(self, d):
@@ -71,6 +72,7 @@ class SaveMixin:
                 'reason': d.get('reason', ''), 'seq': d.get('seq', 0),
                 **({'yielded': y} if y else {}),
                 **({'escaped': True} if d.get('escaped') is True else {}),
+                **({'wake': d['wake']} if isinstance(d.get('wake'), (int, float)) and d['wake'] > 0 else {}),
                 **({'cut': d['cut']} if isinstance(d.get('cut'), (int, float)) and d['cut'] > 0 else {})}
 
     def save(self):

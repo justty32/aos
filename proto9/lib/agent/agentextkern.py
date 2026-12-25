@@ -91,11 +91,11 @@ class KernelExtMixin:
         self.user_file_why = why
         return {kernuser.NODE_ENV: node} if node else {}
 
-    def user_node_line(self):
-        """The line "agent status" adds: the user node its tools reach and how it was found, in the order of the tools
-        user_ask and user_notify (tool/lib/aos_tool/userask.py). '' when there is none or it is this agent itself."""
+    def user_node(self):
+        """(the user node its tools reach, how it was found), in the order of the tools user_ask and user_notify
+        (tool/lib/aos_tool/userask.py); ('', '') when there is none or it is this agent itself."""
         if not self.proc:
-            return ''
+            return '', ''
         u = self.kernel_env().get(kernuser.NODE_ENV) or os.environ.get(kernuser.NODE_ENV, '')
         how = kernuser.NODE_ENV
         if not u.startswith('/'):
@@ -105,8 +105,13 @@ class KernelExtMixin:
                 p = os.path.join(d, 'kernel', 'procs', 'user')
                 u = p if os.path.isdir(p) else ''
         if not u or os.path.realpath(u) == os.path.realpath(self.proc):
-            return ''
-        return f'user-node {u} ({how})\n'
+            return '', ''
+        return u, how
+
+    def user_node_line(self):
+        """The line "agent status" adds for user_node(); '' when there is none."""
+        u, how = self.user_node()
+        return f'user-node {u} ({how})\n' if u else ''
 
     def kernel_open(self):
         """The kernel part is made only when needed and only once: on a start whose list has kernel (ext_load), or "X ext

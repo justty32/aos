@@ -15,6 +15,7 @@ Nothing in this folder is required by the spec: another eca may keep its screen 
 | Branch | [screen-relay.md](screen-relay.md) | How `open -a` is relayed: which ecas, the agent's tmux client, the leave keys, buffers, the terminal's reset |
 | Branch | [background.md](background.md) | The keeper that holds a CLI off screen, its files, when the CLI stays and ends, and the `background:` line of the status |
 | Branch | [yield.md](yield.md) | Giving way to a person: `eca open --yield`, stopping the call, the slot, the quiet time, the reminder and the lines shown |
+| Branch | [usage-limit.md](usage-limit.md) | A usage limit: the CLIs' words, how the reset time is read, the margin, switching it off, what is kept |
 | Branch | [eca-usage.md](eca-usage.md) | How `eca-usage` asks `eca quota`, and how the agent reads an idle screen, sends `/usage`, and prints |
 | Branch | [guard.md](guard.md) | How the guard is attached at every start of Claude Code, and the files of each judged step |
 

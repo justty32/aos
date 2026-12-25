@@ -77,10 +77,11 @@ class CtlMixin:
         ("ctl retry" in aos-spec/agent): put the stopped rounds (or the one with that id) back, in the order they stopped; they run after the round running now, before the messages not taken in.
         While a plug holds the loop (self.held), the rounds that gave way (retryq, kind "yielded") and, with no id, the messages it keeps waiting
         count too: the plugs at hold_go are asked to end the hold (they may say why not: 1 when nothing else was put back)."""
-        dropped, go = None, False
+        dropped, go, void = None, False, False
         with self.cv:
             if what == 'pause':
                 self.paused = True
+                void = bool(self.stalled and self.stalled.pop('wake', None))      # a pause: it no longer goes on by itself
             elif what == 'resume':
                 self.paused = False
             elif what == 'retry':
@@ -136,6 +137,8 @@ class CtlMixin:
             if why and not gs:
                 return 1, why
         self.update_state()
+        if void:
+            self.save()
         if dropped:
             agent_plug.call(self, self.PLUGS, 'dropped', dropped)
             self.fire('cancelled', {'ids': dropped})
