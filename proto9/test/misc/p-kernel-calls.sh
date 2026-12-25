@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# p-kernel-calls.sh checks kernel calls at the edges: sleep during a kill.
+# p-kernel-calls.sh checks kernel calls at the edges: sleep during a kill, ids made up, control characters in paths, bad numbers, rm --kill advice, reserved --log names.
 # One root at <work>/r.
 . "$(dirname "$(realpath "$0")")/../decl/lib.sh"
 init kernel-calls "$1" "$2"
@@ -59,4 +59,86 @@ out=$(timeout 60 aos-shutdown "$R" 2>&1) || die down "$out"
 out=$(timeout 60 aos-boot "$R" 2>&1) || die boot-again "$out"
 sleep 1
 eq killed-not-woken-after-boot 'stopped -' "$(row s status) $(row s pid)"
+
+# ----- ids the kernel makes up -----
+long=$(printf 'y%.0s' {1..255}); cut=${long:0:64}
+mkdir "$W/t/$long"; mkfifo "$W/t/$long/.in" "$W/t/$long/.out"
+call add "$W/t/$long"; eq add-long-name "0 $cut" "$RC $OUT"
+call add "$W/t/$long"; eq add-long-name-again "0 ${cut:0:62}-2" "$RC $OUT"
+eq added-each-has-its-link 'link link' "$([ -L "$PD/$cut" ] && echo link) $([ -L "$PD/${cut:0:62}-2" ] && echo link)"
+mkdir "$W/t/plain"; mkfifo "$W/t/plain/.in" "$W/t/plain/.out"
+before=$(k ls)
+if [ "$(id -u)" != 0 ]; then
+  chmod u-w "$PD"
+  call add "$W/t/plain"
+  chmod u+w "$PD"
+  eq add-without-link-says-why '1 yes' "$RC $(has 'its link could not be made (Permission denied)')"
+  eq add-without-link-registers-nothing "$before" "$(k ls)"
+fi
+mkdir "$W/t/x"
+prog "$W/t/x/$long" 'exec sleep 600'; prog "$W/t/-x" 'exec sleep 600'; prog "$W/t/中文" 'exec sleep 600'; prog "$W/t/.hid" 'exec sleep 600'
+call exec "$W/t/x/$long"; eq exec-long-name "0 ${cut:0:62}-3" "$RC $OUT"
+call exec "$W/t/-x"; eq exec-dash-name '0 _x' "$RC $OUT"
+call exec "$W/t/中文"; eq exec-chinese-name '0 __' "$RC $OUT"
+call exec "$W/t/.hid"; eq exec-dot-name '0 _hid' "$RC $OUT"
+
+# ----- control characters in a path -----
+bad="$W/t/z${NL}evil${TAB}running${TAB}z"; shown="$W/t/z?evil?running?z"
+prog "$bad" 'exec sleep 600'
+call exec --name nl "$bad"; [ "$RC" = 0 ] || die exec-nl "$OUT"
+eq ls-l-one-row-a-proc "$(k ls | wc -l)" "$(k ls -l | wc -l)"
+eq ls-l-shows-question-marks "nl${TAB}running${TAB}$shown" "$(k ls -l | grep "^nl$TAB")"
+eq ls-j-keeps-the-true-value "$bad" "$(row nl target)"
+chmod -x "$bad"
+call exec --name nl2 "$bad"; eq refused-target-one-line '1 1' "$RC $(printf '%s\n' "$OUT" | grep -c '')"
+call exec --name nl3 --cwd "$W/no${NL}where" "$W/t/nap"; eq refused-cwd-one-line '1 1' "$RC $(printf '%s\n' "$OUT" | grep -c '')"
+call add "$W/no${NL}where"; eq refused-add-one-line '1 1' "$RC $(printf '%s\n' "$OUT" | grep -c '')"
+
+# ----- numbers that are not numbers -----
+huge=$(printf '1%.0s' {1..5000})
+for pair in "-c ²" "-c ②" "-c $huge" "-c 1 -p ②" "-c 1 -p $huge"; do
+  # shellcheck disable=SC2086
+  call ls $pair
+  eq "ls ${pair:0:12}" '2 yes short' "$RC $(has 'not a whole number 1 or more') $([ "${#OUT}" -lt 400 ] && echo short || echo "${#OUT}")"
+done
+for n in ² "$huge"; do
+  out=$(timeout 20 "$H/lib/agent/butler/mail_translate" "$n" 2>&1); eq "mail-translate ${n:0:4}" '2 yes' "$? $(case $out in *ArgumentsBad*) echo yes;; *) echo "$out";; esac)"
+  out=$(timeout 20 "$H/lib/agent/butler/mail_copy" "$W/b" topic "$n" </dev/null 2>&1); eq "mail-copy ${n:0:4}" '2 yes' "$? $(case $out in *'is a count'*) echo yes;; *) echo "$out";; esac)"
+done
+
+# ----- rm --kill refused: what to do about what is left -----
+left() {   # left ID TARGET: exec, wait for its detached child (its pid in CH), kill the proc, try rm --kill
+  call exec --name "$1" "$2"; [ "$RC" = 0 ] || die "exec-$1" "$OUT"
+  upto 10 test -s "$PD/$1/child" || die "child-$1" "$(k ls -j)"
+  CH=$(cat "$PD/$1/child"); STRAY+=("$CH")
+  call kill "$1"; [ "$RC" = 0 ] || die "kill-$1" "$OUT"
+  call rm --kill "$1"
+}
+gone() { ! mine "$1"; }
+left det "$W/t/detach"
+eq detached-child-advice '1 yes no' "$RC $(has "end these processes yourself (kill $CH), then \"kernel rm --kill det\" again") $(case $OUT in *'kernel start'*) echo start;; *) echo no;; esac)"
+endpid "$CH"; upto 10 gone "$CH" || die child-det "$CH"
+call rm --kill det; eq detached-child-ended-then-rm '0 none' "$RC $([ -e "$PD/det" ] && echo folder || echo none)"
+left und "$W/t/under"
+eq kernel-below-keeps-its-advice '1 yes' "$RC $(has 'To end them: "kernel start und", then "kernel kill und"')"
+endpid "$CH"; upto 10 gone "$CH" || die child-und "$CH"
+call rm --kill und; [ "$RC" = 0 ] || die rm-und "$OUT"
+# the proc's own process of an earlier run, known only by a .sock someone listens on
+call exec --stopped --name old "$W/t/nap"; [ "$RC" = 0 ] || die exec-old "$OUT"
+( cd "$PD/old" && AOS_TEST_WORK=$W exec python3 -I -c 'import socket, time
+s = socket.socket(socket.AF_UNIX); s.bind(".sock"); s.listen(); time.sleep(120)' ) >/dev/null 2>&1 & lp=$!
+STRAY+=("$lp")
+upto 10 test -S "$PD/old/.sock" || die sock-old "$(ls -a "$PD/old")"
+call rm --kill old
+eq earlier-run-advice '1 yes' "$RC $(has 'To delete it: end these processes yourself')"
+endpid "$lp"; wait "$lp" 2>/dev/null
+
+# ----- --log names aos keeps itself -----
+for name in state kernel ns .in .out .sock x.sock; do
+  call exec --stopped --name lg --log "$name" "$W/t/nap"
+  eq "log-$name-refused" '2 yes' "$RC $(has 'aos keeps this name')"
+  [ "$RC" != 0 ] || k rm --kill lg >/dev/null 2>&1
+done
+call exec --stopped --name lgok --log log.out "$W/t/nap"; eq log-out-suffix-taken '0 lgok' "$RC $OUT"
+call set lgok --log state; eq set-log-state-refused '2 log.out' "$RC $(row lgok log)"
 finish

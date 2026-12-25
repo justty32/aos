@@ -7,6 +7,7 @@ import aos_box
 import aos_lib as L
 import kernfd
 import kernold
+from kernexec import shown
 
 WHAT, NONE = 'kernel rm --mv', 'nothing was changed'
 
@@ -34,21 +35,21 @@ def _unmark(P):
 def _to_why(k, to):
     """'' when an instance can be moved to the path to, else why not."""
     if os.path.lexists(to):
-        return f'{to} is there already'
+        return f'{shown(to)} is there already'
     up = os.path.dirname(to)
     if not os.path.isdir(up):
-        return f'{up} is not a folder'
+        return f'{shown(up)} is not a folder'
     real = os.path.join(os.path.realpath(up), os.path.basename(to))
     if aos_box.INSTANCE.fullmatch(real) or aos_box.under(real, os.path.realpath(k.pdir)):
-        return f'{to} is where a kernel keeps the instances of its procs'
+        return f'{shown(to)} is where a kernel keeps the instances of its procs'
     if aos_box.place(up) is not None:
-        return f'{to} is in an instance shut in a namespace: the agent there could change what is kept'
+        return f'{shown(to)} is in an instance shut in a namespace: the agent there could change what is kept'
     return ''
 
 
 def c_mv(k, i, to, out):
     """rm --mv on kernel k. Success: 0, nothing printed. Any refusal: not 0, English, nothing changed."""
-    bad = L.path_check(WHAT, to, 'the folder to keep it at is a unix path')
+    bad = L.path_check(WHAT, shown(to), 'the folder to keep it at is a unix path')
     if bad:
         return k.fail(out, f'{bad[1]}; {NONE}', bad[0])
     to = os.path.normpath(to)
@@ -82,7 +83,7 @@ def c_mv(k, i, to, out):
         except (kernfd.LinkError, OSError) as x:
             if boxed:
                 _unmark(old)
-            return no(f'cannot move {old} to {to} (' + ('another file system; name a folder on the same one' if
+            return no(f'cannot move {old} to {shown(to)} (' + ('another file system; name a folder on the same one' if
                                                         getattr(x, 'errno', None) == errno.EXDEV else str(x)) + ')')
         k.procs.pop(i)
         try:
@@ -92,9 +93,9 @@ def c_mv(k, i, to, out):
             try:
                 os.rename(to, old)
             except OSError as y:
-                return k.fail(out, f'{WHAT}: cannot write the registry ({x}), nor move {to} back to {old} ({y}): it is at {to}, still on the list')
+                return k.fail(out, f'{WHAT}: cannot write the registry ({x}), nor move {shown(to)} back to {old} ({y}): it is at {shown(to)}, still on the list')
             if boxed:
                 _unmark(old)
             return no(f'cannot write the registry ({x})')
-    k.log(f'{i} taken off the list, its root kept at {to}')
+    k.log(f'{i} taken off the list, its root kept at {shown(to)}')
     return 0

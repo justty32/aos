@@ -34,7 +34,7 @@ def main(argv):
         return 2
     limit = mailcopy.PER_HOUR
     if len(argv) == 3:
-        if not argv[2].isdigit():
+        if not (argv[2].isascii() and argv[2].isdigit() and len(argv[2]) <= 18):
             print('mail_copy: the third word is a count (copies of one sender an hour)')
             return 2
         limit = int(argv[2])

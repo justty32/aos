@@ -17,7 +17,7 @@ import kernfd      # nothing inside a proc's root is followed
 import kernuser    # K/kernel/user.json: the user node
 from kerncalls import KERNEL_WAIT, KILL_WAIT, USAGE, KernelCalls     # the calls (a mixin); USAGE: `kernel` prints it too
 from kernend import EndMixin, wanted     # starting again one that ended by itself (--end-behavior)
-from kernexec import NOT_RUN, exec_of
+from kernexec import NOT_RUN, exec_of, made_id, shown
 from kernfacts import ended, exit_fact, is_kernel, said_stop, tail_lines, wait_state
 from kernwake import WakeMixin     # waking its procs when it starts again
 
@@ -121,12 +121,7 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
 
     # ----- running a proc -----
     def new_id(self, base):
-        base = ''.join(c if c.isalnum() or c in '_-.' else '_' for c in base) or 'proc'
-        i, n = 1, base
-        while n == 'help' or n in self.procs or os.path.lexists(os.path.join(self.pdir, n)):
-            i += 1
-            n = f'{base}-{i}'
-        return n
+        return made_id(base, lambda n: n in self.procs or os.path.lexists(os.path.join(self.pdir, n)))
 
     def launch(self, pid_, allowed=None, expected=None, by='call'):
         """Run the target of an exec'd proc on its root PROC = K/kernel/procs/<id> (new or kept): argv its "args"; env
@@ -138,6 +133,7 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
         'end' (--end-behavior). One failing before it runs keeps its status. -> (exit code, English)."""
         with self.lock:
             e = self.procs[pid_]
+            t = shown(e['target'])
             if allowed and e['status'] not in allowed:
                 return 1, f'{pid_} is {e["status"]}, not {" or ".join(allowed)}'
             if expected is not None and e.get('since') != expected:
@@ -153,12 +149,12 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
             proc = os.path.join(self.pdir, pid_)
             m, why = exec_of(e['target'])
             if not m:
-                return no(NOT_RUN.format(t=e['target']) + why)
+                return no(NOT_RUN.format(t=t) + why)
             if os.path.islink(proc) or not os.path.isdir(proc):      # K/kernel/procs: only the kernel writes there
                 return no(f'{pid_} not started: its root {proc} is not a folder (a link, or missing)')
             sp = os.path.join(proc, '.sock')
             if os.path.islink(sp):     # nothing in its root is followed (kernold would connect)
-                return no(f'cannot start {e["target"]}: ' + kernfd.refusal(sp, os.lstat(sp), 'a socket', os.readlink(sp)))
+                return no(f'cannot start {t}: ' + kernfd.refusal(sp, os.lstat(sp), 'a socket', os.readlink(sp)))
             old = kernold.still_there(proc, e.get('pid'), PROC_ENV, e.get('pid_start'))
             if old:     # never two on one root; the old one is not ours to kill ("The kernel dies before cleaning up" in aos-spec/proc/kernel)
                 return no(f'{pid_} is still running from before this kernel started ({old}): not started a second time '
@@ -186,11 +182,11 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
                 # "Opening the file before start" in aos-spec/proc/kernel/log: asked for a log (--log): open PROC/<name> (appending, 0600; never
                 # through a link), trim it, write the separator, join it; not asked: /dev/null
                 try:
-                    lf = L.open_proc_log(lp, 'kernel', e['target'], L.log_limits(os.path.join(self.dir, 'conf.json'))) if lp else L.devnull_out()
+                    lf = L.open_proc_log(lp, 'kernel', t, L.log_limits(os.path.join(self.dir, 'conf.json'))) if lp else L.devnull_out()
                 except L.LogRefused as x:
-                    return no(f'cannot start {e["target"]}: {x}')
+                    return no(f'cannot start {t}: {x}')
                 except OSError as x:
-                    return no(f'cannot start {e["target"]}: its log {lp} cannot be opened ({x.strerror or x})')
+                    return no(f'cannot start {t}: its log {lp} cannot be opened ({x.strerror or x})')
                 with lf:
                     mark = lf.tell() if lp else 0     # this start's lines begin here (a failure's tail)
                     tfd = os.dup(lf.fileno()) if lp else -1      # its tail, if it ends at once, from this file, not by name
@@ -203,7 +199,7 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
                     except OSError as x:
                         if tfd >= 0:
                             os.close(tfd)
-                        return no(f'cannot start {e["target"]}: {x}')
+                        return no(f'cannot start {t}: {x}')
             finally:
                 for fd in fds:
                     os.close(fd)
@@ -225,7 +221,7 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
             if ns and ns[4]:      # "ns in ls -j": the list files used, the shared one first; only of one shut in
                 e['ns'] = ns[3]
         kernreg.save_or_say(self, f'{pid_} started')      # it runs: it must get to its watch below
-        self.log(f'{pid_} started: {e["target"]} (pid {p.pid}' + (f'; {"shut in" if ns[4] else "limited"} by {", ".join(ns[3])})' if ns else ')'))
+        self.log(f'{pid_} started: {t} (pid {p.pid}' + (f'; {"shut in" if ns[4] else "limited"} by {", ".join(ns[3])})' if ns else ')'))
         threading.Thread(target=self.watch, args=(pid_, e, p, e['done']), daemon=True).start()
         end = time.time() + 0.8
         while time.time() < end and p.poll() is None and not L.is_sock(os.path.join(proc, '.sock')):
@@ -241,9 +237,9 @@ class Kernel(KernelCalls, WakeMixin, EndMixin):
                     return 1, (f'{pid_} ended at once ({ended(p.returncode)}); it keeps no log (started without --log), so '
                                'that is all there is to tell: to see why, start it again with --log, e.g. kernel exec '
                                '--log log.txt <target>\n')
-                t = tail_lines(tfd, mark)
+                tail = tail_lines(tfd, mark)
                 return 1, (f'{pid_} ended at once ({ended(p.returncode)}); the last lines of its log ({lp}):\n' +
-                           (t or '(nothing)\n'))
+                           (tail or '(nothing)\n'))
             return 0, ''
         finally:
             if tfd >= 0:

@@ -146,6 +146,10 @@ def log_name_why(name):
                 '(e.g. --log log.txt)')
     if name in ('', '.', '..') or '\0' in name or '\n' in name:
         return f'--log {name!r}: not a file name; --log takes one file name in the root\'s top level (e.g. --log log.txt)'
+    # aos removes or needs these itself: the proc's state, its kernel/ and ns/ folders, the entries that take requests
+    if name in ('state', 'kernel', 'ns', '.in', '.out') or name.endswith('.sock'):
+        return (f'--log {name}: aos keeps this name in the root\'s top level for itself; --log takes one file name there '
+                '(e.g. --log log.txt)')
     return ''
 
 

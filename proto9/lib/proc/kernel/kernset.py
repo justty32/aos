@@ -64,7 +64,7 @@ def c_set(k, rest, out):
     if 'target' in d:
         m, why = kernexec.exec_of(d['target'])
         if not m:
-            return k.fail(out, f'{WHAT}: ' + kernexec.NOT_RUN.format(t=d['target']) + f'{why}; {NONE}')
+            return k.fail(out, f'{WHAT}: ' + kernexec.NOT_RUN.format(t=kernexec.shown(d['target'])) + f'{why}; {NONE}')
     said = kernenv.tilde_warning(d['env'][1], WHAT) if 'env' in d else ''
     with k.lock:      # a start takes the same lock: it sees all of this or none
         e = k.procs.get(i)

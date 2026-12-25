@@ -57,6 +57,7 @@ Rules for `<name>`:
 
 - A relative path with no `/`; it cannot be empty, `.`, or `..`.
 - Names with `/` (including `../x`, `a/b`) and absolute paths are not accepted: return a non-zero exit code, explain in one English line on stdout, and start nothing.
+- The names aos keeps at the top level are not accepted either, in the same way: `state`, `kernel`, `ns`, `.in`, `.out`, and any name ending in `.sock`.
 
 Do not open through a link: if `P/<name>` is a link or is not a regular file, do not open it. That start fails: return a non-zero exit code and explain in English on stdout.
 

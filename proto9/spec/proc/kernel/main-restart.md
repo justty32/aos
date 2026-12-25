@@ -14,7 +14,7 @@ After a proc started by exec stops, `X/kernel/procs/<proc id>` and its contents 
 
 To delete it, use `rm --kill <proc id>`; for a stopped proc, this only deletes the instance.
 
-`rm --kill` refuses while any process is still alive under the instance, for example a proc started by a kernel there that was cut off. The call returns a non-zero exit code and lists what is alive on stdout. Nothing is deleted, and the entry is kept, `stopped` if the call stopped it. To end the remaining processes, `start` the proc (a kernel there takes back its own procs), then `kill` it and call `rm --kill` again.
+`rm --kill` refuses while any process is still alive under the instance, for example a proc started by a kernel there that was cut off. The call returns a non-zero exit code and lists what is alive on stdout. Nothing is deleted, and the entry is kept, `stopped` if the call stopped it. When all of them belong to a kernel there, `start` the proc (that kernel takes back its own procs), `kill` it, and call `rm --kill` again. Otherwise (a detached child) end them yourself first; the message names the pids.
 
 ### Each proc's state
 
@@ -49,7 +49,7 @@ on-failure: 1 of 3 restarts in 600 s
 on-failure: gave up after 3 restarts
 ```
 
-Its words are for people; programs read `ls -j`.
+Its words are for people; programs read `ls -j`. Control characters in the target show as `?`.
 
 `ls` without `-l` follows "ls": one proc id per line; stopped and sleeping procs are listed too.
 

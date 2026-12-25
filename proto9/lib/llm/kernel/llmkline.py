@@ -202,8 +202,8 @@ class LineMixin:
 
     # ----- drop, move_to ("drop", "move_to" in aos-spec/llm/kernel/queue) -----
     def call_number(self, w, what):
-        if not (w.isascii() and w.isdigit() and int(w) >= 1):
-            raise L.UsageError(f'llm {what}: <number> is a call\'s number in llm queue (1, 2, ...), not "{w}" (nothing done)')
+        if not (w.isascii() and w.isdigit() and len(w) <= 18 and int(w) >= 1):
+            raise L.UsageError(f'llm {what}: <number> is a call\'s number in llm queue (1, 2, ...), not "{w[:40]}" (nothing done)')
         return int(w)
 
     def find_call(self, n, what, out):

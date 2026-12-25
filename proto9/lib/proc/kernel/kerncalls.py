@@ -8,6 +8,7 @@ import aos_lib as L
 from aos_req import find
 import kernend
 import kernexec
+from kernfacts import is_kernel
 import kernmv
 import kernold
 import kernreg
@@ -65,8 +66,9 @@ def positive(flag, v):
     """-c, -p ("ls paging and -j" in aos-spec/proc/kernel/ls) take a whole number 1 or more. -> the number (None when not given), or UsageError."""
     if v is None:
         return None
-    if not v.isdigit() or int(v) < 1:
-        raise L.UsageError(f'kernel ls {flag} {v}: not a whole number 1 or more; {LS_USAGE}')
+    # isdigit() alone takes "²", which int() does not; int() also refuses thousands of digits
+    if not (v.isascii() and v.isdigit() and len(v) <= 18) or int(v) < 1:
+        raise L.UsageError(f'kernel ls {flag} {v[:40]}: not a whole number 1 or more; {LS_USAGE}')
     return int(v)
 
 
@@ -156,17 +158,20 @@ class KernelCalls:
         if sub == 'add':
             if len(rest) != 1:
                 raise L.UsageError('usage: kernel add <target>')
-            bad = L.path_check('kernel add', rest[0], 'this kernel only takes (absolute) unix paths')
+            bad = L.path_check('kernel add', kernexec.shown(rest[0]), 'this kernel only takes (absolute) unix paths')
             if bad:
                 return self.fail(out, bad[1], bad[0])
             target = os.path.normpath(rest[0])
             if not find(target):
-                return self.fail(out, f'cannot add {target}: it takes no requests (no .sock, no .in/.out)')
+                return self.fail(out, f'cannot add {kernexec.shown(target)}: it takes no requests (no .sock, no .in/.out)')
             with self.lock:
                 pid_ = self.new_id(os.path.basename(target.rstrip('/')))
+                try:      # the link first: a proc is never listed without one
+                    os.symlink(target, os.path.join(self.pdir, pid_))
+                except OSError as x:
+                    return self.fail(out, f'cannot add {kernexec.shown(target)}: its link could not be made ({x.strerror or x})')
                 self.procs[pid_] = {'kind': 'add', 'target': target, 'cwd': None, 'status': 'running', 'popen': None,
                                     'done': None}
-                os.symlink(target, os.path.join(self.pdir, pid_))
             self.save()
             out.write(pid_ + '\n')
             return 0
@@ -205,7 +210,7 @@ class KernelCalls:
                         continue
                     st = 'added' if e['kind'] == 'add' else e['status']     # "Added procs in ls -l" in aos-spec/proc/kernel: not read, not called
                     more = kernend.column(e, lim) if a.long and e['kind'] == 'exec' else ''
-                    out.write(f'{i}\t{st}\t{e["target"]}' + (f'\t{more}' if more else '') + '\n' if a.long else i + '\n')
+                    out.write(f'{i}\t{st}\t{kernexec.shown(e["target"])}' + (f'\t{more}' if more else '') + '\n' if a.long else i + '\n')
             return 0
         if sub == 'procs':
             if not rest:
@@ -372,9 +377,17 @@ class KernelCalls:
                 self.save()
             what = old or kernold.left_text(found)
             change = 'stopped, but nothing deleted' if stopped else 'nothing changed'
-            return self.fail(out, f'{i} was not deleted: still alive under its root {path}: {what}; {change}. '
-                                  f'To end them: "kernel start {i}", then "kernel kill {i}" (a kernel there takes back '
-                                  f'its own), then "kernel rm --kill {i}" again')
+            # start and kill end only what a kernel below takes back; a detached child of the proc itself would get one more each time
+            if not old and is_kernel(path) and not kernold.procs_under(path, (os.getpid(),), first=True, lower=False):
+                how = (f'To end them: "kernel start {i}", then "kernel kill {i}" (a kernel there takes back its own), '
+                       f'then "kernel rm --kill {i}" again')
+            else:
+                pids = {pid for pid, _ in found}
+                if old and old.startswith('pid '):      # still_there names it; a .sock that may be listened on has none
+                    pids.add(int(old.split()[1]))
+                kill = f' (kill {" ".join(map(str, sorted(pids)))})' if pids else ''
+                how = f'To delete it: end these processes yourself{kill}, then "kernel rm --kill {i}" again'
+            return self.fail(out, f'{i} was not deleted: still alive under its root {path}: {what}; {change}. {how}')
         try:
             shutil.rmtree(path)
         except OSError as exc:

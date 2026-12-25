@@ -4,6 +4,7 @@
 import json, os, re, shutil
 
 import aos_lib as L
+import aos_plain
 import kernenv
 import kernns
 import kernreg
@@ -15,12 +16,17 @@ GRACE_WAIT_MAX = 86400      # seconds --grace-wait takes at most: a day
 SETTINGS = ('env', 'nsopt', 'log', 'args', 'boot_behavior', 'end_behavior', 'grace_wait')      # what a proc keeps besides its target and cwd; only there when given
 
 
+def shown(path):
+    """A path for a line a person reads: a control character, newline and TAB too, as "?" (as aos-link does). "ls -j" keeps it."""
+    return aos_plain.plain(path).replace('\n', '?').replace('\t', '?')
+
+
 def exec_of(target):
     """(m, why): m = L.exec_target(target, os.environ) = (file, obj) or None; why = the English tail when AOS_MTPP is bad."""
     try:
         return L.exec_target(target, os.environ), ''
     except L.MtppError:
-        return None, ': ' + L.cannot_run_why(target, os.environ)
+        return None, ': ' + shown(L.cannot_run_why(target, os.environ))
 
 
 def name_why(name):
@@ -33,6 +39,22 @@ def name_why(name):
     if os.name == 'nt' and (name.endswith('.') or WIN_RESERVED.fullmatch(name)):
         return 'this file system cannot hold it as a folder name (a reserved device name, or ending in ".")'
     return ''
+
+
+def made_id(base, taken):
+    """A proc id made up from base (the target's name), under the rules of --name; taken(n): is n in use."""
+    base = ''.join(c if c.isascii() and (c.isalnum() or c in '_-.') else '_' for c in base) or 'proc'
+    if base[0] in '-.':
+        base = '_' + base[1:]
+    i, tail = 1, ''
+    while True:
+        n = base[:64 - len(tail)] + tail
+        if not name_why(n) and not taken(n):
+            return n
+        if i > 1 and name_why(n):      # a device name with an extension (Windows) stays refused with every number
+            base = '_' + base
+        i += 1
+        tail = f'-{i}'
 
 
 def split(p, rest):
@@ -64,17 +86,17 @@ def settings(a, words, what, none):
             return None, (2, f'{what} {why}; {none}')
         d['log'] = a.log
     if words is not None:
-        bad = L.path_check(what, words[0], 'this kernel only takes (absolute) unix paths')
+        bad = L.path_check(what, shown(words[0]), 'this kernel only takes (absolute) unix paths')
         if bad:
             return None, bad
         d['target'], d['args'] = os.path.normpath(words[0]), list(words[1:])
     if a.cwd is not None:
-        bad = L.path_check(f'{what} --cwd', a.cwd, 'a cwd is a unix folder')
+        bad = L.path_check(f'{what} --cwd', shown(a.cwd), 'a cwd is a unix folder')
         if bad:
             return None, bad
         d['cwd'] = os.path.normpath(a.cwd)
         if not os.path.isdir(d['cwd']):
-            return None, (1, f'{what} --cwd: {d["cwd"]} is not a folder')
+            return None, (1, f'{what} --cwd: {shown(d["cwd"])} is not a folder')
     if a.boot_behavior is not None:
         if a.boot_behavior not in kernreg.BOOTS:
             return None, (2, f'{what} --boot-behavior {a.boot_behavior}: it takes {", ".join(kernreg.BOOTS)}; {none}')
@@ -164,7 +186,7 @@ def c_exec(k, rest, out):
     if like is None:
         m, why = exec_of(target)
         if not m:
-            return k.fail(out, NOT_RUN.format(t=target) + why)
+            return k.fail(out, NOT_RUN.format(t=shown(target)) + why)
     with k.lock:
         if like is not None:
             parent = k.procs.get(like)
@@ -180,7 +202,7 @@ def c_exec(k, rest, out):
                 root = os.path.realpath(os.path.join(k.pdir, like))
                 cwd = os.path.realpath(d['cwd'])
                 if os.path.commonpath((root, cwd)) == root:
-                    return k.fail(out, f'kernel exec --like: cwd {d["cwd"]} is inside {root}; nothing was created')
+                    return k.fail(out, f'kernel exec --like: cwd {shown(d["cwd"])} is inside {root}; nothing was created')
         pid_, taken = pick_id(k, d.pop('name'), target)
         if not taken:
             os.makedirs(os.path.join(k.pdir, pid_))

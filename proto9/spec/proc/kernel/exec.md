@@ -18,7 +18,7 @@ Without `--cwd`, the target's cwd is its instance folder.
 
 `exec --name <name> <target>`: use `<name>` as this proc's proc id; the kernel does not pick another. The last line of `exec`'s stdout prints it.
 
-Without `--name`, the kernel picks the proc id itself.
+Without `--name`, the kernel picks the proc id itself: the target's name, made to fit the rules for `<name>` in the details (`_` for other characters, cut to 64).
 
 ## exec --env
 
@@ -113,9 +113,9 @@ Form:
 - `<name>` accepts only English letters, digits, and `_`; the first character cannot be a digit, and the name cannot be empty.
 - `<value>` is everything after the first `=`: it may be empty, contain more `=`, or contain newlines.
 - The warning for `~` gives names only.
-- For an `--env` argument that does not fit this form (including one with no `=`), return a non-zero exit code, explain in English on stdout, and start nothing.
+- An `--env` argument that does not fit this form (including one with no `=`) is refused like a wrong `--name`.
 
-These names are not accepted; if one is given, return a non-zero exit code, explain in English on stdout, and start nothing:
+These names are not accepted; they are refused in the same way:
 
 - `AOS_PROC_SELF`, `AOS_KERNEL`: the kernel sets these itself.
 - `AOS_USER_ANSWERS`: comes only from `kernel/user.json`.

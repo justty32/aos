@@ -22,7 +22,7 @@ import mailtranslate  # noqa: E402
 
 
 def main(argv):
-    if len(argv) != 1 or not argv[0].isdigit() or int(argv[0]) < 1:
+    if len(argv) != 1 or not (argv[0].isascii() and argv[0].isdigit() and len(argv[0]) <= 18) or int(argv[0]) < 1:
         print('mail_translate: error: ArgumentsBad give one whole number: the number of a copy in your mailbox; nothing done')
         return 2
     me = os.environ.get('AOS_AGENT_SELF', '')

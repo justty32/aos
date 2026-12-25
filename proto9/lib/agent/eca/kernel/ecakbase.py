@@ -81,6 +81,6 @@ def parse(argv, what, flags):
 
 def number(w, what):
     """A slot number word (1, 2, ...) -> int; else UsageError (exit 2)."""
-    if not (w.isascii() and w.isdigit() and int(w) >= 1):
-        raise UsageError(f'{DOMAIN} {what}: <number> is a slot\'s number in queue (1, 2, ...), not "{w}" (nothing done)')
+    if not (w.isascii() and w.isdigit() and len(w) <= 18 and int(w) >= 1):
+        raise UsageError(f'{DOMAIN} {what}: <number> is a slot\'s number in queue (1, 2, ...), not "{w[:40]}" (nothing done)')
     return int(w)
