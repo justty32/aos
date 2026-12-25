@@ -21,13 +21,15 @@
 - 專用信箱 `repo-aos/mailboxes/arcagi`：純資料夾，main 的 timer `arcagi-mail` 每五分鐘看一次，有信才叫；已實測收到。
 - litellm 改成開機常駐（user unit `llm-proxy-4000.service`），換 key 會走 systemd 重起；`llm_proxy` 54c0b2b、2d9ff8f。
 
-### 沒做完
-- **aos-mount 的 `folder` 介面**（線 folder-view-1225）：改動在工作區，**還沒 commit**：`proto9/tool/p9ft/`、`proto9/spec/other/folder/`、`proto9/spec/other/readme.md`、`proto9/spec/readme.md`、`proto9/test/misc/p-p9ft-folder.sh`。完整測試沒跑完就停了，要重跑再交；裝好後把 `mailboxes` 從暫時佈局（`mailboxes/kernel/procs/arcagi`）改成正式的，並同步改 `ns.json`、timer、agent 系統提示裡的信箱路徑。
-  - 已驗：新測試 23 過、`p-p9ft-sock.sh` 21 過；新舊程式讀活樹五種檢視輸出相同。整套停在 `eca-yield-more`；只有改過的那邊敗 `eca-relay` 的 `usage-plain`（像無關，沒重跑確認）。
-  - 接著跑：`wf/tools/scratch up --line folder-view-1225 --name new --overlay-changed`；`E=~/aos/scratch/folder-view-1225/new`；`wf/tools/scratch run $E -- $E/repo/proto9/test/run $E/home --work $E/test-work --only eca-relay eca-yield-more </dev/null`，再去掉 `--only` 跑整套（放背景）；過了用 `commit-request submit --line folder-view-1225` 交。
+### 12-25 早上補的
+- **`folder` 介面已交件**（259dd5909，線 folder-view-1225）：`p-p9ft-folder.sh` 24 過、整套 8653 過 5 敗（3 項已知舊敗；另 2 項 `eca-yield-more` 的 `c4c-running-turn-holds`、`c11-screen-exits` 在沒改的版本也時好時壞，`eca-relay` 的 `usage-plain` 同樣不穩，都該記進已知不穩）。**家機還沒裝這版**：他有四個殼停在 `~/aos/mnt` 裡，重掛會打斷，等他下次重裝。裝好後把 `mailboxes` 從暫時佈局（`mailboxes/kernel/procs/arcagi`）改成正式的（`mailboxes/meta.json` 寫 `{"ext": ["folder"]}`、底下直接放 `arcagi/`），並同步改 `aos-private/arcagi/ns.json`、main 的 timer `arcagi-mail`、arcagi 裡四個 agent 系統提示尾端的信箱路徑。
+- **兩個洞補了**（私庫 353148a，活樹已生效並實測）：`spec-translator` 改走自己的 `llms/spec-translator-gate`，`call` 鎖死一組參數；`arcagi-gate` 與它都擋帶圖（`media`）與非字串 `system`／`text` 的請求。照打的指令在 `aos-private/spec-translator/README.md`、`aos-private/arcagi/README.md`。代價：arcagi 裡的 fsm agent 不能經 api-proxy 送圖。
+- **該由 aos 正式修的（週一給公司）**：llm kernel 的 `llm/.sock` 什麼字都收，能連上的就能 `hook before_call add` 在外面跑程式、`hold` 卡住別人，該有只能 `call` 加唯讀查詢的入口；`media` 的路徑用 llm kernel 自己的權限開，不看呼叫者看不看得到，也不驗是不是圖、不限大小；`system`、`text` 不是字串時原樣交給後面（含 `image_url` 的 `file://`）；本體沒有大小與時間上限；`proc/ns/kernel.md` 該補一句 llm 的 sock 給進去也等於能在外面跑程式。
+- **沒查**：arcagi 可直連 `localhost:4000`（他要的），litellm 自己會不會照請求裡的 `file://` 或網址去開檔，問過他要不要查、還沒回。
+- chores 每天早上把新版的 `user-node` 狀態行當異常報（16 條誤報）、alt 掛著不存在的 `aos_decl`；問過他要不要小修、還沒回。
 
 ### 等他的
-- `spec-translator` 直接接 api-proxy 的 `llm/.sock`，那個 sock 收 `hook add`，等於能在外面跑任意程式（在暫存樹對同樣的接法試出來的）；要不要照 arcagi 的做法補，問過、還沒回。
+- 上面兩個「還沒回」。
 - grow-prog-1223 的兩題、方向題與成本上限：照舊，不催。
 
 ### 他今晚的提醒
