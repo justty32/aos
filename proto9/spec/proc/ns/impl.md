@@ -28,7 +28,7 @@ On Linux: a network namespace. On Windows: the system sandbox, for example AppCo
 
 On Linux: a pid namespace; `/proc` shows only its own processes.
 
-With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own). Without one, what the proc left running after `setsid` is found by the box's mount namespace and killed when the proc is killed or ends, also when what starts the proc is itself killed with SIGKILL (a small watcher outside the proc's process group does it).
+With `rest` `"hidden"` the pid namespace is always made (its `/proc` is its own). Without one, what the proc left running after `setsid` is found by the box's mount namespace and killed when the proc is killed or ends, also when what starts the proc is itself killed with SIGKILL (a small watcher outside the proc's process group does it). Whoever kills keeps the namespace open until it is done: the system gives the number of a namespace that is gone to a new one at once, so a look by number alone could kill another box.
 
 ## ipc: shared memory outside files
 

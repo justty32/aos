@@ -8,7 +8,8 @@
 # When the program ends, what is left inside is killed: with a pid namespace bwrap does it, without one this
 # kills bwrap's process group and then everything of this account in the box's mount namespace. Killed itself (SIGKILL):
 # bwrap --die-with-parent takes the program with it, and a reaper in a session of its own (started when there is no pid
-# namespace; it sees this one's end as EOF on a pipe) sweeps the box's mount namespace. The
+# namespace; it sees this one's end as EOF on a pipe) sweeps the box's mount namespace. Both keep that namespace open until
+# they are done: the system gives the number of one that is gone to the next box at once, and the sweep would hit that box. The
 # kernel gone (this one handed to another parent): SIGTERM inside, after 5 s SIGKILL to all of it.
 import json, os, signal, subprocess, sys, threading, time
 
@@ -41,24 +42,29 @@ def children(pid):
 
 
 def box_mount_ns(init):
-    """The mount namespace of bwrap's child (the box's own), or '' when it cannot be read or is the one this runs in."""
+    """An fd on the mount namespace of bwrap's child (the box's own; open, its number is no other's), or None when it
+    cannot be opened or is the one this runs in."""
     try:
-        ns = os.readlink(f'/proc/{init}/ns/mnt')
-        return '' if ns == os.readlink('/proc/self/ns/mnt') else ns
+        ns = os.open(f'/proc/{init}/ns/mnt', os.O_RDONLY | os.O_CLOEXEC)
     except OSError:
-        return ''
+        return None
+    if os.path.samestat(os.fstat(ns), os.stat('/proc/self/ns/mnt')):
+        os.close(ns)
+        return None
+    return ns
 
 
 def sweep(ns):
-    """SIGKILL every process of this account in the mount namespace ns (a child that ran setsid has left bwrap's group;
+    """SIGKILL every process of this account in the mount namespace open as ns (a child that ran setsid has left bwrap's group;
     with no pid namespace nothing else holds it); never this one. Twice: a fork between the two scans is caught."""
-    if not ns:
+    if ns is None:
         return
+    box = os.fstat(ns)
     for _ in range(2):
         for d in os.listdir('/proc'):
             if d.isdigit() and int(d) != os.getpid():
                 try:
-                    if os.stat(f'/proc/{d}').st_uid == os.getuid() and os.readlink(f'/proc/{d}/ns/mnt') == ns:
+                    if os.stat(f'/proc/{d}').st_uid == os.getuid() and os.path.samestat(os.stat(f'/proc/{d}/ns/mnt'), box):
                         os.kill(int(d), signal.SIGKILL)
                 except OSError:
                     pass
@@ -80,8 +86,10 @@ def start_reaper(ns, group):
         null = os.open(os.devnull, os.O_RDWR)
         for fd in (0, 1, 2):
             os.dup2(null, fd)
-        os.closerange(3, rd)      # every fd but the pipe's read end
-        os.closerange(rd + 1, 1 << 16)
+        lo, hi = sorted((rd, ns))      # every fd but the pipe's read end and the namespace
+        os.closerange(3, lo)
+        os.closerange(lo + 1, hi)
+        os.closerange(hi + 1, 1 << 16)
         while os.read(rd, 1):
             pass
         try:
@@ -123,9 +131,9 @@ def main(argv):
     except (ValueError, AttributeError):
         init = 0
 
-    box_ns = '' if pidns else box_mount_ns(init)      # with a pid namespace bwrap's pid 1 takes all of it
+    box_ns = None if pidns else box_mount_ns(init)      # with a pid namespace bwrap's pid 1 takes all of it
     found = []
-    if box_ns:
+    if box_ns is not None:
         start_reaper(box_ns, p.pid)
 
     def program():
