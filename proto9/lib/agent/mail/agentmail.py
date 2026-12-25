@@ -5,8 +5,11 @@ import json, re
 
 import aos_lib as L
 from mailput import deliver, root_why
-from mailspool import (MAIL_MAX, check_letter, letter_bytes, plain, shown, title_ctl_why, too_big_why, topic_shown,
-                       topic_why)
+from mailspool import (MAIL_MAX, check_letter, field, field_key, letter_bytes, plain, shown, title_ctl_why, too_big_why,
+                       topic_shown, topic_why)
+
+SHOWN_HEADS = ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to', 're letter', 'n', 'dir', 'text')      # a line of show's header
+PAINTS = re.compile(r'\r(?!\n)|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')      # control characters but TAB, newline, the CR of CRLF
 
 
 def one_line_ok(t):
@@ -70,6 +73,29 @@ class MailMixin:
             return None
         return r
 
+    @staticmethod
+    def mail_shown(row, re_row):
+        """The text of show ("show and rm" in aos-spec/agent/mail, details): one line a key, the body last."""
+        l = row['letter']
+        keys = [k for k in ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to') if k in l]
+        keys += sorted(k for k in l if k not in keys and k != 'text')      # any other key: a plain string as is, else compact JSON
+        s = ''
+        for k in keys:
+            s += f'{field_key(k)}: {field(l[k])}\n'
+            if k == 're' and re_row is not None:      # "show and rm" in aos-spec/agent/mail (details): the letter it answers, still here
+                s += f're letter: #{re_row["n"]} {plain(re_row["letter"].get("title", ""))}\n'
+        s += f'n: {row["n"]}\ndir: {row["dir"]}\n'      # ours, after the letter's own keys; the body stays last
+        if 'text' not in l:
+            return s
+        t = l['text']      # controls other than TAB, newline and CRLF as blanks: they cannot paint over the header
+        t = PAINTS.sub(' ', t) if isinstance(t, str) else field(t)
+        end = '' if t.endswith('\n') else '\n'
+        lines = (t + end).split('\n')[:-1]
+        heads = tuple(f'{h}: ' for h in SHOWN_HEADS + tuple(field_key(k) for k in keys))
+        if any(x.startswith(heads) for x in lines[1:]):      # a later line looks like a header line: say where the text is
+            return f'{s}text: (all {len(lines)} lines below, to the end)\n{t}{end}'
+        return f'{s}text: {t}{end}'
+
     def h_mail(self, argv, stdin, out):
         usage = ('usage: agent mail put | send [--to <root>] [--re <n>] [--topic T] [--keep] [-j] [title...] | '
                  'ls [-a|-n K] [--new] [--in|--out] [--topic T] [-j] | show [--keep] [-j] <n> | rm <n>...')
@@ -132,19 +158,7 @@ class MailMixin:
             if a.json:
                 out.write(json.dumps(l, ensure_ascii=False) + '\n')
                 return 0
-            keys = [k for k in ('id', 'from', 'to', 'at', 'title', 'topic', 're', 'reply_to') if k in l]
-            keys += sorted(k for k in l if k not in keys and k != 'text')      # any other key: a plain string as is, else compact JSON
-            s = ''
-            for k in keys:
-                v = l[k]
-                s += f'{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}\n'
-                if k == 're' and re_row is not None:      # "show and rm" in aos-spec/agent/mail (details): the letter it answers, still here
-                    s += f're letter: #{re_row["n"]} {re_row["letter"].get("title", "")}\n'
-            s += f'n: {row["n"]}\ndir: {row["dir"]}\n'      # ours, after the letter's own keys; the body stays last
-            if 'text' in l:
-                t = l['text'] if isinstance(l['text'], str) else json.dumps(l['text'], ensure_ascii=False)
-                s += f'text: {t}' + ('' if t.endswith('\n') else '\n')
-            out.write(s)
+            out.write(self.mail_shown(row, re_row))
             return 0
         if sub == 'rm':
             if not rest:

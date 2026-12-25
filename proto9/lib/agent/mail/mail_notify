@@ -29,7 +29,7 @@ def short(r):
             i += 1
     return "/".join(out or p[-2:])
 def who(f):
-    f = " ".join(str(f if f is not None else "").split())
+    f = flat(f if f is not None else "")
     return "%s (%s)" % (short(f), f) if f.startswith("/") else f
 def flat(s):
     """Title and topic ("mail_notify" in the details of aos-spec/agent/mail): a control character (a TAB in a letter taken before) as a blank, blanks run together."""

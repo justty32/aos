@@ -4,9 +4,9 @@
 # topic and title checks send uses too (no control characters in them); the spools where a sender puts a letter while the
 # agent is stopped or asleep (X/agent/mail/door/spool/ and X/agent/mail/spool/; one file a letter, written through the
 # folder's fd with a cap on the whole spool: spool_put; the agent takes them in when it starts and on every mail command,
-# reading them as input nobody vouches for: spool_take); the size limit of a letter through the door (as sent and as
+# reading them as input nobody vouches for: spool_take; a letter's file goes once the mailbox is saved: spool_drop); the size limit of a letter through the door (as sent and as
 # kept, with no lone surrogate); the English of "X is not running", shown (fit to print) and the help of put.
-import json, os, stat, time, unicodedata
+import errno, json, os, stat, time, unicodedata
 from collections import namedtuple
 
 MUST = ('id', 'from', 'to', 'title')                                  # "Letters" in aos-spec/agent/mail
@@ -25,6 +25,27 @@ OLD_DOT = 3600        # ours: a name starting with "." in the spool (a temp file
 def is_ctl(c):
     """A control character (Unicode category Cc: TAB, ESC, DEL, ...)."""
     return unicodedata.category(c) == 'Cc'
+
+
+def breaks(c):
+    """A control character or a line or paragraph separator (Unicode Cc, Zl, Zp): it would break a printed line."""
+    return unicodedata.category(c) in ('Cc', 'Zl', 'Zp')
+
+
+def _json_line(v):
+    """Compact JSON with no character that breaks(): json leaves DEL, C1 and U+2028/9 raw."""
+    return ''.join(f'\\u{ord(c):04x}' if breaks(c) else c for c in json.dumps(v, ensure_ascii=False))
+
+
+def field(v):
+    """"show and rm" in aos-spec/agent/mail: a value as show prints it, on one line."""
+    return v if isinstance(v, str) and not any(breaks(c) for c in v) else _json_line(v)
+
+
+def field_key(k):
+    """A letter's key as show prints it: as JSON when as it is it could break the line or be read as something else."""
+    odd = not k or k != k.strip() or k in ('n', 'dir', 're letter') or any(c in ':"' or breaks(c) for c in k)
+    return _json_line(k) if odd else k
 
 
 def topic_why(t, ctl=True):
@@ -57,9 +78,9 @@ def ends_why(d):
 
 
 def plain(t):
-    """"ls" in aos-spec/agent/mail: a title as ls and mail_notify print it: a control character (in a letter put before)
+    """"ls" in aos-spec/agent/mail: a title as ls prints it: a control character or line separator (in a letter put before)
     printed as a blank, so the columns stay as they are; not a string -> as str() prints it."""
-    return ''.join(' ' if is_ctl(c) else c for c in t) if isinstance(t, str) else str(t)
+    return ''.join(' ' if breaks(c) else c for c in t) if isinstance(t, str) else str(t)
 
 
 def topic_shown(t):
@@ -301,15 +322,18 @@ def _kind(mode):
     return 'not a plain file'
 
 
-def spool_take(dirs, maxb=MAIL_MAX, hold=None):
+def spool_take(dirs, maxb=MAIL_MAX, hold=None, taken=()):
     """Take out what is in the spool folders dirs, as input nobody vouches for (a proc shut in by a namespace may write
     X/agent/mail/door/spool): in the order of the names, all folders together; a name is only used
     inside its folder (opened through the folder's fd); a link is not followed (O_NOFOLLOW), a FIFO does not block
-    (O_NONBLOCK), only a plain file is read, at most maxb bytes; each entry is taken away once looked at (unlink does
-    not follow a link; a folder is left, it is said once more each time). A name starting with "." is a temp file:
+    (O_NONBLOCK), only a plain file is read, at most maxb bytes. A file read is left there (the caller takes it away with
+    spool_drop once the letter is saved); any other entry is taken away once looked at (unlink does
+    not follow a link; a folder is left, it is said once more each time). An entry whose ref [name, mtime in ns] is in
+    taken (read before, not yet taken away) is skipped, unread. A name starting with "." is a temp file:
     left, unless older than OLD_DOT. hold(name) is asked before a letter is read, hold(name, its bytes) after: true leaves it
-    in the spool, unsaid. Yields (bytes, None) for a file read, (None, the English line for X/log) for one
+    in the spool, unsaid. Yields (bytes, None, ref) for a file read, (None, the English line for X/log, None) for one
     that was not."""
+    taken = {tuple(r) for r in taken}
     fds, names = [], []
     for d in dirs:
         try:
@@ -333,35 +357,69 @@ def spool_take(dirs, maxb=MAIL_MAX, hold=None):
                 continue
             if hold and hold(n):
                 continue
-            got, why = _take_one(n, fd, maxb, hold)
+            got, why, ref = _take_one(n, fd, maxb, hold, taken)
             if got is None and why is None:
-                continue      # gone meanwhile (someone else took it), or held
-            yield got, why
+                continue      # gone meanwhile (someone else took it), held, or taken before
+            yield got, why, ref
     finally:
         for fd in fds:
             os.close(fd)
 
 
-def _take_one(n, fd, maxb, hold=None):
+def spool_drop(dirs, refs):
+    """Take away from the spool folders dirs the files of refs (spool_take's), each only while it is still that file (same
+    mtime). -> the refs that may still be there (not: gone, or another file by that name)."""
+    fds, unseen, left = [], False, []
+    for d in dirs:
+        try:
+            fds.append(os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW))
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError as e:
+            unseen = unseen or e.errno != errno.ELOOP
+    try:
+        for ref in refs:
+            gone = stuck = False
+            for fd in fds:
+                try:
+                    if os.lstat(ref[0], dir_fd=fd).st_mtime_ns == ref[1]:
+                        os.unlink(ref[0], dir_fd=fd)
+                        gone = True
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    stuck = True
+            if stuck or (unseen and not gone):
+                left.append(ref)
+    finally:
+        for fd in fds:
+            os.close(fd)
+    return left
+
+
+def _take_one(n, fd, maxb, hold=None, taken=()):
     try:
         f = os.open(n, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY, dir_fd=fd)
     except FileNotFoundError:
-        return None, None
+        return None, None, None
     except OSError:      # a link (ELOOP), a socket (ENXIO), ...
         try:
             kind = _kind(os.lstat(n, dir_fd=fd).st_mode)
         except OSError:
-            return None, None
+            return None, None, None
         f = None
-    raw = why = None
+    raw = why = ref = None
     if f is not None:
         try:
             st = os.fstat(f)
             if not stat.S_ISREG(st.st_mode):
                 kind = _kind(st.st_mode)
+            elif (n, st.st_mtime_ns) in taken:
+                return None, None, None
             elif st.st_size > maxb:
                 why = f'deleted a letter it could not read (larger than {maxb} bytes)'
             else:
+                ref = [n, st.st_mtime_ns]
                 raw = os.read(f, maxb + 1)
                 while len(raw) <= maxb:
                     more = os.read(f, maxb + 1 - len(raw))
@@ -377,18 +435,18 @@ def _take_one(n, fd, maxb, hold=None):
             try:
                 os.rmdir(n, dir_fd=fd)       # an empty one goes; one with something in it is left (and said again)
             except OSError:
-                return None, 'spool: left a folder in it (not a letter; not empty, so not taken away)'
-            return None, 'spool: took away an empty folder (not a letter)'
+                return None, 'spool: left a folder in it (not a letter; not empty, so not taken away)', None
+            return None, 'spool: took away an empty folder (not a letter)', None
         why = f'spool: took away {kind} (not a letter; not followed, not read)'
-    if raw is not None and hold and hold(n, raw):
-        return None, None
+    if raw is not None:
+        return (None, None, None) if hold and hold(n, raw) else (raw, None, ref)
     try:
         os.unlink(n, dir_fd=fd)      # the entry itself (a link goes, not what it points to)
     except FileNotFoundError:
-        return None, None      # someone else took it
+        return None, None, None      # someone else took it
     except OSError:
         pass
-    return raw, why
+    return None, why, None
 
 
 def said_text(X, text):

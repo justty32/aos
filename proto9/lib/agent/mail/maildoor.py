@@ -128,21 +128,46 @@ class DoorMixin:
         with self.mail_taking:
             return self.mail_take_now()
 
+    def mail_settle(self):
+        """(with mail_taking held) "Receiving" in aos-spec/agent/mail: save the mailbox, then take away the spool files of the
+        letters it holds. self.mail['taken'], saved with it: the files read and not yet taken away."""
+        with self.cv:
+            taken = list(self.mail.get('taken') or ())
+        if not taken:
+            return
+        try:
+            self.save()
+        except OSError as e:      # nothing is deleted; the next take tries again
+            self.door_note(('save',), f'could not save the mailbox ({e.strerror or e}): the letters stay in the spool too until it is saved')
+            return
+        left = M.spool_drop(self.spool_dirs(), taken)
+        with self.cv:
+            if left:
+                self.mail['taken'] = left
+            else:
+                self.mail.pop('taken', None)
+
     def mail_take_now(self):
+        self.mail_settle()      # first, full or not: files of a cut between save and delete, or of a failed save
         rows = []
         with self.cv:
             use = self.mail_box_use()
             if self.mail_full_why(use=use):      # the mailbox is full: the letters wait in the spool until some are read
                 self.door_note(('full',), 'the mailbox is full: letters left in the spool until some are read')
                 return rows
-        g = M.spool_take(self.spool_dirs(), hold=self.mail_hold(use))
+        with self.cv:
+            taken = list(self.mail.get('taken') or ())
+        g = M.spool_take(self.spool_dirs(), hold=self.mail_hold(use), taken=taken)
         try:
-            return self.mail_take_from(g, rows, use)
+            self.mail_take_from(g, rows, use)
         finally:
             g.close()
+        if rows:
+            self.mail_settle()      # one save for the batch
+        return rows
 
     def mail_take_from(self, g, rows, use):
-        for raw, what in g:
+        for raw, what, ref in g:
             if raw is None:      # not a plain file, or too big: what it did, one line (the name is not said: anyone may pick it)
                 self.door_note(('spool', what), what)
                 continue
@@ -152,11 +177,13 @@ class DoorMixin:
                 letter, why = None, f'cannot be read ({type(e).__name__})'
             if why:
                 why = why.split(' (')[0]
+                M.spool_drop(self.spool_dirs(), [ref])
                 self.door_note(('spool', why), f'deleted a letter it could not read ({why})')
                 continue
             with self.cv:
                 row = {'n': self.mail_alloc(), 'dir': 'in', 'seen': False, 'letter': letter}
                 self.mail['box'].append(row)
+                self.mail.setdefault('taken', []).append(ref)      # in the same hold: a save has both or neither
                 size = self.mail_sizes[row['n']] = len(json.dumps(letter, ensure_ascii=False).encode())
                 self.mail_count(use, row, size)
                 full = self.mail_full_why(use=use)

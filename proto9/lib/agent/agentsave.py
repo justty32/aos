@@ -44,6 +44,7 @@ class SaveMixin:
     # the body's; Agent.SAVED puts the plugs' in (PLUG 'saved': goal after hooks, mail after usage), the same order as before
     SAVED = ('n', 'llm', 'llm_timeout', 'system', 'history', 'tools', 'descs', 'hooks', 'cwd_set', 'usage', 'original', 'forked')
     forked = None
+    save_n = save_done = 0      # snapshots taken, the newest written: an older one never overwrites a newer (two threads save)
 
     def group_out(self, g, where):
         """A stopped round for save.json: its history entries by their place in the history (they are the same objects)."""
@@ -71,6 +72,8 @@ class SaveMixin:
         if not self.proc:
             return
         with self.cv:
+            self.save_n += 1
+            n = self.save_n
             self.media_gc()      # "Copied images live in the instance" in aos-spec/agent/image: a picture no message points to goes (under the lock the snapshot is taken in)
             d = {k: getattr(self, k) for k in self.SAVED}
             if self.forked is None:
@@ -88,7 +91,9 @@ class SaveMixin:
             d = kept_paths(d, L.home_fold)      # the paths kept as $AOS_HOME/<rest> when under it; memory keeps the real ones
             d = re.sub(r'[\ud800-\udfff]', '\ufffd', json.dumps(d, ensure_ascii=False))      # a lone surrogate as U+FFFD, so it is written
         with self.save_lock:
-            write_file(os.path.join(self.proc, 'agent', 'save.json'), d)
+            if n > self.save_done:
+                write_file(os.path.join(self.proc, 'agent', 'save.json'), d)
+                self.save_done = n
 
     def restore(self):
         """After apply_source: what the agent had when it stopped wins over the source's defaults. False = nothing

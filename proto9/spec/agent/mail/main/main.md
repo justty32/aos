@@ -35,7 +35,7 @@ To send a letter to R, the sending side puts it into R's mail door, `R/agent/mai
 - First the sender checks the letter as in "put" (it is not sent unchecked), and that it is at most 1 MiB.
 - If `door/.sock` is a sock (a unix socket or a pointer file; see "sock" in aos-spec/base/req) that answers, the sender hands it the call `put` with the letter on stdin. Its answer is the result; at most 64 KiB of it is read. It waits at most 5 s to connect and 20 s in all. If a pointer file's port takes the connection but says nothing within 1 s, R is running and busy: the letter is not sent, the exit code is non-zero, and the sender may try again later.
 - If there is no `door/.sock`, it is no sock, or it refuses (for a pointer file also: its port takes no connection within 1 s, or it answers the token with something else than "ok"), the sender writes the same bytes into `door/spool/`. The file is `<time in ns, 20 digits>-<sender pid>.json`: first written as `.<name>.tmp` (created new, no link followed, mode 0600), then renamed to `<name>`. Names sort in the order the letters came. The sender does not write if the spool already holds as many entries as R allows, or as many bytes with this letter (2000 and 32 MiB unless R says otherwise: "Box and spool limits" in details), or its own share of them (a quarter).
-- The recipient reads `door/spool/` (and `R/agent/mail/spool/`) as input nobody vouches for: names starting with `.` are left (taken away when older than an hour), a link is not followed, only a plain file of at most 1 MiB is read. Each entry is taken away once looked at.
+- The recipient reads `door/spool/` (and `R/agent/mail/spool/`) as input nobody vouches for: names starting with `.` are left (taken away when older than an hour), a link is not followed, only a plain file of at most 1 MiB is read. A letter's file is taken away once the mailbox holding the letter is saved ("Receiving"); any other entry once looked at.
 - If `R/agent/mail/door` is not there (an agent from before mail 0.8.0), the letter is not sent. `R/agent/mail/.exec` (see event.md) puts into the door too; a sender does not run it.
 - Mailbox storage (folders, file names, format) is up to the recipient's implementation.
 
@@ -61,6 +61,7 @@ Exit code 0 from the sender means the letter was received: a running recipient i
 - A letter does not wake the recipient. To wake it, call its managing kernel (wake, start).
 - A bad letter is rejected by the sender at once, so the sender knows; it never enters the mailbox.
 - If the mailbox is full, letters wait in the spool until some are read; so do those of a sender whose share of it is full.
+- A letter from the spool is saved in the instance before its file is deleted, and with it which files were taken; so an agent cut off at any point ("Cut off" in aos-spec/agent) neither loses a letter nor takes one in twice. A running recipient saves the letter before it answers 0.
 
 ## Unreadable letters are deleted
 

@@ -60,11 +60,12 @@ One letter per line:
 number TAB in|out TAB new|seen|- TAB other side TAB at TAB title
 ```
 
-For a letter without `"at"`, print `-` in that column. For a letter with `"topic"`, add one column after the title: TAB topic. Omit it otherwise. Print control characters in every column as spaces to preserve the column count.
+For a letter without `"at"`, print `-` in that column. For a letter with `"topic"`, add one column after the title: TAB topic. Omit it otherwise. Print control characters in every column as spaces to preserve the column count. In `ls -j`, when a letter carries keys of its own named `n`, `dir` or `seen`, the mailbox's own values win; `show -j` has the original.
 
 ## show and rm
 
-- `show`: one "key: value" per line: first the keys of "Letters" that are present (`id`, `from`, `to`, `at`, `title`, `topic`, `re`, `reply_to`), then every other key, with a value that is not a string written as compact JSON; the body last. `-j` prints the letter unchanged.
+- `show`: one "key: value" per line: first the keys of "Letters" that are present (`id`, `from`, `to`, `at`, `title`, `topic`, `re`, `reply_to`), then every other key, with the body last. A value that is not a string, or that has control characters or line separators, is written as compact JSON on the one line; so is a key that has them, or that could be read as something else (`:` or `"` in it, a blank at an end, empty, or `n`, `dir`, `re letter`, which are lines of show itself). `-j` prints the letter unchanged.
+- After the keys come `n:` and `dir:`, then the body as `text:`, which is always last: everything from there to the end is the letter's text. When a later line of the text looks like a header line, the text starts on the next line after `text: (all N lines below, to the end)`. Control characters in the text other than TAB and line breaks are printed as spaces.
 - Print an extra line `re letter: #<number> <title>` when the letter it answers is still in the mailbox. `"re"` is the id its sender's side gave, so:
   - in a received letter, it is the number of a letter sent from here (only one that went to this letter's `"from"`, or any one for a failure letter of a port);
   - in a sent letter, it is the `"id"` of a letter received (wherever the reply was sent), not a number of this mailbox.

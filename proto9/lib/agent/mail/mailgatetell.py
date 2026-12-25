@@ -25,7 +25,7 @@ def short(r):
 
 
 def who(f):
-    f = ' '.join(str(f if f is not None else '').split())
+    f = flat(f if f is not None else '')
     return '%s (%s)' % (short(f), f) if f.startswith('/') else f
 
 
